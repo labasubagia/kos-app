@@ -5,12 +5,13 @@
 //   npm run e2e:reset -- --force # delete every row of that tenant
 //
 // Same helper the Playwright setup/teardown projects use, so the CLI and the
-// suite cannot drift apart.
+// suite cannot drift apart. Needs Node >= 22.18 for native TypeScript.
 import { E2E_EMAIL, dbClient, hasCreds } from "../tests/support/db.ts";
 import {
 	TENANT_TABLES,
-	type TenantTable,
-	resolveTenantId,
+	type TenantRowCounts,
+	formatCounts,
+	resolveTenant,
 	resetTenant,
 	tenantRowCounts,
 	totalRows,
@@ -18,10 +19,9 @@ import {
 
 const force = process.argv.includes("--force");
 
-function report(title: string, counts: Record<TenantTable, number>): void {
-	console.log(title);
+function report(title: string, counts: TenantRowCounts): void {
+	console.log(`${title} (${totalRows(counts)} rows)`);
 	for (const table of TENANT_TABLES) console.log(`  ${table.padEnd(10)} ${counts[table]}`);
-	console.log(`  ${"total".padEnd(10)} ${totalRows(counts)}`);
 }
 
 if (!hasCreds()) {
@@ -32,14 +32,16 @@ if (!hasCreds()) {
 }
 
 const client = await dbClient();
+const tenant = await resolveTenant(client);
 console.log(`account: ${E2E_EMAIL}`);
+console.log(`tenant:  "${tenant.name}" ${tenant.id}`);
 
 if (!force) {
-	const tenantId = await resolveTenantId(client);
-	report(`tenant ${tenantId} (read-only; pass --force to wipe)`, await tenantRowCounts(client, tenantId));
+	report("current rows (read-only; pass --force to wipe)", await tenantRowCounts(client, tenant.id));
 	process.exit(0);
 }
 
-const { tenantId, before, after } = await resetTenant(client);
-report(`tenant ${tenantId} before`, before);
-report(`tenant ${tenantId} after`, after);
+const { before, after } = await resetTenant(client);
+report("before", before);
+report("after", after);
+console.log(formatCounts(after));
