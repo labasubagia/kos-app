@@ -113,16 +113,20 @@
 			notes: notes.trim() || null,
 		};
 		saving = true;
-		const { error } = editingId
-			? await updateRenter(editingId, payload)
-			: await createRenter(payload);
-		if (error) {
-			formError = error.message;
-			return;
+		try {
+			const { error } = editingId
+				? await updateRenter(editingId, payload)
+				: await createRenter(payload);
+			if (error) {
+				formError = error.message;
+				return;
+			}
+			formOpen = false;
+			toast.success(editingId ? "Renter updated" : "Renter created");
+			await load();
+		} finally {
+			saving = false;
 		}
-		formOpen = false;
-		toast.success(editingId ? "Renter updated" : "Renter created");
-		await load();
 	}
 
 	async function confirmDelete() {

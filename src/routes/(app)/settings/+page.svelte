@@ -42,16 +42,18 @@
 		if (!$tenant?.tenantId) return;
 
 		saving = true;
-		const { error } = await updateTenant($tenant.tenantId, { name });
-		saving = false;
-
-		if (error) {
-			toast.error(error.message);
-			return;
+		try {
+			const { error } = await updateTenant($tenant.tenantId, { name });
+			if (error) {
+				toast.error(error.message);
+				return;
+			}
+			toast.success("Workspace updated");
+			await refresh();
+			loadName();
+		} finally {
+			saving = false;
 		}
-		toast.success("Workspace updated");
-		await refresh();
-		loadName();
 	}
 </script>
 
