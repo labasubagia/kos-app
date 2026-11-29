@@ -103,31 +103,33 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		formError = "";
 		if (!validate()) return;
 		submitting = true;
-		if (form.id) {
-			const { error } = await updateBuilding(form.id, { name: form.name.trim(), location_id: form.location_id });
-			submitting = false;
-			if (error) {
-				formError = error.message;
-				toast.error("Failed to update building", { description: error.message });
-				return;
+		try {
+			if (form.id) {
+				const { error } = await updateBuilding(form.id, { name: form.name.trim(), location_id: form.location_id });
+				if (error) {
+					formError = error.message;
+					toast.error("Failed to update building", { description: error.message });
+					return;
+				}
+				toast.success("Building updated");
+			} else {
+				const { error } = await createBuilding({
+					tenant_id: $tenant?.tenantId,
+					location_id: form.location_id,
+					name: form.name.trim(),
+				});
+				if (error) {
+					formError = error.message;
+					toast.error("Failed to create building", { description: error.message });
+					return;
+				}
+				toast.success("Building created");
 			}
-			toast.success("Building updated");
-		} else {
-			const { error } = await createBuilding({
-				tenant_id: $tenant?.tenantId,
-				location_id: form.location_id,
-				name: form.name.trim(),
-			});
+			dialogOpen = false;
+			await loadBuildings();
+		} finally {
 			submitting = false;
-			if (error) {
-				formError = error.message;
-				toast.error("Failed to create building", { description: error.message });
-				return;
-			}
-			toast.success("Building created");
 		}
-		dialogOpen = false;
-		await loadBuildings();
 	}
 
 	async function deleteBuilding(b: Building) {
