@@ -1,6 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { cleanupArtifacts, ensureCreds, login, uniqueName } from "./support/harness";
-import { dbClient } from "../tests/support/db";
+import { ensureCreds, login, uniqueName } from "./support/harness";
 import {
 	checkInContract,
 	createBuilding,
@@ -45,6 +44,4 @@ test("dashboard lists arrears with outstanding balance; occupancy card has no ro
 
 	// month filter is present and defaults to the current month
 	await expect(page.locator("[data-testid=month-filter]").first()).toBeVisible();
-
-	await cleanupArtifacts(await dbClient(), renter, roomOcc);
 });

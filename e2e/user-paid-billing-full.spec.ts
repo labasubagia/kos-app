@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { cleanupArtifacts, ensureCreds, login, uniqueName } from "./support/harness";
+import { ensureCreds, login, uniqueName } from "./support/harness";
 import { dbClient } from "../tests/support/db";
 import { expectBillStatus, generateBillsApi, recordPayment, seedFixtures } from "./support/helpers";
 
@@ -29,8 +29,6 @@ test("positive: paying exactly the bill amount → paid", async ({ page }) => {
 	await recordPayment(page, `${renter} — ${room}`, "850000");
 	await expect(page.getByText("Payment recorded")).toBeVisible();
 	await expectBillStatus(page, renter, "paid");
-
-	await cleanupArtifacts(await dbClient(), renter, room);
 });
 
 test("negative: paying more than the bill amount is rejected atomically", async ({ page }) => {
@@ -42,6 +40,4 @@ test("negative: paying more than the bill amount is rejected atomically", async 
 
 	// atomic rejection: nothing applied, bill stays unpaid
 	await expectBillStatus(page, renter, "unpaid");
-
-	await cleanupArtifacts(await dbClient(), renter, room);
 });

@@ -29,6 +29,23 @@ Env vars are declared in `src/env.ts` via `defineEnvVars`. Public (`PUBLIC_*`) v
 | `npm run check`                   | svelte-check                                 |
 | `npm run lint`                    | oxlint + oxvelte                             |
 | `npm run format` / `format:check` | oxfmt write / check                          |
+| `npm run test`                    | vitest (unit + DB flow tests)                |
+| `npm run test:e2e`                | Playwright e2e (`e2e/`)                      |
+| `npm run e2e:reset`               | inspect the e2e tenant's row counts          |
+| `npm run e2e:reset -- --force`    | wipe every row of the e2e tenant             |
+
+## E2E data
+
+The Playwright suite works on the account in `.env` (`E2E_EMAIL`/`E2E_PASS`).
+`e2e/auth.setup.ts` wipes that account's owned tenant before the run and the
+`teardown` project wipes it again afterwards, so the suite always starts from an
+empty tenant and never accumulates rows. Point `E2E_EMAIL` at a dedicated test
+account: any manual or demo data in that tenant is deleted on the next run.
+
+`tests/support/tenant-reset.ts` resolves the tenant through an `owner` membership,
+and every delete is RLS-scoped plus filtered by `tenant_id`, so other owners' data
+is unreachable. The tenant, its membership and the auth user are kept, which is
+why `npm run e2e:reset` can be run repeatedly.
 
 ## Deploy
 

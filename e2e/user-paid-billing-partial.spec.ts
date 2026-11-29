@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { cleanupArtifacts, ensureCreds, login, uniqueName } from "./support/harness";
+import { ensureCreds, login, uniqueName } from "./support/harness";
 import { dbClient } from "../tests/support/db";
 import { expectBillStatus, generateBillsApi, recordPayment, seedFixtures } from "./support/helpers";
 
@@ -37,6 +37,4 @@ test("partial pay → overpayment rejected (stays partial) → completes with ex
 	await recordPayment(page, `${renter} — ${room}`, "450000");
 	await expect(page.getByText("Payment recorded")).toBeVisible();
 	await expectBillStatus(page, renter, "paid");
-
-	await cleanupArtifacts(await dbClient(), renter, room);
 });
