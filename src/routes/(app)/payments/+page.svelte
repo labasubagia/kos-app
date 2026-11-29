@@ -157,12 +157,12 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 </script>
 
 	<div class="space-y-6 print:hidden">
-	<div class="flex items-center justify-between">
+	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
 			<h1 class="text-3xl font-bold tracking-tight">Payments</h1>
 			<p class="text-sm text-muted-foreground">Record payments — applied FIFO to oldest bills</p>
 		</div>
-		<div class="flex gap-2">
+		<div class="flex flex-wrap gap-2 sm:justify-end">
 			<Button variant="outline" onclick={exportPaymentsCsv}><Download class="h-4 w-4" /> Export CSV</Button>
 			<Button variant="outline" onclick={exportArrearsCsv}>Arrears CSV</Button>
 			<Button onclick={openRecord} disabled={contracts.length === 0}>Record payment</Button>

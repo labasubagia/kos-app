@@ -113,14 +113,14 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 </script>
 
 <div class="space-y-6">
-	<div class="flex items-center justify-between">
+	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
 			<h1 class="text-3xl font-bold tracking-tight">Bills</h1>
 			<p class="text-sm text-muted-foreground">Monthly bills per contract</p>
 		</div>
-		<div class="flex items-center gap-3">
+		<div class="flex flex-wrap items-center gap-2 sm:justify-end">
 			<Popover.Root bind:open>
-				<Popover.Trigger class="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:bg-accent">
+				<Popover.Trigger class="inline-flex h-10 shrink-0 items-center gap-2 border border-input bg-background px-3 text-sm transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-accent">
 					{selectedMonth}
 				</Popover.Trigger>
 				<Popover.Content align="start" class="w-auto p-3">
@@ -137,7 +137,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 				</Popover.Content>
 			</Popover.Root>
 			<Select.Root type="single" bind:value={genContract}>
-				<Select.Trigger class="h-9 w-56">
+				<Select.Trigger class="h-10 w-full sm:w-56">
 					{genContract ? genContracts.find((c) => c.id === genContract)?.label ?? "All contracts" : "All contracts"}
 				</Select.Trigger>
 				<Select.Content>

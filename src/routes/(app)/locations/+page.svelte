@@ -124,12 +124,12 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 
 <svelte:head><title>Locations</title></svelte:head>
 <div class="space-y-6">
-	<div class="flex items-center justify-between">
+	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
 			<h1 class="text-3xl font-bold tracking-tight">Locations</h1>
 			<p class="text-sm text-muted-foreground">Manage locations for your properties</p>
 		</div>
-		<div class="flex gap-2">
+		<div class="flex flex-wrap gap-2 sm:justify-end">
 			<Button onclick={openCreate}><Plus class="h-4 w-4" /> Add location</Button>
 		</div>
 	</div>

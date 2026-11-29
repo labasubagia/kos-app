@@ -136,12 +136,12 @@
 </script>
 
 <div class="space-y-6">
-	<div class="flex items-center justify-between">
+	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
 			<h1 class="text-3xl font-bold tracking-tight">Renters</h1>
 			<p class="text-sm text-muted-foreground">Manage people renting rooms</p>
 		</div>
-		<div class="flex gap-2">
+		<div class="flex flex-wrap gap-2 sm:justify-end">
 			<Button variant="outline" onclick={exportRenters}><Download class="h-4 w-4" /> Export CSV</Button>
 			<Button onclick={openCreate}><Plus class="h-4 w-4" /> Add renter</Button>
 		</div>
@@ -232,7 +232,7 @@
 					bind:value={notes}
 					rows={3}
 					placeholder="Anything worth remembering"
-					class="w-full rounded-md border border-input bg-transparent px-2.5 py-2 text-base shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 disabled:opacity-50 md:text-sm"
+					class="w-full rounded-none border border-input bg-transparent px-3 py-2 text-base outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 disabled:opacity-50 md:text-sm"
 				></textarea>
 			</div>
 			{#if formError}

@@ -176,12 +176,12 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 </script>
 
 <div class="space-y-6">
-	<div class="flex items-center justify-between">
+	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
 			<h1 class="text-3xl font-bold tracking-tight">Contracts</h1>
 			<p class="text-sm text-muted-foreground">Check-in, extend, and check-out</p>
 		</div>
-		<Button onclick={() => { resetCheckIn(); openCheckIn = true; }}>Check-in</Button>
+		<Button class="self-start sm:self-auto" onclick={() => { resetCheckIn(); openCheckIn = true; }}>Check-in</Button>
 	</div>
 
 	<div class="rounded-2xl border bg-card">
