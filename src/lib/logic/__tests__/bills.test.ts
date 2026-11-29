@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billAmount, isPastGrace, periodKey, nextPeriod, totalPaid, balanceOf, formatIDR, sortBills, isWithinStayWindow } from "../bills";
+import { billAmount, isPastGrace, periodKey, nextPeriod, periodLabel, periodRange, totalPaid, balanceOf, formatIDR, sortBills, isWithinStayWindow } from "../bills";
 
 describe("billAmount", () => {
 	it("rent only when previous period paid or within grace", () => {
@@ -25,6 +25,15 @@ describe("period helpers", () => {
 	it("advances month (December wraps year)", () => {
 		expect(nextPeriod("2026-12")).toBe("2027-01");
 		expect(nextPeriod("2026-03")).toBe("2026-04");
+	});
+	it("labels a period with the month name", () => {
+		expect(periodLabel("2026-01")).toBe("January 2026");
+		expect(periodLabel("2026-11")).toBe("November 2026");
+		expect(periodLabel("")).toBe("All months");
+	});
+	it("returns a half-open date range for a period", () => {
+		expect(periodRange("2026-01")).toEqual({ start: "2026-01-01", endExclusive: "2026-02-01" });
+		expect(periodRange("2026-12")).toEqual({ start: "2026-12-01", endExclusive: "2027-01-01" });
 	});
 });
 

@@ -1,0 +1,117 @@
+// Pure dashboard logic — no Supabase I/O. Keeps the "as of a month" rules in
+// one testable place: occupancy, arrears and contracts can be evaluated for the
+// selected period instead of only the live state.
+
+export type RoomStatus = "available" | "reserved" | "occupied" | "maintenance";
+
+export interface OverviewRoom {
+	id: string;
+	status: RoomStatus;
+	location: string | null;
+	building: string | null;
+}
+
+export interface OverviewContract {
+	room_id: string;
+	start_date: string;
+	end_date: string | null;
+	active: boolean;
+}
+
+/** Last calendar day of a YYYY-MM period, as YYYY-MM-DD. */
+export function periodEndDate(period: string): string {
+	const [y, m] = period.split("-").map(Number);
+	const lastDay = new Date(y, m, 0).getDate(); // day 0 of next month
+	return `${period}-${String(lastDay).padStart(2, "0")}`;
+}
+
+/** A contract counts for a month when it covers at least one day of it. */
+export function contractCoversPeriod(
+	c: { start_date: string; end_date: string | null },
+	period: string,
+): boolean {
+	return c.start_date <= periodEndDate(period) && (c.end_date === null || c.end_date >= `${period}-01`);
+}
+
+export function contractsForPeriod<T extends { start_date: string; end_date: string | null }>(
+	contracts: T[],
+	period: string,
+): T[] {
+	return contracts.filter((c) => contractCoversPeriod(c, period));
+}
+
+export function occupiedRoomIds(contracts: OverviewContract[], period: string): string[] {
+	return [...new Set(contracts.filter((c) => contractCoversPeriod(c, period)).map((c) => c.room_id))];
+}
+
+export interface OccupancyGroup {
+	name: string;
+	occupied: number;
+	total: number;
+}
+
+export interface OccupancySummary {
+	total: number;
+	occupied: number;
+	pct: number;
+	byLocation: OccupancyGroup[];
+	byBuilding: OccupancyGroup[];
+}
+
+function group(rooms: OverviewRoom[], occupied: Set<string>, key: "location" | "building"): OccupancyGroup[] {
+	const map = new Map<string, OccupancyGroup>();
+	for (const room of rooms) {
+		const name = room[key];
+		if (!name) continue;
+		const entry = map.get(name) ?? { name, occupied: 0, total: 0 };
+		entry.total += 1;
+		if (occupied.has(room.id)) entry.occupied += 1;
+		map.set(name, entry);
+	}
+	return [...map.values()].toSorted((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Occupancy for a set of occupied room ids (derived from contracts for a month,
+ * or from the live room status for all time).
+ */
+export function summarizeOccupancy(rooms: OverviewRoom[], occupiedIds: string[]): OccupancySummary {
+	const occupied = new Set(occupiedIds);
+	const occupiedCount = rooms.filter((r) => occupied.has(r.id)).length;
+	return {
+		total: rooms.length,
+		occupied: occupiedCount,
+		pct: rooms.length === 0 ? 0 : Math.round((occupiedCount / rooms.length) * 100),
+		byLocation: group(rooms, occupied, "location"),
+		byBuilding: group(rooms, occupied, "building"),
+	};
+}
+
+/** Bills already due by the selected period (`""` = all unpaid bills). */
+export function billsDueBy<T extends { period: string }>(bills: T[], upToPeriod: string): T[] {
+	return upToPeriod ? bills.filter((b) => b.period <= upToPeriod) : [...bills];
+}
+
+export type ExpiryFlag = 30 | 60 | "ended" | "indefinite";
+
+/**
+ * Expiry flag measured from the end of the selected period: already over by
+ * then ("ended"), ends within 30/60 days, indefinite, or no flag.
+ */
+export function expiryFlag(endDate: string | null, asOf: string): ExpiryFlag | null {
+	if (!endDate) return "indefinite";
+	const days = Math.ceil((new Date(endDate).getTime() - new Date(asOf).getTime()) / 86400000);
+	if (days < 0) return "ended";
+	if (days <= 30) return 30;
+	if (days <= 60) return 60;
+	return null;
+}
+
+/** Sort key: ended first (needs action), then soonest end date, indefinite last. */
+export function expiryWeight(flag: ExpiryFlag | null): number {
+	if (flag === "ended") return 0;
+	if (flag === 30) return 1;
+	if (flag === 60) return 2;
+	if (flag === null) return 3;
+	return 4;
+}
