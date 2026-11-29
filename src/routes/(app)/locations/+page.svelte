@@ -124,17 +124,17 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 
 <svelte:head><title>Locations</title></svelte:head>
 <div class="space-y-6">
-	<div class="flex items-center justify-between">
+	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
-			<h1 class="text-2xl font-bold">Locations</h1>
+			<h1 class="text-3xl font-bold tracking-tight">Locations</h1>
 			<p class="text-sm text-muted-foreground">Manage locations for your properties</p>
 		</div>
-		<div class="flex gap-2">
+		<div class="flex flex-wrap gap-2 sm:justify-end">
 			<Button onclick={openCreate}><Plus class="h-4 w-4" /> Add location</Button>
 		</div>
 	</div>
 
-	<div class="rounded-lg border">
+	<div class="rounded-2xl border bg-card">
 			{#if loading}
 				<Table>
 					<TableBody>
@@ -148,7 +148,10 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					</TableBody>
 				</Table>
 			{:else if locations.length === 0}
-			<p class="text-sm text-muted-foreground">No locations yet. Use "Add location" to create one.</p>
+			<div class="flex flex-col items-center gap-1 p-10 text-center">
+				<p class="text-sm font-medium">No locations yet</p>
+				<p class="text-sm text-muted-foreground">Use "Add location" to create one.</p>
+			</div>
 		{:else}
 			<Table>
 				<TableHeader>

@@ -113,14 +113,14 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 </script>
 
 <div class="space-y-6">
-	<div class="flex items-center justify-between">
+	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
-			<h1 class="text-2xl font-bold">Bills</h1>
+			<h1 class="text-3xl font-bold tracking-tight">Bills</h1>
 			<p class="text-sm text-muted-foreground">Monthly bills per contract</p>
 		</div>
-		<div class="flex items-center gap-3">
+		<div class="flex flex-wrap items-center gap-2 sm:justify-end">
 			<Popover.Root bind:open>
-				<Popover.Trigger class="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:bg-accent">
+				<Popover.Trigger class="inline-flex h-10 shrink-0 items-center gap-2 border border-input bg-background px-3 text-sm transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-accent">
 					{selectedMonth}
 				</Popover.Trigger>
 				<Popover.Content align="start" class="w-auto p-3">
@@ -137,7 +137,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 				</Popover.Content>
 			</Popover.Root>
 			<Select.Root type="single" bind:value={genContract}>
-				<Select.Trigger class="h-9 w-56">
+				<Select.Trigger class="h-10 w-full sm:w-56">
 					{genContract ? genContracts.find((c) => c.id === genContract)?.label ?? "All contracts" : "All contracts"}
 				</Select.Trigger>
 				<Select.Content>
@@ -150,7 +150,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		</div>
 	</div>
 
-	<div class="rounded-lg border">
+	<div class="rounded-2xl border bg-card">
 		{#if loading}
 			<Table.Root>
 				<Table.Body>
@@ -169,6 +169,11 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					{/each}
 				</Table.Body>
 			</Table.Root>
+		{:else if sortedBills.length === 0}
+			<div class="flex flex-col items-center gap-1 p-10 text-center">
+				<p class="text-sm font-medium">No bills yet for {selectedMonth}</p>
+				<p class="text-sm text-muted-foreground">Generate bills for this month to get started.</p>
+			</div>
 		{:else}
 			<Table.Root>
 				<Table.Header>
@@ -203,25 +208,22 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 								</Button>
 							</Table.Cell>
 						</Table.Row>
-					{:else}
-						<Table.Row>
-							<Table.Cell colspan={9} class="py-8 text-center text-muted-foreground">No bills yet for {selectedMonth}</Table.Cell>
-						</Table.Row>
 					{/each}
 				</Table.Body>
-				</Table.Root>
-			{/if}
-		<Dialog.Root open={constBill !== null} onOpenChange={(o) => { if (!o) constBill = null; }}>
-			<Dialog.Content class="sm:max-w-sm">
-				<Dialog.Header>
-					<Dialog.Title>Delete bill?</Dialog.Title>
-					<Dialog.Description>Delete bill for {constBill?.period}? Its payments will also be removed.</Dialog.Description>
-				</Dialog.Header>
-				<Dialog.Footer>
-					<Button variant="outline" onclick={() => (constBill = null)}>Cancel</Button>
-					<Button onclick={removeBill} disabled={deleting}>{deleting ? "Deleting…" : "Delete"}</Button>
-				</Dialog.Footer>
-			</Dialog.Content>
-		</Dialog.Root>
-		</div>
+			</Table.Root>
+		{/if}
+	</div>
+
+	<Dialog.Root open={constBill !== null} onOpenChange={(o) => { if (!o) constBill = null; }}>
+		<Dialog.Content class="sm:max-w-sm">
+			<Dialog.Header>
+				<Dialog.Title>Delete bill?</Dialog.Title>
+				<Dialog.Description>Delete bill for {constBill?.period}? Its payments will also be removed.</Dialog.Description>
+			</Dialog.Header>
+			<Dialog.Footer>
+				<Button variant="outline" onclick={() => (constBill = null)}>Cancel</Button>
+				<Button onclick={removeBill} disabled={deleting}>{deleting ? "Deleting…" : "Delete"}</Button>
+			</Dialog.Footer>
+		</Dialog.Content>
+	</Dialog.Root>
 </div>

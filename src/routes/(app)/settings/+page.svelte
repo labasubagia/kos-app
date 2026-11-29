@@ -59,9 +59,9 @@
 	<title>Settings</title>
 </svelte:head>
 
-<div class="mx-auto max-w-2xl space-y-6 p-6">
+<div class="mx-auto max-w-2xl space-y-6">
 	<div>
-		<h1 class="text-2xl font-bold">Settings</h1>
+		<h1 class="text-3xl font-bold tracking-tight">Settings</h1>
 		<p class="text-sm text-muted-foreground">Manage your workspace settings</p>
 	</div>
 
