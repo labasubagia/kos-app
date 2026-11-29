@@ -176,15 +176,15 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 </script>
 
 <div class="space-y-6">
-	<div class="flex items-center justify-between">
+	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
-			<h1 class="text-2xl font-bold">Contracts</h1>
+			<h1 class="text-3xl font-bold tracking-tight">Contracts</h1>
 			<p class="text-sm text-muted-foreground">Check-in, extend, and check-out</p>
 		</div>
-		<Button onclick={() => { resetCheckIn(); openCheckIn = true; }}>Check-in</Button>
+		<Button class="self-start sm:self-auto" onclick={() => { resetCheckIn(); openCheckIn = true; }}>Check-in</Button>
 	</div>
 
-	<div class="rounded-lg border">
+	<div class="rounded-2xl border bg-card">
 		{#if loading}
 			<Table.Root>
 				<Table.Body>
@@ -202,6 +202,11 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					{/each}
 				</Table.Body>
 			</Table.Root>
+		{:else if contracts.length === 0}
+			<div class="flex flex-col items-center gap-1 p-10 text-center">
+				<p class="text-sm font-medium">No contracts yet</p>
+				<p class="text-sm text-muted-foreground">Create your first contract to get started.</p>
+			</div>
 		{:else}
 			<Table.Root>
 				<Table.Header>
@@ -243,7 +248,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 				</Table.Body>
 			</Table.Root>
 		{/if}
-</div>
+	</div>
 
 	<!-- Check-in dialog -->
 	<Dialog.Root bind:open={openCheckIn}>

@@ -140,69 +140,141 @@
 <svelte:head><title>Dashboard</title></svelte:head>
 
 <div class="space-y-6">
-	<div>
-		<h1 class="text-2xl font-bold">Dashboard</h1>
-		<p class="text-sm text-muted-foreground">Overview of rooms, income, arrears, and contracts</p>
+	<div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+		<div>
+			<h1 class="text-3xl font-bold tracking-tight">Dashboard</h1>
+			<p class="text-sm text-muted-foreground">Overview of rooms, income, arrears, and contracts</p>
+		</div>
+		<p class="text-sm font-medium text-muted-foreground capitalize">{monthLabel}</p>
 	</div>
 
-	<div class="grid gap-6 md:grid-cols-2">
-		<Card.Root>
+	<!-- Quick stats -->
+	<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+		<Card.Root size="sm">
+			<Card.Content class="flex flex-col items-center text-center gap-2">
+				<div class="flex h-11 w-11 shrink-0 items-center justify-center bg-primary/10 text-primary">
+					<BedDouble class="h-5 w-5" />
+				</div>
+				<div class="min-w-0">
+					<p class="text-xs font-medium text-muted-foreground">Occupied rooms</p>
+					{#if loading}
+						<Skeleton class="mt-1 h-5 w-16" />
+					{:else}
+						<p class="truncate text-lg font-bold">{occupiedRooms} <span class="text-sm font-medium text-muted-foreground">/ {totalRooms}</span></p>
+					{/if}
+				</div>
+			</Card.Content>
+		</Card.Root>
+
+		<Card.Root size="sm">
+			<Card.Content class="flex flex-col items-center text-center gap-2">
+				<div class="flex h-11 w-11 shrink-0 items-center justify-center bg-chart-3/15 text-chart-3">
+					<CircleDollarSign class="h-5 w-5" />
+				</div>
+				<div class="min-w-0">
+					<p class="text-xs font-medium text-muted-foreground">Income this month</p>
+					{#if loading}
+						<Skeleton class="mt-1 h-5 w-20" />
+					{:else}
+						<p class="truncate text-lg font-bold">{idr(monthIncome)}</p>
+					{/if}
+				</div>
+			</Card.Content>
+		</Card.Root>
+
+		<Card.Root size="sm">
+			<Card.Content class="flex flex-col items-center text-center gap-2">
+				<div class="flex h-11 w-11 shrink-0 items-center justify-center bg-destructive/10 text-destructive">
+					<AlertTriangle class="h-5 w-5" />
+				</div>
+				<div class="min-w-0">
+					<p class="text-xs font-medium text-muted-foreground">Outstanding</p>
+					{#if loading}
+						<Skeleton class="mt-1 h-5 w-20" />
+					{:else}
+						<p class="truncate text-lg font-bold">{idr(totalOutstanding)}</p>
+					{/if}
+				</div>
+			</Card.Content>
+		</Card.Root>
+
+		<Card.Root size="sm">
+			<Card.Content class="flex flex-col items-center text-center gap-2">
+				<div class="flex h-11 w-11 shrink-0 items-center justify-center bg-chart-2/15 text-chart-2">
+					<CalendarClock class="h-5 w-5" />
+				</div>
+				<div class="min-w-0">
+					<p class="text-xs font-medium text-muted-foreground">Active contracts</p>
+					{#if loading}
+						<Skeleton class="mt-1 h-5 w-12" />
+					{:else}
+						<p class="truncate text-lg font-bold">{contracts.length}</p>
+					{/if}
+				</div>
+			</Card.Content>
+		</Card.Root>
+	</div>
+
+	<!-- Bento grid -->
+	<div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+		<!-- Occupancy -->
+		<Card.Root class="lg:col-span-8">
 			<Card.Header>
 				<Card.Title class="flex items-center gap-2"><BedDouble class="h-4 w-4" /> Occupancy</Card.Title>
 			</Card.Header>
 			<Card.Content>
 				{#if loading}
-					<Skeleton class="h-8 w-2/3" /><Skeleton class="mt-2 h-4 w-1/3" />
+					<Skeleton class="h-10 w-2/3" /><Skeleton class="mt-2 h-4 w-1/3" />
 				{:else}
 					<div class="flex items-baseline gap-2">
-						<span class="text-3xl font-bold">{occupancyPct}%</span>
+						<span class="text-4xl font-bold tracking-tight">{occupancyPct}%</span>
 						<span class="text-sm text-muted-foreground">{occupiedRooms} / {totalRooms} rooms occupied</span>
 					</div>
 					{#if totalRooms > 0}
-						<div class="mt-4 h-2 w-full overflow-hidden rounded-full bg-muted">
-							<div class="h-full bg-primary" style="width: {occupancyPct}%"></div>
+						<div class="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-muted">
+							<div class="h-full rounded-full bg-primary transition-all" style="width: {occupancyPct}%"></div>
 						</div>
 					{/if}
-					<div class="mt-4 grid gap-4 sm:grid-cols-2">
+					<div class="mt-5 grid gap-5 sm:grid-cols-2">
 						<div>
-							<p class="text-xs font-medium text-muted-foreground">By location</p>
+							<p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">By location</p>
 							{#if locationBreakdown.length === 0}
 								<p class="mt-1 text-xs text-muted-foreground">No locations</p>
 							{:else}
-								<ul class="mt-1 space-y-1 text-sm">
+								<ul class="mt-2 space-y-1.5 text-sm">
 									{#each locationBreakdown as [name, e] (name)}
 										<li class="flex justify-between gap-2">
 											<span class="truncate">{name}</span>
-											<span class="shrink-0 text-muted-foreground">{e.occupied}/{e.total}</span>
+											<span class="shrink-0 font-medium text-muted-foreground">{e.occupied}/{e.total}</span>
 										</li>
 									{/each}
 								</ul>
 							{/if}
 						</div>
 						<div>
-							<p class="text-xs font-medium text-muted-foreground">By building</p>
+							<p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">By building</p>
 							{#if buildingBreakdown.length === 0}
 								<p class="mt-1 text-xs text-muted-foreground">No buildings</p>
 							{:else}
-								<ul class="mt-1 space-y-1 text-sm">
+								<ul class="mt-2 space-y-1.5 text-sm">
 									{#each buildingBreakdown as [name, e] (name)}
 										<li class="flex justify-between gap-2">
 											<span class="truncate">{name}</span>
-											<span class="shrink-0 text-muted-foreground">{e.occupied}/{e.total}</span>
+											<span class="shrink-0 font-medium text-muted-foreground">{e.occupied}/{e.total}</span>
 										</li>
 									{/each}
 								</ul>
 							{/if}
 						</div>
 					</div>
-					<div class="mt-4">
-						<p class="text-xs font-medium text-muted-foreground">Empty rooms</p>
+					<div class="mt-5">
+						<p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Empty rooms</p>
 						{#if emptyRooms.length === 0}
 							<p class="mt-1 text-xs text-muted-foreground">All rooms occupied</p>
 						{:else}
-							<ul class="mt-1 space-y-1 text-sm">
+							<ul class="mt-2 flex flex-wrap gap-1.5 text-sm">
 								{#each emptyRooms as r (r.id)}
-									<li>{r.buildings?.name} · {r.name}</li>
+									<li class="rounded-none bg-muted px-2 py-1">{r.buildings?.name ? r.buildings.name + ' · ' : ''}{r.name}</li>
 								{/each}
 							</ul>
 						{/if}
@@ -212,7 +284,7 @@
 		</Card.Root>
 
 		<!-- Cash flow -->
-		<Card.Root>
+		<Card.Root class="lg:col-span-4">
 			<Card.Header>
 				<Card.Title class="flex items-center gap-2"><Wallet class="h-4 w-4" /> Monthly cash flow</Card.Title>
 			</Card.Header>
@@ -222,25 +294,24 @@
 				{:else}
 					<div class="space-y-3">
 						<div class="flex items-center justify-between">
-							<span class="text-sm text-muted-foreground flex items-center gap-2"><CircleDollarSign class="h-4 w-4" /> Income</span>
+							<span class="flex items-center gap-2 text-sm text-muted-foreground"><CircleDollarSign class="h-4 w-4 text-chart-2" /> Income</span>
 							<span class="font-semibold">{idr(monthIncome)}</span>
 						</div>
 						<div class="flex items-center justify-between">
-							<span class="text-sm text-muted-foreground flex items-center gap-2"><Wallet class="h-4 w-4" /> Expenses</span>
+							<span class="flex items-center gap-2 text-sm text-muted-foreground"><Wallet class="h-4 w-4 text-destructive" /> Expenses</span>
 							<span class="font-semibold">{idr(monthExpense)}</span>
 						</div>
 						<div class="flex items-center justify-between border-t pt-3">
 							<span class="text-sm font-medium">Net</span>
-							<span class="text-xl font-bold {monthIncome - monthExpense < 0 ? "text-destructive" : ""}">{idr(monthIncome - monthExpense)}</span>
+							<span class="text-2xl font-bold {monthIncome - monthExpense < 0 ? 'text-destructive' : 'text-chart-2'}">{idr(monthIncome - monthExpense)}</span>
 						</div>
-						<p class="pt-1 text-sm text-muted-foreground capitalize">{monthLabel}</p>
 					</div>
 				{/if}
 			</Card.Content>
 		</Card.Root>
 
 		<!-- Arrears -->
-		<Card.Root>
+		<Card.Root class="lg:col-span-7">
 			<Card.Header>
 				<Card.Title class="flex items-center gap-2"><AlertTriangle class="h-4 w-4" /> Arrears</Card.Title>
 			</Card.Header>
@@ -248,14 +319,14 @@
 				{#if loading}
 					<Skeleton class="h-8 w-1/2" /><Skeleton class="mt-2 h-4 w-2/3" /><Skeleton class="mt-2 h-4 w-3/4" />
 				{:else if bills.length === 0}
-					<p class="text-sm text-muted-foreground">No outstanding bills. 🎉</p>
+					<p class="text-sm text-muted-foreground">No outstanding bills.</p>
 				{:else}
 					<div class="flex items-baseline gap-2">
 						<span class="text-2xl font-bold">{idr(totalOutstanding)}</span>
 						<span class="text-sm text-muted-foreground">outstanding ({bills.length} {bills.length === 1 ? "bill" : "bills"})</span>
 					</div>
-					<ul class="mt-4 space-y-2 text-sm">
-						{#each arrearsRows as r (r.renter + r.period)}
+					<ul class="mt-4 space-y-2.5 text-sm">
+						{#each arrearsRows as r (r.renter + r.room + r.period)}
 							<li class="flex items-center justify-between gap-2">
 								<div class="min-w-0">
 									<p class="truncate font-medium">{r.renter}</p>
@@ -269,8 +340,8 @@
 			</Card.Content>
 		</Card.Root>
 
-		<!-- Expiring contracts -->
-		<Card.Root>
+		<!-- Contracts -->
+		<Card.Root class="lg:col-span-5">
 			<Card.Header>
 				<Card.Title class="flex items-center gap-2"><CalendarClock class="h-4 w-4" /> Contracts</Card.Title>
 			</Card.Header>
@@ -280,8 +351,9 @@
 				{:else if contracts.length === 0}
 					<p class="text-sm text-muted-foreground">No active contracts.</p>
 				{:else}
-					<ul class="space-y-2 text-sm">
+					<ul class="space-y-2.5 text-sm">
 						{#each sortedContracts as c (c.id)}
+							{@const expired = expiringFlag(c.end_date)}
 							<li class="flex items-center justify-between gap-2">
 								<div class="min-w-0">
 									<p class="truncate font-medium">{c.renters.name}</p>
@@ -289,9 +361,9 @@
 										{c.rooms.name} · {c.end_date ?? "Indefinite"}
 									</p>
 								</div>
-								{#if expiringFlag(c.end_date)}
-									<Badge variant={flagVariant[expiringFlag(c.end_date)!]} class="shrink-0">
-										{flagLabel[expiringFlag(c.end_date)!]}
+								{#if expired}
+									<Badge variant={flagVariant[expired]} class="shrink-0">
+										{flagLabel[expired]}
 									</Badge>
 								{/if}
 							</li>

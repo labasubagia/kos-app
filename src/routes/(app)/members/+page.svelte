@@ -71,7 +71,7 @@ import { Badge } from "$lib/components/ui/badge";
 	}
 </script>
 
-<div class="mx-auto max-w-3xl space-y-6 p-6">
+<div class="mx-auto max-w-3xl space-y-6">
 	<Card.Root>
 		<Card.Header>
 			<Card.Title>Members</Card.Title>
@@ -84,7 +84,7 @@ import { Badge } from "$lib/components/ui/badge";
 						e.preventDefault();
 						invite();
 					}}
-					class="flex items-end gap-2"
+					class="flex flex-col gap-2 sm:flex-row sm:items-end"
 				>
 					<div class="flex-1 space-y-2">
 						<Label.Root for="invite-email">Invite admin by email</Label.Root>
@@ -130,7 +130,10 @@ import { Badge } from "$lib/components/ui/badge";
 					</Table.Body>
 				</Table.Root>
 			{:else if members.length === 0}
-				<div class="py-8 text-center text-sm text-muted-foreground">No members yet.</div>
+				<div class="flex flex-col items-center gap-1 p-10 text-center">
+					<p class="text-sm font-medium">No members yet</p>
+					<p class="text-sm text-muted-foreground">Invite an admin to collaborate.</p>
+				</div>
 			{:else}
 				<Table.Root>
 					<Table.Header>
