@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { E2E_EMAIL, E2E_PASS, hasCreds } from "../../tests/support/db";
+import { E2E_EMAIL, E2E_PASS, SUPABASE_URL, hasCreds } from "../../tests/support/db";
 
 /** Saved session shared by the `setup` project and every spec project. */
 export const storageStatePath = "e2e/.auth/user.json";
@@ -61,7 +61,8 @@ export async function uiLogin(page: Page): Promise<void> {
 	for (let attempt = 0; attempt < 5; attempt++) {
 		await page.goto("/login");
 		try {
-			await page.evaluate(() => fetch("https://kezznnslybhygpwqxlhg.supabase.co/auth/v1/health").catch(() => {}));
+			// Same project the app is built against (local stack in CI, hosted locally).
+			await page.evaluate((url) => fetch(`${url}/auth/v1/health`).catch(() => {}), SUPABASE_URL);
 		} catch {
 			/* ignore */
 		}
