@@ -1,4 +1,9 @@
 import { defineConfig } from "@playwright/test";
+import { storageStatePath } from "./e2e/support/harness";
+
+const isCI = !!process.env.CI;
+const port = 5173;
+const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
 	testDir: "./e2e",
@@ -6,13 +11,25 @@ export default defineConfig({
 	fullyParallel: true,
 	workers: 4,
 	use: {
-		baseURL: "http://localhost:5173",
+		baseURL,
 		headless: true,
 	},
+	projects: [
+		// Signs in once and saves the session for every spec project.
+		{ name: "setup", testMatch: /auth\.setup\.ts$/ },
+		{
+			name: "chromium",
+			testMatch: /.*\.spec\.ts$/,
+			dependencies: ["setup"],
+			use: { storageState: storageStatePath },
+		},
+	],
 	webServer: {
-		command: "npm run dev -- --port 5173 --strictPort",
-		url: "http://localhost:5173",
-		reuseExistingServer: true,
+		// CI serves the prerendered `build/` output (vite preview) instead of the
+		// dev server, which compiles each route on first visit.
+		command: isCI ? `npm run preview -- --port ${port} --strictPort` : `npm run dev -- --port ${port} --strictPort`,
+		url: baseURL,
+		reuseExistingServer: !isCI,
 		timeout: 120_000,
 	},
 });

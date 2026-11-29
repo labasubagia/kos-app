@@ -2,6 +2,12 @@ name: E2E
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - "supabase/seed-demo.mjs"
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -13,7 +19,10 @@ permissions:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
+    # Drafts and doc-only changes are covered by the `check` job; the full flow
+    # only runs once the PR is actually reviewable.
+    if: github.event.pull_request.draft == false
     env:
       # App + tests talk to the local Supabase stack started below (no hosted secrets).
       E2E_EMAIL: ci-e2e@example.com
@@ -32,13 +41,15 @@ jobs:
         with:
           version: "^2.20.9"
 
-
       - name: Start local Supabase (Docker)
         run: |
           set -euo pipefail
+          # The app only uses Postgres + Auth, so skip the containers it never
+          # touches. Fewer images to pull is the biggest win here (~40s).
+          EXCLUDE=realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,postgres-meta
           for i in $(seq 1 5); do
             echo "== supabase start attempt $i =="
-            if supabase start; then
+            if supabase start --exclude "$EXCLUDE"; then
               echo "supabase stack ready"
               exit 0
             fi
@@ -48,18 +59,23 @@ jobs:
           echo "supabase start failed after 5 attempts" >&2
           exit 1
 
-
       - name: Capture local Supabase endpoints
         id: sb
         run: |
           set -euo pipefail
           node scripts/ci-supabase-env.mjs > /tmp/sb.env
           cat /tmp/sb.env >> "$GITHUB_OUTPUT"
+          # Export the public keys so the build below inlines the local stack.
+          while IFS='=' read -r key value; do
+            case "$key" in
+              url) echo "PUBLIC_SUPABASE_URL=$value" >> "$GITHUB_ENV" ;;
+              anon) echo "PUBLIC_SUPABASE_ANON_KEY=$value" >> "$GITHUB_ENV" ;;
+            esac
+          done < /tmp/sb.env
+
       - name: Provision CI user + owner tenant
         run: node scripts/ci-supabase-setup.mjs
         env:
-          PUBLIC_SUPABASE_URL: ${{ steps.sb.outputs.url }}
-          PUBLIC_SUPABASE_ANON_KEY: ${{ steps.sb.outputs.anon }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ steps.sb.outputs.service }}
 
       - name: Cache Playwright browsers
@@ -75,20 +91,25 @@ jobs:
       - name: Unit + DB flow tests (local Supabase)
         run: npm run test
         env:
-          PUBLIC_SUPABASE_URL: ${{ steps.sb.outputs.url }}
-          PUBLIC_SUPABASE_ANON_KEY: ${{ steps.sb.outputs.anon }}
+          CI: "true"
+
+      # Prerendered static build served by `vite preview` — see playwright.config.ts.
+      - name: Build app
+        run: npm run build
+        env:
           CI: "true"
 
       - name: E2E tests (local Supabase)
         run: npm run test:e2e
         env:
-          PUBLIC_SUPABASE_URL: ${{ steps.sb.outputs.url }}
-          PUBLIC_SUPABASE_ANON_KEY: ${{ steps.sb.outputs.anon }}
           CI: "true"
+
       - name: Upload e2e artifacts on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: test-results
-          path: test-results/
+          path: |
+            test-results/
+            playwright-report/
           retention-days: 7
