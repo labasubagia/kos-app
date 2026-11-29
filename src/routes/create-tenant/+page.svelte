@@ -25,7 +25,7 @@
 			return;
 		}
 		await refresh();
-		await goto(base + "/");
+		await goto(base + "/dashboard");
 	}
 </script>
 
