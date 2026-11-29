@@ -30,7 +30,7 @@ async function createTenant(client: SupabaseClient, name: string): Promise<strin
 	const { data, error } = await client.rpc("create_tenant_as_owner", { tenant_name: name });
 	expect(error, `create tenant ${name}: ${error?.message}`).toBeNull();
 	expect(typeof data, `create tenant ${name}: returned id`).toBe("string");
-	return data as unknown as string;
+	return data as string;
 }
 
 describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => {
@@ -43,15 +43,20 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 	}, 30_000);
 
 	// Rows first (the tenant cascade would hit the RESTRICT edges), then the
-	// tenant, then the account: deleting only the user leaves both behind.
+	// tenant, then the account: deleting only the user leaves both behind. Errors
+	// are collected so one bad table cannot strand the accounts.
 	afterAll(async () => {
+		const failures: string[] = [];
 		for (const tenantId of createdTenantIds) {
-			await wipeTenant(admin, tenantId);
-			await admin.from("tenants").delete().eq("id", tenantId);
+			await wipeTenant(admin, tenantId).catch((e: Error) => failures.push(`wipe ${tenantId}: ${e.message}`));
+			const { error } = await admin.from("tenants").delete().eq("id", tenantId);
+			if (error) failures.push(`delete tenant ${tenantId}: ${error.message}`);
 		}
 		for (const id of createdUserIds) {
-			await admin.auth.admin.deleteUser(id);
+			const { error } = await admin.auth.admin.deleteUser(id);
+			if (error) failures.push(`delete user ${id}: ${error.message}`);
 		}
+		if (failures.length) throw new Error(`rls-isolation cleanup: ${failures.join("; ")}`);
 	}, 60_000);
 
 	async function makeUser(prefix: string): Promise<{ email: string }> {
@@ -72,8 +77,9 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 		const clientA = await signIn(a.email);
 		const clientB = await signIn(b.email);
 		const tenantA = await createTenant(clientA, "Tenant A");
+		createdTenantIds.push(tenantA);
 		const tenantB = await createTenant(clientB, "Tenant B");
-		createdTenantIds.push(tenantA, tenantB);
+		createdTenantIds.push(tenantB);
 
 		// rooms.building_id is not null since the locations/buildings migration,
 		// so a room needs its location + building and an explicit tenant_id.
