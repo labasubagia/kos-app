@@ -3,15 +3,14 @@
 	import { deleteBill, generateBills, listActiveContractOptions, listBillsForMonth } from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
 import { Skeleton } from "$lib/components/ui/skeleton";
- import * as Popover from "$lib/components/ui/popover";
 	import * as Select from "$lib/components/ui/select";
-	import { CalendarDate } from "@internationalized/date";
 	import { Button } from "$lib/components/ui/button";
 	import { Badge } from "$lib/components/ui/badge";
 	import * as Dialog from "$lib/components/ui/dialog";
 	import { Trash2 } from "@lucide/svelte";
 	import { toast } from "svelte-sonner";
-	import { balanceOf, formatIDR, isWithinStayWindow, sortBills, totalPaid } from "$lib/logic/bills";
+	import { balanceOf, formatIDR, isWithinStayWindow, periodKey, periodLabel, sortBills, totalPaid } from "$lib/logic/bills";
+	import MonthFilter from "$lib/components/month-filter.svelte";
 
 	type Bill = {
 		id: string;
@@ -29,13 +28,23 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		};
 	};
 
+	// PostgREST returns to-one embeds as objects (not arrays); accept both shapes.
+	type Embed = { name: string } | { name: string }[] | null;
 	type ContractOption = {
 		id: string;
 		start_date: string;
 		end_date: string | null;
-		renters: { name: string }[];
-		rooms: { name: string }[];
+		renters: Embed;
+		rooms: Embed;
 	};
+
+	function embedName(value: Embed): string {
+		const row = Array.isArray(value) ? value[0] : value;
+		return row?.name ?? "";
+	}
+
+	const contractLabel = (c: ContractOption) =>
+		`${embedName(c.renters) || "Unknown renter"} — ${embedName(c.rooms) || "Unknown room"}`;
 
 	const statusVariant = { unpaid: "destructive", partial: "secondary", paid: "default" } as const;
 
@@ -43,19 +52,16 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	let loading = $state(true);
 	let generating = $state(false);
 	let constBill = $state<Bill | null>(null);
-	let genContract = $state<string>("");
+	// Sentinel for "every contract"; an empty bits-ui select value cannot be reselected.
+	const ALL_CONTRACTS = "all";
+	let genContract = $state<string>(ALL_CONTRACTS);
 	let genContracts = $state<{ id: string; label: string }[]>([]);
 	let deleting = $state(false);
-	const now = new Date();
-	let calDate = $state(new CalendarDate(now.getFullYear(), now.getMonth() + 1, 1));
-	let gridYear = $state(now.getFullYear());
-	let open = $state(false);
-	const selectedMonth = $derived(`${calDate.year}-${String(calDate.month).padStart(2, "0")}`);
-	const months = Array.from({ length: 12 }, (_, i) => i + 1);
-	function chooseMonth(m: number) {
-		calDate = new CalendarDate(gridYear, m, 1);
-		open = false;
-		load();
+	// Selected billing period (YYYY-MM); bills exist per month, so no "all" option here.
+	let selectedMonth = $state(periodKey(new Date()));
+
+	async function changeMonth() {
+		await load();
 	}
 
 	async function load() {
@@ -66,7 +72,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		]);
 		bills = (data ?? []) as Bill[];
 		const opts = (cs ?? []) as ContractOption[];
-		genContracts = opts.map((c) => ({ id: c.id, label: `${c.renters[0]?.name ?? ""} — ${c.rooms[0]?.name ?? ""}` }));
+		genContracts = opts.map((c) => ({ id: c.id, label: contractLabel(c) }));
 		loading = false;
 	}
 
@@ -74,16 +80,18 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 
 	const sortedBills = $derived(sortBills(bills));
 
+	const selectedContract = $derived(genContract === ALL_CONTRACTS ? null : genContract);
+
 	async function generate(period: string) {
 		const { data: cs } = await listActiveContractOptions();
 		const all = (cs ?? []) as ContractOption[];
-		const candidates = genContract ? all.filter((c) => c.id === genContract) : all;
+		const candidates = selectedContract ? all.filter((c) => c.id === selectedContract) : all;
 		if (!candidates.some((c) => isWithinStayWindow(period, c.start_date, c.end_date))) {
-			toast.error(genContract ? `Selected contract does not cover ${period}` : `No active contract covers ${period}`);
+			toast.error(selectedContract ? `Selected contract does not cover ${period}` : `No active contract covers ${period}`);
 			return;
 		}
 		generating = true;
-		const { data, error } = await generateBills({ p_period: period, p_contract_id: genContract || null });
+		const { data, error } = await generateBills({ p_period: period, p_contract_id: selectedContract });
 		generating = false;
 		if (error) {
 			toast.error(error.message);
@@ -119,34 +127,19 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			<p class="text-sm text-muted-foreground">Monthly bills per contract</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-2 sm:justify-end">
-			<Popover.Root bind:open>
-				<Popover.Trigger class="inline-flex h-10 shrink-0 items-center gap-2 border border-input bg-background px-3 text-sm transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-accent">
-					{selectedMonth}
-				</Popover.Trigger>
-				<Popover.Content align="start" class="w-auto p-3">
-					<div class="flex items-center justify-between">
-						<Button size="sm" variant="ghost" onclick={() => (gridYear -= 1)} aria-label="Previous year">‹</Button>
-						<span class="text-sm font-medium">{gridYear}</span>
-						<Button size="sm" variant="ghost" onclick={() => (gridYear += 1)} aria-label="Next year">›</Button>
-					</div>
-					<div class="mt-2 grid grid-cols-3 gap-1">
-						{#each months as m}
-							<Button size="sm" variant={m === calDate.month ? "default" : "ghost"} class="h-8" onclick={() => chooseMonth(m)}>{String(m).padStart(2, "0")}</Button>
-						{/each}
-					</div>
-				</Popover.Content>
-			</Popover.Root>
+			<MonthFilter bind:value={selectedMonth} allowAll={false} onchange={changeMonth} />
 			<Select.Root type="single" bind:value={genContract}>
 				<Select.Trigger class="h-10 w-full sm:w-56">
-					{genContract ? genContracts.find((c) => c.id === genContract)?.label ?? "All contracts" : "All contracts"}
+					{selectedContract ? genContracts.find((c) => c.id === selectedContract)?.label ?? "All contracts" : "All contracts"}
 				</Select.Trigger>
 				<Select.Content>
+					<Select.Item value={ALL_CONTRACTS} label="All contracts">All contracts</Select.Item>
 					{#each genContracts as gc}
-						<Select.Item value={gc.id}>{gc.label}</Select.Item>
+						<Select.Item value={gc.id} label={gc.label}>{gc.label}</Select.Item>
 					{/each}
 				</Select.Content>
 			</Select.Root>
-			<Button onclick={() => generate(selectedMonth)} disabled={generating || !selectedMonth}>{generating ? "Generating…" : `Generate ${selectedMonth}${genContract ? " for selected" : ""}`}</Button>
+			<Button onclick={() => generate(selectedMonth)} disabled={generating || !selectedMonth}>{generating ? "Generating…" : `Generate ${selectedMonth}${selectedContract ? " for selected" : ""}`}</Button>
 		</div>
 	</div>
 
@@ -171,7 +164,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			</Table.Root>
 		{:else if sortedBills.length === 0}
 			<div class="flex flex-col items-center gap-1 p-10 text-center">
-				<p class="text-sm font-medium">No bills yet for {selectedMonth}</p>
+				<p class="text-sm font-medium">No bills yet for {periodLabel(selectedMonth)}</p>
 				<p class="text-sm text-muted-foreground">Generate bills for this month to get started.</p>
 			</div>
 		{:else}

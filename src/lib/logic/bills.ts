@@ -42,6 +42,48 @@ export function nextPeriod(period: string): string {
 	return periodKey(d);
 }
 
+export const MONTH_NAMES = [
+	"January",
+	"February",
+	"March",
+	"April",
+	"May",
+	"June",
+	"July",
+	"August",
+	"September",
+	"October",
+	"November",
+	"December",
+] as const;
+
+export const MONTH_SHORT = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"May",
+	"Jun",
+	"Jul",
+	"Aug",
+	"Sep",
+	"Oct",
+	"Nov",
+	"Dec",
+] as const;
+
+/** Human-readable period label: "2026-01" → "January 2026"; empty → "All months". */
+export function periodLabel(period: string): string {
+	if (!period) return "All months";
+	const [y, m] = period.split("-").map(Number);
+	return `${MONTH_NAMES[m - 1] ?? period} ${y}`;
+}
+
+/** Half-open date range [start, endExclusive) in YYYY-MM-DD for a YYYY-MM period. */
+export function periodRange(period: string): { start: string; endExclusive: string } {
+	return { start: `${period}-01`, endExclusive: `${nextPeriod(period)}-01` };
+}
+
 /** Total paid across payments. */
 export function totalPaid(payments: { amount: number }[] | null): number {
 	return payments?.reduce((s, p) => s + Number(p.amount), 0) ?? 0;

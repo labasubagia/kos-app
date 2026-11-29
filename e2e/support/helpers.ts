@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { fillByLabel, selectOption } from "./harness";
 import { type SupabaseClient } from "@supabase/supabase-js";
 
-const MONTHS = [
+export const MONTHS = [
   "January",
   "February",
   "March",
@@ -119,14 +119,10 @@ export async function recordPayment(page: Page, contractLabel: string, amount: s
   await dialog(page).getByRole("button", { name: "Record payment" }).click();
 }
 
-/** Open the bills month/year picker and select the given year+month. */
+/** Open the month picker (shared MonthFilter) and select the given year+month. */
 export async function pickPeriod(page: Page, y: number, m: number) {
-  const month = String(m).padStart(2, "0");
-  const period = `${y}-${month}`;
-  await page
-    .getByRole("button", { name: /^\d{4}-\d{2}$/ })
-    .first()
-    .click();
+  const period = `${y}-${String(m).padStart(2, "0")}`;
+  await page.locator("[data-testid=month-filter]").first().click();
   const content = page.locator("[data-slot=popover-content]");
   await expect(content).toBeVisible();
   for (let i = 0; i < 15; i++) {
@@ -134,8 +130,11 @@ export async function pickPeriod(page: Page, y: number, m: number) {
     if (shown === y) break;
     await content.getByRole("button", { name: shown < y ? "Next year" : "Previous year" }).click();
   }
-  await content.getByRole("button", { name: month }).click();
-  await expect(page.getByRole("button", { name: period, exact: true })).toBeVisible();
+  await content.getByRole("button", { name: MONTHS[m - 1].slice(0, 3), exact: true }).click();
+  await expect(page.locator("[data-testid=month-filter]").first()).toHaveText(
+    `${MONTHS[m - 1]} ${y}`,
+  );
+  return period;
 }
 
 export async function expectBillStatus(page: Page, renter: string, status: string) {

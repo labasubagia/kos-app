@@ -12,7 +12,7 @@ import {
 
 ensureCreds();
 
-test("dashboard lists arrears with outstanding balance and empty rooms", async ({ page }) => {
+test("dashboard lists arrears with outstanding balance; occupancy card has no room list", async ({ page }) => {
   test.setTimeout(120_000);
   const location = uniqueName("Loc");
   const building = uniqueName("Bld");
@@ -34,12 +34,16 @@ test("dashboard lists arrears with outstanding balance and empty rooms", async (
 
   // arrears card shows the unpaid renter with outstanding = full bill amount
   const arrears = page.locator("[data-slot=card]", { hasText: "Arrears" });
-  const arrearsRow = arrears.locator("li", { hasText: renter });
+  const arrearsRow = arrears.locator("li", { hasText: renter }).first();
   await expect(arrearsRow).toBeVisible();
   await expect(arrearsRow.getByText(Number(rent).toLocaleString("id-ID"))).toBeVisible();
 
-  // empty rooms list shows the free room (occupied room is not listed)
-  await expect(page.getByText(`${building} · ${roomFree}`)).toBeVisible();
+  // the occupancy card no longer lists empty rooms
+  await expect(page.getByText("Empty rooms")).toHaveCount(0);
+  await expect(page.getByText(`${building} · ${roomFree}`)).toHaveCount(0);
+
+  // month filter is present and defaults to the current month
+  await expect(page.locator("[data-testid=month-filter]").first()).toBeVisible();
 
   await cleanupArtifacts(await dbClient(), renter, roomOcc);
 });

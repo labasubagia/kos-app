@@ -26,7 +26,8 @@ import { Skeleton } from "$lib/components/ui/skeleton";
  import DatePicker from "$lib/components/date-picker.svelte";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { Pencil, Trash2, Plus } from "@lucide/svelte";
-	import { formatIDR } from "$lib/logic/bills";
+	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
+	import MonthFilter from "$lib/components/month-filter.svelte";
 
 	type Expense = {
 		id: string;
@@ -55,6 +56,8 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	let locations = $state<Location[]>([]);
 	let buildings = $state<Building[]>([]);
 	let loading = $state(true);
+	// Defaults to the current month; "" means show all months.
+	let month = $state(periodKey(new Date()));
 
 	const emptyForm = () => ({
 		id: "" as string,
@@ -72,12 +75,18 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	let deletingId = $state<string | null>(null);
 
 	async function load() {
-		const { data, error } = await listExpenses();
+		const { data, error } = await listExpenses(month || undefined);
 		if (error) {
 			toast.error("Failed to load expenses", { description: error.message });
 			return;
 		}
 		expenses = (data ?? []) as unknown as Expense[];
+	}
+
+	async function changeMonth() {
+		loading = true;
+		await load();
+		loading = false;
 	}
 
 	async function loadLinks() {
@@ -161,6 +170,9 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 
 	const categoryLabel = (c: Expense["category"]) => CATEGORIES.find((x) => x.value === c)?.label ?? "";
 	const idr = formatIDR;
+
+	// Latest date first, independent of the order the query returned.
+	const visibleExpenses = $derived([...expenses].toSorted((a, b) => b.date.localeCompare(a.date)));
 </script>
 
 <svelte:head><title>Expenses</title></svelte:head>
@@ -170,7 +182,10 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			<h1 class="text-3xl font-bold tracking-tight">Expenses</h1>
 			<p class="text-sm text-muted-foreground">Record operating costs — utilities, maintenance, and more</p>
 		</div>
-		<Button class="self-start sm:self-auto" onclick={openCreate}><Plus class="h-4 w-4" /> Add expense</Button>
+		<div class="flex flex-wrap items-center gap-2 sm:justify-end">
+			<MonthFilter bind:value={month} onchange={changeMonth} />
+			<Button onclick={openCreate}><Plus class="h-4 w-4" /> Add expense</Button>
+		</div>
 	</div>
 
 		<div class="rounded-2xl border bg-card">
@@ -189,10 +204,12 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 						{/each}
 					</TableBody>
 				</Table>
-			{:else if expenses.length === 0}
+			{:else if visibleExpenses.length === 0}
 				<div class="flex flex-col items-center gap-1 p-10 text-center">
-					<p class="text-sm font-medium">No expenses yet</p>
-					<p class="text-sm text-muted-foreground">Use "Add expense" to record one.</p>
+					<p class="text-sm font-medium">No expenses in {periodLabel(month)}</p>
+					<p class="text-sm text-muted-foreground">
+						{month ? "Pick another month or show all months." : "Use \"Add expense\" to record one."}
+					</p>
 				</div>
 		{:else}
 			<Table>
@@ -207,7 +224,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{#each expenses as e (e.id)}
+					{#each visibleExpenses as e (e.id)}
 						<TableRow>
 							<TableCell>
 								{#if e.category}

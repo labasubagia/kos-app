@@ -2,6 +2,7 @@
 // `$lib/db` instead of the client directly. Keeps join shapes single-source
 // and makes data access swappable/testable in isolation.
 import { supabase } from "$lib/supabase";
+import { periodRange } from "$lib/logic/bills";
 
 // ---- bills ----
 export const listBillsForMonth = (period: string) =>
@@ -20,11 +21,17 @@ export const listActiveContractOptions = () =>
 export const deleteBill = (id: string) => supabase.from("bills").delete().eq("id", id);
 
 // ---- payments ----
-export const listPayments = () =>
-	supabase
+// `period` (YYYY-MM) limits rows to that month; omit it for all payments.
+export const listPayments = (period?: string) => {
+	const base = supabase
 		.from("payments")
 		.select("*, bills!inner(period, contracts!inner(rooms(name), renters(name)))")
-		.order("date", { ascending: false });
+		.order("date", { ascending: false })
+		.order("id", { ascending: false });
+	if (!period) return base;
+	const { start, endExclusive } = periodRange(period);
+	return base.gte("date", start).lt("date", endExclusive);
+};
 
 export const listActiveContractsWithOutstanding = () =>
 	supabase
@@ -44,20 +51,37 @@ export const recordPayment = (input: {
 export const listRooms = () =>
 	supabase.from("rooms").select("id, name, status, buildings(name, locations(name))");
 
-export const sumPaymentsBetween = (start: string, end: string) =>
-	supabase.from("payments").select("amount").gte("date", start).lte("date", end);
+// Sum payments in a YYYY-MM period; omit the period for all time.
+export const sumPaymentsForPeriod = (period?: string) => {
+	const base = supabase.from("payments").select("amount");
+	if (!period) return base;
+	const { start, endExclusive } = periodRange(period);
+	return base.gte("date", start).lt("date", endExclusive);
+};
 
-export const listUnpaidBills = () =>
-	supabase
+// Unpaid/partial bills already due by `upToPeriod` (YYYY-MM); omit it for all.
+export const listUnpaidBills = (upToPeriod?: string) => {
+	const base = supabase
 		.from("bills")
 		.select("id, period, amount, status, payments(amount), contracts!inner(rooms(name), renters(name))")
 		.neq("status", "paid");
+	return upToPeriod ? base.lte("period", upToPeriod) : base;
+};
 
-export const listActiveContracts = () =>
-	supabase.from("contracts").select("id, end_date, rooms(name), renters(name)").eq("active", true);
+// Every contract with its stay window, so occupancy/contracts can be evaluated
+// for a past or future month instead of only the live state.
+export const listContractsForOverview = () =>
+	supabase
+		.from("contracts")
+		.select("id, room_id, start_date, end_date, active, rooms(name), renters(name)");
 
-export const sumExpensesBetween = (start: string, end: string) =>
-	supabase.from("expenses").select("amount").gte("date", start).lte("date", end);
+// Sum expenses in a YYYY-MM period; omit the period for all time.
+export const sumExpensesForPeriod = (period?: string) => {
+	const base = supabase.from("expenses").select("amount");
+	if (!period) return base;
+	const { start, endExclusive } = periodRange(period);
+	return base.gte("date", start).lt("date", endExclusive);
+};
 
 // ---- rooms ----
 export const listRoomsDetailed = () =>
@@ -135,11 +159,17 @@ export const updateBuilding = (id: string, payload: Record<string, unknown>) =>
 export const removeBuilding = (id: string) => supabase.from("buildings").delete().eq("id", id);
 
 // ---- expenses ----
-export const listExpenses = () =>
-	supabase
+// `period` (YYYY-MM) limits rows to that month; omit it for all expenses.
+export const listExpenses = (period?: string) => {
+	const base = supabase
 		.from("expenses")
 		.select("id, category, amount, date, notes, location_id, building_id, locations(id, name), buildings(id, name, locations(name))")
-		.order("date", { ascending: false });
+		.order("date", { ascending: false })
+		.order("id", { ascending: false });
+	if (!period) return base;
+	const { start, endExclusive } = periodRange(period);
+	return base.gte("date", start).lt("date", endExclusive);
+};
 
 export const listBuildingOptions = () =>
 	supabase.from("buildings").select("id, name, locations!inner(name)").order("name");
