@@ -1,15 +1,33 @@
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { listActiveContracts, listRooms, listUnpaidBills, sumExpensesBetween, sumPaymentsBetween } from "$lib/db";
+	import {
+		listContractsForOverview,
+		listRooms,
+		listUnpaidBills,
+		sumExpensesForPeriod,
+		sumPaymentsForPeriod,
+	} from "$lib/db";
 	import * as Card from "$lib/components/ui/card";
 	import { Badge } from "$lib/components/ui/badge";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import { BedDouble, Wallet, AlertTriangle, CalendarClock, CircleDollarSign } from "@lucide/svelte";
-	import { balanceOf, formatIDR, totalPaid } from "$lib/logic/bills";
+	import { balanceOf, formatIDR, periodKey, periodLabel, totalPaid } from "$lib/logic/bills";
+	import {
+		billsDueBy,
+		contractsForPeriod,
+		expiryFlag,
+		expiryWeight,
+		occupiedRoomIds,
+		periodEndDate,
+		summarizeOccupancy,
+		type ExpiryFlag,
+		type OverviewRoom,
+	} from "$lib/logic/overview";
+	import MonthFilter from "$lib/components/month-filter.svelte";
 
 	type Room = {
 		id: string;
-		status: "available" | "reserved" | "occupied" | "maintenance";
+		status: OverviewRoom["status"];
 		name: string;
 		buildings: { name: string; locations: { name: string } | null } | null;
 	};
@@ -25,78 +43,83 @@
 
 	type Contract = {
 		id: string;
+		room_id: string;
+		start_date: string;
 		end_date: string | null;
-		rooms: { name: string };
-		renters: { name: string };
+		active: boolean;
+		rooms: { name: string } | null;
+		renters: { name: string } | null;
 	};
 
 	let loading = $state(true);
 	let rooms = $state<Room[]>([]);
+	let contracts = $state<Contract[]>([]);
+	let bills = $state<Bill[]>([]);
 	let monthIncome = $state(0);
 	let monthExpense = $state(0);
-	let bills = $state<Bill[]>([]);
-	let contracts = $state<Contract[]>([]);
 
 	const idr = formatIDR;
-
 	const now = new Date();
-	const monthLabel = now.toLocaleString("id-ID", { month: "long", year: "numeric" });
-	const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-	const monthEnd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-		new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
-	).padStart(2, "0")}`;
 
-	onMount(async () => {
-	const [r, p, b, c, e] = await Promise.all([
-		listRooms(),
-		sumPaymentsBetween(monthStart, monthEnd),
-		listUnpaidBills(),
-		listActiveContracts(),
-		sumExpensesBetween(monthStart, monthEnd),
-	]);
-		rooms = (r.data ?? []) as unknown as Room[];
+	// Month driving every widget; "" means all months (all-time / current state).
+	let month = $state(periodKey(now));
+	const thisMonth = periodKey(now);
+	const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+	const incomeLabel = $derived(
+		!month ? "Income (all time)" : month === thisMonth ? "Income this month" : `Income ${periodLabel(month)}`
+	);
+
+	// Cash flow, expenses and arrears are bound to the selected month; occupancy
+	// and contracts are evaluated "as of" it from the contract stay windows.
+	async function loadPeriodData() {
+		const [p, e, b] = await Promise.all([
+			sumPaymentsForPeriod(month || undefined),
+			sumExpensesForPeriod(month || undefined),
+			listUnpaidBills(month || undefined),
+		]);
 		monthIncome = (p.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
 		monthExpense = (e.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
 		bills = (b.data ?? []) as unknown as Bill[];
+	}
+
+	async function changeMonth() {
+		loading = true;
+		await loadPeriodData();
+		loading = false;
+	}
+
+	onMount(async () => {
+		const [r, c] = await Promise.all([listRooms(), listContractsForOverview()]);
+		rooms = (r.data ?? []) as unknown as Room[];
 		contracts = (c.data ?? []) as unknown as Contract[];
+		await loadPeriodData();
 		loading = false;
 	});
 
-	const totalRooms = $derived(rooms.length);
-	const occupiedRooms = $derived(rooms.filter((r) => r.status === "occupied").length);
-	const occupancyPct = $derived(totalRooms === 0 ? 0 : Math.round((occupiedRooms / totalRooms) * 100));
+	const overviewRooms = $derived<OverviewRoom[]>(
+		rooms.map((r) => ({
+			id: r.id,
+			status: r.status,
+			location: r.buildings?.locations?.name ?? null,
+			building: r.buildings?.name ?? null,
+		}))
+	);
 
-	const locationBreakdown = $derived((() => {
-		const map = new Map<string, { occupied: number; total: number }>();
-		for (const room of rooms) {
-			const loc = room.buildings?.locations?.name;
-			if (!loc) continue;
-			const e = map.get(loc) ?? { occupied: 0, total: 0 };
-			e.total += 1;
-			if (room.status === "occupied") e.occupied += 1;
-			map.set(loc, e);
-		}
-		return [...map.entries()].toSorted((a, b) => a[0].localeCompare(b[0]));
-	})());
-
-	const buildingBreakdown = $derived((() => {
-		const map = new Map<string, { occupied: number; total: number }>();
-		for (const room of rooms) {
-			const bld = room.buildings?.name;
-			if (!bld) continue;
-			const e = map.get(bld) ?? { occupied: 0, total: 0 };
-			e.total += 1;
-			if (room.status === "occupied") e.occupied += 1;
-			map.set(bld, e);
-		}
-		return [...map.entries()].toSorted((a, b) => a[0].localeCompare(b[0]));
-	})());
-
-	const emptyRooms = $derived(rooms.filter((r) => r.status === "available"));
+	// A month uses contracts overlapping it; all months uses the live state.
+	const occupiedIds = $derived(
+		month ? occupiedRoomIds(contracts, month) : rooms.filter((r) => r.status === "occupied").map((r) => r.id)
+	);
+	const occupancy = $derived(summarizeOccupancy(overviewRooms, occupiedIds));
+	const totalRooms = $derived(occupancy.total);
+	const occupiedRooms = $derived(occupancy.occupied);
+	const occupancyPct = $derived(occupancy.pct);
+	const locationBreakdown = $derived(occupancy.byLocation);
+	const buildingBreakdown = $derived(occupancy.byBuilding);
 
 	type ArrearsRow = { renter: string; room: string; period: string; outstanding: number; pct: number };
+	const dueBills = $derived(billsDueBy(bills, month));
 	const arrearsRows = $derived(
-		bills
+		dueBills
 			.map((b) => {
 				const paid = totalPaid(b.payments);
 				const outstanding = balanceOf(Number(b.amount), b.payments);
@@ -116,36 +139,39 @@
 
 	const totalOutstanding = $derived(arrearsRows.reduce((sum, r) => sum + r.outstanding, 0));
 
-	function expiringFlag(end: string | null): 30 | 60 | "indefinite" | null {
-		if (!end) return "indefinite";
-		const days = Math.ceil((new Date(end).getTime() - now.getTime()) / 86400000);
-		if (days <= 30) return 30;
-		if (days <= 60) return 60;
-		return null;
-	}
-
-	const flagVariant = { 30: "destructive", 60: "secondary", indefinite: "outline" } as const;
-	const flagLabel = { 30: "30d", 60: "60d", indefinite: "indefinite" } as const;
-
-	const sortedContracts = $derived(
-		[...contracts].toSorted((a, b) => {
-			if (!a.end_date && !b.end_date) return 0;
-			if (!a.end_date) return 1;
-			if (!b.end_date) return -1;
-			return new Date(a.end_date).getTime() - new Date(b.end_date).getTime();
-		})
+	// Contracts covering the month (or currently active), with expiry measured
+	// from the end of that month.
+	const asOf = $derived(month ? periodEndDate(month) : today);
+	type ContractRow = { id: string; renter: string; room: string; end_date: string | null; flag: ExpiryFlag | null };
+	const contractRows = $derived<ContractRow[]>(
+		(month ? contractsForPeriod(contracts, month) : contracts.filter((c) => c.active))
+			.map((c) => ({
+				id: c.id,
+				renter: c.renters?.name ?? "Unknown renter",
+				room: c.rooms?.name ?? "Unknown room",
+				end_date: c.end_date,
+				flag: expiryFlag(c.end_date, asOf),
+			}))
+			.toSorted(
+				(a, b) =>
+					expiryWeight(a.flag) - expiryWeight(b.flag) ||
+					(a.end_date ?? "9999-12-31").localeCompare(b.end_date ?? "9999-12-31")
+			)
 	);
+
+	const flagVariant = { 30: "destructive", 60: "secondary", ended: "outline", indefinite: "outline" } as const;
+	const flagLabel = { 30: "30d", 60: "60d", ended: "ended", indefinite: "indefinite" } as const;
 </script>
 
 <svelte:head><title>Dashboard</title></svelte:head>
 
 <div class="space-y-6">
-	<div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
 			<h1 class="text-3xl font-bold tracking-tight">Dashboard</h1>
 			<p class="text-sm text-muted-foreground">Overview of rooms, income, arrears, and contracts</p>
 		</div>
-		<p class="text-sm font-medium text-muted-foreground capitalize">{monthLabel}</p>
+		<MonthFilter bind:value={month} onchange={changeMonth} />
 	</div>
 
 	<!-- Quick stats -->
@@ -172,7 +198,7 @@
 					<CircleDollarSign class="h-5 w-5" />
 				</div>
 				<div class="min-w-0">
-					<p class="text-xs font-medium text-muted-foreground">Income this month</p>
+					<p class="text-xs font-medium text-muted-foreground">{incomeLabel}</p>
 					{#if loading}
 						<Skeleton class="mt-1 h-5 w-20" />
 					{:else}
@@ -204,11 +230,11 @@
 					<CalendarClock class="h-5 w-5" />
 				</div>
 				<div class="min-w-0">
-					<p class="text-xs font-medium text-muted-foreground">Active contracts</p>
+					<p class="text-xs font-medium text-muted-foreground">{month ? "Contracts" : "Active contracts"}</p>
 					{#if loading}
 						<Skeleton class="mt-1 h-5 w-12" />
 					{:else}
-						<p class="truncate text-lg font-bold">{contracts.length}</p>
+						<p class="truncate text-lg font-bold">{contractRows.length}</p>
 					{/if}
 				</div>
 			</Card.Content>
@@ -221,6 +247,9 @@
 		<Card.Root class="lg:col-span-8">
 			<Card.Header>
 				<Card.Title class="flex items-center gap-2"><BedDouble class="h-4 w-4" /> Occupancy</Card.Title>
+				<Card.Description>
+					{month ? `Rooms with a contract in ${periodLabel(month)}` : "Current room status"}
+				</Card.Description>
 			</Card.Header>
 			<Card.Content>
 				{#if loading}
@@ -242,10 +271,10 @@
 								<p class="mt-1 text-xs text-muted-foreground">No locations</p>
 							{:else}
 								<ul class="mt-2 space-y-1.5 text-sm">
-									{#each locationBreakdown as [name, e] (name)}
+									{#each locationBreakdown as g (g.name)}
 										<li class="flex justify-between gap-2">
-											<span class="truncate">{name}</span>
-											<span class="shrink-0 font-medium text-muted-foreground">{e.occupied}/{e.total}</span>
+											<span class="truncate">{g.name}</span>
+											<span class="shrink-0 font-medium text-muted-foreground">{g.occupied}/{g.total}</span>
 										</li>
 									{/each}
 								</ul>
@@ -257,27 +286,15 @@
 								<p class="mt-1 text-xs text-muted-foreground">No buildings</p>
 							{:else}
 								<ul class="mt-2 space-y-1.5 text-sm">
-									{#each buildingBreakdown as [name, e] (name)}
+									{#each buildingBreakdown as g (g.name)}
 										<li class="flex justify-between gap-2">
-											<span class="truncate">{name}</span>
-											<span class="shrink-0 font-medium text-muted-foreground">{e.occupied}/{e.total}</span>
+											<span class="truncate">{g.name}</span>
+											<span class="shrink-0 font-medium text-muted-foreground">{g.occupied}/{g.total}</span>
 										</li>
 									{/each}
 								</ul>
 							{/if}
 						</div>
-					</div>
-					<div class="mt-5">
-						<p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Empty rooms</p>
-						{#if emptyRooms.length === 0}
-							<p class="mt-1 text-xs text-muted-foreground">All rooms occupied</p>
-						{:else}
-							<ul class="mt-2 flex flex-wrap gap-1.5 text-sm">
-								{#each emptyRooms as r (r.id)}
-									<li class="rounded-none bg-muted px-2 py-1">{r.buildings?.name ? r.buildings.name + ' · ' : ''}{r.name}</li>
-								{/each}
-							</ul>
-						{/if}
 					</div>
 				{/if}
 			</Card.Content>
@@ -286,7 +303,7 @@
 		<!-- Cash flow -->
 		<Card.Root class="lg:col-span-4">
 			<Card.Header>
-				<Card.Title class="flex items-center gap-2"><Wallet class="h-4 w-4" /> Monthly cash flow</Card.Title>
+				<Card.Title class="flex items-center gap-2"><Wallet class="h-4 w-4" /> Cash flow · {periodLabel(month)}</Card.Title>
 			</Card.Header>
 			<Card.Content>
 				{#if loading}
@@ -314,16 +331,19 @@
 		<Card.Root class="lg:col-span-7">
 			<Card.Header>
 				<Card.Title class="flex items-center gap-2"><AlertTriangle class="h-4 w-4" /> Arrears</Card.Title>
+				<Card.Description>
+					{month ? `Unpaid bills for ${periodLabel(month)} and earlier` : "All unpaid bills"}
+				</Card.Description>
 			</Card.Header>
 			<Card.Content>
 				{#if loading}
 					<Skeleton class="h-8 w-1/2" /><Skeleton class="mt-2 h-4 w-2/3" /><Skeleton class="mt-2 h-4 w-3/4" />
-				{:else if bills.length === 0}
+				{:else if dueBills.length === 0}
 					<p class="text-sm text-muted-foreground">No outstanding bills.</p>
 				{:else}
 					<div class="flex items-baseline gap-2">
 						<span class="text-2xl font-bold">{idr(totalOutstanding)}</span>
-						<span class="text-sm text-muted-foreground">outstanding ({bills.length} {bills.length === 1 ? "bill" : "bills"})</span>
+						<span class="text-sm text-muted-foreground">outstanding ({dueBills.length} {dueBills.length === 1 ? "bill" : "bills"})</span>
 					</div>
 					<ul class="mt-4 space-y-2.5 text-sm">
 						{#each arrearsRows as r (r.renter + r.room + r.period)}
@@ -344,26 +364,30 @@
 		<Card.Root class="lg:col-span-5">
 			<Card.Header>
 				<Card.Title class="flex items-center gap-2"><CalendarClock class="h-4 w-4" /> Contracts</Card.Title>
+				<Card.Description>
+					{month ? `Contracts covering ${periodLabel(month)}` : "Currently active contracts"}
+				</Card.Description>
 			</Card.Header>
 			<Card.Content>
 				{#if loading}
 					<Skeleton class="h-4 w-full" /><Skeleton class="mt-2 h-4 w-3/4" /><Skeleton class="mt-2 h-4 w-5/6" />
-				{:else if contracts.length === 0}
-					<p class="text-sm text-muted-foreground">No active contracts.</p>
+				{:else if contractRows.length === 0}
+					<p class="text-sm text-muted-foreground">
+						{month ? `No contracts in ${periodLabel(month)}.` : "No active contracts."}
+					</p>
 				{:else}
 					<ul class="space-y-2.5 text-sm">
-						{#each sortedContracts as c (c.id)}
-							{@const expired = expiringFlag(c.end_date)}
+						{#each contractRows as c (c.id)}
 							<li class="flex items-center justify-between gap-2">
 								<div class="min-w-0">
-									<p class="truncate font-medium">{c.renters.name}</p>
+									<p class="truncate font-medium">{c.renter}</p>
 									<p class="truncate text-xs text-muted-foreground">
-										{c.rooms.name} · {c.end_date ?? "Indefinite"}
+										{c.room} · {c.end_date ?? "Indefinite"}
 									</p>
 								</div>
-								{#if expired}
-									<Badge variant={flagVariant[expired]} class="shrink-0">
-										{flagLabel[expired]}
+								{#if c.flag}
+									<Badge variant={flagVariant[c.flag]} class="shrink-0">
+										{flagLabel[c.flag]}
 									</Badge>
 								{/if}
 							</li>

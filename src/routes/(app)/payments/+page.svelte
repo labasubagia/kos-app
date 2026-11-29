@@ -14,7 +14,8 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	import * as Select from "$lib/components/ui/select";
 	import { Button } from "$lib/components/ui/button";
 	import { toast } from "svelte-sonner";
-	import { formatIDR } from "$lib/logic/bills";
+	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
+	import MonthFilter from "$lib/components/month-filter.svelte";
 
 	type Payment = {
 		id: string;
@@ -35,13 +36,23 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	let contracts = $state<ContractOption[]>([]);
 	let arrears = $state<{ renter: string; room: string; period: string; amount: number; status: string }[]>([]);
 	let loading = $state(true);
+	// Defaults to the current month; "" means show all months.
+	let month = $state(periodKey(new Date()));
 
 	const idr = formatIDR;
+
+	// Latest payment date first, independent of the order the query returned.
+	const visiblePayments = $derived([...payments].toSorted((a, b) => b.date.localeCompare(a.date)));
+
+	async function changeMonth() {
+		loading = true;
+		await load();
+	}
 
 	async function load() {
 		loading = true;
 		const [p, c] = await Promise.all([
-		listPayments(),
+		listPayments(month || undefined),
 		listActiveContractsWithOutstanding(),
 	]);
 	payments = (p.data ?? []) as Payment[];
@@ -129,7 +140,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	function exportPaymentsCsv() {
 		const rows: CsvCell[][] = [
 			["date", "renter", "room", "period", "method", "amount"],
-			...payments.map((p) => [
+			...visiblePayments.map((p) => [
 				p.date,
 				p.bills.contracts.renters.name,
 				p.bills.contracts.rooms.name,
@@ -162,7 +173,8 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			<h1 class="text-3xl font-bold tracking-tight">Payments</h1>
 			<p class="text-sm text-muted-foreground">Record payments — applied FIFO to oldest bills</p>
 		</div>
-		<div class="flex flex-wrap gap-2 sm:justify-end">
+		<div class="flex flex-wrap items-center gap-2 sm:justify-end">
+			<MonthFilter bind:value={month} onchange={changeMonth} />
 			<Button variant="outline" onclick={exportPaymentsCsv}><Download class="h-4 w-4" /> Export CSV</Button>
 			<Button variant="outline" onclick={exportArrearsCsv}>Arrears CSV</Button>
 			<Button onclick={openRecord} disabled={contracts.length === 0}>Record payment</Button>
@@ -200,15 +212,17 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					</Table.Row>
 				</Table.Header>
 					<Table.Body>
-						{#if payments.length === 0}
+						{#if visiblePayments.length === 0}
 							<Table.Row>
 								<Table.Cell colspan={7} class="h-24 text-center text-muted-foreground">
-									<p class="text-sm font-medium text-foreground">No payments yet</p>
-									<p class="text-sm">Record a payment to see it here.</p>
+									<p class="text-sm font-medium text-foreground">No payments in {periodLabel(month)}</p>
+									<p class="text-sm">
+										{month ? "Pick another month or show all months." : "Record a payment to see it here."}
+									</p>
 								</Table.Cell>
 							</Table.Row>
 						{:else}
-							{#each payments as pm (pm.id)}
+							{#each visiblePayments as pm (pm.id)}
 								<Table.Row>
 									<Table.Cell>{pm.date}</Table.Cell>
 									<Table.Cell>{pm.bills.contracts.renters.name}</Table.Cell>
