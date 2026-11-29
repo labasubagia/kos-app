@@ -130,7 +130,10 @@ import { Badge } from "$lib/components/ui/badge";
 					</Table.Body>
 				</Table.Root>
 			{:else if members.length === 0}
-				<div class="py-8 text-center text-sm text-muted-foreground">No members yet.</div>
+				<div class="flex flex-col items-center gap-1 p-10 text-center">
+					<p class="text-sm font-medium">No members yet</p>
+					<p class="text-sm text-muted-foreground">Invite an admin to collaborate.</p>
+				</div>
 			{:else}
 				<Table.Root>
 					<Table.Header>

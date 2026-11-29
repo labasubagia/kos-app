@@ -138,7 +138,7 @@
 <div class="space-y-6">
 	<div class="flex items-center justify-between">
 		<div>
-			<h1 class="text-2xl font-bold">Renters</h1>
+			<h1 class="text-3xl font-bold tracking-tight">Renters</h1>
 			<p class="text-sm text-muted-foreground">Manage people renting rooms</p>
 		</div>
 		<div class="flex gap-2">
@@ -147,7 +147,7 @@
 		</div>
 	</div>
 
-	<div class="rounded-lg border">
+	<div class="rounded-2xl border bg-card shadow-elevation-1">
 		<Table.Root>
 			<Table.Header>
 				<Table.Row>
@@ -172,7 +172,8 @@
 				{:else if renters.length === 0}
 					<Table.Row>
 						<Table.Cell colspan={6} class="h-24 text-center text-muted-foreground">
-							No renters yet.
+							<p class="text-sm font-medium text-foreground">No renters yet</p>
+							<p class="text-sm">Add your first renter to get started.</p>
 						</Table.Cell>
 					</Table.Row>
 				{:else}

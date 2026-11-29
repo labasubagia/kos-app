@@ -115,7 +115,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 <div class="space-y-6">
 	<div class="flex items-center justify-between">
 		<div>
-			<h1 class="text-2xl font-bold">Bills</h1>
+			<h1 class="text-3xl font-bold tracking-tight">Bills</h1>
 			<p class="text-sm text-muted-foreground">Monthly bills per contract</p>
 		</div>
 		<div class="flex items-center gap-3">
@@ -150,7 +150,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		</div>
 	</div>
 
-	<div class="rounded-lg border">
+	<div class="rounded-2xl border bg-card shadow-elevation-1">
 		{#if loading}
 			<Table.Root>
 				<Table.Body>

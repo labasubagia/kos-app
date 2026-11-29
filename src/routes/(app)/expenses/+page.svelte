@@ -167,13 +167,13 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 <div class="space-y-6">
 	<div class="flex items-center justify-between">
 		<div>
-			<h1 class="text-2xl font-bold">Expenses</h1>
+			<h1 class="text-3xl font-bold tracking-tight">Expenses</h1>
 			<p class="text-sm text-muted-foreground">Record operating costs — utilities, maintenance, and more</p>
 		</div>
 		<Button onclick={openCreate}><Plus class="h-4 w-4" /> Add expense</Button>
 	</div>
 
-		<div class="rounded-lg border">
+		<div class="rounded-2xl border bg-card shadow-elevation-1">
 			{#if loading}
 				<Table>
 					<TableBody>
@@ -190,9 +190,10 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					</TableBody>
 				</Table>
 			{:else if expenses.length === 0}
-			<p class="text-sm text-muted-foreground p-4">Loading…</p>
-		{:else if expenses.length === 0}
-			<p class="text-sm text-muted-foreground p-4">No expenses yet. Use "Add expense" to record one.</p>
+				<div class="flex flex-col items-center gap-1 p-10 text-center">
+					<p class="text-sm font-medium">No expenses yet</p>
+					<p class="text-sm text-muted-foreground">Use "Add expense" to record one.</p>
+				</div>
 		{:else}
 			<Table>
 				<TableHeader>

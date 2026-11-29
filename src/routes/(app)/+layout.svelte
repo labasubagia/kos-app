@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	import { fade } from "svelte/transition";
-	import { Building2, MapPin, Users, FileText, Receipt, Wallet, LayoutDashboard, CircleDollarSign, Settings } from "@lucide/svelte";
+	import { Building2, MapPin, Users, FileText, Receipt, Wallet, LayoutDashboard, CircleDollarSign, Settings, DoorOpen } from "@lucide/svelte";
 	const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+	import { page } from "$app/state";
 	import { tenant, user, requireAuth, signOut } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
@@ -22,7 +23,7 @@
 		{ href: base + "/dashboard", label: "Dashboard", icon: LayoutDashboard },
 		{ href: base + "/locations", label: "Locations", icon: MapPin },
 		{ href: base + "/buildings", label: "Buildings", icon: Building2 },
-		{ href: base + "/rooms", label: "Rooms", icon: Building2 },
+		{ href: base + "/rooms", label: "Rooms", icon: DoorOpen },
 		{ href: base + "/renters", label: "Renters", icon: Users },
 		{ href: base + "/contracts", label: "Contracts", icon: FileText },
 		{ href: base + "/bills", label: "Bills", icon: Receipt },
@@ -30,6 +31,10 @@
 		{ href: base + "/expenses", label: "Expenses", icon: CircleDollarSign },
 		{ href: base + "/settings", label: "Settings", icon: Settings, ownerOnly: true },
 	];
+
+	function isActive(href: string) {
+		return page.url.pathname === href || page.url.pathname.startsWith(href + "/");
+	}
 
 	function initials(email: string | undefined) {
 		if (!email) return "?";
@@ -42,26 +47,29 @@
 </script>
 
 {#if ready}
-	<div class="flex min-h-screen">
-		<aside class="hidden w-64 flex-col border-r bg-sidebar md:flex">
-			<div class="flex items-center gap-2 px-4 py-4">
-				<div class="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">
+	<div class="flex min-h-screen bg-background">
+		<aside class="hidden w-64 flex-col border-r border-sidebar-border bg-sidebar md:flex">
+			<div class="flex items-center gap-3 px-4 py-5">
+				<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-elevation-2">
 					K
 				</div>
-				<div>
-					<p class="text-sm font-semibold leading-tight">{$tenant?.tenantName ?? "Kos App"}</p>
+				<div class="min-w-0">
+					<p class="truncate text-sm font-semibold leading-tight">{$tenant?.tenantName ?? "Kos App"}</p>
 					<p class="text-xs text-muted-foreground capitalize">{$tenant?.role ?? ""} workspace</p>
 				</div>
 			</div>
 			<Separator.Root />
-			<nav class="flex-1 space-y-1 p-3">
+			<nav class="flex-1 space-y-1 overflow-y-auto p-3">
 				{#each nav as item}
 					{#if !item.ownerOnly || $tenant?.role === "owner"}
 						<a
 							href={item.href}
-							class="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+							aria-current={isActive(item.href) ? "page" : undefined}
+							class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-150 {isActive(item.href)
+								? 'bg-primary text-primary-foreground shadow-elevation-1'
+								: 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}"
 						>
-							<item.icon class="h-4 w-4" />
+							<item.icon class="h-4 w-4 shrink-0 {isActive(item.href) ? '' : 'opacity-70 group-hover:opacity-100'}" />
 							{item.label}
 						</a>
 					{/if}
@@ -79,10 +87,10 @@
 			</div>
 		</aside>
 		<div class="flex min-w-0 flex-1 flex-col">
-			<header class="flex items-center justify-between border-b px-6 py-3 md:hidden">
+			<header class="flex items-center justify-between border-b bg-background/80 px-4 py-3 backdrop-blur md:hidden">
 				<p class="font-semibold">{$tenant?.tenantName ?? "Kos App"}</p>
 			</header>
-			<main class="flex-1 p-6" transition:fade={{ duration: 120 }}>
+			<main class="flex-1 p-4 md:p-8" transition:fade={{ duration: 120 }}>
 				{@render children()}
 			</main>
 		</div>

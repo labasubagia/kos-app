@@ -149,7 +149,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 <div class="space-y-6">
 	<div class="flex items-center justify-between">
 		<div>
-			<h1 class="text-2xl font-bold">Buildings</h1>
+			<h1 class="text-3xl font-bold tracking-tight">Buildings</h1>
 			<p class="text-sm text-muted-foreground">Manage buildings within locations</p>
 		</div>
 		<div class="flex gap-2">
@@ -157,7 +157,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		</div>
 	</div>
 
-	<div class="rounded-lg border">
+	<div class="rounded-2xl border bg-card shadow-elevation-1">
 		{#if loading}
 			<Table>
 				<TableBody>
@@ -171,7 +171,10 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 				</TableBody>
 			</Table>
 		{:else if buildings.length === 0}
-			<p class="text-sm text-muted-foreground">No buildings yet. Use "Add building" create one.</p>
+			<div class="flex flex-col items-center gap-1 p-10 text-center">
+				<p class="text-sm font-medium">No buildings yet</p>
+				<p class="text-sm text-muted-foreground">Use "Add building" to create one.</p>
+			</div>
 		{:else}
 			<Table>
 				<TableHeader>

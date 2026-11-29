@@ -200,14 +200,14 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 <div class="space-y-6">
 	<div class="flex items-center justify-between">
 		<div>
-			<h1 class="text-2xl font-bold">Rooms</h1>
+			<h1 class="text-3xl font-bold tracking-tight">Rooms</h1>
 			<p class="text-sm text-muted-foreground">Manage rooms within buildings</p>
 		</div>
 		<div class="flex gap-2">
 			<Button onclick={openCreate}><Plus class="h-4 w-4" /> Add room</Button>
 		</div>
 	</div>
-	<div class="rounded-lg border">
+	<div class="rounded-2xl border bg-card shadow-elevation-1">
 		{#if loading}
 				<Table>
 					<TableBody>
@@ -226,7 +226,10 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					</TableBody>
 				</Table>
 			{:else if rooms.length === 0}
-			<p class="text-sm text-muted-foreground">No rooms yet. Use "Add room" to create one.</p>
+			<div class="flex flex-col items-center gap-1 p-10 text-center">
+				<p class="text-sm font-medium">No rooms yet</p>
+				<p class="text-sm text-muted-foreground">Use "Add room" to create one.</p>
+			</div>
 		{:else}
 			<Table>
 				<TableHeader>
