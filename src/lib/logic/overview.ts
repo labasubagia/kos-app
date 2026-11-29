@@ -26,10 +26,7 @@ export function periodEndDate(period: string): string {
 }
 
 /** A contract counts for a month when it covers at least one day of it. */
-export function contractCoversPeriod(
-	c: { start_date: string; end_date: string | null },
-	period: string,
-): boolean {
+export function contractCoversPeriod(c: { start_date: string; end_date: string | null }, period: string): boolean {
 	return c.start_date <= periodEndDate(period) && (c.end_date === null || c.end_date >= `${period}-01`);
 }
 

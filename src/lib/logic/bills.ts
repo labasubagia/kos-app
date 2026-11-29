@@ -96,7 +96,11 @@ export function balanceOf(amount: number, payments: { amount: number }[] | null)
 
 /** Format as IDR currency, no decimals. */
 export function formatIDR(n: number): string {
-	return n.toLocaleString("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
+	return n.toLocaleString("id-ID", {
+		style: "currency",
+		currency: "IDR",
+		maximumFractionDigits: 0,
+	});
 }
 
 export type BillStatus = "unpaid" | "partial" | "paid";

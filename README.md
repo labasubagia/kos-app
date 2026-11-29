@@ -21,14 +21,14 @@ Env vars are declared in `src/env.ts` via `defineEnvVars`. Public (`PUBLIC_*`) v
 
 ## Scripts
 
-| Command | Action |
-| --- | --- |
-| `npm run dev` | dev server |
-| `npm run build` | production build → `build/` (adapter-static) |
-| `npm run preview` | preview production build |
-| `npm run check` | svelte-check |
-| `npm run lint` | oxlint + oxvelte |
-| `npm run format` / `format:check` | oxfmt write / check |
+| Command                           | Action                                       |
+| --------------------------------- | -------------------------------------------- |
+| `npm run dev`                     | dev server                                   |
+| `npm run build`                   | production build → `build/` (adapter-static) |
+| `npm run preview`                 | preview production build                     |
+| `npm run check`                   | svelte-check                                 |
+| `npm run lint`                    | oxlint + oxvelte                             |
+| `npm run format` / `format:check` | oxfmt write / check                          |
 
 ## Deploy
 

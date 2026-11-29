@@ -24,3 +24,7 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 test-results/
 playwright-report/
+
+# Local screenshot artifacts
+.screens-main/
+docs/screenshots/
