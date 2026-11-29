@@ -150,7 +150,7 @@
 
 	<!-- Quick stats -->
 	<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-		<Card.Root size="sm" class="transition-shadow hover:shadow-elevation-3">
+		<Card.Root size="sm">
 			<Card.Content class="flex items-center gap-3">
 				<div class="flex h-11 w-11 shrink-0 items-center justify-center bg-primary/10 text-primary">
 					<BedDouble class="h-5 w-5" />
@@ -166,7 +166,7 @@
 			</Card.Content>
 		</Card.Root>
 
-		<Card.Root size="sm" class="transition-shadow hover:shadow-elevation-3">
+		<Card.Root size="sm">
 			<Card.Content class="flex items-center gap-3">
 				<div class="flex h-11 w-11 shrink-0 items-center justify-center bg-chart-3/15 text-chart-3">
 					<CircleDollarSign class="h-5 w-5" />
@@ -182,7 +182,7 @@
 			</Card.Content>
 		</Card.Root>
 
-		<Card.Root size="sm" class="transition-shadow hover:shadow-elevation-3">
+		<Card.Root size="sm">
 			<Card.Content class="flex items-center gap-3">
 				<div class="flex h-11 w-11 shrink-0 items-center justify-center bg-destructive/10 text-destructive">
 					<AlertTriangle class="h-5 w-5" />
@@ -198,7 +198,7 @@
 			</Card.Content>
 		</Card.Root>
 
-		<Card.Root size="sm" class="transition-shadow hover:shadow-elevation-3">
+		<Card.Root size="sm">
 			<Card.Content class="flex items-center gap-3">
 				<div class="flex h-11 w-11 shrink-0 items-center justify-center bg-chart-2/15 text-chart-2">
 					<CalendarClock class="h-5 w-5" />
