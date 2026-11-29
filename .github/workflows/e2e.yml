@@ -88,6 +88,9 @@ jobs:
             case "$key" in
               url) echo "PUBLIC_SUPABASE_URL=$value" >> "$GITHUB_ENV" ;;
               anon) echo "PUBLIC_SUPABASE_ANON_KEY=$value" >> "$GITHUB_ENV" ;;
+              # Enables tests/integration/rls-isolation.test.ts, which is skipped
+              # without it. Local stack only; nothing hosted is involved.
+              service) echo "SERVICE_ROLE_KEY=$value" >> "$GITHUB_ENV" ;;
             esac
           done < /tmp/sb.env
 
