@@ -39,13 +39,27 @@ jobs:
 
       - uses: supabase/setup-cli@v3
         with:
-          version: "^2.20.9"
+          version: "2.20.9"
+
+      # Registry pulls dominate this job (docker.io / public.ecr.aws rate limits
+      # trigger multi-second retry backoff), so keep the images between runs.
+      # The cache key tracks the exact CLI version, which fixes the image tags.
+      - name: Cache Supabase images
+        id: img-cache
+        uses: actions/cache@v4
+        with:
+          path: /tmp/supabase-images.tar
+          key: supabase-images-2.20.9
+
+      - name: Load cached Supabase images
+        if: steps.img-cache.outputs.cache-hit == 'true'
+        run: docker load -i /tmp/supabase-images.tar
 
       - name: Start local Supabase (Docker)
         run: |
           set -euo pipefail
           # The app only uses Postgres + Auth, so skip the containers it never
-          # touches. Fewer images to pull is the biggest win here (~40s).
+          # touches.
           EXCLUDE=realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,postgres-meta
           for i in $(seq 1 5); do
             echo "== supabase start attempt $i =="
@@ -58,6 +72,10 @@ jobs:
           done
           echo "supabase start failed after 5 attempts" >&2
           exit 1
+
+      - name: Save Supabase images for the next run
+        if: steps.img-cache.outputs.cache-hit != 'true'
+        run: docker images --format '{{.Repository}}:{{.Tag}}' | grep 'supabase/' | xargs docker save -o /tmp/supabase-images.tar
 
       - name: Capture local Supabase endpoints
         id: sb
