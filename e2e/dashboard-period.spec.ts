@@ -65,7 +65,7 @@ test("dashboard evaluates occupancy, arrears and contracts as of the selected mo
 
   try {
     await login(page);
-    await page.goto("/");
+    await page.goto("/dashboard");
     await page.waitForTimeout(1500);
 
     // the contract ran in that (past) month → the location counts 1/1

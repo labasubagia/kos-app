@@ -30,7 +30,7 @@ test("dashboard lists arrears with outstanding balance; occupancy card has no ro
   await checkInContract(page, { renter, room: roomOcc, rent });
   await generateBills(page);
 
-  await page.goto("/");
+  await page.goto("/dashboard");
 
   // arrears card shows the unpaid renter with outstanding = full bill amount
   const arrears = page.locator("[data-slot=card]", { hasText: "Arrears" });
