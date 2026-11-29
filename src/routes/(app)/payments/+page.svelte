@@ -45,12 +45,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	const visiblePayments = $derived([...payments].toSorted((a, b) => b.date.localeCompare(a.date)));
 
 	async function changeMonth() {
-		loading = true;
-		try {
-			await load();
-		} finally {
-			loading = false;
-		}
+		await load();
 	}
 
 	// Only the newest response may touch these lists: switching months quickly (or

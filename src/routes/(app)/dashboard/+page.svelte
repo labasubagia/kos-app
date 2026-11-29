@@ -77,24 +77,25 @@
 
 	async function loadPeriodData() {
 		const seq = ++periodSeq;
-		const [p, e, b] = await Promise.all([
-			sumPaymentsForPeriod(month || undefined),
-			sumExpensesForPeriod(month || undefined),
-			listUnpaidBills(month || undefined),
-		]);
-		if (seq !== periodSeq) return;
-		monthIncome = (p.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
-		monthExpense = (e.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
-		bills = (b.data ?? []) as unknown as Bill[];
+		loading = true;
+		try {
+			const [p, e, b] = await Promise.all([
+				sumPaymentsForPeriod(month || undefined),
+				sumExpensesForPeriod(month || undefined),
+				listUnpaidBills(month || undefined),
+			]);
+			if (seq !== periodSeq) return;
+			monthIncome = (p.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
+			monthExpense = (e.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
+			bills = (b.data ?? []) as unknown as Bill[];
+		} finally {
+			// The newest load owns the flag, so a superseded response cannot clear it.
+			if (seq === periodSeq) loading = false;
+		}
 	}
 
 	async function changeMonth() {
-		loading = true;
-		try {
-			await loadPeriodData();
-		} finally {
-			loading = false;
-		}
+		await loadPeriodData();
 	}
 
 	onMount(async () => {

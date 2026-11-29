@@ -81,32 +81,30 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 
 	async function load() {
 		const seq = ++expensesSeq;
-		const { data, error } = await listExpenses(month || undefined);
-		if (seq !== expensesSeq) return;
-		if (error) {
-			toast.error("Failed to load expenses", { description: error.message });
-			return;
+		loading = true;
+		try {
+			const { data, error } = await listExpenses(month || undefined);
+			if (seq !== expensesSeq) return;
+			if (error) {
+				toast.error("Failed to load expenses", { description: error.message });
+				return;
+			}
+			expenses = (data ?? []) as unknown as Expense[];
+		} finally {
+			// The newest load owns the flag, so a superseded response cannot clear it.
+			if (seq === expensesSeq) loading = false;
 		}
-		expenses = (data ?? []) as unknown as Expense[];
 	}
 
 	async function changeMonth() {
-		loading = true;
-		try {
-			await load();
-		} finally {
-			loading = false;
-		}
+		await load();
 	}
 
 	async function loadLinks() {
 		const seq = ++linksSeq;
-		const [loc, bld] = await Promise.all([
-		listLocationOptions(),
-		listBuildingOptions(),
-		]);
+		const [loc, bld] = await Promise.all([listLocationOptions(), listBuildingOptions()]);
 		if (seq !== linksSeq) return;
-	if (!loc.error && loc.data) locations = loc.data as unknown as Location[];
+		if (!loc.error && loc.data) locations = loc.data as unknown as Location[];
 		if (!bld.error && bld.data) buildings = bld.data as unknown as Building[];
 	}
 
