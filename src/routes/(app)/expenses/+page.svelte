@@ -144,29 +144,32 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			return;
 		}
 		submitting = true;
-		const payload = {
-			tenant_id: $tenant?.tenantId,
-			category: form.category === "none" ? null : form.category,
-			location_id: form.location_id === "none" ? null : form.location_id,
-			building_id: form.building_id === "none" ? null : form.building_id,
-			amount,
-			date: form.date || undefined,
-			notes: form.notes.trim() || null
-		};
-		const { error } = form.id
-			? await updateExpense(form.id, payload)
-			: await createExpense(payload);
-		submitting = false;
-		if (error) {
-			formError = error.message;
-			toast.error(form.id ? "Failed to update expense" : "Failed to add expense", {
-				description: error.message
-			});
-			return;
+		try {
+			const payload = {
+				tenant_id: $tenant?.tenantId,
+				category: form.category === "none" ? null : form.category,
+				location_id: form.location_id === "none" ? null : form.location_id,
+				building_id: form.building_id === "none" ? null : form.building_id,
+				amount,
+				date: form.date || undefined,
+				notes: form.notes.trim() || null
+			};
+			const { error } = form.id
+				? await updateExpense(form.id, payload)
+				: await createExpense(payload);
+			if (error) {
+				formError = error.message;
+				toast.error(form.id ? "Failed to update expense" : "Failed to add expense", {
+					description: error.message
+				});
+				return;
+			}
+			toast.success(form.id ? "Expense updated" : "Expense added");
+			dialogOpen = false;
+			await load();
+		} finally {
+			submitting = false;
 		}
-		toast.success(form.id ? "Expense updated" : "Expense added");
-		dialogOpen = false;
-		await load();
 	}
 
 	async function deleteExpense(e: Expense) {

@@ -158,31 +158,34 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 
 	async function submit() {
 		formError = "";
-		if (!validate()) return;
 		submitting = true;
-		const payload = {
-			tenant_id: $tenant?.tenantId,
-			building_id: form.building_id,
-			name: form.name.trim(),
-			type: form.type,
-			capacity: Number(form.capacity),
-			monthly_rent: Number(form.monthly_rent),
-			status: form.status
-		};
-		const { error } = form.id
-			? await updateRoom(form.id, payload)
-			: await createRoom(payload);
-		submitting = false;
-		if (error) {
-			formError = error.message;
-			toast.error(form.id ? "Failed to update room" : "Failed to create room", {
-				description: error.message
-			});
-			return;
+		try {
+			if (!validate()) return;
+			const payload = {
+				tenant_id: $tenant?.tenantId,
+				building_id: form.building_id,
+				name: form.name.trim(),
+				type: form.type,
+				capacity: Number(form.capacity),
+				monthly_rent: Number(form.monthly_rent),
+				status: form.status
+			};
+			const { error } = form.id
+				? await updateRoom(form.id, payload)
+				: await createRoom(payload);
+			if (error) {
+				formError = error.message;
+				toast.error(form.id ? "Failed to update room" : "Failed to create room", {
+					description: error.message
+				});
+				return;
+			}
+			toast.success(form.id ? "Room updated" : "Room created");
+			dialogOpen = false;
+			await loadRooms();
+		} finally {
+			submitting = false;
 		}
-		toast.success(form.id ? "Room updated" : "Room created");
-		dialogOpen = false;
-		await loadRooms();
 	}
 
 	async function deleteRoom(room: Room) {

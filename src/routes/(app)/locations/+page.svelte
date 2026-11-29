@@ -78,30 +78,32 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		formError = "";
 		if (!validate()) return;
 		submitting = true;
-		if (form.id) {
-			const { error } = await updateLocation(form.id, { name: form.name.trim() });
-			submitting = false;
-			if (error) {
-				formError = error.message;
-				toast.error("Failed to update location", { description: error.message });
-				return;
+		try {
+			if (form.id) {
+				const { error } = await updateLocation(form.id, { name: form.name.trim() });
+				if (error) {
+					formError = error.message;
+					toast.error("Failed to update location", { description: error.message });
+					return;
+				}
+				toast.success("Location updated");
+			} else {
+				const { error } = await createLocation({
+					tenant_id: $tenant?.tenantId,
+					name: form.name.trim(),
+				});
+				if (error) {
+					formError = error.message;
+					toast.error("Failed to create location", { description: error.message });
+					return;
+				}
+				toast.success("Location created");
 			}
-			toast.success("Location updated");
-		} else {
-			const { error } = await createLocation({
-				tenant_id: $tenant?.tenantId,
-				name: form.name.trim(),
-			});
+			dialogOpen = false;
+			await loadLocations();
+		} finally {
 			submitting = false;
-			if (error) {
-				formError = error.message;
-				toast.error("Failed to create location", { description: error.message });
-				return;
-			}
-			toast.success("Location created");
 		}
-		dialogOpen = false;
-		await loadLocations();
 	}
 
 	async function deleteLocation(loc: Location) {
