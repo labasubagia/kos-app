@@ -148,7 +148,7 @@
 <svelte:head><title>Dashboard</title></svelte:head>
 
 <div class="space-y-6">
-	<div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
 			<h1 class="text-3xl font-bold tracking-tight">Dashboard</h1>
 			<p class="text-sm text-muted-foreground">Overview of rooms, income, arrears, and contracts</p>

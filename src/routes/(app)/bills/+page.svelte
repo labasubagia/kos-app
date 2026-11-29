@@ -28,13 +28,23 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		};
 	};
 
+	// PostgREST returns to-one embeds as objects (not arrays); accept both shapes.
+	type Embed = { name: string } | { name: string }[] | null;
 	type ContractOption = {
 		id: string;
 		start_date: string;
 		end_date: string | null;
-		renters: { name: string }[];
-		rooms: { name: string }[];
+		renters: Embed;
+		rooms: Embed;
 	};
+
+	function embedName(value: Embed): string {
+		const row = Array.isArray(value) ? value[0] : value;
+		return row?.name ?? "";
+	}
+
+	const contractLabel = (c: ContractOption) =>
+		`${embedName(c.renters) || "Unknown renter"} — ${embedName(c.rooms) || "Unknown room"}`;
 
 	const statusVariant = { unpaid: "destructive", partial: "secondary", paid: "default" } as const;
 
@@ -42,7 +52,9 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	let loading = $state(true);
 	let generating = $state(false);
 	let constBill = $state<Bill | null>(null);
-	let genContract = $state<string>("");
+	// Sentinel for "every contract"; an empty bits-ui select value cannot be reselected.
+	const ALL_CONTRACTS = "all";
+	let genContract = $state<string>(ALL_CONTRACTS);
 	let genContracts = $state<{ id: string; label: string }[]>([]);
 	let deleting = $state(false);
 	// Selected billing period (YYYY-MM); bills exist per month, so no "all" option here.
@@ -60,7 +72,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		]);
 		bills = (data ?? []) as Bill[];
 		const opts = (cs ?? []) as ContractOption[];
-		genContracts = opts.map((c) => ({ id: c.id, label: `${c.renters[0]?.name ?? ""} — ${c.rooms[0]?.name ?? ""}` }));
+		genContracts = opts.map((c) => ({ id: c.id, label: contractLabel(c) }));
 		loading = false;
 	}
 
@@ -68,16 +80,18 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 
 	const sortedBills = $derived(sortBills(bills));
 
+	const selectedContract = $derived(genContract === ALL_CONTRACTS ? null : genContract);
+
 	async function generate(period: string) {
 		const { data: cs } = await listActiveContractOptions();
 		const all = (cs ?? []) as ContractOption[];
-		const candidates = genContract ? all.filter((c) => c.id === genContract) : all;
+		const candidates = selectedContract ? all.filter((c) => c.id === selectedContract) : all;
 		if (!candidates.some((c) => isWithinStayWindow(period, c.start_date, c.end_date))) {
-			toast.error(genContract ? `Selected contract does not cover ${period}` : `No active contract covers ${period}`);
+			toast.error(selectedContract ? `Selected contract does not cover ${period}` : `No active contract covers ${period}`);
 			return;
 		}
 		generating = true;
-		const { data, error } = await generateBills({ p_period: period, p_contract_id: genContract || null });
+		const { data, error } = await generateBills({ p_period: period, p_contract_id: selectedContract });
 		generating = false;
 		if (error) {
 			toast.error(error.message);
@@ -114,20 +128,18 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		</div>
 		<div class="flex flex-wrap items-center gap-2 sm:justify-end">
 			<MonthFilter bind:value={selectedMonth} allowAll={false} onchange={changeMonth} />
-			<div class="flex items-center gap-2">
-				<span class="text-sm text-muted-foreground">Contract:</span>
-				<Select.Root type="single" bind:value={genContract}>
-					<Select.Trigger class="h-10 w-full sm:w-56">
-						{genContract ? genContracts.find((c) => c.id === genContract)?.label ?? "All contracts" : "All contracts"}
-					</Select.Trigger>
-					<Select.Content>
-						{#each genContracts as gc}
-							<Select.Item value={gc.id}>{gc.label}</Select.Item>
-						{/each}
-					</Select.Content>
-				</Select.Root>
-			</div>
-			<Button onclick={() => generate(selectedMonth)} disabled={generating || !selectedMonth}>{generating ? "Generating…" : `Generate ${selectedMonth}${genContract ? " for selected" : ""}`}</Button>
+			<Select.Root type="single" bind:value={genContract}>
+				<Select.Trigger class="h-10 w-full sm:w-56">
+					{selectedContract ? genContracts.find((c) => c.id === selectedContract)?.label ?? "All contracts" : "All contracts"}
+				</Select.Trigger>
+				<Select.Content>
+					<Select.Item value={ALL_CONTRACTS} label="All contracts">All contracts</Select.Item>
+					{#each genContracts as gc}
+						<Select.Item value={gc.id} label={gc.label}>{gc.label}</Select.Item>
+					{/each}
+				</Select.Content>
+			</Select.Root>
+			<Button onclick={() => generate(selectedMonth)} disabled={generating || !selectedMonth}>{generating ? "Generating…" : `Generate ${selectedMonth}${selectedContract ? " for selected" : ""}`}</Button>
 		</div>
 	</div>
 

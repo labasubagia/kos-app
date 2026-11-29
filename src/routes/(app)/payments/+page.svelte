@@ -173,18 +173,12 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			<h1 class="text-3xl font-bold tracking-tight">Payments</h1>
 			<p class="text-sm text-muted-foreground">Record payments — applied FIFO to oldest bills</p>
 		</div>
-		<div class="flex flex-wrap gap-2 sm:justify-end">
+		<div class="flex flex-wrap items-center gap-2 sm:justify-end">
+			<MonthFilter bind:value={month} onchange={changeMonth} />
 			<Button variant="outline" onclick={exportPaymentsCsv}><Download class="h-4 w-4" /> Export CSV</Button>
 			<Button variant="outline" onclick={exportArrearsCsv}>Arrears CSV</Button>
 			<Button onclick={openRecord} disabled={contracts.length === 0}>Record payment</Button>
 		</div>
-	</div>
-
-	<div class="flex flex-wrap items-center gap-2">
-		<MonthFilter bind:value={month} onchange={changeMonth} />
-		<span class="text-sm text-muted-foreground">
-			{month ? `Showing ${periodLabel(month)}` : "Showing all months"}
-		</span>
 	</div>
 
 	<div class="rounded-2xl border bg-card">

@@ -182,14 +182,10 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			<h1 class="text-3xl font-bold tracking-tight">Expenses</h1>
 			<p class="text-sm text-muted-foreground">Record operating costs — utilities, maintenance, and more</p>
 		</div>
-		<Button class="self-start sm:self-auto" onclick={openCreate}><Plus class="h-4 w-4" /> Add expense</Button>
-	</div>
-
-	<div class="flex flex-wrap items-center gap-2">
-		<MonthFilter bind:value={month} onchange={changeMonth} />
-		<span class="text-sm text-muted-foreground">
-			{month ? `Showing ${periodLabel(month)}` : "Showing all months"}
-		</span>
+		<div class="flex flex-wrap items-center gap-2 sm:justify-end">
+			<MonthFilter bind:value={month} onchange={changeMonth} />
+			<Button onclick={openCreate}><Plus class="h-4 w-4" /> Add expense</Button>
+		</div>
 	</div>
 
 		<div class="rounded-2xl border bg-card">
