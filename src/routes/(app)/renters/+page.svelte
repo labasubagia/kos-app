@@ -46,14 +46,18 @@
 
 	async function load() {
 		const seq = ++rentersSeq;
-		const { data, error } = await listRentersDetailed();
-		if (seq !== rentersSeq) return;
-		loading = false;
-		if (error) {
-			toast.error(error.message);
-			return;
+		try {
+			const { data, error } = await listRentersDetailed();
+			if (seq !== rentersSeq) return;
+			if (error) {
+				toast.error(error.message);
+				return;
+			}
+			renters = (data as Renter[]) ?? [];
+		} finally {
+			// The newest load owns the flag, so a superseded response cannot clear it.
+			if (seq === rentersSeq) loading = false;
 		}
-		renters = (data as Renter[]) ?? [];
 	}
 
 	onMount(() => {

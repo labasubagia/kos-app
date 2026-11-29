@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { cleanupArtifacts, ensureCreds, gotoApp, login, uniqueName } from "./support/harness";
+import { cleanupArtifacts, ensureCreds, login, uniqueName } from "./support/harness";
 import { dbClient } from "../tests/support/db";
 import {
 	checkInContract,
@@ -8,6 +8,7 @@ import {
 	createRenter,
 	createRoom,
 	generateBills,
+	gotoApp,
 } from "./support/helpers";
 
 ensureCreds();

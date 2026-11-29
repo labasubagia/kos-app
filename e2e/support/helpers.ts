@@ -1,6 +1,12 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { fillByLabel, gotoApp, selectOption } from "./harness";
+import { expectAppShell, fillByLabel, selectOption } from "./harness";
 import { type SupabaseClient } from "@supabase/supabase-js";
+
+/** Navigate and wait for the authenticated shell before touching the page. */
+export async function gotoApp(page: Page, path: string) {
+	await page.goto(path);
+	await expectAppShell(page);
+}
 
 export const MONTHS = [
 	"January",

@@ -5,6 +5,12 @@ import { E2E_EMAIL, E2E_PASS, hasCreds } from "../../tests/support/db";
 /** Saved session shared by the `setup` project and every spec project. */
 export const storageStatePath = "e2e/.auth/user.json";
 
+/** The authenticated app shell; only rendered once `requireAuth` resolved. */
+export const APP_SHELL = "#app-sidebar";
+
+/** Shown by the `(app)` layout while `requireAuth` is still in flight. */
+export const LOADING_PLACEHOLDER = "Loading…";
+
 /**
  * Skip locally when credentials are absent, but fail loudly in CI so a PR
  * never goes green on silently-skipped coverage.
@@ -37,17 +43,12 @@ async function fieldControl(page: Page, text: string): Promise<Locator> {
 }
 
 /**
- * The app shell only renders once `requireAuth` resolved, so a visible sidebar
- * is the reliable "we are authenticated" signal (the URL alone updates before
- * the client-side redirect to /login finishes).
+ * Assert the app is past the loading gate, so a test cannot act on (or assert
+ * against) the layout's `Loading…` state after a full page load.
  */
-async function waitForAppShell(page: Page, timeout: number): Promise<boolean> {
-	try {
-		await page.locator("#app-sidebar").waitFor({ state: "visible", timeout });
-		return true;
-	} catch {
-		return false;
-	}
+export async function expectAppShell(page: Page): Promise<void> {
+	await expect(page.locator(APP_SHELL)).toBeVisible({ timeout: 30_000 });
+	await expect(page.getByText(LOADING_PLACEHOLDER)).toHaveCount(0);
 }
 
 /**
@@ -78,17 +79,6 @@ export async function uiLogin(page: Page): Promise<void> {
 }
 
 /**
- * Navigate and wait for the authenticated shell. A full page load re-runs
- * `requireAuth`, so without this a test can act on (or assert against) the
- * layout's "Loading…" state.
- */
-export async function gotoApp(page: Page, path: string): Promise<void> {
-	await page.goto(path);
-	await expect(page.locator("#app-sidebar")).toBeVisible({ timeout: 30_000 });
-	await expect(page.getByText("Loading…")).toHaveCount(0);
-}
-
-/**
  * Reach an authenticated page. Reuses the session saved by the `setup` project
  * (a plain navigation instead of a full form sign-in) and only falls back to
  * the UI flow when no usable session was restored.
@@ -98,15 +88,12 @@ export async function login(page: Page): Promise<void> {
 	// Settle on whichever comes first: the shell (session restored) or the
 	// sign-in form (unauthenticated redirect), so the common path is instant.
 	await page
-		.locator("#app-sidebar, input#email")
+		.locator(`${APP_SHELL}, input#email`)
 		.first()
 		.waitFor({ state: "visible", timeout: 20_000 })
 		.catch(() => {});
-	if (await page.locator("#app-sidebar").isVisible()) return;
-	await uiLogin(page);
-	if (!(await waitForAppShell(page, 20_000))) {
-		throw new Error("login: app shell never rendered after signing in");
-	}
+	if (!(await page.locator(APP_SHELL).isVisible())) await uiLogin(page);
+	await expectAppShell(page);
 }
 
 export async function fillByLabel(page: Page, text: string, value: string): Promise<void> {

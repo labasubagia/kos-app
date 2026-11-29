@@ -92,8 +92,11 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 
 	async function changeMonth() {
 		loading = true;
-		await load();
-		loading = false;
+		try {
+			await load();
+		} finally {
+			loading = false;
+		}
 	}
 
 	async function loadLinks() {
@@ -108,8 +111,11 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	}
 
 	onMount(async () => {
-		await Promise.all([load(), loadLinks()]);
-		loading = false;
+		try {
+			await Promise.all([load(), loadLinks()]);
+		} finally {
+			loading = false;
+		}
 	});
 
 	function openCreate() {

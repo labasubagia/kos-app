@@ -8,6 +8,9 @@ const baseURL = `http://localhost:${port}`;
 export default defineConfig({
 	testDir: "./e2e",
 	timeout: 90_000,
+	// Lists re-fetch every row on each mutation; against a tenant with hundreds of
+	// rows one round trip is a few seconds, so the 5s default is too tight.
+	expect: { timeout: 15_000 },
 	// A single retry keeps an occasional infrastructure hiccup (slow hosted
 	// Supabase, cold browser) from costing a whole 3-minute CI rerun; Playwright
 	// still reports such tests as "flaky".

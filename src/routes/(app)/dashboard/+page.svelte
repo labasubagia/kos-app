@@ -90,16 +90,22 @@
 
 	async function changeMonth() {
 		loading = true;
-		await loadPeriodData();
-		loading = false;
+		try {
+			await loadPeriodData();
+		} finally {
+			loading = false;
+		}
 	}
 
 	onMount(async () => {
-		const [r, c] = await Promise.all([listRooms(), listContractsForOverview()]);
-		rooms = (r.data ?? []) as unknown as Room[];
-		contracts = (c.data ?? []) as unknown as Contract[];
-		await loadPeriodData();
-		loading = false;
+		try {
+			const [r, c] = await Promise.all([listRooms(), listContractsForOverview()]);
+			rooms = (r.data ?? []) as unknown as Room[];
+			contracts = (c.data ?? []) as unknown as Contract[];
+			await loadPeriodData();
+		} finally {
+			loading = false;
+		}
 	});
 
 	const overviewRooms = $derived<OverviewRoom[]>(

@@ -47,16 +47,16 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	async function load() {
 		const seq = ++contractsSeq;
 		loading = true;
-		const [c, r, rn] = await Promise.all([
-		listContracts(),
-		listAvailableRooms(),
-		listRenters(),
-		]);
-		if (seq !== contractsSeq) return;
-		contracts = (c.data ?? []) as unknown as Contract[];
-		rooms = (r.data ?? []) as unknown as Room[];
-		renters = (rn.data ?? []) as Renter[];
-		loading = false;
+		try {
+			const [c, r, rn] = await Promise.all([listContracts(), listAvailableRooms(), listRenters()]);
+			if (seq !== contractsSeq) return;
+			contracts = (c.data ?? []) as unknown as Contract[];
+			rooms = (r.data ?? []) as unknown as Room[];
+			renters = (rn.data ?? []) as Renter[];
+		} finally {
+			// The newest load owns the flag, so a superseded response cannot clear it.
+			if (seq === contractsSeq) loading = false;
+		}
 	}
 
 	onMount(load);

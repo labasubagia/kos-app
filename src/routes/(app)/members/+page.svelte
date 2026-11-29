@@ -29,15 +29,19 @@ import { Badge } from "$lib/components/ui/badge";
 
 	async function loadMembers() {
 		const seq = ++membersSeq;
-		const { data, error } = await listMembers($tenant?.tenantId ?? "");
-		if (seq !== membersSeq) return;
-		if (error) {
-			toast.error(error.message);
-			members = [];
-		} else {
-			members = data ?? [];
+		try {
+			const { data, error } = await listMembers($tenant?.tenantId ?? "");
+			if (seq !== membersSeq) return;
+			if (error) {
+				toast.error(error.message);
+				members = [];
+			} else {
+				members = data ?? [];
+			}
+		} finally {
+			// The newest load owns the flag, so a superseded response cannot clear it.
+			if (seq === membersSeq) loading = false;
 		}
-		loading = false;
 	}
 
 	onMount(() => {

@@ -46,7 +46,11 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 
 	async function changeMonth() {
 		loading = true;
-		await load();
+		try {
+			await load();
+		} finally {
+			loading = false;
+		}
 	}
 
 	// Only the newest response may touch these lists: switching months quickly (or
@@ -56,46 +60,53 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	async function load() {
 		const seq = ++paymentsSeq;
 		loading = true;
-		const [p, c] = await Promise.all([
-		listPayments(month || undefined),
-		listActiveContractsWithOutstanding(),
-	]);
-		if (seq !== paymentsSeq) return;
-	payments = (p.data ?? []) as Payment[];
-	const billRows = (c.data ?? []) as unknown as {
-		id: string;
-		rooms: { name: string };
-		renters: { name: string };
-		bills: { amount: number; status: string; period: string }[];
-	}[];
-	const opts = billRows.map((co) => {
-		const outstanding = (co.bills ?? []).reduce((sum, b) => {
-			return b.status === "paid" ? sum : sum + Number(b.amount);
-		}, 0);
-		const unpaidPeriods = (co.bills ?? [])
-			.filter((b) => b.status !== "paid")
-			.map((b) => b.period)
-			.toSorted();
-		return {
-			id: co.id,
-			label: `${co.renters.name} — ${co.rooms.name} (${unpaidPeriods.join(", ")})`,
-			outstanding,
-		};
-	}).filter((o) => o.outstanding > 0).toSorted((a, b) => a.label.localeCompare(b.label));
-	contracts = opts;
-	arrears = billRows.flatMap((co) =>
-		(co.bills ?? [])
-			.filter((b) => b.status !== "paid")
-			.map((b) => ({
-				renter: co.renters.name,
-				room: co.rooms.name,
-				period: b.period,
-				amount: Number(b.amount),
-				status: b.status,
-			})),
-	);
-	loading = false;
-}
+		try {
+			const [p, c] = await Promise.all([
+				listPayments(month || undefined),
+				listActiveContractsWithOutstanding(),
+			]);
+			if (seq !== paymentsSeq) return;
+			payments = (p.data ?? []) as Payment[];
+			const billRows = (c.data ?? []) as unknown as {
+				id: string;
+				rooms: { name: string };
+				renters: { name: string };
+				bills: { amount: number; status: string; period: string }[];
+			}[];
+			const opts = billRows
+				.map((co) => {
+					const outstanding = (co.bills ?? []).reduce((sum, b) => {
+						return b.status === "paid" ? sum : sum + Number(b.amount);
+					}, 0);
+					const unpaidPeriods = (co.bills ?? [])
+						.filter((b) => b.status !== "paid")
+						.map((b) => b.period)
+						.toSorted();
+					return {
+						id: co.id,
+						label: `${co.renters.name} — ${co.rooms.name} (${unpaidPeriods.join(", ")})`,
+						outstanding,
+					};
+				})
+				.filter((o) => o.outstanding > 0)
+				.toSorted((a, b) => a.label.localeCompare(b.label));
+			contracts = opts;
+			arrears = billRows.flatMap((co) =>
+				(co.bills ?? [])
+					.filter((b) => b.status !== "paid")
+					.map((b) => ({
+						renter: co.renters.name,
+						room: co.rooms.name,
+						period: b.period,
+						amount: Number(b.amount),
+						status: b.status,
+					})),
+			);
+		} finally {
+			// The newest load owns the flag, so a superseded response cannot clear it.
+			if (seq === paymentsSeq) loading = false;
+		}
+	}
 
 	onMount(load);
 

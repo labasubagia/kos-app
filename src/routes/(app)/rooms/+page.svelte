@@ -107,8 +107,11 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	}
 
 	onMount(async () => {
-		await Promise.all([loadRooms(), loadBuildings()]);
-		loading = false;
+		try {
+			await Promise.all([loadRooms(), loadBuildings()]);
+		} finally {
+			loading = false;
+		}
 	});
 
 	function openCreate() {

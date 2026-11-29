@@ -123,8 +123,11 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	}
 
 	onMount(async () => {
-		await loadLocations();
-		loading = false;
+		try {
+			await loadLocations();
+		} finally {
+			loading = false;
+		}
 	});
 </script>
 

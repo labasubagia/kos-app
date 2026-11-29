@@ -149,8 +149,11 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	}
 
 	onMount(async () => {
-		await Promise.all([loadBuildings(), loadLocations()]);
-		loading = false;
+		try {
+			await Promise.all([loadBuildings(), loadLocations()]);
+		} finally {
+			loading = false;
+		}
 	});
 </script>
 
