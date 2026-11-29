@@ -28,6 +28,8 @@ npx sv create . --template minimal --types ts --no-add-ons
 npx shadcn-svelte@latest init --preset vega --base-color neutral --css src/app.css
 # lint/format (Rust): oxlint + oxvelte (.svelte) + oxfmt
 npm run lint && npm run format
+# git hooks: husky runs lint-staged on staged files (oxlint/oxvelte/oxfmt)
+# installed by `npm install` via the prepare script; bypass with --no-verify
 # Supabase migrations (per env)
 supabase link --project-ref <staging|prod>
 supabase db push
