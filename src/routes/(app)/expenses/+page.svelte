@@ -173,7 +173,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		<Button onclick={openCreate}><Plus class="h-4 w-4" /> Add expense</Button>
 	</div>
 
-		<div class="rounded-2xl border bg-card shadow-elevation-1">
+		<div class="rounded-2xl border bg-card">
 			{#if loading}
 				<Table>
 					<TableBody>

@@ -32,7 +32,7 @@
   --chart-3: oklch(0.65 0.15 45);
   --chart-4: oklch(0.58 0.22 25);
   --chart-5: oklch(0.5 0.18 300);
-  --radius: 0.75rem;
+  --radius: 0;
   --sidebar: oklch(0.98 0.01 258);
   --sidebar-foreground: oklch(0.13 0 0);
   --sidebar-primary: oklch(0.45 0.18 258);
@@ -42,12 +42,12 @@
   --sidebar-border: oklch(0.88 0.02 258);
   --sidebar-ring: oklch(0.45 0.18 258);
 
-  --shadow-xs: 0 1px 2px oklch(0.13 0 0 / 0.03), 0 1px 1px oklch(0.13 0 0 / 0.02);
-  --shadow-sm: 0 2px 4px oklch(0.13 0 0 / 0.04), 0 1px 2px oklch(0.13 0 0 / 0.03);
-  --shadow-md: 0 4px 8px oklch(0.13 0 0 / 0.05), 0 2px 4px oklch(0.13 0 0 / 0.04);
-  --shadow-lg: 0 8px 16px oklch(0.13 0 0 / 0.06), 0 4px 8px oklch(0.13 0 0 / 0.05);
-  --shadow-xl: 0 16px 32px oklch(0.13 0 0 / 0.07), 0 8px 16px oklch(0.13 0 0 / 0.06);
-  --shadow-2xl: 0 24px 48px oklch(0.13 0 0 / 0.08), 0 12px 24px oklch(0.13 0 0 / 0.07);
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-xl: none;
+  --shadow-2xl: none;
 
   --spacing-unit: 0.25rem;
   --space-1: calc(var(--spacing-unit) * 1);
@@ -97,12 +97,12 @@
   --sidebar-border: oklch(0.25 0.03 258);
   --sidebar-ring: oklch(0.65 0.2 258);
 
-  --shadow-xs: 0 1px 2px oklch(0 0 0 / 0.15), 0 1px 1px oklch(0 0 0 / 0.1);
-  --shadow-sm: 0 2px 4px oklch(0 0 0 / 0.2), 0 1px 2px oklch(0 0 0 / 0.15);
-  --shadow-md: 0 4px 8px oklch(0 0 0 / 0.25), 0 2px 4px oklch(0 0 0 / 0.2);
-  --shadow-lg: 0 8px 16px oklch(0 0 0 / 0.3), 0 4px 8px oklch(0 0 0 / 0.25);
-  --shadow-xl: 0 16px 32px oklch(0 0 0 / 0.35), 0 8px 16px oklch(0 0 0 / 0.3);
-  --shadow-2xl: 0 24px 48px oklch(0 0 0 / 0.4), 0 12px 24px oklch(0 0 0 / 0.35);
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-xl: none;
+  --shadow-2xl: none;
 }
 
 @theme inline {
@@ -138,13 +138,13 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.5);
-  --radius-md: calc(var(--radius) * 0.75);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.33);
-  --radius-2xl: calc(var(--radius) * 1.66);
-  --radius-3xl: calc(var(--radius) * 2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+  --radius-4xl: 0;
 
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
@@ -156,12 +156,12 @@
   --text-4xl: 2.25rem;
   --text-5xl: 3rem;
 
-  --shadow-xs: 0 1px 2px oklch(0.13 0 0 / 0.03), 0 1px 1px oklch(0.13 0 0 / 0.02);
-  --shadow-sm: 0 2px 4px oklch(0.13 0 0 / 0.04), 0 1px 2px oklch(0.13 0 0 / 0.03);
-  --shadow-md: 0 4px 8px oklch(0.13 0 0 / 0.05), 0 2px 4px oklch(0.13 0 0 / 0.04);
-  --shadow-lg: 0 8px 16px oklch(0.13 0 0 / 0.06), 0 4px 8px oklch(0.13 0 0 / 0.05);
-  --shadow-xl: 0 16px 32px oklch(0.13 0 0 / 0.07), 0 8px 16px oklch(0.13 0 0 / 0.06);
-  --shadow-2xl: 0 24px 48px oklch(0.13 0 0 / 0.08), 0 12px 24px oklch(0.13 0 0 / 0.07);
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-xl: none;
+  --shadow-2xl: none;
 }
 
 @layer base {
@@ -179,10 +179,4 @@
   }
 }
 
-@layer utilities {
-  .shadow-elevation-1 { box-shadow: var(--shadow-xs); }
-  .shadow-elevation-2 { box-shadow: var(--shadow-sm); }
-  .shadow-elevation-3 { box-shadow: var(--shadow-md); }
-  .shadow-elevation-4 { box-shadow: var(--shadow-lg); }
-  .shadow-elevation-5 { box-shadow: var(--shadow-xl); }
-}
+/* shadow-elevation utilities removed - flat design */

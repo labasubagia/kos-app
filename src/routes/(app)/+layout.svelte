@@ -50,7 +50,7 @@
 	<div class="flex min-h-screen bg-background">
 		<aside class="hidden w-64 flex-col border-r border-sidebar-border bg-sidebar md:flex">
 			<div class="flex items-center gap-3 px-4 py-5">
-				<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-elevation-2">
+				<div class="flex h-10 w-10 shrink-0 items-center justify-center bg-primary text-sm font-bold text-primary-foreground">
 					K
 				</div>
 				<div class="min-w-0">
@@ -65,8 +65,8 @@
 						<a
 							href={item.href}
 							aria-current={isActive(item.href) ? "page" : undefined}
-							class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-150 {isActive(item.href)
-								? 'bg-primary text-primary-foreground shadow-elevation-1'
+							class="group flex items-center gap-3 px-3 py-2 text-sm font-medium transition-all duration-150 {isActive(item.href)
+								? 'bg-primary text-primary-foreground'
 								: 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}"
 						>
 							<item.icon class="h-4 w-4 shrink-0 {isActive(item.href) ? '' : 'opacity-70 group-hover:opacity-100'}" />

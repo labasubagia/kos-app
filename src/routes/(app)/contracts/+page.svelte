@@ -184,7 +184,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		<Button onclick={() => { resetCheckIn(); openCheckIn = true; }}>Check-in</Button>
 	</div>
 
-	<div class="rounded-2xl border bg-card shadow-elevation-1">
+	<div class="rounded-2xl border bg-card">
 		{#if loading}
 			<Table.Root>
 				<Table.Body>

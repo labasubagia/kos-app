@@ -147,7 +147,7 @@
 		</div>
 	</div>
 
-	<div class="rounded-2xl border bg-card shadow-elevation-1">
+	<div class="rounded-2xl border bg-card">
 		<Table.Root>
 			<Table.Header>
 				<Table.Row>
