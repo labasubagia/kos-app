@@ -13,5 +13,6 @@ test("building CRUD round-trip under a fresh location", async ({ page }) => {
 
 	const row = page.locator("tbody tr", { hasText: name });
 	await row.locator("button").nth(1).click();
-	await expect(page.getByText(name)).toHaveCount(0);
+	// Scope to the table: the success toast also contains the name.
+	await expect(row).toHaveCount(0);
 });
