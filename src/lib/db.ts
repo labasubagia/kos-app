@@ -68,9 +68,6 @@ export const listUnpaidBills = (upToPeriod?: string) => {
 	return upToPeriod ? base.lte("period", upToPeriod) : base;
 };
 
-export const listActiveContracts = () =>
-	supabase.from("contracts").select("id, end_date, rooms(name), renters(name)").eq("active", true);
-
 // Every contract with its stay window, so occupancy/contracts can be evaluated
 // for a past or future month instead of only the live state.
 export const listContractsForOverview = () =>
