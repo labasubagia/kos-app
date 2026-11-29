@@ -18,12 +18,13 @@ test("renter and room create/delete round-trip", async ({ page }) => {
 	// delete room via UI
 	const roomRow = page.locator("tbody tr", { hasText: room });
 	await roomRow.locator('button[aria-label="Delete room"]').click();
-	await expect(page.getByText(room)).toHaveCount(0);
+	// Scope to the table: the success toast also contains the name.
+	await expect(roomRow).toHaveCount(0);
 
 	// delete renter via UI
 	await page.goto("/renters");
 	const renterRow = page.locator("tbody tr", { hasText: renter });
 	await renterRow.locator('button[title="Delete"]').click();
 	await page.locator("[data-slot=dialog-content] button", { hasText: /^Delete$/ }).click();
-	await expect(page.getByText(renter)).toHaveCount(0);
+	await expect(renterRow).toHaveCount(0);
 });
