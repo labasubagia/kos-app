@@ -30,6 +30,9 @@ export default defineConfig({
 			dependencies: ["setup"],
 			use: { storageState: storageStatePath },
 		},
+		// Empties the tenant again after the specs and asserts nothing is left, so
+		// a failing test cannot accumulate rows from run to run.
+		{ name: "teardown", testMatch: /global\.teardown\.ts$/, dependencies: ["chromium"] },
 	],
 	webServer: {
 		// CI serves the prerendered `build/` output (vite preview) instead of the

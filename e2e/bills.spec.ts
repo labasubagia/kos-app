@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { cleanupArtifacts, ensureCreds, login, uniqueName } from "./support/harness";
+import { ensureCreds, login, uniqueName } from "./support/harness";
 import { dbClient } from "../tests/support/db";
 import {
 	MONTHS,
@@ -41,8 +41,6 @@ test("bills table exposes amount/paid/balance; new bill is unpaid with zero paid
 	});
 	await expect(billRow.getByText(zero)).toBeVisible();
 	await expect(billRow.getByText(Number(rent).toLocaleString("id-ID"))).toHaveCount(2); // Amount + Balance
-
-	await cleanupArtifacts(await dbClient(), renter, room);
 });
 
 test("unpaid bills sort above paid; list defaults to current month", async ({ page }) => {
@@ -89,9 +87,6 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
 	await expect(rowB.getByText("unpaid")).toBeVisible();
 	await expect(rowA.getByText("paid")).toBeVisible();
 	expect(await rowB.evaluate((el) => el.rowIndex)).toBeLessThan(await rowA.evaluate((el) => el.rowIndex));
-
-	await cleanupArtifacts(c, renterA, roomA);
-	await cleanupArtifacts(c, renterB, roomB);
 });
 
 test("backdated and upfront bill generation for selected period", async ({ page }) => {
@@ -134,6 +129,4 @@ test("backdated and upfront bill generation for selected period", async ({ page 
 	await page.getByRole("button", { name: new RegExp(`^Generate ${futurePeriod}`) }).click();
 	await expect(page.locator("tbody tr", { hasText: renter })).toHaveCount(1, { timeout: 30_000 });
 	await expect(row.getByText("unpaid")).toBeVisible({ timeout: 30_000 });
-
-	await cleanupArtifacts(c, renter, room);
 });

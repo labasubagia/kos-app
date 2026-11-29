@@ -1,0 +1,88 @@
+// Deterministic reset for the e2e tenant. Pure TS — no vitest/playwright imports.
+//
+// The account in `.env` is a normal authenticated member, so every statement here
+// goes through RLS (`business_delete ... using (is_member(tenant_id))`). Two
+// guards make a leak into another owner's data impossible: RLS scopes the rows to
+// the signed-in account, and every statement also filters on `tenant_id`.
+//
+// The tenant, its membership and the auth user are kept: `tenants` has select +
+// update policies only, and the account stays reusable across runs.
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+/**
+ * Every tenant-scoped table, in FK-safe delete order.
+ *
+ * `contracts.room_id`/`contracts.renter_id` and `rooms.building_id` are
+ * ON DELETE RESTRICT, so children must go first; a single `delete ... tenants`
+ * cascade would hit those edges. Keep this list in step with new tenant tables.
+ */
+export const TENANT_TABLES = [
+	"payments",
+	"bills",
+	"contracts",
+	"rooms",
+	"buildings",
+	"locations",
+	"expenses",
+	"renters",
+] as const;
+
+export type TenantTable = (typeof TENANT_TABLES)[number];
+
+/** Tenant this account belongs to; the reset is scoped to exactly this id. */
+export async function resolveTenantId(c: SupabaseClient): Promise<string> {
+	const { data, error } = await c.from("memberships").select("tenant_id").limit(1).maybeSingle();
+	if (error) throw new Error(`tenant reset: cannot read membership: ${error.message}`);
+	if (!data) throw new Error("tenant reset: account has no tenant (sign in and create one first)");
+	return data.tenant_id as string;
+}
+
+/** Row counts per tenant-scoped table (read-only). */
+export async function tenantRowCounts(c: SupabaseClient, tenantId: string): Promise<Record<TenantTable, number>> {
+	const counts = {} as Record<TenantTable, number>;
+	for (const table of TENANT_TABLES) {
+		const { count, error } = await c.from(table).select("id", { count: "exact", head: true }).eq("tenant_id", tenantId);
+		if (error) throw new Error(`tenant reset: count ${table}: ${error.message}`);
+		if (count === null) throw new Error(`tenant reset: count ${table}: no count returned`);
+		counts[table] = count;
+	}
+	return counts;
+}
+
+/** Total rows across the tenant; 0 means the account holds no business data. */
+export function totalRows(counts: Record<TenantTable, number>): number {
+	return TENANT_TABLES.reduce((sum, t) => sum + counts[t], 0);
+}
+
+/**
+ * Delete every row of `tenantId` in FK order. Throws on the first failing table —
+ * the previous best-effort cleanup dropped Supabase errors and hid residue.
+ */
+export async function wipeTenant(c: SupabaseClient, tenantId: string): Promise<void> {
+	for (const table of TENANT_TABLES) {
+		const { error } = await c.from(table).delete().eq("tenant_id", tenantId);
+		if (error) throw new Error(`tenant reset: delete ${table}: ${error.message}`);
+	}
+}
+
+/** Throw unless the tenant holds zero rows in every tenant-scoped table. */
+export async function assertTenantEmpty(c: SupabaseClient, tenantId: string): Promise<void> {
+	const left = await tenantRowCounts(c, tenantId);
+	const dirty = TENANT_TABLES.filter((t) => left[t] > 0);
+	if (dirty.length) {
+		throw new Error(`tenant reset: residue left in ${dirty.map((t) => `${t}=${left[t]}`).join(", ")}`);
+	}
+}
+
+/** Wipe the signed-in account's tenant and verify it is empty. */
+export async function resetTenant(c: SupabaseClient): Promise<{
+	tenantId: string;
+	before: Record<TenantTable, number>;
+	after: Record<TenantTable, number>;
+}> {
+	const tenantId = await resolveTenantId(c);
+	const before = await tenantRowCounts(c, tenantId);
+	await wipeTenant(c, tenantId);
+	await assertTenantEmpty(c, tenantId);
+	return { tenantId, before, after: await tenantRowCounts(c, tenantId) };
+}
