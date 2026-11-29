@@ -1,6 +1,12 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { fillByLabel, selectOption } from "./harness";
+import { expectAppShell, fillByLabel, selectOption } from "./harness";
 import { type SupabaseClient } from "@supabase/supabase-js";
+
+/** Navigate and wait for the authenticated shell before touching the page. */
+export async function gotoApp(page: Page, path: string) {
+	await page.goto(path);
+	await expectAppShell(page);
+}
 
 export const MONTHS = [
 	"January",
@@ -29,7 +35,7 @@ export async function pickDate(page: Page, trigger: Locator, date: Date) {
 	await expect(cal).toBeHidden();
 }
 export async function createLocation(page: Page, name: string) {
-	await page.goto("/locations");
+	await gotoApp(page, "/locations");
 	await page.getByRole("button", { name: "Add location" }).click();
 	await dialog(page).locator("input[placeholder]").fill(name);
 	await dialog(page).getByRole("button", { name: "Create" }).click();
@@ -37,7 +43,7 @@ export async function createLocation(page: Page, name: string) {
 }
 
 export async function createBuilding(page: Page, locationName: string, name: string) {
-	await page.goto("/buildings");
+	await gotoApp(page, "/buildings");
 	await page.getByRole("button", { name: "Add building" }).click();
 	await selectOption(page, "Location", locationName);
 	await fillByLabel(page, "Name", name);
@@ -46,7 +52,7 @@ export async function createBuilding(page: Page, locationName: string, name: str
 }
 
 export async function createRoom(page: Page, opts: { building: string; name: string; rent: string }) {
-	await page.goto("/rooms");
+	await gotoApp(page, "/rooms");
 	await page.getByRole("button", { name: "Add room" }).click();
 	await selectOption(page, "Building *", opts.building);
 	await fillByLabel(page, "Name", opts.name);
@@ -57,7 +63,7 @@ export async function createRoom(page: Page, opts: { building: string; name: str
 }
 
 export async function createRenter(page: Page, name: string) {
-	await page.goto("/renters");
+	await gotoApp(page, "/renters");
 	await page.getByRole("button", { name: "Add renter" }).click();
 	await fillByLabel(page, "Name", name);
 	await fillByLabel(page, "Phone", "081200000001");
@@ -68,7 +74,7 @@ export async function createRenter(page: Page, name: string) {
 }
 
 export async function checkInContract(page: Page, opts: { renter: string; room: string; rent: string }) {
-	await page.goto("/contracts");
+	await gotoApp(page, "/contracts");
 	await expect(page.getByRole("button", { name: "Check-in" })).toBeVisible({ timeout: 30_000 });
 	await page.getByRole("button", { name: "Check-in" }).click();
 	await selectOption(page, "Renter", opts.renter);
@@ -81,7 +87,7 @@ export async function checkInContract(page: Page, opts: { renter: string; room: 
 }
 
 export async function generateBills(page: Page) {
-	await page.goto("/bills");
+	await gotoApp(page, "/bills");
 	// Wait for the generate_bills RPC round-trip, not the ephemeral sonner
 	// toast (its text varies by bill count and is unreliable under retry).
 	// Retry guards against a pre-hydration click that fires no request.
@@ -106,7 +112,7 @@ export async function generateBills(page: Page) {
 }
 
 export async function recordPayment(page: Page, contractLabel: string, amount: string) {
-	await page.goto("/payments");
+	await gotoApp(page, "/payments");
 	await page.getByRole("button", { name: "Record payment" }).click();
 	await selectOption(page, "Contract", contractLabel);
 	await fillByLabel(page, "Amount (IDR)", amount);
@@ -130,7 +136,7 @@ export async function pickPeriod(page: Page, y: number, m: number) {
 }
 
 export async function expectBillStatus(page: Page, renter: string, status: string) {
-	await page.goto("/bills");
+	await gotoApp(page, "/bills");
 	const row = page.locator("tbody tr", { hasText: renter });
 	await expect(row.getByText(status)).toBeVisible();
 }

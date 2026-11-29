@@ -74,33 +74,46 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	let formError = $state("");
 	let deletingId = $state<string | null>(null);
 
+	// Only the newest response may touch its state: switching months quickly (or
+	// a slow mount fetch) must not overwrite fresher data.
+	let expensesSeq = 0;
+	let linksSeq = 0;
+
 	async function load() {
-		const { data, error } = await listExpenses(month || undefined);
-		if (error) {
-			toast.error("Failed to load expenses", { description: error.message });
-			return;
+		const seq = ++expensesSeq;
+		loading = true;
+		try {
+			const { data, error } = await listExpenses(month || undefined);
+			if (seq !== expensesSeq) return;
+			if (error) {
+				toast.error("Failed to load expenses", { description: error.message });
+				return;
+			}
+			expenses = (data ?? []) as unknown as Expense[];
+		} finally {
+			// The newest load owns the flag, so a superseded response cannot clear it.
+			if (seq === expensesSeq) loading = false;
 		}
-		expenses = (data ?? []) as unknown as Expense[];
 	}
 
 	async function changeMonth() {
-		loading = true;
 		await load();
-		loading = false;
 	}
 
 	async function loadLinks() {
-		const [loc, bld] = await Promise.all([
-		listLocationOptions(),
-		listBuildingOptions(),
-		]);
-	if (!loc.error && loc.data) locations = loc.data as unknown as Location[];
+		const seq = ++linksSeq;
+		const [loc, bld] = await Promise.all([listLocationOptions(), listBuildingOptions()]);
+		if (seq !== linksSeq) return;
+		if (!loc.error && loc.data) locations = loc.data as unknown as Location[];
 		if (!bld.error && bld.data) buildings = bld.data as unknown as Building[];
 	}
 
 	onMount(async () => {
-		await Promise.all([load(), loadLinks()]);
-		loading = false;
+		try {
+			await Promise.all([load(), loadLinks()]);
+		} finally {
+			loading = false;
+		}
 	});
 
 	function openCreate() {

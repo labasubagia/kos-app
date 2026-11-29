@@ -1,7 +1,15 @@
 import { test, expect } from "@playwright/test";
 import { cleanupArtifacts, ensureCreds, login, uniqueName } from "./support/harness";
 import { dbClient } from "../tests/support/db";
-import { MONTHS, generateBills, generateBillsApi, pickPeriod, recordPayment, seedFixtures } from "./support/helpers";
+import {
+	MONTHS,
+	generateBills,
+	generateBillsApi,
+	gotoApp,
+	pickPeriod,
+	recordPayment,
+	seedFixtures,
+} from "./support/helpers";
 
 ensureCreds();
 
@@ -64,7 +72,7 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
 	await generateBillsApi(c);
 
 	// list defaults to the current month
-	await page.goto("/bills");
+	await gotoApp(page, "/bills");
 	const now = new Date();
 	await expect(page.locator("[data-testid=month-filter]").first()).toHaveText(
 		`${MONTHS[now.getMonth()]} ${now.getFullYear()}`,
@@ -75,7 +83,7 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
 	await expect(page.getByText("Payment recorded")).toBeVisible();
 
 	// unpaid (renterB) must render above paid (renterA)
-	await page.goto("/bills");
+	await gotoApp(page, "/bills");
 	const rowA = page.locator("tbody tr", { hasText: renterA });
 	const rowB = page.locator("tbody tr", { hasText: renterB });
 	await expect(rowB.getByText("unpaid")).toBeVisible();
@@ -110,7 +118,7 @@ test("backdated and upfront bill generation for selected period", async ({ page 
 	const futurePeriod = `${future.getFullYear()}-${String(future.getMonth() + 1).padStart(2, "0")}`;
 
 	// backdated: generate a past month within the stay window
-	await page.goto("/bills");
+	await gotoApp(page, "/bills");
 	await pickPeriod(page, past.getFullYear(), past.getMonth() + 1);
 	await page.getByRole("button", { name: new RegExp(`^Generate ${pastPeriod}`) }).click();
 	const row = page.locator("tbody tr", { hasText: renter });

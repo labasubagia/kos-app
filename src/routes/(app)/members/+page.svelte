@@ -23,15 +23,25 @@ import { Badge } from "$lib/components/ui/badge";
 	let inviting = $state(false);
 	let removingId = $state<string | null>(null);
 
+	// Only the newest response may touch `members`, so a slow mount fetch cannot
+	// overwrite rows added after it.
+	let membersSeq = 0;
+
 	async function loadMembers() {
-		const { data, error } = await listMembers($tenant?.tenantId ?? "");
-		if (error) {
-			toast.error(error.message);
-			members = [];
-		} else {
-			members = data ?? [];
+		const seq = ++membersSeq;
+		try {
+			const { data, error } = await listMembers($tenant?.tenantId ?? "");
+			if (seq !== membersSeq) return;
+			if (error) {
+				toast.error(error.message);
+				members = [];
+			} else {
+				members = data ?? [];
+			}
+		} finally {
+			// The newest load owns the flag, so a superseded response cannot clear it.
+			if (seq === membersSeq) loading = false;
 		}
-		loading = false;
 	}
 
 	onMount(() => {

@@ -40,14 +40,24 @@
 	let deleting = $state<Renter | null>(null);
 	let confirmingDelete = $state(false);
 
+	// Only the newest response may touch `renters`, so a slow mount fetch cannot
+	// overwrite rows created after it.
+	let rentersSeq = 0;
+
 	async function load() {
-		const { data, error } = await listRentersDetailed();
-		loading = false;
-		if (error) {
-			toast.error(error.message);
-			return;
+		const seq = ++rentersSeq;
+		try {
+			const { data, error } = await listRentersDetailed();
+			if (seq !== rentersSeq) return;
+			if (error) {
+				toast.error(error.message);
+				return;
+			}
+			renters = (data as Renter[]) ?? [];
+		} finally {
+			// The newest load owns the flag, so a superseded response cannot clear it.
+			if (seq === rentersSeq) loading = false;
 		}
-		renters = (data as Renter[]) ?? [];
 	}
 
 	onMount(() => {

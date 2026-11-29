@@ -57,10 +57,7 @@
 			"oxlint --fix",
 			"oxfmt --write"
 		],
-		"*.svelte": [
-			"oxvelte lint",
-			"oxfmt --write"
-		],
+		"*.svelte": "oxvelte lint",
 		"*.{json,md,css,html}": [
 			"oxfmt --write"
 		]
