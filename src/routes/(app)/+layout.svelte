@@ -16,13 +16,13 @@
 	let mobileSidebarOpen = $state(false);
 
 	onMount(() => {
-		void requireAuth("/dashboard").then((ok) => {
+		void requireAuth("/").then((ok) => {
 			if (ok) ready = true;
 		});
 	});
 
 	const nav: { href: string; label: string; icon: LucideIcon; ownerOnly?: boolean }[] = [
-		{ href: base + "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+		{ href: base + "/", label: "Dashboard", icon: LayoutDashboard },
 		{ href: base + "/locations", label: "Locations", icon: MapPin },
 		{ href: base + "/buildings", label: "Buildings", icon: Building2 },
 		{ href: base + "/rooms", label: "Rooms", icon: DoorOpen },

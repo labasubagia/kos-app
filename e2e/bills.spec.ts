@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { cleanupArtifacts, ensureCreds, login, uniqueName } from "./support/harness";
 import { dbClient } from "../tests/support/db";
 import {
+  MONTHS,
   generateBills,
   generateBillsApi,
   pickPeriod,
@@ -74,8 +75,9 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
   // list defaults to the current month
   await page.goto("/bills");
   const now = new Date();
-  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  await expect(page.getByRole("button", { name: month, exact: true })).toBeVisible();
+  await expect(page.locator("[data-testid=month-filter]").first()).toHaveText(
+    `${MONTHS[now.getMonth()]} ${now.getFullYear()}`,
+  );
 
   // pay renterA fully → becomes paid; renterB stays unpaid
   await recordPayment(page, `${renterA} — ${roomA}`, rent);

@@ -26,7 +26,7 @@
 			return;
 		}
 		await refresh();
-		await goto($tenant ? base + "/dashboard" : base + "/create-tenant");
+		await goto($tenant ? base + "/" : base + "/create-tenant");
 	}
 </script>
 

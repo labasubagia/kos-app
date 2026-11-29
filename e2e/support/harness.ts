@@ -52,7 +52,7 @@ export async function login(page: Page): Promise<void> {
     await typeInto(page.locator('input[type="password"]'), E2E_PASS);
     await page.getByRole("button", { name: "Sign in" }).click();
     try {
-      await page.waitForURL(/dashboard|create-tenant/, { timeout: 20000 });
+      await page.waitForURL(/(create-tenant|\/)$/, { timeout: 20000 });
       return;
     } catch {
       /* transient network; retry */

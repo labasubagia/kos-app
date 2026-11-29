@@ -3,15 +3,14 @@
 	import { deleteBill, generateBills, listActiveContractOptions, listBillsForMonth } from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
 import { Skeleton } from "$lib/components/ui/skeleton";
- import * as Popover from "$lib/components/ui/popover";
 	import * as Select from "$lib/components/ui/select";
-	import { CalendarDate } from "@internationalized/date";
 	import { Button } from "$lib/components/ui/button";
 	import { Badge } from "$lib/components/ui/badge";
 	import * as Dialog from "$lib/components/ui/dialog";
 	import { Trash2 } from "@lucide/svelte";
 	import { toast } from "svelte-sonner";
-	import { balanceOf, formatIDR, isWithinStayWindow, sortBills, totalPaid } from "$lib/logic/bills";
+	import { balanceOf, formatIDR, isWithinStayWindow, periodKey, periodLabel, sortBills, totalPaid } from "$lib/logic/bills";
+	import MonthFilter from "$lib/components/month-filter.svelte";
 
 	type Bill = {
 		id: string;
@@ -46,16 +45,11 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	let genContract = $state<string>("");
 	let genContracts = $state<{ id: string; label: string }[]>([]);
 	let deleting = $state(false);
-	const now = new Date();
-	let calDate = $state(new CalendarDate(now.getFullYear(), now.getMonth() + 1, 1));
-	let gridYear = $state(now.getFullYear());
-	let open = $state(false);
-	const selectedMonth = $derived(`${calDate.year}-${String(calDate.month).padStart(2, "0")}`);
-	const months = Array.from({ length: 12 }, (_, i) => i + 1);
-	function chooseMonth(m: number) {
-		calDate = new CalendarDate(gridYear, m, 1);
-		open = false;
-		load();
+	// Selected billing period (YYYY-MM); bills exist per month, so no "all" option here.
+	let selectedMonth = $state(periodKey(new Date()));
+
+	async function changeMonth() {
+		await load();
 	}
 
 	async function load() {
@@ -119,33 +113,20 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			<p class="text-sm text-muted-foreground">Monthly bills per contract</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-2 sm:justify-end">
-			<Popover.Root bind:open>
-				<Popover.Trigger class="inline-flex h-10 shrink-0 items-center gap-2 border border-input bg-background px-3 text-sm transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-accent">
-					{selectedMonth}
-				</Popover.Trigger>
-				<Popover.Content align="start" class="w-auto p-3">
-					<div class="flex items-center justify-between">
-						<Button size="sm" variant="ghost" onclick={() => (gridYear -= 1)} aria-label="Previous year">‹</Button>
-						<span class="text-sm font-medium">{gridYear}</span>
-						<Button size="sm" variant="ghost" onclick={() => (gridYear += 1)} aria-label="Next year">›</Button>
-					</div>
-					<div class="mt-2 grid grid-cols-3 gap-1">
-						{#each months as m}
-							<Button size="sm" variant={m === calDate.month ? "default" : "ghost"} class="h-8" onclick={() => chooseMonth(m)}>{String(m).padStart(2, "0")}</Button>
+			<MonthFilter bind:value={selectedMonth} allowAll={false} onchange={changeMonth} />
+			<div class="flex items-center gap-2">
+				<span class="text-sm text-muted-foreground">Contract:</span>
+				<Select.Root type="single" bind:value={genContract}>
+					<Select.Trigger class="h-10 w-full sm:w-56">
+						{genContract ? genContracts.find((c) => c.id === genContract)?.label ?? "All contracts" : "All contracts"}
+					</Select.Trigger>
+					<Select.Content>
+						{#each genContracts as gc}
+							<Select.Item value={gc.id}>{gc.label}</Select.Item>
 						{/each}
-					</div>
-				</Popover.Content>
-			</Popover.Root>
-			<Select.Root type="single" bind:value={genContract}>
-				<Select.Trigger class="h-10 w-full sm:w-56">
-					{genContract ? genContracts.find((c) => c.id === genContract)?.label ?? "All contracts" : "All contracts"}
-				</Select.Trigger>
-				<Select.Content>
-					{#each genContracts as gc}
-						<Select.Item value={gc.id}>{gc.label}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
+					</Select.Content>
+				</Select.Root>
+			</div>
 			<Button onclick={() => generate(selectedMonth)} disabled={generating || !selectedMonth}>{generating ? "Generating…" : `Generate ${selectedMonth}${genContract ? " for selected" : ""}`}</Button>
 		</div>
 	</div>
@@ -171,7 +152,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			</Table.Root>
 		{:else if sortedBills.length === 0}
 			<div class="flex flex-col items-center gap-1 p-10 text-center">
-				<p class="text-sm font-medium">No bills yet for {selectedMonth}</p>
+				<p class="text-sm font-medium">No bills yet for {periodLabel(selectedMonth)}</p>
 				<p class="text-sm text-muted-foreground">Generate bills for this month to get started.</p>
 			</div>
 		{:else}
