@@ -1,5 +1,4 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { E2E_EMAIL, E2E_PASS, SUPABASE_URL, hasCreds } from "../../tests/support/db";
 
 /** Saved session shared by the `setup` project and every spec project. */
@@ -109,37 +108,4 @@ export async function selectOption(page: Page, labelText: string, optionText: st
 
 export function uniqueName(prefix: string): string {
 	return `${prefix}_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
-}
-
-/**
- * Best-effort cleanup of artifacts created during the full loop.
- * Order matters: payments -> bills -> contracts -> rooms -> renters.
- */
-export async function cleanupArtifacts(c: SupabaseClient, renterName: string, roomName: string): Promise<void> {
-	const { data: renters } = await c.from("renters").select("id").eq("name", renterName);
-	if (!renters?.length) return;
-	const renterIds = renters.map((r) => r.id);
-
-	const { data: contracts } = await c.from("contracts").select("id").in("renter_id", renterIds);
-	const contractIds = (contracts ?? []).map((x) => x.id);
-
-	if (contractIds.length) {
-		const { data: bills } = await c.from("bills").select("id").in("contract_id", contractIds);
-		const billIds = (bills ?? []).map((x) => x.id);
-		if (billIds.length) await c.from("payments").delete().in("bill_id", billIds);
-		await c.from("bills").delete().in("contract_id", contractIds);
-		await c.from("contracts").delete().in("id", contractIds);
-	}
-
-	const { data: rooms } = await c.from("rooms").select("id").eq("name", roomName);
-	if (rooms?.length)
-		await c
-			.from("rooms")
-			.delete()
-			.in(
-				"id",
-				rooms.map((x) => x.id),
-			);
-
-	await c.from("renters").delete().in("id", renterIds);
 }

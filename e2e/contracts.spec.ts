@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { cleanupArtifacts, ensureCreds, fillByLabel, login, selectOption, uniqueName } from "./support/harness";
+import { ensureCreds, fillByLabel, login, selectOption, uniqueName } from "./support/harness";
 import { dbClient } from "../tests/support/db";
 import { createBuilding, createLocation, createRenter, createRoom, gotoApp, pickDate } from "./support/helpers";
 
@@ -47,8 +47,6 @@ test("selects render labels, not uuids, in the check-in dialog", async ({ page }
 	const roomTrigger = dialog.locator("[data-slot=select-trigger]", { hasText: room }).first();
 	await expect(roomTrigger).toContainText(roomLabel);
 	await expect(roomTrigger).not.toHaveText(uuid);
-
-	await cleanupArtifacts(await dbClient(), renter, room);
 });
 
 test("check-in uses a calendar date picker fed end-to-end", async ({ page }) => {
@@ -75,6 +73,4 @@ test("check-in uses a calendar date picker fed end-to-end", async ({ page }) => 
 	await expect(row.getByText("Active")).toBeVisible();
 	const iso = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
 	await expect(row).toContainText(iso);
-
-	await cleanupArtifacts(await dbClient(), renter, room);
 });
