@@ -59,14 +59,24 @@ export const sumPaymentsForPeriod = (period?: string) => {
 	return base.gte("date", start).lt("date", endExclusive);
 };
 
-export const listUnpaidBills = () =>
-	supabase
+// Unpaid/partial bills already due by `upToPeriod` (YYYY-MM); omit it for all.
+export const listUnpaidBills = (upToPeriod?: string) => {
+	const base = supabase
 		.from("bills")
 		.select("id, period, amount, status, payments(amount), contracts!inner(rooms(name), renters(name))")
 		.neq("status", "paid");
+	return upToPeriod ? base.lte("period", upToPeriod) : base;
+};
 
 export const listActiveContracts = () =>
 	supabase.from("contracts").select("id, end_date, rooms(name), renters(name)").eq("active", true);
+
+// Every contract with its stay window, so occupancy/contracts can be evaluated
+// for a past or future month instead of only the live state.
+export const listContractsForOverview = () =>
+	supabase
+		.from("contracts")
+		.select("id, room_id, start_date, end_date, active, rooms(name), renters(name)");
 
 // Sum expenses in a YYYY-MM period; omit the period for all time.
 export const sumExpensesForPeriod = (period?: string) => {
