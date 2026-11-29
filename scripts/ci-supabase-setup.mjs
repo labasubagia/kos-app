@@ -37,22 +37,14 @@ if (uErr) {
 }
 
 // 2. Membership already exists? Nothing to do.
-const { data: existing } = await admin
-	.from("memberships")
-	.select("tenant_id")
-	.eq("user_id", userId)
-	.maybeSingle();
+const { data: existing } = await admin.from("memberships").select("tenant_id").eq("user_id", userId).maybeSingle();
 if (existing) {
 	console.log("membership already exists; done");
 	process.exit(0);
 }
 
 // 3. Owner tenant + membership.
-const { data: tenant, error: tErr } = await admin
-	.from("tenants")
-	.insert({ name: "CI Tenant" })
-	.select()
-	.single();
+const { data: tenant, error: tErr } = await admin.from("tenants").insert({ name: "CI Tenant" }).select().single();
 if (tErr) throw new Error(`tenant: ${tErr.message}`);
 
 const { error: mErr } = await admin.from("memberships").insert({

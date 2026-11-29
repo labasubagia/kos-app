@@ -34,10 +34,7 @@ export const listPayments = (period?: string) => {
 };
 
 export const listActiveContractsWithOutstanding = () =>
-	supabase
-		.from("contracts")
-		.select("id, rooms(name), renters(name), bills(amount, status, period)")
-		.eq("active", true);
+	supabase.from("contracts").select("id, rooms(name), renters(name), bills(amount, status, period)").eq("active", true);
 
 export const recordPayment = (input: {
 	p_contract_id: string;
@@ -48,8 +45,7 @@ export const recordPayment = (input: {
 }) => supabase.rpc("record_payment", input);
 
 // ---- dashboard ----
-export const listRooms = () =>
-	supabase.from("rooms").select("id, name, status, buildings(name, locations(name))");
+export const listRooms = () => supabase.from("rooms").select("id, name, status, buildings(name, locations(name))");
 
 // Sum payments in a YYYY-MM period; omit the period for all time.
 export const sumPaymentsForPeriod = (period?: string) => {
@@ -71,9 +67,7 @@ export const listUnpaidBills = (upToPeriod?: string) => {
 // Every contract with its stay window, so occupancy/contracts can be evaluated
 // for a past or future month instead of only the live state.
 export const listContractsForOverview = () =>
-	supabase
-		.from("contracts")
-		.select("id, room_id, start_date, end_date, active, rooms(name), renters(name)");
+	supabase.from("contracts").select("id, room_id, start_date, end_date, active, rooms(name), renters(name)");
 
 // Sum expenses in a YYYY-MM period; omit the period for all time.
 export const sumExpensesForPeriod = (period?: string) => {
@@ -139,8 +133,7 @@ export const removeMember = (userId: string, tenantId: string) =>
 	supabase.from("memberships").delete().eq("user_id", userId).eq("tenant_id", tenantId);
 
 // ---- locations ----
-export const listLocations = () =>
-	supabase.from("locations").select("id, name, buildings(count)").order("name");
+export const listLocations = () => supabase.from("locations").select("id, name, buildings(count)").order("name");
 
 export const createLocation = (payload: Record<string, unknown>) => supabase.from("locations").insert(payload);
 export const updateLocation = (id: string, payload: Record<string, unknown>) =>
@@ -148,8 +141,7 @@ export const updateLocation = (id: string, payload: Record<string, unknown>) =>
 export const removeLocation = (id: string) => supabase.from("locations").delete().eq("id", id);
 
 // ---- buildings ----
-export const listBuildings = () =>
-	supabase.from("buildings").select("id, name, locations(id, name)").order("name");
+export const listBuildings = () => supabase.from("buildings").select("id, name, locations(id, name)").order("name");
 
 export const listLocationOptions = () => supabase.from("locations").select("id, name").order("name");
 
@@ -163,7 +155,9 @@ export const removeBuilding = (id: string) => supabase.from("buildings").delete(
 export const listExpenses = (period?: string) => {
 	const base = supabase
 		.from("expenses")
-		.select("id, category, amount, date, notes, location_id, building_id, locations(id, name), buildings(id, name, locations(name))")
+		.select(
+			"id, category, amount, date, notes, location_id, building_id, locations(id, name), buildings(id, name, locations(name))",
+		)
 		.order("date", { ascending: false })
 		.order("id", { ascending: false });
 	if (!period) return base;

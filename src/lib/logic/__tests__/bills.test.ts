@@ -1,13 +1,52 @@
 import { describe, expect, it } from "vitest";
-import { billAmount, isPastGrace, periodKey, nextPeriod, periodLabel, periodRange, totalPaid, balanceOf, formatIDR, sortBills, isWithinStayWindow } from "../bills";
+import {
+	billAmount,
+	isPastGrace,
+	periodKey,
+	nextPeriod,
+	periodLabel,
+	periodRange,
+	totalPaid,
+	balanceOf,
+	formatIDR,
+	sortBills,
+	isWithinStayWindow,
+} from "../bills";
 
 describe("billAmount", () => {
 	it("rent only when previous period paid or within grace", () => {
-		expect(billAmount({ monthlyRent: 500, lateFee: 50, previousPeriodUnpaid: false, previousPeriodPastGrace: false, graceDays: 3, daysLate: 0 })).toBe(500);
-		expect(billAmount({ monthlyRent: 500, lateFee: 50, previousPeriodUnpaid: true, previousPeriodPastGrace: false, graceDays: 7, daysLate: 3 })).toBe(500);
+		expect(
+			billAmount({
+				monthlyRent: 500,
+				lateFee: 50,
+				previousPeriodUnpaid: false,
+				previousPeriodPastGrace: false,
+				graceDays: 3,
+				daysLate: 0,
+			}),
+		).toBe(500);
+		expect(
+			billAmount({
+				monthlyRent: 500,
+				lateFee: 50,
+				previousPeriodUnpaid: true,
+				previousPeriodPastGrace: false,
+				graceDays: 7,
+				daysLate: 3,
+			}),
+		).toBe(500);
 	});
 	it("adds late fee when previous unpaid past grace", () => {
-		expect(billAmount({ monthlyRent: 500, lateFee: 50, previousPeriodUnpaid: true, previousPeriodPastGrace: true, graceDays: 3, daysLate: 10 })).toBe(550);
+		expect(
+			billAmount({
+				monthlyRent: 500,
+				lateFee: 50,
+				previousPeriodUnpaid: true,
+				previousPeriodPastGrace: true,
+				graceDays: 3,
+				daysLate: 10,
+			}),
+		).toBe(550);
 	});
 });
 

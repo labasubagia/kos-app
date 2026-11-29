@@ -29,9 +29,7 @@ const service = pick("SUPABASE_SERVICE_ROLE_KEY", "SERVICE_ROLE_KEY");
 if (!url || !anon || !service) {
 	console.error("parsed keys:", JSON.stringify(map, null, 2));
 	console.error("raw status output:\n" + raw);
-	throw new Error(
-		`could not extract local supabase endpoints (url=${!!url} anon=${!!anon} service=${!!service})`,
-	);
+	throw new Error(`could not extract local supabase endpoints (url=${!!url} anon=${!!anon} service=${!!service})`);
 }
 
 console.log(`url=${url}`);

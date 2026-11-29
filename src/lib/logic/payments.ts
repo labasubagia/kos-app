@@ -18,7 +18,10 @@ export const isFullyPaid = (b: BillBalance): boolean => billBalance(b) <= 0;
  * and the leftover amount that exceeds total outstanding (overpayment).
  * Throws if `amount` is not positive.
  */
-export function applyPaymentFifo(bills: BillBalance[], amount: number): {
+export function applyPaymentFifo(
+	bills: BillBalance[],
+	amount: number,
+): {
 	bills: BillBalance[];
 	overpayment: number;
 } {

@@ -4,12 +4,12 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SERVICE_ROLE_KEY, SUPABASE_URL } from "./db";
 
 export function hasServiceCreds(): boolean {
-  return !!(SUPABASE_URL && SERVICE_ROLE_KEY);
+	return !!(SUPABASE_URL && SERVICE_ROLE_KEY);
 }
 
 let svc: SupabaseClient | null = null;
 
 export function serviceClient(): SupabaseClient {
-  if (!svc) svc = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
-  return svc;
+	if (!svc) svc = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+	return svc;
 }

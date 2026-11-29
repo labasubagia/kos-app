@@ -26,7 +26,11 @@ async function loadTenant(uid: string): Promise<void> {
 		.maybeSingle();
 
 	if (data) {
-		const t = data as unknown as { tenant_id: string; role: "owner" | "admin"; tenants: { name: string } };
+		const t = data as unknown as {
+			tenant_id: string;
+			role: "owner" | "admin";
+			tenants: { name: string };
+		};
 		tenant.set({ tenantId: t.tenant_id, tenantName: t.tenants.name, role: t.role });
 		status.set("ready");
 	} else {
