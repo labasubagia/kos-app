@@ -1,5 +1,13 @@
 import { test, expect } from "@playwright/test";
-import { cleanupArtifacts, ensureCreds, fillByLabel, login, selectOption, uniqueName } from "./support/harness";
+import {
+	cleanupArtifacts,
+	ensureCreds,
+	fillByLabel,
+	gotoApp,
+	login,
+	selectOption,
+	uniqueName,
+} from "./support/harness";
 import { dbClient } from "../tests/support/db";
 import { createBuilding, createLocation, createRenter, createRoom, pickDate } from "./support/helpers";
 
@@ -33,7 +41,7 @@ test("selects render labels, not uuids, in the check-in dialog", async ({ page }
 	if (!r?.buildings) throw new Error("room has no building/location");
 	const roomLabel = `${r.buildings.locations.name} – ${r.buildings.name} – ${r.name}`;
 
-	await page.goto("/contracts");
+	await gotoApp(page, "/contracts");
 	await page.getByRole("button", { name: "Check-in" }).click();
 	const dialog = page.locator("[data-slot=dialog-content]");
 	const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/;
@@ -55,7 +63,7 @@ test("check-in uses a calendar date picker fed end-to-end", async ({ page }) => 
 	test.setTimeout(120_000);
 	const { room, renter } = await setup(page);
 
-	await page.goto("/contracts");
+	await gotoApp(page, "/contracts");
 	await page.getByRole("button", { name: "Check-in" }).click();
 	const dialog = page.locator("[data-slot=dialog-content]");
 	const triggers = dialog.locator("[data-slot=popover-trigger]");

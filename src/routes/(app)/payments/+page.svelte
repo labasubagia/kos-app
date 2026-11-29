@@ -49,12 +49,18 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		await load();
 	}
 
+	// Only the newest response may touch these lists: switching months quickly (or
+	// a slow mount fetch) must not overwrite fresher data.
+	let paymentsSeq = 0;
+
 	async function load() {
+		const seq = ++paymentsSeq;
 		loading = true;
 		const [p, c] = await Promise.all([
 		listPayments(month || undefined),
 		listActiveContractsWithOutstanding(),
 	]);
+		if (seq !== paymentsSeq) return;
 	payments = (p.data ?? []) as Payment[];
 	const billRows = (c.data ?? []) as unknown as {
 		id: string;

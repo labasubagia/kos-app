@@ -23,8 +23,14 @@ import { Badge } from "$lib/components/ui/badge";
 	let inviting = $state(false);
 	let removingId = $state<string | null>(null);
 
+	// Only the newest response may touch `members`, so a slow mount fetch cannot
+	// overwrite rows added after it.
+	let membersSeq = 0;
+
 	async function loadMembers() {
+		const seq = ++membersSeq;
 		const { data, error } = await listMembers($tenant?.tenantId ?? "");
+		if (seq !== membersSeq) return;
 		if (error) {
 			toast.error(error.message);
 			members = [];

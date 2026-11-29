@@ -71,12 +71,18 @@
 
 	// Cash flow, expenses and arrears are bound to the selected month; occupancy
 	// and contracts are evaluated "as of" it from the contract stay windows.
+	// Only the newest response may touch the period aggregates: switching months
+	// quickly (or a slow mount fetch) must not overwrite fresher data.
+	let periodSeq = 0;
+
 	async function loadPeriodData() {
+		const seq = ++periodSeq;
 		const [p, e, b] = await Promise.all([
 			sumPaymentsForPeriod(month || undefined),
 			sumExpensesForPeriod(month || undefined),
 			listUnpaidBills(month || undefined),
 		]);
+		if (seq !== periodSeq) return;
 		monthIncome = (p.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
 		monthExpense = (e.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
 		bills = (b.data ?? []) as unknown as Bill[];

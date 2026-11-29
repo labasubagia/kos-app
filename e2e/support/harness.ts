@@ -1,4 +1,4 @@
-import { test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { E2E_EMAIL, E2E_PASS, hasCreds } from "../../tests/support/db";
 
@@ -75,6 +75,17 @@ export async function uiLogin(page: Page): Promise<void> {
 		}
 	}
 	throw new Error("login: could not authenticate after 5 attempts");
+}
+
+/**
+ * Navigate and wait for the authenticated shell. A full page load re-runs
+ * `requireAuth`, so without this a test can act on (or assert against) the
+ * layout's "Loading…" state.
+ */
+export async function gotoApp(page: Page, path: string): Promise<void> {
+	await page.goto(path);
+	await expect(page.locator("#app-sidebar")).toBeVisible({ timeout: 30_000 });
+	await expect(page.getByText("Loading…")).toHaveCount(0);
 }
 
 /**

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { cleanupArtifacts, ensureCreds, login, uniqueName } from "./support/harness";
+import { cleanupArtifacts, ensureCreds, gotoApp, login, uniqueName } from "./support/harness";
 import { dbClient } from "../tests/support/db";
 import {
 	checkInContract,
@@ -30,7 +30,7 @@ test("dashboard lists arrears with outstanding balance; occupancy card has no ro
 	await checkInContract(page, { renter, room: roomOcc, rent });
 	await generateBills(page);
 
-	await page.goto("/dashboard");
+	await gotoApp(page, "/dashboard");
 
 	// arrears card shows the unpaid renter with outstanding = full bill amount
 	const arrears = page.locator("[data-slot=card]", { hasText: "Arrears" });

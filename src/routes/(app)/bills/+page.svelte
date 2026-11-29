@@ -64,12 +64,18 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		await load();
 	}
 
+	// Only the newest response may touch these lists: switching months quickly (or
+	// a slow mount fetch) must not overwrite fresher data.
+	let billsSeq = 0;
+
 	async function load() {
+		const seq = ++billsSeq;
 		loading = true;
 		const [{ data }, { data: cs }] = await Promise.all([
 			listBillsForMonth(selectedMonth),
 			listActiveContractOptions(),
 		]);
+		if (seq !== billsSeq) return;
 		bills = (data ?? []) as Bill[];
 		const opts = (cs ?? []) as ContractOption[];
 		genContracts = opts.map((c) => ({ id: c.id, label: contractLabel(c) }));

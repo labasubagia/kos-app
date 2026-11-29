@@ -40,13 +40,19 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	const roomLabel = (r: { name: string; buildings?: Building | null }) =>
 		[r.buildings?.locations?.name, r.buildings?.name, r.name].filter(Boolean).join(" – ");
 
+	// Only the newest response may touch these lists, so a slow mount fetch
+	// cannot overwrite rows created after it.
+	let contractsSeq = 0;
+
 	async function load() {
+		const seq = ++contractsSeq;
 		loading = true;
 		const [c, r, rn] = await Promise.all([
 		listContracts(),
 		listAvailableRooms(),
 		listRenters(),
 		]);
+		if (seq !== contractsSeq) return;
 		contracts = (c.data ?? []) as unknown as Contract[];
 		rooms = (r.data ?? []) as unknown as Room[];
 		renters = (rn.data ?? []) as Renter[];

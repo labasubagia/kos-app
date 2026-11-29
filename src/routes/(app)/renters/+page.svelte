@@ -40,8 +40,14 @@
 	let deleting = $state<Renter | null>(null);
 	let confirmingDelete = $state(false);
 
+	// Only the newest response may touch `renters`, so a slow mount fetch cannot
+	// overwrite rows created after it.
+	let rentersSeq = 0;
+
 	async function load() {
+		const seq = ++rentersSeq;
 		const { data, error } = await listRentersDetailed();
+		if (seq !== rentersSeq) return;
 		loading = false;
 		if (error) {
 			toast.error(error.message);

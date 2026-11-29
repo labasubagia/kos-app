@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { dbClient } from "../tests/support/db";
-import { cleanupArtifacts, ensureCreds, login, uniqueName } from "./support/harness";
+import { cleanupArtifacts, ensureCreds, gotoApp, login, uniqueName } from "./support/harness";
 import { MONTHS } from "./support/helpers";
 
 ensureCreds();
@@ -87,7 +87,7 @@ test("dashboard evaluates occupancy, arrears and contracts as of the selected mo
 
 	try {
 		await login(page);
-		await page.goto("/dashboard");
+		await gotoApp(page, "/dashboard");
 		await page.waitForTimeout(1500);
 
 		// the contract ran in that (past) month → the location counts 1/1

@@ -8,6 +8,10 @@ const baseURL = `http://localhost:${port}`;
 export default defineConfig({
 	testDir: "./e2e",
 	timeout: 90_000,
+	// A single retry keeps an occasional infrastructure hiccup (slow hosted
+	// Supabase, cold browser) from costing a whole 3-minute CI rerun; Playwright
+	// still reports such tests as "flaky".
+	retries: isCI ? 1 : 0,
 	fullyParallel: true,
 	workers: 4,
 	use: {

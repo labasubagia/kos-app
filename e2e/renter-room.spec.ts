@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { createBuilding, createLocation, createRenter, createRoom } from "./support/helpers";
-import { ensureCreds, login, uniqueName } from "./support/harness";
+import { ensureCreds, gotoApp, login, uniqueName } from "./support/harness";
 
 ensureCreds();
 
@@ -22,7 +22,7 @@ test("renter and room create/delete round-trip", async ({ page }) => {
 	await expect(roomRow).toHaveCount(0);
 
 	// delete renter via UI
-	await page.goto("/renters");
+	await gotoApp(page, "/renters");
 	const renterRow = page.locator("tbody tr", { hasText: renter });
 	await renterRow.locator('button[title="Delete"]').click();
 	await page.locator("[data-slot=dialog-content] button", { hasText: /^Delete$/ }).click();
