@@ -52,8 +52,15 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	let formError = $state("");
 	let deletingId = $state<string | null>(null);
 
+	// Only the newest response may touch its state, so a slow mount fetch cannot
+	// overwrite rows created after it.
+	let buildingsSeq = 0;
+	let locationOptionsSeq = 0;
+
 	async function loadBuildings() {
+		const seq = ++buildingsSeq;
 		const { data, error } = await listBuildings();
+		if (seq !== buildingsSeq) return;
 		if (error) {
 			toast.error("Failed to load buildings", { description: error.message });
 			return;
@@ -62,7 +69,9 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	}
 
 	async function loadLocations() {
+		const seq = ++locationOptionsSeq;
 		const { data } = await listLocationOptions();
+		if (seq !== locationOptionsSeq) return;
 		if (data) locations = (data ?? []) as unknown as Location[];
 	}
 
@@ -140,8 +149,11 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	}
 
 	onMount(async () => {
-		await Promise.all([loadBuildings(), loadLocations()]);
-		loading = false;
+		try {
+			await Promise.all([loadBuildings(), loadLocations()]);
+		} finally {
+			loading = false;
+		}
 	});
 </script>
 

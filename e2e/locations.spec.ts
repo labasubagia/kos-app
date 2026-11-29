@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { createBuilding, createLocation, createRoom } from "./support/helpers";
+import { createBuilding, createLocation, createRoom, gotoApp } from "./support/helpers";
 import { ensureCreds, login, uniqueName } from "./support/harness";
 
 ensureCreds();
@@ -7,7 +7,7 @@ ensureCreds();
 test("location CRUD round-trip", async ({ page }) => {
 	await login(page);
 	const name = uniqueName("L");
-	await page.goto("/locations");
+	await gotoApp(page, "/locations");
 	await page.getByRole("button", { name: "Add location" }).click();
 	await page.locator("[data-slot=dialog-content] input[placeholder]").fill(name);
 	await page.locator("[data-slot=dialog-content] button", { hasText: "Create" }).click();
@@ -33,11 +33,11 @@ test("hierarchy: one tenant can hold multiple locations; building→room resolve
 	await createBuilding(page, loc2, bld);
 	await createRoom(page, { building: bld, name: room, rent: "500000" });
 
-	await page.goto("/locations");
+	await gotoApp(page, "/locations");
 	await expect(page.getByText(loc1)).toBeVisible();
 	await expect(page.getByText(loc2)).toBeVisible();
 
-	await page.goto("/rooms");
+	await gotoApp(page, "/rooms");
 	const row = page.locator("tbody tr", { hasText: room });
 	await expect(row.getByText(bld)).toBeVisible();
 	await expect(row.getByText(loc2)).toBeVisible();

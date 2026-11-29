@@ -71,29 +71,42 @@
 
 	// Cash flow, expenses and arrears are bound to the selected month; occupancy
 	// and contracts are evaluated "as of" it from the contract stay windows.
+	// Only the newest response may touch the period aggregates: switching months
+	// quickly (or a slow mount fetch) must not overwrite fresher data.
+	let periodSeq = 0;
+
 	async function loadPeriodData() {
-		const [p, e, b] = await Promise.all([
-			sumPaymentsForPeriod(month || undefined),
-			sumExpensesForPeriod(month || undefined),
-			listUnpaidBills(month || undefined),
-		]);
-		monthIncome = (p.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
-		monthExpense = (e.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
-		bills = (b.data ?? []) as unknown as Bill[];
+		const seq = ++periodSeq;
+		loading = true;
+		try {
+			const [p, e, b] = await Promise.all([
+				sumPaymentsForPeriod(month || undefined),
+				sumExpensesForPeriod(month || undefined),
+				listUnpaidBills(month || undefined),
+			]);
+			if (seq !== periodSeq) return;
+			monthIncome = (p.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
+			monthExpense = (e.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
+			bills = (b.data ?? []) as unknown as Bill[];
+		} finally {
+			// The newest load owns the flag, so a superseded response cannot clear it.
+			if (seq === periodSeq) loading = false;
+		}
 	}
 
 	async function changeMonth() {
-		loading = true;
 		await loadPeriodData();
-		loading = false;
 	}
 
 	onMount(async () => {
-		const [r, c] = await Promise.all([listRooms(), listContractsForOverview()]);
-		rooms = (r.data ?? []) as unknown as Room[];
-		contracts = (c.data ?? []) as unknown as Contract[];
-		await loadPeriodData();
-		loading = false;
+		try {
+			const [r, c] = await Promise.all([listRooms(), listContractsForOverview()]);
+			rooms = (r.data ?? []) as unknown as Room[];
+			contracts = (c.data ?? []) as unknown as Contract[];
+			await loadPeriodData();
+		} finally {
+			loading = false;
+		}
 	});
 
 	const overviewRooms = $derived<OverviewRoom[]>(
