@@ -171,12 +171,6 @@
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }
-  html {
-    @apply font-sans;
-  }
-  :focus-visible {
-    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
-  }
 }
 
 /* shadow-elevation utilities removed - flat design */

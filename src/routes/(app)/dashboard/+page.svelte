@@ -274,7 +274,7 @@
 						{:else}
 							<ul class="mt-2 flex flex-wrap gap-1.5 text-sm">
 								{#each emptyRooms as r (r.id)}
-									<li class="rounded-lg bg-muted px-2 py-1">{r.buildings?.name} · {r.name}</li>
+									<li class="rounded-none bg-muted px-2 py-1">{r.buildings?.name ? r.buildings.name + ' · ' : ''}{r.name}</li>
 								{/each}
 							</ul>
 						{/if}
@@ -326,7 +326,7 @@
 						<span class="text-sm text-muted-foreground">outstanding ({bills.length} {bills.length === 1 ? "bill" : "bills"})</span>
 					</div>
 					<ul class="mt-4 space-y-2.5 text-sm">
-						{#each arrearsRows as r (r.renter + r.period)}
+						{#each arrearsRows as r (r.renter + r.room + r.period)}
 							<li class="flex items-center justify-between gap-2">
 								<div class="min-w-0">
 									<p class="truncate font-medium">{r.renter}</p>
@@ -353,6 +353,7 @@
 				{:else}
 					<ul class="space-y-2.5 text-sm">
 						{#each sortedContracts as c (c.id)}
+							{@const expired = expiringFlag(c.end_date)}
 							<li class="flex items-center justify-between gap-2">
 								<div class="min-w-0">
 									<p class="truncate font-medium">{c.renters.name}</p>
@@ -360,9 +361,9 @@
 										{c.rooms.name} · {c.end_date ?? "Indefinite"}
 									</p>
 								</div>
-								{#if expiringFlag(c.end_date)}
-									<Badge variant={flagVariant[expiringFlag(c.end_date)!]} class="shrink-0">
-										{flagLabel[expiringFlag(c.end_date)!]}
+								{#if expired}
+									<Badge variant={flagVariant[expired]} class="shrink-0">
+										{flagLabel[expired]}
 									</Badge>
 								{/if}
 							</li>

@@ -202,6 +202,11 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					{/each}
 				</Table.Body>
 			</Table.Root>
+		{:else if contracts.length === 0}
+			<div class="flex flex-col items-center gap-1 p-10 text-center">
+				<p class="text-sm font-medium">No contracts yet</p>
+				<p class="text-sm text-muted-foreground">Create your first contract to get started.</p>
+			</div>
 		{:else}
 			<Table.Root>
 				<Table.Header>
@@ -217,38 +222,29 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
-					{#if contracts.length === 0}
+					{#each contracts as c (c.id)}
 						<Table.Row>
-							<Table.Cell colspan={8} class="h-24 text-center text-muted-foreground">
-								<p class="text-sm font-medium text-foreground">No contracts yet</p>
-								<p class="text-sm">Create your first contract to get started.</p>
+							<Table.Cell class="font-medium">{c.renters.name}</Table.Cell>
+							<Table.Cell>{roomLabel(c.rooms)}</Table.Cell>
+							<Table.Cell>{c.start_date}</Table.Cell>
+							<Table.Cell>{c.end_date ?? "—"}</Table.Cell>
+							<Table.Cell class="text-right">{idr(c.monthly_rent)}</Table.Cell>
+							<Table.Cell class="text-right">{idr(c.deposit)}</Table.Cell>
+							<Table.Cell>
+								{#if c.active}
+									<Badge>Active</Badge>
+								{:else}
+									<Badge variant="secondary">Closed</Badge>
+								{/if}
+							</Table.Cell>
+							<Table.Cell class="text-right">
+								{#if c.active}
+									<Button variant="ghost" size="sm" onclick={() => startExtend(c)}>Extend</Button>
+									<Button variant="ghost" size="sm" onclick={() => startCheckout(c)}>Check out</Button>
+								{/if}
 							</Table.Cell>
 						</Table.Row>
-					{:else}
-						{#each contracts as c (c.id)}
-							<Table.Row>
-								<Table.Cell class="font-medium">{c.renters.name}</Table.Cell>
-								<Table.Cell>{roomLabel(c.rooms)}</Table.Cell>
-								<Table.Cell>{c.start_date}</Table.Cell>
-								<Table.Cell>{c.end_date ?? "—"}</Table.Cell>
-								<Table.Cell class="text-right">{idr(c.monthly_rent)}</Table.Cell>
-								<Table.Cell class="text-right">{idr(c.deposit)}</Table.Cell>
-								<Table.Cell>
-									{#if c.active}
-										<Badge>Active</Badge>
-									{:else}
-										<Badge variant="secondary">Closed</Badge>
-									{/if}
-								</Table.Cell>
-								<Table.Cell class="text-right">
-									{#if c.active}
-										<Button variant="ghost" size="sm" onclick={() => startExtend(c)}>Extend</Button>
-										<Button variant="ghost" size="sm" onclick={() => startCheckout(c)}>Check out</Button>
-									{/if}
-								</Table.Cell>
-							</Table.Row>
-						{/each}
-					{/if}
+					{/each}
 				</Table.Body>
 			</Table.Root>
 		{/if}

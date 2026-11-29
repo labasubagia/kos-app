@@ -9,9 +9,11 @@
 	import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
 	import * as Separator from "$lib/components/ui/separator";
 	import type { LayoutProps } from "./$types";
+	import type { LucideIcon } from "@lucide/svelte";
 
 	let { children }: LayoutProps = $props();
 	let ready = $state(false);
+	let mobileSidebarOpen = $state(false);
 
 	onMount(() => {
 		void requireAuth("/dashboard").then((ok) => {
@@ -19,7 +21,7 @@
 		});
 	});
 
-	const nav: { href: string; label: string; icon: typeof LayoutDashboard; ownerOnly?: boolean }[] = [
+	const nav: { href: string; label: string; icon: LucideIcon; ownerOnly?: boolean }[] = [
 		{ href: base + "/dashboard", label: "Dashboard", icon: LayoutDashboard },
 		{ href: base + "/locations", label: "Locations", icon: MapPin },
 		{ href: base + "/buildings", label: "Buildings", icon: Building2 },
@@ -36,6 +38,10 @@
 		return page.url.pathname === href || page.url.pathname.startsWith(href + "/");
 	}
 
+	function toggleMobileSidebar() {
+		mobileSidebarOpen = !mobileSidebarOpen;
+	}
+
 	function initials(email: string | undefined) {
 		if (!email) return "?";
 		return email.slice(0, 2).toUpperCase();
@@ -48,7 +54,7 @@
 
 {#if ready}
 	<div class="flex min-h-screen bg-background">
-		<aside class="hidden w-64 flex-col border-r border-sidebar-border bg-sidebar md:flex">
+		<aside class="fixed inset-y-0 left-0 z-40 w-64 flex-col border-r border-sidebar-border bg-sidebar transition-transform md:static md:translate-x-0 {mobileSidebarOpen ? 'flex translate-x-0' : 'hidden -translate-x-full md:flex'}">
 			<div class="flex items-center gap-3 px-4 py-5">
 				<div class="flex h-10 w-10 shrink-0 items-center justify-center bg-primary text-sm font-bold text-primary-foreground">
 					K
@@ -88,8 +94,19 @@
 		</aside>
 		<div class="flex min-w-0 flex-1 flex-col">
 			<header class="flex items-center justify-between border-b bg-background/80 px-4 py-3 backdrop-blur md:hidden">
+				<button aria-label="Open menu" class="p-2" onclick={toggleMobileSidebar}>
+					<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
+				</button>
 				<p class="font-semibold">{$tenant?.tenantName ?? "Kos App"}</p>
 			</header>
+			{#if mobileSidebarOpen}
+				<button
+					type="button"
+					aria-label="Close sidebar"
+					class="fixed inset-0 z-30 bg-black/50 md:hidden border-none"
+					onclick={toggleMobileSidebar}
+				></button>
+			{/if}
 			<main class="flex-1 p-4 md:p-8" transition:fade={{ duration: 120 }}>
 				{@render children()}
 			</main>

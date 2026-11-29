@@ -169,6 +169,11 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					{/each}
 				</Table.Body>
 			</Table.Root>
+		{:else if sortedBills.length === 0}
+			<div class="flex flex-col items-center gap-1 p-10 text-center">
+				<p class="text-sm font-medium">No bills yet for {selectedMonth}</p>
+				<p class="text-sm text-muted-foreground">Generate bills for this month to get started.</p>
+			</div>
 		{:else}
 			<Table.Root>
 				<Table.Header>
@@ -203,25 +208,22 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 								</Button>
 							</Table.Cell>
 						</Table.Row>
-					{:else}
-						<Table.Row>
-							<Table.Cell colspan={9} class="py-8 text-center text-muted-foreground">No bills yet for {selectedMonth}</Table.Cell>
-						</Table.Row>
 					{/each}
 				</Table.Body>
-				</Table.Root>
-			{/if}
-		<Dialog.Root open={constBill !== null} onOpenChange={(o) => { if (!o) constBill = null; }}>
-			<Dialog.Content class="sm:max-w-sm">
-				<Dialog.Header>
-					<Dialog.Title>Delete bill?</Dialog.Title>
-					<Dialog.Description>Delete bill for {constBill?.period}? Its payments will also be removed.</Dialog.Description>
-				</Dialog.Header>
-				<Dialog.Footer>
-					<Button variant="outline" onclick={() => (constBill = null)}>Cancel</Button>
-					<Button onclick={removeBill} disabled={deleting}>{deleting ? "Deleting…" : "Delete"}</Button>
-				</Dialog.Footer>
-			</Dialog.Content>
-		</Dialog.Root>
-		</div>
+			</Table.Root>
+		{/if}
+	</div>
+
+	<Dialog.Root open={constBill !== null} onOpenChange={(o) => { if (!o) constBill = null; }}>
+		<Dialog.Content class="sm:max-w-sm">
+			<Dialog.Header>
+				<Dialog.Title>Delete bill?</Dialog.Title>
+				<Dialog.Description>Delete bill for {constBill?.period}? Its payments will also be removed.</Dialog.Description>
+			</Dialog.Header>
+			<Dialog.Footer>
+				<Button variant="outline" onclick={() => (constBill = null)}>Cancel</Button>
+				<Button onclick={removeBill} disabled={deleting}>{deleting ? "Deleting…" : "Delete"}</Button>
+			</Dialog.Footer>
+		</Dialog.Content>
+	</Dialog.Root>
 </div>
