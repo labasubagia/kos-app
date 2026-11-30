@@ -47,9 +47,6 @@ jobs:
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      # Optional: enables the PostgREST reload below. The pooler URI cannot be
-      # derived from the ref and password alone.
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
     steps:
       - name: Check configuration
@@ -91,8 +88,22 @@ jobs:
       # cache"). Migrations can notify on their own; this covers the ones that
       # forgot. Optional: skipped until SUPABASE_DB_URL is set, since the ref
       # and password are not enough to know the pooler host.
+      # A migration that changes an RPC signature leaves PostgREST serving a
+      # stale schema cache ("Could not find the function ... in the schema
+      # cache"). Migrations may notify on their own -- 20260101000013 does --
+      # this covers the ones that forget.
+      #
+      # Uses the pooler URI the CLI just wrote, switched from transaction mode
+      # (6543) to session mode (5432) so `pg_notify` is not lost with the
+      # session. The direct db.<ref>.supabase.co endpoint cannot be used here:
+      # it is IPv6-only and GitHub runners have no IPv6.
       - name: Reload PostgREST schema cache
-        # Step-level `if` cannot read the secrets context, so the value is
-        # promoted to job env and tested through `env`.
-        if: env.SUPABASE_DB_URL != ''
-        run: psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "select pg_notify('pgrst','reload schema');"
+        run: |
+          url=$(sed -E 's#:6543/#:5432/#' supabase/.temp/pooler-url)
+          case "$url" in
+            *"[YOUR-PASSWORD]"*)
+              echo "::warning::pooler URL carries no password; skipping PostgREST reload"
+              exit 0
+              ;;
+          esac
+          psql "$url" -v ON_ERROR_STOP=1 -c "select pg_notify('pgrst','reload schema');"
