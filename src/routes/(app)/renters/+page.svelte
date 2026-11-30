@@ -2,8 +2,7 @@
 
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { Plus, Pencil, Trash2, Download } from "@lucide/svelte";
-	import { downloadCsv, toCsv, todayStamp } from "$lib/csv";
+	import { Plus, Pencil, Trash2, Filter, X } from "@lucide/svelte";
 	import { tenant } from "$lib/stores/auth.svelte";
 	import { createRenter, listRentersDetailed, removeRenter, updateRenter } from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
@@ -13,6 +12,11 @@
 	import { Button } from "$lib/components/ui/button";
 	import { toast } from "svelte-sonner";
 	import { Skeleton } from "$lib/components/ui/skeleton";
+	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
+	import { Badge } from "$lib/components/ui/badge/index.js";
+	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
+	import { makeComparator, type SortState } from "$lib/sorting";
+	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 
 	interface Renter {
 		id: string;
@@ -40,6 +44,64 @@
 	let deleting = $state<Renter | null>(null);
 	let confirmingDelete = $state(false);
 
+	// ---- filter/sort ----
+	type SortKey = "name" | "phone" | "email" | "nik";
+	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+		{ key: "name", label: "Name" },
+		{ key: "phone", label: "Phone" },
+		{ key: "email", label: "Email" },
+		{ key: "nik", label: "NIK" }
+	];
+	let filterName = $state("");
+	let filterEmail = $state("");
+	let filterNik = $state("");
+	let filterNotes = $state("");
+	let sorts = $state<SortState<SortKey>[]>([]);
+
+	const emailOptions = $derived(
+		[...new Set(renters.map((r) => r.email).filter((v): v is string => !!v))].toSorted()
+	);
+	const nikOptions = $derived(
+		[...new Set(renters.map((r) => r.nik).filter((v): v is string => !!v))].toSorted()
+	);
+
+	function hasActiveFilters() {
+		return filterName !== "" || filterEmail !== "" || filterNik !== "" || filterNotes !== "";
+	}
+
+	function clearFilters() {
+		filterName = "";
+		filterEmail = "";
+		filterNik = "";
+		filterNotes = "";
+	}
+
+	function matches(value: string | null, query: string) {
+		return (value ?? "").toLowerCase().includes(query.trim().toLowerCase());
+	}
+
+	const visibleRenters = $derived(
+		renters
+			.filter((r) => !filterName || matches(r.name, filterName))
+			.filter((r) => !filterEmail || r.email === filterEmail)
+			.filter((r) => !filterNik || r.nik === filterNik)
+			.filter((r) => !filterNotes || matches(r.notes, filterNotes))
+			.toSorted(
+				makeComparator(sorts, (r, key) => {
+					switch (key) {
+						case "name":
+							return r.name;
+						case "phone":
+							return r.phone;
+						case "email":
+							return r.email ?? "";
+						case "nik":
+							return r.nik ?? "";
+					}
+				})
+			)
+	);
+
 	// Only the newest response may touch `renters`, so a slow mount fetch cannot
 	// overwrite rows created after it.
 	let rentersSeq = 0;
@@ -63,14 +125,6 @@
 	onMount(() => {
 		void load();
 	});
-	function exportRenters() {
-		const rows: (string | null)[][] = [
-			["name", "phone", "email", "nik", "notes"],
-			...renters.map((r) => [r.name, r.phone, r.email, r.nik, r.notes]),
-		];
-		downloadCsv(`renters-${todayStamp()}.csv`, toCsv(rows));
-	}
-
 	function openCreate() {
 		editingId = null;
 		name = "";
@@ -155,10 +209,69 @@
 			<h1 class="text-3xl font-bold tracking-tight">Renters</h1>
 			<p class="text-sm text-muted-foreground">Manage people renting rooms</p>
 		</div>
-		<div class="flex flex-wrap gap-2 sm:justify-end">
-			<Button variant="outline" onclick={exportRenters}><Download class="h-4 w-4" /> Export CSV</Button>
-			<Button onclick={openCreate}><Plus class="h-4 w-4" /> Add renter</Button>
+	</div>
+
+	<!-- Toolbar: Filter + Sort -->
+	<div class="flex flex-wrap items-center justify-between gap-2">
+		<div class="flex flex-wrap items-center gap-2">
+			<Popover>
+				<PopoverTrigger>
+					{#snippet child({ props })}
+						<Button variant="outline" size="sm" {...props} class="gap-2">
+							<Filter class="h-4 w-4" />
+							Filter
+							{#if hasActiveFilters()}
+								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
+									{ (filterName ? 1 : 0) + (filterEmail ? 1 : 0) + (filterNik ? 1 : 0) + (filterNotes ? 1 : 0) }
+								</Badge>
+							{/if}
+						</Button>
+					{/snippet}
+				</PopoverTrigger>
+				<PopoverContent class="w-80 p-4" side="bottom" align="end">
+					<div class="space-y-4">
+						<div>
+							<Label.Root for="filter-name" class="text-sm font-medium">Name</Label.Root>
+							<Input.Root id="filter-name" bind:value={filterName} placeholder="Search renters..." />
+						</div>
+						<div>
+							<Label.Root class="text-sm font-medium">Email</Label.Root>
+							<FilterCombobox
+								bind:value={filterEmail}
+								items={[{ value: "", label: "All emails" }, ...emailOptions.map((e) => ({ value: e, label: e }))]}
+								placeholder="All emails"
+							/>
+						</div>
+						<div>
+							<Label.Root class="text-sm font-medium">NIK</Label.Root>
+							<FilterCombobox
+								bind:value={filterNik}
+								items={[{ value: "", label: "All NIK" }, ...nikOptions.map((n) => ({ value: n, label: n }))]}
+								placeholder="All NIK"
+							/>
+						</div>
+						<div>
+							<Label.Root for="filter-notes" class="text-sm font-medium">Notes</Label.Root>
+							<Input.Root id="filter-notes" bind:value={filterNotes} placeholder="Search notes..." />
+						</div>
+					</div>
+					<div class="mt-4 border-t pt-3">
+						<button
+							type="button"
+							class="text-destructive flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-destructive/10"
+							onclick={clearFilters}
+						>
+							<span>Clear all filters</span>
+							<X class="h-3.5 w-3.5" />
+						</button>
+					</div>
+				</PopoverContent>
+			</Popover>
+
+			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
 		</div>
+
+		<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add renter</Button>
 	</div>
 
 	<div class="rounded-2xl border bg-card">
@@ -190,8 +303,18 @@
 							<p class="text-sm">Add your first renter to get started.</p>
 						</Table.Cell>
 					</Table.Row>
+				{:else if visibleRenters.length === 0}
+					<Table.Row>
+						<Table.Cell colspan={6} class="h-24 text-center text-muted-foreground">
+							<p class="text-sm font-medium text-foreground">No renters match your filters</p>
+							<p class="text-sm">Try adjusting or clearing the filters.</p>
+							<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
+								<X class="h-4 w-4 mr-2" /> Clear filters
+							</Button>
+						</Table.Cell>
+					</Table.Row>
 				{:else}
-					{#each renters as r (r.id)}
+					{#each visibleRenters as r (r.id)}
 						<Table.Row>
 							<Table.Cell class="font-medium">{r.name}</Table.Cell>
 							<Table.Cell>{r.phone}</Table.Cell>
