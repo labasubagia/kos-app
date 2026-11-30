@@ -339,10 +339,18 @@
 					{/each}
 				</Table.Body>
 			</Table.Root>
-		{:else if visibleBills.length === 0}
+		{:else if bills.length === 0}
 			<div class="flex flex-col items-center gap-1 p-10 text-center">
 				<p class="text-sm font-medium">No bills yet for {periodLabel(selectedMonth)}</p>
 				<p class="text-sm text-muted-foreground">Generate bills for this month to get started.</p>
+			</div>
+		{:else if visibleBills.length === 0}
+			<div class="flex flex-col items-center gap-1 p-10 text-center">
+				<p class="text-sm font-medium">No bills match your filters</p>
+				<p class="text-sm text-muted-foreground">Try adjusting or clearing the filters.</p>
+				<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
+					<X class="h-4 w-4 mr-2" /> Clear filters
+				</Button>
 			</div>
 		{:else}
 			<Table.Root class="table-fixed">

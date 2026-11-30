@@ -347,12 +347,20 @@
 						{/each}
 					</TableBody>
 				</Table>
-			{:else if visibleExpenses.length === 0}
+			{:else if expenses.length === 0}
 				<div class="flex flex-col items-center gap-1 p-10 text-center">
 					<p class="text-sm font-medium">No expenses in {periodLabel(month)}</p>
 					<p class="text-sm text-muted-foreground">
 						{month ? "Pick another month or show all months." : "Use \"Add expense\" to record one."}
 					</p>
+				</div>
+			{:else if visibleExpenses.length === 0}
+				<div class="flex flex-col items-center gap-1 p-10 text-center">
+					<p class="text-sm font-medium">No expenses match your filters</p>
+					<p class="text-sm text-muted-foreground">Try adjusting or clearing the filters.</p>
+					<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
+						<X class="h-4 w-4 mr-2" /> Clear filters
+					</Button>
 				</div>
 		{:else}
 			<Table>
