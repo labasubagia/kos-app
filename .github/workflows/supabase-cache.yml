@@ -127,13 +127,25 @@ jobs:
           path: /tmp/supabase-images.tar
           key: supabase-images-${{ env.SUPABASE_CLI_VERSION }}-all
 
-      # Stopped first: archiving a live data directory can capture a torn state.
-      # `stop` keeps the volume (only `db reset` wipes it), so this is the
-      # initialized dir the CLI leaves behind after applying every migration.
-      - name: Stop the stack
+      # Only the database container is stopped, not the stack: `supabase stop`
+      # deletes the data volume (run 46357139718 showed an empty volume list
+      # after it), which left this step archiving 87 bytes. Stopping the
+      # container lets Postgres shut down cleanly and keeps the volume.
+      - name: Stop the database container
         id: stop
         if: steps.db-cache.outputs.cache-hit != 'true' && steps.start.outcome == 'success'
-        run: supabase stop --no-backup
+        run: |
+          set -euo pipefail
+          CTR=$(docker ps --format '{{.Names}}' | grep -E '^supabase_db_' | head -1)
+          echo "stopping $CTR"
+          docker stop --time 120 "$CTR"
+          CODE=$(docker inspect -f '{{.State.ExitCode}}' "$CTR")
+          echo "exit code: $CODE"
+          # A 137 means SIGKILL: the data directory may be torn, so do not cache it.
+          if [ "$CODE" != "0" ]; then
+            echo "database did not shut down cleanly (exit $CODE); refusing to archive" >&2
+            exit 1
+          fi
 
       - name: Archive the initialized data directory
         id: save-db
