@@ -30,7 +30,12 @@
 
 ## Supabase migrations
 - SQL migrations handled per PR (`supabase db diff`); review before merge. Ensure forward/backward compatibility.
-- Apply via Supabase CLI: `supabase link --project-ref <id>` then `supabase db push` per env.
+- **Production is migrated by CI**: `.github/workflows/migrate.yml` runs on every merge to `main` that touches `supabase/migrations/` (or via `workflow_dispatch`) and applies pending migrations with `supabase db push`. It is separate from `deploy.yml` so a failing migration never blocks the site deploy, and it is gated behind the `production` GitHub Environment, so an approval click is required before it touches prod.
+  - Each run logs `supabase migration list`, uploads a pre-push `public` schema dump as the `pre-push-schema` artifact (14 days), prints the pending list via `db push --dry-run`, then applies.
+  - Runs are serialized (`concurrency: migrate-production`, no cancel) so two merges can never push concurrently.
+  - Required config: secrets `SUPABASE_ACCESS_TOKEN` (`sbp_…`) and `SUPABASE_DB_PASSWORD`, variable `SUPABASE_PROJECT_REF` = `kezznnslybhygpwqxlhg`. Optional secret `SUPABASE_DB_URL` (pooler URI incl. password) enables the trailing `pg_notify('pgrst','reload schema')` step.
+  - The `production` environment must list required reviewers, otherwise the approval gate is a no-op.
+- **Staging stays manual**: link the staging project (`supabase link --project-ref reowqgvohqcwxcbaoysg`) and run `supabase db push` before testing a schema-changing PR — PR previews build against staging data.
 - Never manual migrations in the dashboard.
 - After pushing a migration that changes an RPC signature (e.g. `generate_bills` gaining `p_contract_id`), PostgREST must reload its schema cache or clients hit `Could not find the function … in the schema cache`. `20260101000013` ends with `pg_notify('pgrst','reload schema')` to self-heal on apply. For a DB that already ran the migration before that line existed, run once: `select pg_notify('pgrst','reload schema');`.
 
