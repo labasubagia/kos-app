@@ -1,0 +1,99 @@
+name: Migrate Production (Supabase)
+
+# Applies the migrations in supabase/migrations to the production database.
+#
+# Deliberately separate from deploy.yml: a failing migration must not block the
+# site deploy, and the site deploy must not push schema. Both read the same
+# pinned ref so the CI build and the database can never disagree about which
+# project they target (`deploy.yml` builds against prod via repo variables).
+#
+# Merge-time path filter keeps this to schema changes only; use the manual
+# trigger to re-run after a transient failure.
+#
+# Note: deploy.yml is not blocked on this job, so a merge that changes both code
+# and schema deploys the site possibly before the migration lands. Keep
+# migrations forward/backward compatible (docs/06-deployment.md) rather than
+# trying to order the two workflows.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+      - ".github/workflows/migrate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only serialize: cancelling a running `db push` mid-migration is how a schema
+# ends up half applied.
+concurrency:
+  group: migrate-production
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # workflow_dispatch can be started from any branch, so pin it: only main may
+    # ever migrate production.
+    if: github.ref == 'refs/heads/main'
+    # Require an approval click before anything touches production. The
+    # environment must exist in repo settings with required reviewers.
+    environment:
+      name: production
+      url: https://kezznnslybhygpwqxlhg.supabase.co
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - name: Check configuration
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ] || [ -z "$PROJECT_REF" ]; then
+            echo "::error::Set secrets SUPABASE_ACCESS_TOKEN + SUPABASE_DB_PASSWORD and variable SUPABASE_PROJECT_REF."
+            exit 1
+          fi
+          echo "Target project: $PROJECT_REF"
+
+      - uses: actions/checkout@v4
+
+      # Keep in step with SUPABASE_CLI_VERSION in e2e.yml / supabase-cache.yml.
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.20.9
+
+      - name: Link production project
+        run: supabase link --project-ref "$PROJECT_REF"
+
+      - name: Show migration history
+        run: supabase migration list
+
+      - name: Dump schema before push
+        run: supabase db dump --schema public -f pre-push-schema.sql
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pre-push-schema
+          path: pre-push-schema.sql
+          retention-days: 14
+
+      - name: Show pending migrations
+        run: supabase db push --dry-run
+
+      - name: Apply migrations
+        run: supabase db push
+
+      # A migration that changes an RPC signature leaves PostgREST serving a
+      # stale schema cache ("Could not find the function ... in the schema
+      # cache"). Migrations can notify on their own; this covers the ones that
+      # forgot. Optional: skipped until SUPABASE_DB_URL is set, since the ref
+      # and password are not enough to know the pooler host.
+      - name: Reload PostgREST schema cache
+        # Optional: needs the pooler URI, which is not derivable from the ref and
+        # password alone. Skipped while the secret is unset.
+        if: ${{ secrets.SUPABASE_DB_URL != '' }}
+        run: psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "select pg_notify('pgrst','reload schema');"
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
