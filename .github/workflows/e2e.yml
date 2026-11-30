@@ -73,7 +73,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: /tmp/supabase-pgdata.tar.gz
-          key: supabase-db-${{ env.SUPABASE_CLI_VERSION }}-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml') }}
+          key: supabase-db-${{ env.SUPABASE_CLI_VERSION }}-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml', 'supabase/seed.sql', 'supabase/seeds/**') }}
 
       # Never let a bad archive break the job: if the volume does not come out
       # usable, drop it and let the CLI initialise one normally.
@@ -103,6 +103,14 @@ jobs:
             if supabase start --exclude "$EXCLUDE"; then
               echo "supabase stack ready"
               exit 0
+            fi
+            # A restored data directory the CLI rejects must never cost a red
+            # build: on the first failure drop it and let the CLI initialise a
+            # clean one, which is the path that used to run every time.
+            if [ "$i" = "1" ] && [ "${{ steps.db-cache.outputs.cache-hit }}" = "true" ]; then
+              echo "first attempt failed with a cached data directory; discarding it"
+              supabase stop --no-backup || true
+              docker volume rm "$(node scripts/supabase-db-volume.mjs)" || true
             fi
             echo "attempt $i failed; retrying in 25s"
             sleep 25

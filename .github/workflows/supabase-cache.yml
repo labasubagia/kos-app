@@ -54,7 +54,7 @@ jobs:
         id: db-cache
         uses: actions/cache/restore@v4
         env:
-          DB_KEY: supabase-db-${{ env.SUPABASE_CLI_VERSION }}-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml') }}
+          DB_KEY: supabase-db-${{ env.SUPABASE_CLI_VERSION }}-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml', 'supabase/seed.sql', 'supabase/seeds/**') }}
         with:
           path: /tmp/supabase-pgdata.tar.gz
           key: ${{ env.DB_KEY }}
@@ -147,7 +147,7 @@ jobs:
         if: steps.save-db.outcome == 'success'
         uses: actions/cache/save@v4
         env:
-          DB_KEY: supabase-db-${{ env.SUPABASE_CLI_VERSION }}-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml') }}
+          DB_KEY: supabase-db-${{ env.SUPABASE_CLI_VERSION }}-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml', 'supabase/seed.sql', 'supabase/seeds/**') }}
         with:
           path: /tmp/supabase-pgdata.tar.gz
           key: ${{ env.DB_KEY }}
