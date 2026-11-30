@@ -474,7 +474,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 			<div class="grid grid-cols-2 gap-4">
 				<div class="grid gap-2">
 					<Label for="room-type">Type *</Label>
-					<Select type="single" bind:value={form.type}>
+					<Select type="single" bind:value={form.type} items={[...ROOM_TYPES]}>
 						<SelectTrigger id="room-type" class="w-full">
 							<SelectValue />
 						</SelectTrigger>
@@ -487,7 +487,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 				</div>
 				<div class="grid gap-2">
 					<Label for="room-status">Status *</Label>
-					<Select type="single" bind:value={form.status}>
+					<Select type="single" bind:value={form.status} items={[...ROOM_STATUSES]}>
 						<SelectTrigger id="room-status" class="w-full">
 							<SelectValue />
 						</SelectTrigger>
