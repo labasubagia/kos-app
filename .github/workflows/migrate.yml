@@ -58,6 +58,13 @@ jobs:
             echo "::error::Set secrets SUPABASE_ACCESS_TOKEN + SUPABASE_DB_PASSWORD and variable SUPABASE_PROJECT_REF."
             exit 1
           fi
+          # The CLI writes the literal "[YOUR-PASSWORD]" placeholder into its
+          # pooler URL, so a password copied out of supabase/.temp looks fine
+          # until the connection fails with a bare SASL error.
+          if [ "$SUPABASE_DB_PASSWORD" = "[YOUR-PASSWORD]" ]; then
+            echo "::error::SUPABASE_DB_PASSWORD is the CLI placeholder '[YOUR-PASSWORD]', not a real password."
+            exit 1
+          fi
           echo "Target project: $PROJECT_REF"
 
       - uses: actions/checkout@v4
