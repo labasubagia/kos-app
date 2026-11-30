@@ -324,17 +324,17 @@
 				<Table.Body>
 					{#each [1, 2, 3] as _}
 						<Table.Row>
-							<Table.Cell><Skeleton class="h-4 w-16" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-32" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-24" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-24" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-24" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-20" /></Table.Cell>
-							<Table.Cell class="text-right"><Skeleton class="h-4 w-24" /></Table.Cell>
-							<Table.Cell class="text-right"><Skeleton class="h-4 w-24" /></Table.Cell>
-							<Table.Cell class="text-right"><Skeleton class="h-4 w-24" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-16" /></Table.Cell>
-							<Table.Cell class="text-right"><Skeleton class="h-4 w-16" /></Table.Cell>
+							<Table.Cell class="px-1.5"><Skeleton class="h-4 w-14" /></Table.Cell>
+							<Table.Cell class="px-1.5"><Skeleton class="h-4 w-20" /></Table.Cell>
+							<Table.Cell class="hidden px-1.5 xl:table-cell"><Skeleton class="h-4 w-16" /></Table.Cell>
+							<Table.Cell class="hidden px-1.5 xl:table-cell"><Skeleton class="h-4 w-16" /></Table.Cell>
+							<Table.Cell class="px-1.5"><Skeleton class="h-4 w-12" /></Table.Cell>
+							<Table.Cell class="px-1.5"><Skeleton class="h-4 w-20" /></Table.Cell>
+							<Table.Cell class="px-1.5 text-right"><Skeleton class="ml-auto h-4 w-20" /></Table.Cell>
+							<Table.Cell class="hidden px-1.5 text-right xl:table-cell"><Skeleton class="ml-auto h-4 w-20" /></Table.Cell>
+							<Table.Cell class="px-1.5 text-right"><Skeleton class="ml-auto h-4 w-20" /></Table.Cell>
+							<Table.Cell class="px-1.5"><Skeleton class="h-4 w-14" /></Table.Cell>
+							<Table.Cell class="px-1 text-right"><Skeleton class="ml-auto h-4 w-8" /></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>
@@ -345,38 +345,42 @@
 				<p class="text-sm text-muted-foreground">Generate bills for this month to get started.</p>
 			</div>
 		{:else}
-			<Table.Root>
+			<Table.Root class="table-fixed">
 				<Table.Header>
 					<Table.Row>
-						<Table.Head>Period</Table.Head>
-						<Table.Head>Renter</Table.Head>
-						<Table.Head>Location</Table.Head>
-						<Table.Head>Building</Table.Head>
-						<Table.Head>Room</Table.Head>
-						<Table.Head>Due</Table.Head>
-						<Table.Head class="text-right">Amount</Table.Head>
-						<Table.Head class="text-right">Paid</Table.Head>
-						<Table.Head class="text-right">Balance</Table.Head>
-						<Table.Head>Status</Table.Head>
-						<Table.Head class="text-right">Actions</Table.Head>
+						<Table.Head class="w-20 px-1.5">Period</Table.Head>
+						<Table.Head class="w-24 px-1.5">Renter</Table.Head>
+						<Table.Head class="hidden w-18 px-1.5 xl:table-cell">Location</Table.Head>
+						<Table.Head class="hidden w-18 px-1.5 xl:table-cell">Building</Table.Head>
+						<Table.Head class="w-16 px-1.5">Room</Table.Head>
+						<Table.Head class="w-24 px-1.5">Due</Table.Head>
+						<Table.Head class="w-28 px-1.5 text-right">Amount</Table.Head>
+						<Table.Head class="hidden w-28 px-1.5 text-right xl:table-cell">Paid</Table.Head>
+						<Table.Head class="w-28 px-1.5 text-right">Balance</Table.Head>
+						<Table.Head class="w-20 px-1.5">Status</Table.Head>
+						<Table.Head class="w-14 px-1 text-right">Actions</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
 					{#each visibleBills as b (b.id)}
 						<Table.Row>
-							<Table.Cell class="font-mono">{b.period}</Table.Cell>
-							<Table.Cell>{b.contracts.renters.name}</Table.Cell>
-							<Table.Cell>{b.contracts.rooms.buildings?.locations?.name ?? "-"}</Table.Cell>
-							<Table.Cell>{b.contracts.rooms.buildings?.name ?? "-"}</Table.Cell>
-							<Table.Cell>{b.contracts.rooms.name}</Table.Cell>
-							<Table.Cell>{b.due_date}</Table.Cell>
-							<Table.Cell class="text-right">{formatIDR(b.amount)}</Table.Cell>
-							<Table.Cell class="text-right">{formatIDR(totalPaid(b.payments))}</Table.Cell>
-							<Table.Cell class="text-right">{formatIDR(balanceOf(b.amount, b.payments))}</Table.Cell>
-							<Table.Cell>
+							<Table.Cell class="px-1.5 font-mono">{b.period}</Table.Cell>
+							<Table.Cell class="truncate px-1.5" title={b.contracts.renters.name}>{b.contracts.renters.name}</Table.Cell>
+							<Table.Cell class="hidden truncate px-1.5 xl:table-cell" title={b.contracts.rooms.buildings?.locations?.name ?? "-"}
+								>{b.contracts.rooms.buildings?.locations?.name ?? "-"}</Table.Cell
+							>
+							<Table.Cell class="hidden truncate px-1.5 xl:table-cell" title={b.contracts.rooms.buildings?.name ?? "-"}
+								>{b.contracts.rooms.buildings?.name ?? "-"}</Table.Cell
+							>
+							<Table.Cell class="truncate px-1.5" title={b.contracts.rooms.name}>{b.contracts.rooms.name}</Table.Cell>
+							<Table.Cell class="px-1.5">{b.due_date}</Table.Cell>
+							<Table.Cell class="px-1.5 text-right">{formatIDR(b.amount)}</Table.Cell>
+							<Table.Cell class="hidden px-1.5 text-right xl:table-cell">{formatIDR(totalPaid(b.payments))}</Table.Cell>
+							<Table.Cell class="px-1.5 text-right">{formatIDR(balanceOf(b.amount, b.payments))}</Table.Cell>
+							<Table.Cell class="px-1.5">
 								<Badge variant={statusVariant[b.status]} class="capitalize">{b.status}</Badge>
 							</Table.Cell>
-							<Table.Cell class="text-right">
+							<Table.Cell class="px-1 text-right">
 								<Button size="sm" variant="ghost" aria-label={`Delete bill ${b.period}`} onclick={() => (constBill = b)}>
 									<Trash2 class="h-4 w-4" />
 								</Button>
