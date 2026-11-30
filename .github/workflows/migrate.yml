@@ -92,18 +92,19 @@ jobs:
       # stale schema cache ("Could not find the function ... in the schema
       # cache"). Migrations may notify on their own -- 20260101000013 does --
       # this covers the ones that forget.
-      #
-      # Uses the pooler URI the CLI just wrote, switched from transaction mode
-      # (6543) to session mode (5432) so `pg_notify` is not lost with the
-      # session. The direct db.<ref>.supabase.co endpoint cannot be used here:
-      # it is IPv6-only and GitHub runners have no IPv6.
+      # Uses the pooler host the CLI wrote during `link`, reaching it in session
+      # mode (5432) instead of transaction mode (6543) so `pg_notify` is not
+      # dropped with the session. The direct db.<ref>.supabase.co endpoint cannot
+      # be used here: it is IPv6-only and GitHub runners have no IPv6. The
+      # password comes from the secret via PGPASSWORD because the URI the CLI
+      # writes contains the literal [YOUR-PASSWORD] placeholder.
       - name: Reload PostgREST schema cache
         run: |
-          url=$(sed -E 's#:6543/#:5432/#' supabase/.temp/pooler-url)
-          case "$url" in
-            *"[YOUR-PASSWORD]"*)
-              echo "::warning::pooler URL carries no password; skipping PostgREST reload"
-              exit 0
-              ;;
-          esac
-          psql "$url" -v ON_ERROR_STOP=1 -c "select pg_notify('pgrst','reload schema');"
+          uri=$(cat supabase/.temp/pooler-url)
+          hostport=$(printf '%s' "$uri" | sed -E 's#^postgresql://[^@]*@##; s#/.*##')
+          host=${hostport%%:*}
+          db=${uri##*/}
+          echo "notifying PostgREST through $host:5432/$db"
+          PGPASSWORD="$SUPABASE_DB_PASSWORD" PGSSLMODE=require \
+            psql -h "$host" -p 5432 -U "postgres.$PROJECT_REF" -d "$db" \
+            -v ON_ERROR_STOP=1 -c "select pg_notify('pgrst','reload schema');"
