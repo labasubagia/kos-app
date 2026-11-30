@@ -29,23 +29,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # Keep in sync with e2e.yml: it fixes the image tags that both cache keys
-      # are derived from.
-      CLI_VERSION: "2.20.9"
-      IMG_KEY: supabase-images-2.20.9-all
+      # Pins the image tags and both cache keys; must match
+      # SUPABASE_CLI_VERSION in e2e.yml.
+      SUPABASE_CLI_VERSION: "2.20.9"
     steps:
       - uses: actions/checkout@v4
 
       - uses: supabase/setup-cli@v3
         with:
-          version: ${{ env.CLI_VERSION }}
+          version: ${{ env.SUPABASE_CLI_VERSION }}
 
       - name: Look for an image cache entry
         id: img-cache
         uses: actions/cache/restore@v4
         with:
           path: /tmp/supabase-images.tar
-          key: ${{ env.IMG_KEY }}
+          key: supabase-images-${{ env.SUPABASE_CLI_VERSION }}-all
           lookup-only: true
 
       # Migrations and config decide the data directory's contents, the CLI
@@ -55,7 +54,7 @@ jobs:
         id: db-cache
         uses: actions/cache/restore@v4
         env:
-          DB_KEY: supabase-db-2.20.9-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml') }}
+          DB_KEY: supabase-db-${{ env.SUPABASE_CLI_VERSION }}-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml') }}
         with:
           path: /tmp/supabase-pgdata.tar.gz
           key: ${{ env.DB_KEY }}
@@ -114,7 +113,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: /tmp/supabase-images.tar
-          key: ${{ env.IMG_KEY }}
+          key: supabase-images-${{ env.SUPABASE_CLI_VERSION }}-all
 
       # Stopped first: archiving a live data directory can capture a torn state.
       # `stop` keeps the volume (only `db reset` wipes it), so this is the
@@ -129,7 +128,11 @@ jobs:
         if: steps.stop.outcome == 'success'
         run: |
           set -euo pipefail
+          # A wrong volume name would archive an empty directory; print what the
+          # daemon actually has so the log is diagnosable.
+          docker volume ls --format '{{.Name}}'
           VOL=$(node scripts/supabase-db-volume.mjs)
+          echo "archiving volume $VOL"
           docker run --rm -v "$VOL":/data -v /tmp:/backup alpine \
             tar --numeric-owner -C /data -czf /backup/supabase-pgdata.tar.gz .
           SIZE=$(stat -c%s /tmp/supabase-pgdata.tar.gz)
@@ -144,7 +147,7 @@ jobs:
         if: steps.save-db.outcome == 'success'
         uses: actions/cache/save@v4
         env:
-          DB_KEY: supabase-db-2.20.9-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml') }}
+          DB_KEY: supabase-db-${{ env.SUPABASE_CLI_VERSION }}-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml') }}
         with:
           path: /tmp/supabase-pgdata.tar.gz
           key: ${{ env.DB_KEY }}

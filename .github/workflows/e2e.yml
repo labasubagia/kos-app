@@ -31,6 +31,9 @@ jobs:
       # App + tests talk to the local Supabase stack started below (no hosted secrets).
       E2E_EMAIL: ci-e2e@example.com
       E2E_PASS: ci-e2e-password
+      # Pins the image tags; both Supabase cache keys are derived from it, so it
+      # must match SUPABASE_CLI_VERSION in supabase-cache.yml.
+      SUPABASE_CLI_VERSION: "2.20.9"
     steps:
       - uses: actions/checkout@v4
 
@@ -43,7 +46,7 @@ jobs:
 
       - uses: supabase/setup-cli@v3
         with:
-          version: "2.20.9"
+          version: ${{ env.SUPABASE_CLI_VERSION }}
 
       # Registry pulls dominate this job (docker.io / public.ecr.aws rate limits
       # trigger multi-second retry backoff), so restore the image tar instead.
@@ -55,7 +58,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: /tmp/supabase-images.tar
-          key: supabase-images-2.20.9-all
+          key: supabase-images-${{ env.SUPABASE_CLI_VERSION }}-all
 
       - name: Load cached Supabase images
         if: steps.img-cache.outputs.cache-hit == 'true'
@@ -70,7 +73,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: /tmp/supabase-pgdata.tar.gz
-          key: supabase-db-2.20.9-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml') }}
+          key: supabase-db-${{ env.SUPABASE_CLI_VERSION }}-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml') }}
 
       # Never let a bad archive break the job: if the volume does not come out
       # usable, drop it and let the CLI initialise one normally.
