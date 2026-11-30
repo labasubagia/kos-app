@@ -30,7 +30,12 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		SelectTrigger,
 		SelectValue
 	} from "$lib/components/ui/select/index.js";
-	import { Pencil, Trash2, Plus } from "@lucide/svelte";
+	import { Pencil, Trash2, Plus, Filter, X } from "@lucide/svelte";
+	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
+	import { Badge } from "$lib/components/ui/badge/index.js";
+	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
+	import { makeComparator, type SortState } from "$lib/sorting";
+	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 
 	type Building = {
 		id: string;
@@ -51,6 +56,34 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	let submitting = $state(false);
 	let formError = $state("");
 	let deletingId = $state<string | null>(null);
+
+	// ---- filter/sort ----
+	type SortKey = "location" | "name";
+	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+		{ key: "location", label: "Location" },
+		{ key: "name", label: "Name" }
+	];
+	let filterName = $state("");
+	let filterLocation = $state("");
+	let sorts = $state<SortState<SortKey>[]>([]);
+
+	function hasActiveFilters() {
+		return filterName !== "" || filterLocation !== "";
+	}
+
+	function clearFilters() {
+		filterName = "";
+		filterLocation = "";
+	}
+
+	const visibleBuildings = $derived(
+		buildings
+			.filter((b) => !filterName || b.name.toLowerCase().includes(filterName.trim().toLowerCase()))
+			.filter((b) => !filterLocation || b.locations?.id === filterLocation)
+			.toSorted(
+				makeComparator(sorts, (b, key) => (key === "location" ? (b.locations?.name ?? "") : b.name))
+			)
+	);
 
 	// Only the newest response may touch its state, so a slow mount fetch cannot
 	// overwrite rows created after it.
@@ -166,9 +199,57 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			<h1 class="text-3xl font-bold tracking-tight">Buildings</h1>
 			<p class="text-sm text-muted-foreground">Manage buildings within locations</p>
 		</div>
-		<div class="flex flex-wrap gap-2 sm:justify-end">
-			<Button onclick={openCreate}><Plus class="h-4 w-4" /> Add building</Button>
+	</div>
+
+	<!-- Toolbar: Filter + Sort -->
+	<div class="flex flex-wrap items-center justify-between gap-2">
+		<div class="flex flex-wrap items-center gap-2">
+			<Popover>
+				<PopoverTrigger>
+					{#snippet child({ props })}
+						<Button variant="outline" size="sm" {...props} class="gap-2">
+							<Filter class="h-4 w-4" />
+							Filter
+							{#if hasActiveFilters()}
+								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
+									{ (filterName ? 1 : 0) + (filterLocation ? 1 : 0) }
+								</Badge>
+							{/if}
+						</Button>
+					{/snippet}
+				</PopoverTrigger>
+				<PopoverContent class="w-80 p-4" side="bottom" align="end">
+					<div class="space-y-4">
+						<div>
+							<Label for="filter-name" class="text-sm font-medium">Name</Label>
+							<Input id="filter-name" bind:value={filterName} placeholder="Search buildings..." />
+						</div>
+						<div>
+							<Label class="text-sm font-medium">Location</Label>
+							<FilterCombobox
+								bind:value={filterLocation}
+								items={[{ value: "", label: "All locations" }, ...locations.map((l) => ({ value: l.id, label: l.name }))]}
+								placeholder="All locations"
+							/>
+						</div>
+					</div>
+					<div class="mt-4 border-t pt-3">
+						<button
+							type="button"
+							class="text-destructive flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-destructive/10"
+							onclick={clearFilters}
+						>
+							<span>Clear all filters</span>
+							<X class="h-3.5 w-3.5" />
+						</button>
+					</div>
+				</PopoverContent>
+			</Popover>
+
+			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
 		</div>
+
+		<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add building</Button>
 	</div>
 
 	<div class="rounded-2xl border bg-card">
@@ -189,6 +270,14 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 				<p class="text-sm font-medium">No buildings yet</p>
 				<p class="text-sm text-muted-foreground">Use "Add building" to create one.</p>
 			</div>
+		{:else if visibleBuildings.length === 0}
+			<div class="flex flex-col items-center gap-1 p-10 text-center">
+				<p class="text-sm font-medium">No buildings match your filters</p>
+				<p class="text-sm text-muted-foreground">Try adjusting or clearing the filters.</p>
+				<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
+					<X class="h-4 w-4 mr-2" /> Clear filters
+				</Button>
+			</div>
 		{:else}
 			<Table>
 				<TableHeader>
@@ -199,7 +288,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{#each buildings as b}
+					{#each visibleBuildings as b (b.id)}
 						<TableRow>
 							<TableCell class="font-medium">{b.name}</TableCell>
 							<TableCell>{b.locations?.name ?? "—"}</TableCell>
