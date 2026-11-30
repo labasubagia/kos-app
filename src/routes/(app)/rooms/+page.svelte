@@ -37,6 +37,7 @@
 		PopoverTrigger
 	} from "$lib/components/ui/popover/index.js";
 import { Pencil, Trash2, Plus, Filter, X } from "@lucide/svelte";
+import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
 import { makeComparator, type SortDir, type SortState } from "$lib/sorting";
 import SortMenu from "$lib/components/ui/sort-menu.svelte";
 
@@ -297,91 +298,63 @@ let sorts = $state<SortState<SortKey>[]>([]);
 			<h1 class="text-3xl font-bold tracking-tight">Rooms</h1>
 			<p class="text-sm text-muted-foreground">Manage rooms within buildings</p>
 		</div>
-		<div class="flex flex-wrap gap-2 sm:justify-end">
-			<Button onclick={openCreate}><Plus class="h-4 w-4" /> Add room</Button>
-		</div>
 	</div>
+
 	<!-- Toolbar: Filter + Sort -->
-	<div class="flex flex-wrap items-center gap-2">
-		<Popover>
-			<PopoverTrigger>
-				{#snippet child({ props })}
-					<Button variant="outline" size="sm" {...props} class="gap-2">
-						<Filter class="h-4 w-4" />
-						Filter
-						{#if hasActiveFilters()}
-							<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
-								{ (filterQuery ? 1 : 0) + (filterLocation ? 1 : 0) + (filterBuilding ? 1 : 0) }
-							</Badge>
-						{/if}
-					</Button>
-				{/snippet}
-			</PopoverTrigger>
-			<PopoverContent class="w-80 p-4" side="bottom" align="end">
-				<div class="space-y-4">
-					<div>
-						<Label for="filter-name" class="text-xs font-medium">Name</Label>
-						<Input
-							id="filter-name"
-							bind:value={filterQuery}
-							placeholder="Search rooms..."
-							class="mt-1"
-						/>
-					</div>
-					<div>
-						<Label for="filter-location" class="text-xs font-medium">Location</Label>
-					<Select
-						type="single"
-						bind:value={filterLocation}
-						items={[{value: "", label: "All locations"}, ...locations.map(l => ({value: l, label: l}))]}
-					>
-						<SelectTrigger id="filter-location" class="w-full mt-1">
-							<SelectValue placeholder="All locations" />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="">All locations</SelectItem>
-							{#each locations as loc (loc)}
-								<SelectItem value={loc} label={loc}>{loc}</SelectItem>
-							{/each}
-						</SelectContent>
-					</Select>
-				</div>
-				<div>
-					<Label for="filter-building" class="text-xs font-medium">Building</Label>
-					<Select
-						type="single"
-						bind:value={filterBuilding}
-						items={[{value: "", label: "All buildings"}, ...filteredBuildings.map(b => ({value: b.id, label: b.name}))]}
-					>
-						<SelectTrigger id="filter-building" class="w-full mt-1">
-							<SelectValue placeholder="All buildings" />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="">All buildings</SelectItem>
-							{#each filteredBuildings as b (b.id)}
-								<SelectItem value={b.id} label={b.name}>{b.name}</SelectItem>
-							{/each}
-						</SelectContent>
-					</Select>
-					</div>
-					{#if hasActiveFilters()}
-						<Button variant="ghost" size="sm" class="w-full" onclick={clearFilters}>
-							<X class="h-4 w-4 mr-2" /> Clear all filters
+	<div class="flex flex-wrap items-center justify-between gap-2">
+		<div class="flex flex-wrap items-center gap-2">
+			<Popover>
+				<PopoverTrigger>
+					{#snippet child({ props })}
+						<Button variant="outline" size="sm" {...props} class="gap-2">
+							<Filter class="h-4 w-4" />
+							Filter
+							{#if hasActiveFilters()}
+								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
+									{ (filterQuery ? 1 : 0) + (filterLocation ? 1 : 0) + (filterBuilding ? 1 : 0) }
+								</Badge>
+							{/if}
 						</Button>
-					{/if}
-				</div>
-			</PopoverContent>
-		</Popover>
+					{/snippet}
+				</PopoverTrigger>
+				<PopoverContent class="w-80 p-4" side="bottom" align="end">
+					<div class="space-y-4">
+						<div>
+							<Label for="filter-name" class="text-sm font-medium">Name</Label>
+							<Input
+								id="filter-name"
+								bind:value={filterQuery}
+								placeholder="Search rooms..."
+							/>
+						</div>
+						<div>
+							<Label class="text-sm font-medium">Location</Label>
+							<FilterCombobox bind:value={filterLocation} items={[{value: "", label: "All locations"}, ...locations.map(l => ({value: l, label: l}))]} placeholder="All locations" />
+						</div>
+						<div>
+							<Label class="text-sm font-medium">Building</Label>
+							<FilterCombobox bind:value={filterBuilding} items={[{value: "", label: "All buildings"}, ...filteredBuildings.map(b => ({value: b.id, label: b.name}))]} placeholder="All buildings" />
+						</div>
+					</div>
+					<div class="mt-4 border-t pt-3">
+						<button
+							type="button"
+							class="text-destructive flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-destructive/10"
+							onclick={clearFilters}
+						>
+							<span>Clear all filters</span>
+							<X class="h-3.5 w-3.5" />
+						</button>
+					</div>
+				</PopoverContent>
+			</Popover>
 
-		<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
+			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
+		</div>
 
-		{#if hasActiveFilters()}
-			<Button variant="ghost" size="sm" onclick={clearFilters} class="gap-1">
-				<X class="h-4 w-4" />
-				Clear filters
-			</Button>
-		{/if}
+		<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add room</Button>
 	</div>
+
 	<div class="rounded-2xl border bg-card">
 		{#if loading}
 				<Table>

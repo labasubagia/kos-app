@@ -1,11 +1,13 @@
 <script lang="ts">
-	import { onMount } from "svelte";
+	import { onMount, type ComponentProps } from "svelte";
 	import { checkInContract, checkOutContract, extendContract, listAvailableRooms, listContracts, listRenters } from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
-import { Skeleton } from "$lib/components/ui/skeleton";
- import * as Dialog from "$lib/components/ui/dialog";
+	import { Skeleton } from "$lib/components/ui/skeleton";
+	import * as Dialog from "$lib/components/ui/dialog";
 	import * as Input from "$lib/components/ui/input";
 	import { Label } from "$lib/components/ui/label/index.js";
+	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
+	import { RangeCalendar } from "$lib/components/ui/range-calendar/index.js";
 	import {
 		Select,
 		SelectContent,
@@ -26,7 +28,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	} from "$lib/components/ui/popover/index.js";
 	import { makeComparator, type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
-	import { Filter, X } from "@lucide/svelte";
+	import { Filter, X, CalendarRange } from "@lucide/svelte";
 
 	type Building = { name: string; locations: { name: string } };
 	type Room = { id: string; name: string; status: string; buildings: Building | null };
@@ -80,12 +82,22 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	let filterLocation = $state("");
 	let filterBuilding = $state("");
 	let filterRoom = $state("");
-	let rangeFrom = $state("");
-	let rangeTo = $state("");
+	let dateRange = $state<ComponentProps<typeof RangeCalendar>["value"]>(undefined);
+	let rangeOpen = $state(false);
+	const rangeFrom = $derived(dateRange?.start ? dateRange.start.toString() : "");
+	const rangeTo = $derived(dateRange?.end ? dateRange.end.toString() : "");
+	const dateRangeLabel = $derived.by(() => {
+		const start = dateRange?.start?.toString();
+		const end = dateRange?.end?.toString();
+		if (start && end) return `${start} – ${end}`;
+		if (start) return `From ${start}`;
+		if (end) return `Until ${end}`;
+		return "Any start date";
+	});
 
 	let sorts = $state<SortState<SortKey>[]>([]);
 
-const renterNames = $derived([...new Set(renters.map((r) => r.name))].toSorted());
+	const renterNames = $derived([...new Set(renters.map((r) => r.name))].toSorted());
 	const contractLocations = $derived(
 		[...new Set(contracts.map((c) => c.rooms.buildings?.locations?.name).filter((v): v is string => !!v))].toSorted()
 	);
@@ -162,8 +174,7 @@ const renterNames = $derived([...new Set(renters.map((r) => r.name))].toSorted()
 		filterLocation = "";
 		filterBuilding = "";
 		filterRoom = "";
-		rangeFrom = "";
-		rangeTo = "";
+		dateRange = undefined;
 	}
 
 	function hasActiveFilters() {
@@ -303,105 +314,97 @@ const renterNames = $derived([...new Set(renters.map((r) => r.name))].toSorted()
 			<h1 class="text-3xl font-bold tracking-tight">Contracts</h1>
 			<p class="text-sm text-muted-foreground">Check-in, extend, and check-out</p>
 		</div>
-		<Button class="self-start sm:self-auto" onclick={() => { resetCheckIn(); openCheckIn = true; }}>Check-in</Button>
 	</div>
-	<div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
-		<Popover>
-			<PopoverTrigger>
-				{#snippet child({ props })}
-					<Button variant="outline" size="sm" {...props} class="gap-2">
-						<Filter class="h-4 w-4" />
-						Filter
-						{#if hasActiveFilters()}
-							<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
-								{(filterRenter?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)+(filterRoom?1:0)+(rangeFrom?1:0)+(rangeTo?1:0)}
-							</Badge>
-						{/if}
-					</Button>
-				{/snippet}
-			</PopoverTrigger>
-			<PopoverContent class="w-80 p-4" side="bottom" align="end">
-				<div class="space-y-4">
-					<div>
-						<Label for="filter-renter" class="text-sm font-medium">Renter</Label>
-						<Select
-							type="single"
-							bind:value={filterRenter}
-							items={[{value: "", label: "All renters"}, ...renterNames.map(n => ({value: n, label: n}))]}
-						>
-							<SelectTrigger id="filter-renter" class="w-full">
-								<SelectValue placeholder="All renters" />
-							</SelectTrigger>
-						</Select>
-					</div>
-					<div>
-						<Label for="filter-location" class="text-sm font-medium">Location</Label>
-						<Select
-							type="single"
-							bind:value={filterLocation}
-							items={[{value: "", label: "All locations"}, ...contractLocations.map(l => ({value: l, label: l}))]}
-						>
-							<SelectTrigger id="filter-location" class="w-full">
-								<SelectValue placeholder="All locations" />
-							</SelectTrigger>
-						</Select>
-					</div>
-					<div>
-						<Label for="filter-building" class="text-sm font-medium">Building</Label>
-						<Select
-							type="single"
-							bind:value={filterBuilding}
-							items={[{value: "", label: "All buildings"}, ...contractBuildings.map(b => ({value: b, label: b}))]}
-						>
-							<SelectTrigger id="filter-building" class="w-full">
-								<SelectValue placeholder="All buildings" />
-							</SelectTrigger>
-						</Select>
-					</div>
-					<div>
-						<Label for="filter-room" class="text-sm font-medium">Room</Label>
-						<Select
-							type="single"
-							bind:value={filterRoom}
-							items={[{value: "", label: "All rooms"}, ...contractRooms.map(r => ({value: r, label: r}))]}
-						>
-							<SelectTrigger id="filter-room" class="w-full">
-								<SelectValue placeholder="All rooms" />
-							</SelectTrigger>
-						</Select>
-					</div>
-					<div class="grid grid-cols-2 gap-2">
+
+	<div class="flex flex-wrap items-center justify-between gap-2">
+		<div class="flex flex-wrap items-center gap-2">
+			<Popover>
+				<PopoverTrigger>
+					{#snippet child({ props })}
+						<Button variant="outline" size="sm" {...props} class="gap-2">
+							<Filter class="h-4 w-4" />
+							Filter
+							{#if hasActiveFilters()}
+								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
+									{(filterRenter?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)+(filterRoom?1:0)+(dateRange?1:0)}
+								</Badge>
+							{/if}
+						</Button>
+					{/snippet}
+				</PopoverTrigger>
+				<PopoverContent class="w-80 p-4" side="bottom" align="end">
+					<div class="space-y-4">
 						<div>
-							<Label for="range-from" class="text-sm font-medium">Start on/after</Label>
-							<input
-								type="date"
-								id="range-from"
-								bind:value={rangeFrom}
-								class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-							/>
+							<Label class="text-sm font-medium">Renter</Label>
+							<FilterCombobox bind:value={filterRenter} items={[{value: "", label: "All renters"}, ...renterNames.map(n => ({value: n, label: n}))]} placeholder="All renters" />
 						</div>
 						<div>
-							<Label for="range-to" class="text-sm font-medium">Start on/before</Label>
-							<input
-								type="date"
-								id="range-to"
-								bind:value={rangeTo}
-								class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-							/>
+							<Label class="text-sm font-medium">Location</Label>
+							<FilterCombobox bind:value={filterLocation} items={[{value: "", label: "All locations"}, ...contractLocations.map(l => ({value: l, label: l}))]} placeholder="All locations" />
+						</div>
+						<div>
+							<Label class="text-sm font-medium">Building</Label>
+							<FilterCombobox bind:value={filterBuilding} items={[{value: "", label: "All buildings"}, ...contractBuildings.map(b => ({value: b, label: b}))]} placeholder="All buildings" />
+						</div>
+						<div>
+							<Label class="text-sm font-medium">Room</Label>
+							<FilterCombobox bind:value={filterRoom} items={[{value: "", label: "All rooms"}, ...contractRooms.map(r => ({value: r, label: r}))]} placeholder="All rooms" />
+						</div>
+						<div>
+							<Label class="text-sm font-medium">Start date range</Label>
+							<Popover bind:open={rangeOpen}>
+								<PopoverTrigger>
+									{#snippet child({ props })}
+										<Button
+											variant="outline"
+											{...props}
+											class="h-10 w-full justify-start gap-2 font-normal"
+										>
+											<CalendarRange class="h-4 w-4 shrink-0 opacity-60" />
+											<span class="truncate">{dateRangeLabel}</span>
+										</Button>
+									{/snippet}
+								</PopoverTrigger>
+								<PopoverContent class="w-auto p-0" side="bottom" align="start">
+									<RangeCalendar
+										bind:value={dateRange}
+										onValueChange={(next) => {
+											if (next?.start && next?.end) rangeOpen = false;
+										}}
+									/>
+									{#if dateRange}
+										<div class="border-t p-2">
+											<Button
+												variant="ghost"
+												size="sm"
+												class="w-full"
+												onclick={() => (dateRange = undefined)}
+											>
+												Clear dates
+											</Button>
+										</div>
+									{/if}
+								</PopoverContent>
+							</Popover>
 						</div>
 					</div>
-				</div>
-			</PopoverContent>
-		</Popover>
+					<div class="mt-4 border-t pt-3">
+						<button
+							type="button"
+							class="text-destructive flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-destructive/10"
+							onclick={clearFilters}
+						>
+							<span>Clear all filters</span>
+							<X class="h-3.5 w-3.5" />
+						</button>
+					</div>
+				</PopoverContent>
+			</Popover>
 
-		<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
+			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
+		</div>
 
-		{#if hasActiveFilters()}
-			<Button variant="ghost" size="sm" onclick={clearFilters} class="gap-1">
-				<X class="h-4 w-4" />
-				Clear filters
-			</Button>
-		{/if}
+		<Button size="sm" onclick={() => { resetCheckIn(); openCheckIn = true; }}>Check-in</Button>
 	</div>
 
 	<div class="rounded-2xl border bg-card">
