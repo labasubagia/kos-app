@@ -1,0 +1,150 @@
+name: Supabase caches
+
+# Seeds the two caches the E2E workflow restores: the docker images and an
+# already-initialized Postgres data directory.
+#
+# A GitHub Actions cache is only restorable from the ref that wrote it or the
+# default branch, so entries saved by a PR run are invisible to every other PR:
+# each one would pull the stack from scratch and write its own copy, evicting
+# the others. Saving once on main keeps a single entry that every PR restores.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/e2e.yml"
+      - ".github/workflows/supabase-cache.yml"
+      - "supabase/**"
+  workflow_dispatch:
+
+concurrency:
+  group: supabase-cache
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Keep in sync with e2e.yml: it fixes the image tags that both cache keys
+      # are derived from.
+      CLI_VERSION: "2.20.9"
+      IMG_KEY: supabase-images-2.20.9-all
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: ${{ env.CLI_VERSION }}
+
+      - name: Look for an image cache entry
+        id: img-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/supabase-images.tar
+          key: ${{ env.IMG_KEY }}
+          lookup-only: true
+
+      # Migrations and config decide the data directory's contents, the CLI
+      # version decides the Postgres image that wrote it. `hashFiles` is only
+      # available in step scope, hence the duplicated key below.
+      - name: Look for a database cache entry
+        id: db-cache
+        uses: actions/cache/restore@v4
+        env:
+          DB_KEY: supabase-db-2.20.9-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml') }}
+        with:
+          path: /tmp/supabase-pgdata.tar.gz
+          key: ${{ env.DB_KEY }}
+          lookup-only: true
+
+      # The stack has to run unless both entries already exist.
+      - name: Nothing to seed
+        if: steps.img-cache.outputs.cache-hit == 'true' && steps.db-cache.outputs.cache-hit == 'true'
+        run: echo "both caches are current"
+
+      - name: Load cached images
+        if: steps.img-cache.outputs.cache-hit == 'true'
+        run: docker load -i /tmp/supabase-images.tar
+
+      - name: Start local Supabase (Docker)
+        id: start
+        if: steps.img-cache.outputs.cache-hit != 'true' || steps.db-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          EXCLUDE=realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,postgres-meta
+          for i in $(seq 1 5); do
+            echo "== supabase start attempt $i =="
+            if supabase start --exclude "$EXCLUDE"; then
+              echo "supabase stack ready"
+              exit 0
+            fi
+            echo "attempt $i failed; retrying in 25s"
+            sleep 25
+          done
+          echo "supabase start failed after 5 attempts" >&2
+          exit 1
+
+      # Every image the CLI pulled, including the excluded ones: 2.20.9 pulls
+      # all of its compose images before honouring `--exclude`, so leaving
+      # `realtime`/`storage-api` out just moves ~18s of pulling into every run
+      # (measured in run 46341554196) instead of loading them here.
+      - name: Save images
+        id: save-images
+        if: steps.img-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          docker images --format '{{.Repository}}:{{.Tag}}' | grep -E 'supabase/' | sort -u | tee /tmp/supabase-image-list.txt
+          # Guard the mistake in #86: a tar without the excluded images makes every
+          # run pull ~18s at start time. Fail here instead of silently.
+          for img in realtime storage-api; do
+            grep -q "supabase/$img:" /tmp/supabase-image-list.txt || {
+              echo "image list is missing supabase/$img -- refusing to cache a partial tar" >&2
+              exit 1
+            }
+          done
+          xargs -r docker save -o /tmp/supabase-images.tar < /tmp/supabase-image-list.txt
+          ls -lh /tmp/supabase-images.tar
+
+      - name: Write image cache
+        if: steps.save-images.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/supabase-images.tar
+          key: ${{ env.IMG_KEY }}
+
+      # Stopped first: archiving a live data directory can capture a torn state.
+      # `stop` keeps the volume (only `db reset` wipes it), so this is the
+      # initialized dir the CLI leaves behind after applying every migration.
+      - name: Stop the stack
+        id: stop
+        if: steps.db-cache.outputs.cache-hit != 'true' && steps.start.outcome == 'success'
+        run: supabase stop --no-backup
+
+      - name: Archive the initialized data directory
+        id: save-db
+        if: steps.stop.outcome == 'success'
+        run: |
+          set -euo pipefail
+          VOL=$(node scripts/supabase-db-volume.mjs)
+          docker run --rm -v "$VOL":/data -v /tmp:/backup alpine \
+            tar --numeric-owner -C /data -czf /backup/supabase-pgdata.tar.gz .
+          SIZE=$(stat -c%s /tmp/supabase-pgdata.tar.gz)
+          echo "archived $VOL to $SIZE bytes"
+          # An empty or half-copied volume would be worse than no cache at all.
+          if [ "$SIZE" -lt 5000000 ]; then
+            echo "database archive is implausibly small ($SIZE bytes)" >&2
+            exit 1
+          fi
+
+      - name: Write database cache
+        if: steps.save-db.outcome == 'success'
+        uses: actions/cache/save@v4
+        env:
+          DB_KEY: supabase-db-2.20.9-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml') }}
+        with:
+          path: /tmp/supabase-pgdata.tar.gz
+          key: ${{ env.DB_KEY }}

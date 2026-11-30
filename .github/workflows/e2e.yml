@@ -47,7 +47,7 @@ jobs:
 
       # Registry pulls dominate this job (docker.io / public.ecr.aws rate limits
       # trigger multi-second retry backoff), so restore the image tar instead.
-      # The cache is written by "Supabase image cache" on main only: a cache is
+      # The cache is written by "Supabase caches" on main only: a cache is
       # restorable from its own ref or the default branch, so per-PR copies are
       # invisible to other PRs and just evict each other under the 10 GB quota.
       - name: Restore Supabase images
@@ -60,6 +60,34 @@ jobs:
       - name: Load cached Supabase images
         if: steps.img-cache.outputs.cache-hit == 'true'
         run: docker load -i /tmp/supabase-images.tar
+
+      # A data directory that already has every migration applied skips initdb
+      # and the migration replay (~25-35s of the start step below). The key is
+      # the migrations + config, so any schema change simply misses and inits
+      # from scratch. Written by "Supabase caches" on main.
+      - name: Restore initialized database
+        id: db-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/supabase-pgdata.tar.gz
+          key: supabase-db-2.20.9-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml') }}
+
+      # Never let a bad archive break the job: if the volume does not come out
+      # usable, drop it and let the CLI initialise one normally.
+      - name: Seed database volume from cache
+        if: steps.db-cache.outputs.cache-hit == 'true'
+        run: |
+          set -euo pipefail
+          VOL=$(node scripts/supabase-db-volume.mjs)
+          docker volume create "$VOL" >/dev/null
+          if docker run --rm -v "$VOL":/data -v /tmp:/backup alpine \
+               tar --numeric-owner -C /data -xzf /backup/supabase-pgdata.tar.gz \
+             && docker run --rm -v "$VOL":/data alpine test -f /data/PG_VERSION; then
+            echo "restored an initialized data directory into volume $VOL"
+          else
+            echo "cached data directory is unusable; starting from an empty one" >&2
+            docker volume rm "$VOL" >/dev/null
+          fi
 
       - name: Start local Supabase (Docker)
         run: |
