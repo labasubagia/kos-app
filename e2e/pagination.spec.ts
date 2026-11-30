@@ -43,6 +43,17 @@ test("a paged list spans pages and a filter change returns to page 1", async ({ 
 	await expect(pageLabel).toHaveText("Page 1 of 2");
 	await expect(page.locator("tbody tr")).toHaveCount(25);
 
+	// A larger page size fits the whole set, and switching back resets to page 1.
+	await page.getByLabel("Rows per page").click();
+	await page.getByRole("option", { name: "50 per page" }).click();
+	await expect(summary).toHaveText(`1–${RENTERS} of ${RENTERS}`);
+	await expect(page.locator("tbody tr")).toHaveCount(RENTERS);
+
+	await page.getByLabel("Rows per page").click();
+	await page.getByRole("option", { name: "25 per page" }).click();
+	await expect(summary).toHaveText(`1–25 of ${RENTERS}`);
+	await expect(pageLabel).toHaveText("Page 1 of 2");
+
 	await page.getByRole("button", { name: "Next page" }).click();
 	await expect(summary).toHaveText(`26–${RENTERS} of ${RENTERS}`);
 	await expect(pageLabel).toHaveText("Page 2 of 2");
