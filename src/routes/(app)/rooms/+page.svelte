@@ -36,7 +36,9 @@
 		PopoverContent,
 		PopoverTrigger
 	} from "$lib/components/ui/popover/index.js";
-import { Pencil, Trash2, Plus, Filter, ArrowUpDown, X, ChevronDown, ChevronUp, ArrowUp, ArrowDown } from "@lucide/svelte";
+import { Pencil, Trash2, Plus, Filter, X } from "@lucide/svelte";
+import { makeComparator, type SortDir, type SortState } from "$lib/sorting";
+import SortMenu from "$lib/components/ui/sort-menu.svelte";
 
 	type Room = {
 		id: string;
@@ -76,10 +78,8 @@ import { Pencil, Trash2, Plus, Filter, ArrowUpDown, X, ChevronDown, ChevronUp, A
 	let filterLocation = $state("");
 	let filterBuilding = $state("");
 
-	// Sort state: ordered list of sort columns
-	type SortKey = "location" | "building" | "name" | "rent" | "status" | "type" | "capacity";
-	type SortDir = "asc" | "desc";
-	let sorts = $state<{ key: SortKey; dir: SortDir }[]>([]);
+type SortKey = "location" | "building" | "name" | "rent" | "status" | "type" | "capacity";
+let sorts = $state<SortState<SortKey>[]>([]);
 
 	const emptyForm = () => ({
 		id: "" as string,
@@ -237,14 +237,6 @@ import { Pencil, Trash2, Plus, Filter, ArrowUpDown, X, ChevronDown, ChevronUp, A
 			: buildings
 	);
 
-function moveSort(index: number, delta: number) {
-	const newIndex = index + delta;
-	if (newIndex < 0 || newIndex >= sorts.length) return;
-	const next = [...sorts];
-	[next[index], next[newIndex]] = [next[newIndex], next[index]];
-	sorts = next;
-}
-
 	// Accessor for sort keys
 	function sortValue(room: Room, key: SortKey): string | number {
 		switch (key) {
@@ -274,17 +266,7 @@ function moveSort(index: number, delta: number) {
 				if (filterBuilding && r.building_id !== filterBuilding) return false;
 				return true;
 			})
-			.toSorted((a, b) => {
-				for (const s of sorts) {
-					const av = sortValue(a, s.key);
-					const bv = sortValue(b, s.key);
-					if (av !== bv) {
-						const cmp = av > bv ? 1 : -1;
-						return s.dir === "asc" ? cmp : -cmp;
-					}
-				}
-				return 0;
-			})
+			.toSorted(makeComparator(sorts, sortValue))
 	);
 
 	function clearFilters() {
@@ -295,28 +277,6 @@ function moveSort(index: number, delta: number) {
 
 	function hasActiveFilters() {
 		return filterQuery !== "" || filterLocation !== "" || filterBuilding !== "";
-	}
-
-	function addSort(key: SortKey) {
-		if (!sorts.some((s) => s.key === key)) {
-			sorts = [...sorts, { key, dir: "asc" }];
-		}
-	}
-
-	function removeSort(key: SortKey) {
-		sorts = sorts.filter((s) => s.key !== key);
-	}
-
-	function toggleSortDir(key: SortKey) {
-		sorts = sorts.map((s) => (s.key === key ? { ...s, dir: s.dir === "asc" ? "desc" : "asc" } : s));
-	}
-
-	function clearSorts() {
-		sorts = [];
-	}
-
-	function getSortDir(key: SortKey): SortDir | null {
-		return sorts.find((s) => s.key === key)?.dir ?? null;
 	}
 
 	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
@@ -413,106 +373,7 @@ function moveSort(index: number, delta: number) {
 			</PopoverContent>
 		</Popover>
 
-		<Popover>
-			<PopoverTrigger>
-				{#snippet child({ props })}
-					<Button variant="outline" size="sm" {...props} class="gap-2">
-						<ArrowUpDown class="h-4 w-4" />
-						Sort
-						{#if sorts.length > 0}
-							<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">{sorts.length}</Badge>
-						{/if}
-					</Button>
-				{/snippet}
-			</PopoverTrigger>
-			<PopoverContent class="w-80 p-4" side="bottom" align="end">
-				{#if sorts.length > 0}
-					<!-- Active sorts (priority order) -->
-					<div>
-						<p class="px-2 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-							Applied sorts (priority order)
-						</p>
-						{#each sorts as s, i (s.key)}
-							<div class="flex items-center gap-2 px-2 py-1.5">
-								<Button
-									variant="ghost"
-									size="icon-sm"
-									class="h-6 w-6 p-0 cursor-pointer opacity-50 hover:opacity-100 disabled:opacity-20 disabled:cursor-not-allowed"
-									onclick={() => moveSort(i, -1)}
-									disabled={i === 0}
-									aria-label="Move up"
-								>
-									<ChevronUp class="h-3.5 w-3.5" />
-								</Button>
-								<Button
-									variant="ghost"
-									size="icon-sm"
-									class="h-6 w-6 p-0 cursor-pointer opacity-50 hover:opacity-100 disabled:opacity-20 disabled:cursor-not-allowed"
-									onclick={() => moveSort(i, 1)}
-									disabled={i === sorts.length - 1}
-									aria-label="Move down"
-								>
-									<ChevronDown class="h-3.5 w-3.5" />
-								</Button>
-								<span class="text-sm flex-1">{SORT_OPTIONS.find(o => o.key === s.key)?.label ?? s.key}</span>
-								<!-- Direction toggle button -->
-								<Button
-									variant="outline"
-									size="sm"
-									class="h-6 px-2 text-xs gap-1 cursor-pointer"
-									onclick={() => toggleSortDir(s.key)}
-								>
-									{#if s.dir === "asc"}
-										<ArrowUp class="h-3.5 w-3.5" />
-									{:else}
-										<ArrowDown class="h-3.5 w-3.5" />
-									{/if}
-								</Button>
-								<Button
-									variant="ghost"
-									size="icon-sm"
-									class="h-6 w-6 p-0 text-destructive hover:bg-destructive/10"
-									onclick={() => removeSort(s.key)}
-									aria-label="Remove sort"
-								>
-									<X class="h-3.5 w-3.5" />
-								</Button>
-							</div>
-						{/each}
-					</div>
-				<hr class="border-border" />
-				{/if}
-				<!-- Available columns to add -->
-				<div>
-					<p class="px-2 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-						Add sort column
-					</p>
-					{#each SORT_OPTIONS as opt (opt.key)}
-						{#if !sorts.some(s => s.key === opt.key)}
-							<button
-								type="button"
-								class="flex items-center justify-between gap-2 w-full px-2 py-1.5 text-sm text-left hover:bg-accent rounded"
-								onclick={() => addSort(opt.key)}
-							>
-								<span>{opt.label}</span>
-								<Plus class="h-3.5 w-3.5 text-muted-foreground" />
-							</button>
-						{/if}
-					{/each}
-				</div>
-
-				<div class="pt-3 border-t">
-					<button
-						type="button"
-						class="text-destructive flex items-center justify-between gap-2 w-full px-2 py-1.5 text-sm hover:bg-destructive/10 rounded"
-						onclick={clearSorts}
-					>
-						<span>Clear all sorts</span>
-						<X class="h-3.5 w-3.5" />
-					</button>
-				</div>
-			</PopoverContent>
-		</Popover>
+		<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
 
 		{#if hasActiveFilters()}
 			<Button variant="ghost" size="sm" onclick={clearFilters} class="gap-1">
