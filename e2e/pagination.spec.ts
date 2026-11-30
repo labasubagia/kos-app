@@ -1,0 +1,64 @@
+// Paged lists: one page of rows per request, with the footer total covering the
+// whole filtered set. Seeded straight into the tenant so the filter can narrow
+// the list to a known size and the assertions stay deterministic while other
+// specs add their own renters in parallel.
+import { test, expect } from "@playwright/test";
+import { dbClient } from "../tests/support/db";
+import { resolveTenant } from "../tests/support/tenant-reset";
+import { gotoApp } from "./support/helpers";
+import { ensureCreds, login, uniqueName } from "./support/harness";
+
+ensureCreds();
+
+const RENTERS = 30;
+
+test("a paged list spans pages and a filter change returns to page 1", async ({ page }) => {
+	const client = await dbClient();
+	const tenant = await resolveTenant(client);
+	// Sorts after the names other specs create, so seeding 30 rows cannot push
+	// their rows onto page 2 while this test runs.
+	const prefix = uniqueName("Zpage");
+	const rows = Array.from({ length: RENTERS }, (_, i) => ({
+		tenant_id: tenant.id,
+		name: `${prefix} ${String(i + 1).padStart(2, "0")}`,
+		phone: `0812${String(10_000_000 + i)}`,
+	}));
+	const { error } = await client.from("renters").insert(rows);
+	expect(error).toBeNull();
+
+	await login(page);
+	await gotoApp(page, "/renters");
+
+	// Narrow to the seeded rows so the total is exact.
+	await page.getByRole("button", { name: "Filter" }).click();
+	await page.locator("#filter-name").pressSequentially(prefix);
+	await page.keyboard.press("Escape");
+
+	const summary = page.getByTestId("pagination-summary");
+	const pageLabel = page.getByTestId("pagination-page");
+	// The search box debounces by 300 ms; let it land before paging so the reset
+	// to page 1 cannot race the click.
+	await page.waitForTimeout(600);
+	await expect(summary).toHaveText(`1–25 of ${RENTERS}`);
+	await expect(pageLabel).toHaveText("Page 1 of 2");
+	await expect(page.locator("tbody tr")).toHaveCount(25);
+
+	await page.getByRole("button", { name: "Next page" }).click();
+	await expect(summary).toHaveText(`26–${RENTERS} of ${RENTERS}`);
+	await expect(pageLabel).toHaveText("Page 2 of 2");
+	await expect(page.locator("tbody tr")).toHaveCount(RENTERS - 25);
+
+	// A narrower filter must drop back to page 1 rather than show an empty page 2.
+	await page.getByRole("button", { name: "Filter" }).click();
+	await page.locator("#filter-name").pressSequentially(" 0");
+	await page.keyboard.press("Escape");
+	await page.waitForTimeout(600);
+
+	const narrower = rows.filter((r) => r.name.includes(" 0")).length;
+	await expect(summary).toHaveText(`1–${narrower} of ${narrower}`);
+	await expect(pageLabel).toHaveText("Page 1 of 1");
+
+	// Leave the tenant as it was: 30 extra renters would shift every other list.
+	const { error: deleteError } = await client.from("renters").delete().like("name", `${prefix}%`);
+	expect(deleteError).toBeNull();
+});

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { createBuilding, listBuildings, listLocationOptions, removeBuilding, updateBuilding } from "$lib/db";
+	import { createBuilding, listBuildingsPage, listLocationOptions, removeBuilding, updateBuilding } from "$lib/db";
 	import { toast } from "svelte-sonner";
 	import { tenant } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button/index.js";
@@ -34,13 +34,18 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
-	import { makeComparator, type SortState } from "$lib/sorting";
+	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
+	import TablePagination from "$lib/components/ui/table-pagination.svelte";
+	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
+	import { debouncedValue } from "$lib/debounced.svelte";
 
 	type Building = {
 		id: string;
 		name: string;
-		locations: { id: string; name: string } | null;
+		location_id: string;
+		location_name: string;
+		room_count: number;
 	};
 
 	type Location = {
@@ -50,6 +55,9 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 
 	let buildings = $state<Building[]>([]);
 	let locations = $state<Location[]>([]);
+	let total = $state(0);
+	let page = $state(1);
+	let pageSize = $state(DEFAULT_PAGE_SIZE);
 	let loading = $state(true);
 	let form = $state({ id: "", name: "", location_id: "" });
 	let dialogOpen = $state(false);
@@ -57,49 +65,71 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	let formError = $state("");
 	let deletingId = $state<string | null>(null);
 
-	// ---- filter/sort ----
+	// ---- filter/sort/paging ----
 	type SortKey = "location" | "name";
 	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
 		{ key: "location", label: "Location" },
 		{ key: "name", label: "Name" }
 	];
-	let filterName = $state("");
+	let searchInput = $state("");
+	const search = debouncedValue(() => searchInput);
 	let filterLocation = $state("");
 	let sorts = $state<SortState<SortKey>[]>([]);
 
 	function hasActiveFilters() {
-		return filterName !== "" || filterLocation !== "";
+		return search() !== "" || filterLocation !== "";
 	}
 
 	function clearFilters() {
-		filterName = "";
+		searchInput = "";
 		filterLocation = "";
 	}
 
-	const visibleBuildings = $derived(
-		buildings
-			.filter((b) => !filterName || b.name.toLowerCase().includes(filterName.trim().toLowerCase()))
-			.filter((b) => !filterLocation || b.locations?.id === filterLocation)
-			.toSorted(
-				makeComparator(sorts, (b, key) => (key === "location" ? (b.locations?.name ?? "") : b.name))
-			)
-	);
+	const query = $derived({ page, pageSize, name: search(), locationId: filterLocation, sorts });
 
-	// Only the newest response may touch its state, so a slow mount fetch cannot
-	// overwrite rows created after it.
-	let buildingsSeq = 0;
+	// Only the newest response may touch its state, so a slow query cannot
+	// overwrite a newer one.
+	let listSeq = 0;
 	let locationOptionsSeq = 0;
 
-	async function loadBuildings() {
-		const seq = ++buildingsSeq;
-		const { data, error } = await listBuildings();
-		if (seq !== buildingsSeq) return;
-		if (error) {
-			toast.error("Failed to load buildings", { description: error.message });
-			return;
+	async function loadList(next: typeof query) {
+		const seq = ++listSeq;
+		try {
+			const { data, count, error } = await listBuildingsPage({
+				name: next.name,
+				locationId: next.locationId,
+				sorts: next.sorts,
+				page: next.page,
+				pageSize: next.pageSize,
+			});
+			if (seq !== listSeq) return;
+			if (error) {
+				toast.error("Failed to load buildings", { description: error.message });
+				return;
+			}
+			buildings = (data ?? []) as Building[];
+			total = count ?? 0;
+			if (buildings.length === 0 && total > 0 && next.page > 1) {
+				page = clampPage(next.page, total, next.pageSize);
+			}
+		} finally {
+			if (seq === listSeq) loading = false;
 		}
-		buildings = (data ?? []) as unknown as Building[];
 	}
+
+	$effect(() => {
+		void loadList(query);
+	});
+
+	// A filter or sort change starts again from the first page.
+	const filterSignature = $derived(JSON.stringify([search(), filterLocation, sorts]));
+	let lastSignature = "";
+	$effect(() => {
+		if (filterSignature === lastSignature) return;
+		lastSignature = filterSignature;
+		// Only the filter/sort inputs are read here, so paging never re-triggers this.
+		page = 1;
+	});
 
 	async function loadLocations() {
 		const seq = ++locationOptionsSeq;
@@ -115,7 +145,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	}
 
 	function openEdit(b: Building) {
-		form = { id: b.id, name: b.name, location_id: b.locations?.id ?? "" };
+		form = { id: b.id, name: b.name, location_id: b.location_id };
 		formError = "";
 		dialogOpen = true;
 	}
@@ -159,7 +189,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 				toast.success("Building created");
 			}
 			dialogOpen = false;
-			await loadBuildings();
+			await loadList(query);
 		} finally {
 			submitting = false;
 		}
@@ -180,12 +210,12 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			return;
 		}
 		toast.success(`Building "${b.name}" deleted`);
-		await loadBuildings();
+		await loadList(query);
 	}
 
 	onMount(async () => {
 		try {
-			await Promise.all([loadBuildings(), loadLocations()]);
+			await loadLocations();
 		} finally {
 			loading = false;
 		}
@@ -212,7 +242,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 							Filter
 							{#if hasActiveFilters()}
 								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
-									{ (filterName ? 1 : 0) + (filterLocation ? 1 : 0) }
+									{ (search() ? 1 : 0) + (filterLocation ? 1 : 0) }
 								</Badge>
 							{/if}
 						</Button>
@@ -222,7 +252,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					<div class="space-y-4">
 						<div>
 							<Label for="filter-name" class="text-sm font-medium">Name</Label>
-							<Input id="filter-name" bind:value={filterName} placeholder="Search buildings..." />
+							<Input id="filter-name" bind:value={searchInput} placeholder="Search buildings..." />
 						</div>
 						<div>
 							<Label class="text-sm font-medium">Location</Label>
@@ -265,18 +295,18 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					{/each}
 				</TableBody>
 			</Table>
-		{:else if buildings.length === 0}
-			<div class="flex flex-col items-center gap-1 p-10 text-center">
-				<p class="text-sm font-medium">No buildings yet</p>
-				<p class="text-sm text-muted-foreground">Use "Add building" to create one.</p>
-			</div>
-		{:else if visibleBuildings.length === 0}
+		{:else if total === 0 && hasActiveFilters()}
 			<div class="flex flex-col items-center gap-1 p-10 text-center">
 				<p class="text-sm font-medium">No buildings match your filters</p>
 				<p class="text-sm text-muted-foreground">Try adjusting or clearing the filters.</p>
 				<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
 					<X class="h-4 w-4 mr-2" /> Clear filters
 				</Button>
+			</div>
+		{:else if total === 0}
+			<div class="flex flex-col items-center gap-1 p-10 text-center">
+				<p class="text-sm font-medium">No buildings yet</p>
+				<p class="text-sm text-muted-foreground">Use "Add building" to create one.</p>
 			</div>
 		{:else}
 			<Table>
@@ -288,10 +318,10 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{#each visibleBuildings as b (b.id)}
+					{#each buildings as b (b.id)}
 						<TableRow>
 							<TableCell class="font-medium">{b.name}</TableCell>
-							<TableCell>{b.locations?.name ?? "—"}</TableCell>
+							<TableCell>{b.location_name ?? "—"}</TableCell>
 							<TableCell class="text-right">
 								<Button variant="ghost" size="sm" onclick={() => openEdit(b)} title="Edit">
 									<Pencil class="h-4 w-4" />
@@ -310,6 +340,9 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					{/each}
 				</TableBody>
 			</Table>
+		{/if}
+		{#if !loading && total > 0}
+			<TablePagination bind:page bind:pageSize {total} />
 		{/if}
 	</div>
 </div>

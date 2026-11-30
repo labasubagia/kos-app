@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { createLocation, listLocations, removeLocation, updateLocation } from "$lib/db";
+	import { createLocation, listLocationsPage, removeLocation, updateLocation } from "$lib/db";
 	import { toast } from "svelte-sonner";
 	import { tenant } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button/index.js";
@@ -26,16 +26,22 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	import { Pencil, Trash2, Plus, Filter, X } from "@lucide/svelte";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
-	import { makeComparator, type SortState } from "$lib/sorting";
+	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
+	import TablePagination from "$lib/components/ui/table-pagination.svelte";
+	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
+	import { debouncedValue } from "$lib/debounced.svelte";
 
 	type Location = {
 		id: string;
 		name: string;
-		buildings: { count: number }[];
+		building_count: number;
 	};
 
 	let locations = $state<Location[]>([]);
+	let total = $state(0);
+	let page = $state(1);
+	let pageSize = $state(DEFAULT_PAGE_SIZE);
 	let loading = $state(true);
 	let form = $state({ id: "", name: "" });
 	let dialogOpen = $state(false);
@@ -43,40 +49,65 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	let formError = $state("");
 	let deletingId = $state<string | null>(null);
 
-	// ---- filter/sort ----
+	// ---- filter/sort/paging ----
 	type SortKey = "name";
 	const SORT_OPTIONS: { key: SortKey; label: string }[] = [{ key: "name", label: "Name" }];
-	let filterName = $state("");
+	let searchInput = $state("");
+	const search = debouncedValue(() => searchInput);
 	let sorts = $state<SortState<SortKey>[]>([]);
 
 	function hasActiveFilters() {
-		return filterName !== "";
+		return search() !== "";
 	}
 
 	function clearFilters() {
-		filterName = "";
+		searchInput = "";
 	}
 
-	const visibleLocations = $derived(
-		locations
-			.filter((loc) => !filterName || loc.name.toLowerCase().includes(filterName.trim().toLowerCase()))
-			.toSorted(makeComparator(sorts, (loc) => loc.name))
-	);
+	const query = $derived({ page, pageSize, name: search(), sorts });
 
-	// Only the newest response may touch `locations`: a slow mount fetch must not
-	// overwrite rows created after it.
-	let locationsSeq = 0;
+	// One page is fetched per filter/sort/page change. Only the newest response
+	// may touch the table, so a slow query cannot overwrite a newer one.
+	let listSeq = 0;
 
-	async function loadLocations() {
-		const seq = ++locationsSeq;
-		const { data, error } = await listLocations();
-		if (seq !== locationsSeq) return;
-		if (error) {
-			toast.error("Failed to load locations", { description: error.message });
-			return;
+	async function loadList(next: typeof query) {
+		const seq = ++listSeq;
+		try {
+			const { data, count, error } = await listLocationsPage({
+				name: next.name,
+				sorts: next.sorts,
+				page: next.page,
+				pageSize: next.pageSize,
+			});
+			if (seq !== listSeq) return;
+			if (error) {
+				toast.error("Failed to load locations", { description: error.message });
+				return;
+			}
+			locations = (data ?? []) as Location[];
+			total = count ?? 0;
+			// Deleting the last row of the last page leaves that page empty.
+			if (locations.length === 0 && total > 0 && next.page > 1) {
+				page = clampPage(next.page, total, next.pageSize);
+			}
+		} finally {
+			if (seq === listSeq) loading = false;
 		}
-		locations = (data ?? []) as unknown as Location[];
 	}
+
+	$effect(() => {
+		void loadList(query);
+	});
+
+	// A filter or sort change starts again from the first page.
+	const filterSignature = $derived(JSON.stringify([search(), sorts]));
+	let lastSignature = "";
+	$effect(() => {
+		if (filterSignature === lastSignature) return;
+		lastSignature = filterSignature;
+		// Only the filter/sort inputs are read here, so paging never re-triggers this.
+		page = 1;
+	});
 
 	function openCreate() {
 		form = { id: "", name: "" };
@@ -124,7 +155,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 				toast.success("Location created");
 			}
 			dialogOpen = false;
-			await loadLocations();
+			await loadList(query);
 		} finally {
 			submitting = false;
 		}
@@ -145,16 +176,10 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			return;
 		}
 		toast.success(`Location "${loc.name}" deleted`);
-		await loadLocations();
+		await loadList(query);
 	}
 
-	onMount(async () => {
-		try {
-			await loadLocations();
-		} finally {
-			loading = false;
-		}
-	});
+	// The first fetch is driven by the query effect; this only clears the skeleton.
 </script>
 
 <svelte:head><title>Locations</title></svelte:head>
@@ -176,7 +201,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 							<Filter class="h-4 w-4" />
 							Filter
 							{#if hasActiveFilters()}
-								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">{ filterName ? 1 : 0 }</Badge>
+								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">{ search() ? 1 : 0 }</Badge>
 							{/if}
 						</Button>
 					{/snippet}
@@ -185,7 +210,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					<div class="space-y-4">
 						<div>
 							<Label for="filter-name" class="text-sm font-medium">Name</Label>
-							<Input id="filter-name" bind:value={filterName} placeholder="Search locations..." />
+							<Input id="filter-name" bind:value={searchInput} placeholder="Search locations..." />
 						</div>
 					</div>
 					<div class="mt-4 border-t pt-3">
@@ -220,18 +245,18 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 						{/each}
 					</TableBody>
 				</Table>
-			{:else if locations.length === 0}
-			<div class="flex flex-col items-center gap-1 p-10 text-center">
-				<p class="text-sm font-medium">No locations yet</p>
-				<p class="text-sm text-muted-foreground">Use "Add location" to create one.</p>
-			</div>
-		{:else if visibleLocations.length === 0}
+				{:else if total === 0 && hasActiveFilters()}
 			<div class="flex flex-col items-center gap-1 p-10 text-center">
 				<p class="text-sm font-medium">No locations match your filters</p>
 				<p class="text-sm text-muted-foreground">Try adjusting or clearing the filters.</p>
 				<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
 					<X class="h-4 w-4 mr-2" /> Clear filters
 				</Button>
+			</div>
+		{:else if total === 0}
+			<div class="flex flex-col items-center gap-1 p-10 text-center">
+				<p class="text-sm font-medium">No locations yet</p>
+				<p class="text-sm text-muted-foreground">Use "Add location" to create one.</p>
 			</div>
 		{:else}
 			<Table>
@@ -243,10 +268,10 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{#each visibleLocations as loc (loc.id)}
+					{#each locations as loc (loc.id)}
 						<TableRow>
 							<TableCell class="font-medium">{loc.name}</TableCell>
-							<TableCell>{loc.buildings[0]?.count ?? 0}</TableCell>
+							<TableCell>{loc.building_count}</TableCell>
 							<TableCell class="text-right">
 								<Button variant="ghost" size="sm" onclick={() => openEdit(loc)} title="Edit">
 									<Pencil class="h-4 w-4" />
@@ -265,6 +290,9 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					{/each}
 				</TableBody>
 			</Table>
+		{/if}
+		{#if !loading && total > 0}
+			<TablePagination bind:page bind:pageSize {total} />
 		{/if}
 	</div>
 </div>

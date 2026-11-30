@@ -1,6 +1,13 @@
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { createExpense, listBuildingOptions, listExpenses, listLocationOptions, removeExpense, updateExpense } from "$lib/db";
+	import {
+		createExpense,
+		listBuildingOptions,
+		listExpensesPage,
+		listLocationOptions,
+		removeExpense,
+		updateExpense
+	} from "$lib/db";
 	import { toast } from "svelte-sonner";
 	import { tenant } from "$lib/stores/auth.svelte.ts";
 	import { Button } from "$lib/components/ui/button/index.js";
@@ -30,8 +37,10 @@
 	import MonthFilter from "$lib/components/month-filter.svelte";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
-	import { makeComparator, type SortState } from "$lib/sorting";
+	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
+	import TablePagination from "$lib/components/ui/table-pagination.svelte";
+	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
 
 	type Expense = {
 		id: string;
@@ -41,8 +50,8 @@
 		notes: string | null;
 		location_id: string | null;
 		building_id: string | null;
-		locations: { id: string; name: string } | null;
-		buildings: { id: string; name: string; locations: { name: string } } | null;
+		location_name: string | null;
+		building_name: string | null;
 	};
 
 	type Category = { value: NonNullable<Expense["category"]>; label: string };
@@ -59,6 +68,9 @@
 	let expenses = $state<Expense[]>([]);
 	let locations = $state<Location[]>([]);
 	let buildings = $state<Building[]>([]);
+	let total = $state(0);
+	let page = $state(1);
+	let pageSize = $state(DEFAULT_PAGE_SIZE);
 	let loading = $state(true);
 	// Defaults to the current month; "" means show all months.
 	let month = $state(periodKey(new Date()));
@@ -79,30 +91,9 @@
 	let deletingId = $state<string | null>(null);
 
 	// Only the newest response may touch its state: switching months quickly (or
-	// a slow mount fetch) must not overwrite fresher data.
+	// a slow query) must not overwrite fresher data.
 	let expensesSeq = 0;
 	let linksSeq = 0;
-
-	async function load() {
-		const seq = ++expensesSeq;
-		loading = true;
-		try {
-			const { data, error } = await listExpenses(month || undefined);
-			if (seq !== expensesSeq) return;
-			if (error) {
-				toast.error("Failed to load expenses", { description: error.message });
-				return;
-			}
-			expenses = (data ?? []) as unknown as Expense[];
-		} finally {
-			// The newest load owns the flag, so a superseded response cannot clear it.
-			if (seq === expensesSeq) loading = false;
-		}
-	}
-
-	async function changeMonth() {
-		await load();
-	}
 
 	async function loadLinks() {
 		const seq = ++linksSeq;
@@ -112,13 +103,7 @@
 		if (!bld.error && bld.data) buildings = bld.data as unknown as Building[];
 	}
 
-	onMount(async () => {
-		try {
-			await Promise.all([load(), loadLinks()]);
-		} finally {
-			loading = false;
-		}
-	});
+	onMount(loadLinks);
 
 	function openCreate() {
 		form = emptyForm();
@@ -170,7 +155,7 @@
 			}
 			toast.success(form.id ? "Expense updated" : "Expense added");
 			dialogOpen = false;
-			await load();
+			await loadList(query);
 		} finally {
 			submitting = false;
 		}
@@ -185,7 +170,7 @@
 			return;
 		}
 		toast.success("Expense deleted");
-		await load();
+		await loadList(query);
 	}
 
 	const categoryLabel = (c: Expense["category"]) => CATEGORIES.find((x) => x.value === c)?.label ?? "";
@@ -203,9 +188,7 @@
 
 	// Derived: buildings filtered by selected location
 	const filteredExpenseBuildings = $derived(
-		filterLocation
-			? buildings.filter((b) => b.locations?.name === filterLocation)
-			: buildings
+		filterLocation ? buildings.filter((b) => b.locations?.name === filterLocation) : buildings
 	);
 
 	// Changing the location can drop the selected building; clear it so the
@@ -217,21 +200,6 @@
 	// --- Sort state ---
 	type SortKey = "date" | "category" | "location" | "building" | "amount";
 	let sorts = $state<SortState<SortKey>[]>([]);
-
-	function sortValue(expense: Expense, key: SortKey): string | number {
-		switch (key) {
-			case "date":
-				return expense.date;
-			case "category":
-				return expense.category ?? "";
-			case "location":
-				return expense.locations?.name ?? "";
-			case "building":
-				return expense.buildings?.name ?? "";
-			case "amount":
-				return expense.amount;
-		}
-	}
 
 	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
 		{ key: "date", label: "Date" },
@@ -245,27 +213,63 @@
 		filterCategory = "";
 		filterLocation = "";
 		filterBuilding = "";
-		if (month !== "") {
-			month = "";
-			changeMonth();
-		}
+		month = "";
 	}
 
 	function hasActiveFilters() {
 		return month !== "" || filterCategory !== "" || filterLocation !== "" || filterBuilding !== "";
 	}
 
-	// Derived: filtered and sorted expenses
-	const visibleExpenses = $derived(
-		expenses
-			.filter((e) => {
-				if (filterCategory && e.category !== filterCategory) return false;
-				if (filterLocation && e.locations?.name !== filterLocation) return false;
-				if (filterBuilding && e.building_id !== filterBuilding) return false;
-				return true;
-			})
-			.toSorted(makeComparator(sorts, sortValue))
-	);
+	const query = $derived({
+		page,
+		pageSize,
+		month,
+		category: filterCategory,
+		location: filterLocation,
+		buildingId: filterBuilding,
+		sorts
+	});
+
+	async function loadList(next: typeof query) {
+		const seq = ++expensesSeq;
+		try {
+			const { data, count, error } = await listExpensesPage({
+				month: next.month,
+				category: next.category,
+				location: next.location,
+				buildingId: next.buildingId,
+				sorts: next.sorts,
+				page: next.page,
+				pageSize: next.pageSize
+			});
+			if (seq !== expensesSeq) return;
+			if (error) {
+				toast.error("Failed to load expenses", { description: error.message });
+				return;
+			}
+			expenses = (data ?? []) as Expense[];
+			total = count ?? 0;
+			if (expenses.length === 0 && total > 0 && next.page > 1) {
+				page = clampPage(next.page, total, next.pageSize);
+			}
+		} finally {
+			if (seq === expensesSeq) loading = false;
+		}
+	}
+
+	$effect(() => {
+		void loadList(query);
+	});
+
+	// A filter or sort change starts again from the first page.
+	const filterSignature = $derived(JSON.stringify([month, filterCategory, filterLocation, filterBuilding, sorts]));
+	let lastSignature = "";
+	$effect(() => {
+		if (filterSignature === lastSignature) return;
+		lastSignature = filterSignature;
+		// Only the filter/sort inputs are read here, so paging never re-triggers this.
+		page = 1;
+	});
 </script>
 
 <svelte:head><title>Expenses</title></svelte:head>
@@ -297,7 +301,7 @@
 					<div class="space-y-4">
 						<div>
 							<Label class="text-sm font-medium">Month</Label>
-							<MonthFilter bind:value={month} onchange={changeMonth} allowAll={true} class="w-full" />
+							<MonthFilter bind:value={month} onchange={() => (page = 1)} allowAll={true} class="w-full" />
 						</div>
 						<div>
 							<Label class="text-sm font-medium">Category</Label>
@@ -347,20 +351,20 @@
 						{/each}
 					</TableBody>
 				</Table>
-			{:else if expenses.length === 0}
-				<div class="flex flex-col items-center gap-1 p-10 text-center">
-					<p class="text-sm font-medium">No expenses in {periodLabel(month)}</p>
-					<p class="text-sm text-muted-foreground">
-						{month ? "Pick another month or show all months." : "Use \"Add expense\" to record one."}
-					</p>
-				</div>
-			{:else if visibleExpenses.length === 0}
+			{:else if total === 0 && hasActiveFilters()}
 				<div class="flex flex-col items-center gap-1 p-10 text-center">
 					<p class="text-sm font-medium">No expenses match your filters</p>
 					<p class="text-sm text-muted-foreground">Try adjusting or clearing the filters.</p>
 					<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
 						<X class="h-4 w-4 mr-2" /> Clear filters
 					</Button>
+				</div>
+			{:else if total === 0}
+				<div class="flex flex-col items-center gap-1 p-10 text-center">
+					<p class="text-sm font-medium">No expenses in {periodLabel(month)}</p>
+					<p class="text-sm text-muted-foreground">
+						{month ? "Pick another month or show all months." : "Use \"Add expense\" to record one."}
+					</p>
 				</div>
 		{:else}
 			<Table>
@@ -375,7 +379,7 @@
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{#each visibleExpenses as e (e.id)}
+					{#each expenses as e (e.id)}
 						<TableRow>
 							<TableCell>
 								{#if e.category}
@@ -386,7 +390,7 @@
 							</TableCell>
 							<TableCell>{e.date}</TableCell>
 							<TableCell class="max-w-xs truncate text-muted-foreground">
-								{e.buildings ? `${e.buildings.name} (${e.buildings.locations.name})` : e.locations?.name ?? "-"}
+								{e.building_name ? `${e.building_name} (${e.location_name ?? "-"})` : e.location_name ?? "-"}
 							</TableCell>
 							<TableCell class="text-right font-medium">{idr(e.amount)}</TableCell>
 							<TableCell class="text-muted-foreground">{e.notes ?? "-"}</TableCell>
@@ -404,6 +408,9 @@
 					{/each}
 				</TableBody>
 			</Table>
+		{/if}
+		{#if !loading && total > 0}
+			<TablePagination bind:page bind:pageSize {total} />
 		{/if}
 	</div>
 </div>
