@@ -22,15 +22,16 @@
 		DialogTitle
 	} from "$lib/components/ui/dialog/index.js";
 	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table/index.js";
-import { Skeleton } from "$lib/components/ui/skeleton";
- import DatePicker from "$lib/components/date-picker.svelte";
+	import { Skeleton } from "$lib/components/ui/skeleton";
+	import DatePicker from "$lib/components/date-picker.svelte";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { Pencil, Trash2, Plus, X, Filter } from "@lucide/svelte";
 	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
 	import MonthFilter from "$lib/components/month-filter.svelte";
-import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
-import { makeComparator, type SortState } from "$lib/sorting";
-import SortMenu from "$lib/components/ui/sort-menu.svelte";
+	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
+	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
+	import { makeComparator, type SortState } from "$lib/sorting";
+	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 
 	type Expense = {
 		id: string;
@@ -234,13 +235,13 @@ import SortMenu from "$lib/components/ui/sort-menu.svelte";
 		{ key: "amount", label: "Amount" }
 	];
 
-	async function clearFilters() {
+	function clearFilters() {
 		filterCategory = "";
 		filterLocation = "";
 		filterBuilding = "";
 		if (month !== "") {
 			month = "";
-			await load();
+			changeMonth();
 		}
 	}
 
@@ -268,14 +269,11 @@ import SortMenu from "$lib/components/ui/sort-menu.svelte";
 			<h1 class="text-3xl font-bold tracking-tight">Expenses</h1>
 			<p class="text-sm text-muted-foreground">Record operating costs — utilities, maintenance, and more</p>
 		</div>
-		<div class="flex flex-wrap items-center gap-2 sm:justify-end">
-			<Button onclick={openCreate}><Plus class="h-4 w-4" /> Add expense</Button>
-		</div>
 	</div>
 
-	<!-- Toolbar: Filter + Sort -->
-	<div class="flex flex-wrap items-center gap-2">
-		<Popover>
+	<div class="flex flex-wrap items-center justify-between gap-2">
+		<div class="flex flex-wrap items-center gap-2">
+			<Popover>
 				<PopoverTrigger>
 					{#snippet child({ props })}
 						<Button variant="outline" size="sm" {...props} class="gap-2">
@@ -283,7 +281,7 @@ import SortMenu from "$lib/components/ui/sort-menu.svelte";
 							Filter
 							{#if hasActiveFilters()}
 								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
-									{ (month ? 1 : 0) + (filterCategory ? 1 : 0) + (filterLocation ? 1 : 0) + (filterBuilding ? 1 : 0) }
+									{(month?1:0)+(filterCategory?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)}
 								</Badge>
 							{/if}
 						</Button>
@@ -292,80 +290,39 @@ import SortMenu from "$lib/components/ui/sort-menu.svelte";
 				<PopoverContent class="w-80 p-4" side="bottom" align="end">
 					<div class="space-y-4">
 						<div>
-							<Label for="filter-month" class="text-xs font-medium">Month</Label>
-							<MonthFilter bind:value={month} onchange={changeMonth} allowAll={true} />
+							<Label class="text-sm font-medium">Month</Label>
+							<MonthFilter bind:value={month} onchange={changeMonth} allowAll={true} class="w-full" />
 						</div>
 						<div>
-							<Label for="filter-category" class="text-xs font-medium">Category</Label>
-							<Select
-								type="single"
-								bind:value={filterCategory}
-								items={[{value: "", label: "All categories"}, ...CATEGORIES.map(c => ({value: c.value, label: c.label}))]}
-							>
-								<SelectTrigger id="filter-category" class="w-full mt-1">
-									<SelectValue placeholder="All categories" />
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="">All categories</SelectItem>
-									{#each CATEGORIES as cat (cat.value)}
-										<SelectItem value={cat.value} label={cat.label}>{cat.label}</SelectItem>
-									{/each}
-								</SelectContent>
-							</Select>
+							<Label class="text-sm font-medium">Category</Label>
+							<FilterCombobox bind:value={filterCategory} items={[{value: "", label: "All categories"}, ...CATEGORIES.map(c => ({value: c.value, label: c.label}))]} placeholder="All categories" />
 						</div>
 						<div>
-							<Label for="filter-location" class="text-xs font-medium">Location</Label>
-							<Select
-								type="single"
-								bind:value={filterLocation}
-								items={[{value: "", label: "All locations"}, ...expenseLocations.map(l => ({value: l, label: l}))]}
-							>
-								<SelectTrigger id="filter-location" class="w-full mt-1">
-									<SelectValue placeholder="All locations" />
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="">All locations</SelectItem>
-									{#each expenseLocations as loc (loc)}
-										<SelectItem value={loc} label={loc}>{loc}</SelectItem>
-									{/each}
-								</SelectContent>
-							</Select>
+							<Label class="text-sm font-medium">Location</Label>
+							<FilterCombobox bind:value={filterLocation} items={[{value: "", label: "All locations"}, ...expenseLocations.map(l => ({value: l, label: l}))]} placeholder="All locations" />
 						</div>
 						<div>
-							<Label for="filter-building" class="text-xs font-medium">Building</Label>
-							<Select
-								type="single"
-								bind:value={filterBuilding}
-								items={[{value: "", label: "All buildings"}, ...filteredExpenseBuildings.map(b => ({value: b.id, label: `${b.name} (${b.locations.name})`}))]}
-							>
-								<SelectTrigger id="filter-building" class="w-full mt-1">
-									<SelectValue placeholder="All buildings" />
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="">All buildings</SelectItem>
-									{#each filteredExpenseBuildings as b (b.id)}
-										<SelectItem value={b.id} label={`${b.name} (${b.locations.name})`}>{b.name} ({b.locations.name})</SelectItem>
-									{/each}
-								</SelectContent>
-							</Select>
+							<Label class="text-sm font-medium">Building</Label>
+							<FilterCombobox bind:value={filterBuilding} items={[{value: "", label: "All buildings"}, ...filteredExpenseBuildings.map(b => ({value: b.id, label: `${b.name} (${b.locations.name})`}))]} placeholder="All buildings" />
 						</div>
-						{#if hasActiveFilters()}
-							<Button variant="ghost" size="sm" class="w-full" onclick={clearFilters}>
-								<X class="h-4 w-4 mr-2" /> Clear all filters
-							</Button>
-						{/if}
+					</div>
+					<div class="mt-4 border-t pt-3">
+						<button
+							type="button"
+							class="text-destructive flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-destructive/10"
+							onclick={clearFilters}
+						>
+							<span>Clear all filters</span>
+							<X class="h-3.5 w-3.5" />
+						</button>
 					</div>
 				</PopoverContent>
 			</Popover>
 
-		<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
+			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
+		</div>
 
-			{#if hasActiveFilters()}
-				<Button variant="ghost" size="sm" onclick={clearFilters} class="gap-1">
-					<X class="h-4 w-4" />
-					Clear filters
-				</Button>
-			{/if}
+		<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add expense</Button>
 	</div>
 
 		<div class="rounded-2xl border bg-card">

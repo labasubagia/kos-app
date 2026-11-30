@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as Popover from "$lib/components/ui/popover";
 	import { Button } from "$lib/components/ui/button";
+	import { cn } from "$lib/utils.js";
 	import { MONTH_SHORT, periodKey, periodLabel } from "$lib/logic/bills";
 
 	// Month filter used by list pages. `value` is a YYYY-MM period, or "" for
@@ -9,10 +10,12 @@
 		value = $bindable(""),
 		allowAll = true,
 		onchange,
+		class: className = "",
 	}: {
 		value: string;
 		allowAll?: boolean;
 		onchange?: (value: string) => void;
+		class?: string;
 	} = $props();
 
 	const currentPeriod = periodKey(new Date());
@@ -44,7 +47,10 @@
 <Popover.Root bind:open>
 	<Popover.Trigger
 		data-testid="month-filter"
-		class="inline-flex h-10 shrink-0 items-center gap-2 border border-input bg-background px-3 text-sm transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-accent"
+		class={cn(
+			"inline-flex h-10 shrink-0 items-center gap-2 border border-input bg-background px-3 text-sm transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-accent",
+			className
+		)}
 	>
 		{periodLabel(value)}
 	</Popover.Trigger>

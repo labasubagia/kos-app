@@ -4,6 +4,7 @@
 	import * as Table from "$lib/components/ui/table";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import { Label } from "$lib/components/ui/label/index.js";
+	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
 	import {
 		Select,
 		SelectContent,
@@ -84,6 +85,9 @@
 	let filterStatus = $state("");
 	let sorts = $state<SortState<SortKey>[]>([]);
 
+	function hasActiveFilters() {
+		return filterRenter || filterLocation || filterBuilding || filterRoom || filterStatus;
+	}
 	// Sort options
 	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
 		{ key: "period", label: "Period" },
@@ -210,60 +214,71 @@
 		</div>
 		<div class="flex flex-wrap items-center gap-2 sm:justify-end">
 			<MonthFilter bind:value={selectedMonth} allowAll={false} onchange={changeMonth} />
-			<Popover>
-				<PopoverTrigger>
-					{#snippet child({ props })}
-						<Button variant="outline" {...props}><Filter class="h-4 w-4 mr-1" /> Filter</Button>
-					{/snippet}
-				</PopoverTrigger>
-				<PopoverContent class="w-80 p-4" side="bottom" align="end">
-					<div class="space-y-4">
-						<div>
-							<Label for="bill-filter-renter" class="text-sm font-medium">Renter</Label>
-							<Select type="single" bind:value={filterRenter} items={[{value: "", label: "All renters"}, ...renterNames.map(n => ({value: n, label: n}))]}>
-								<SelectTrigger id="bill-filter-renter" class="w-full"><SelectValue placeholder="All renters" /></SelectTrigger>
-							</Select>
-						</div>
-						<div>
-							<Label for="bill-filter-location" class="text-sm font-medium">Location</Label>
-							<Select type="single" bind:value={filterLocation} items={[{value: "", label: "All locations"}, ...billLocations.map(l => ({value: l, label: l}))]}>
-								<SelectTrigger id="bill-filter-location" class="w-full"><SelectValue placeholder="All locations" /></SelectTrigger>
-							</Select>
-						</div>
-						<div>
-							<Label for="bill-filter-building" class="text-sm font-medium">Building</Label>
-							<Select type="single" bind:value={filterBuilding} items={[{value: "", label: "All buildings"}, ...billBuildings.map(b => ({value: b, label: b}))]}>
-								<SelectTrigger id="bill-filter-building" class="w-full"><SelectValue placeholder="All buildings" /></SelectTrigger>
-							</Select>
-						</div>
-						<div>
-							<Label for="bill-filter-room" class="text-sm font-medium">Room</Label>
-							<Select type="single" bind:value={filterRoom} items={[{value: "", label: "All rooms"}, ...billRooms.map(r => ({value: r, label: r}))]}>
-								<SelectTrigger id="bill-filter-room" class="w-full"><SelectValue placeholder="All rooms" /></SelectTrigger>
-							</Select>
-						</div>
-						<div>
-							<Label for="bill-filter-status" class="text-sm font-medium">Status</Label>
-							<Select type="single" bind:value={filterStatus} items={[{value: "", label: "All statuses"}, ...billStatuses.map(s => ({value: s, label: s}))]}>
-								<SelectTrigger id="bill-filter-status" class="w-full"><SelectValue placeholder="All statuses" /></SelectTrigger>
-							</Select>
-						</div>
-						{#if filterRenter || filterLocation || filterBuilding || filterRoom || filterStatus}
-							<Button variant="ghost" size="sm" class="w-full" onclick={() => { filterRenter = ""; filterLocation = ""; filterBuilding = ""; filterRoom = ""; filterStatus = ""; }}>
-								<X class="h-4 w-4 mr-2" /> Clear all filters
-							</Button>
-						{/if}
-					</div>
-				</PopoverContent>
-			</Popover>
-			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
-			<Select type="single" bind:value={genContract} items={[{value: ALL_CONTRACTS, label: "All contracts"}, ...genContracts.map(c => ({value: c.id, label: c.label}))]}>
+			<Select type="single" bind:value={genContract}>
 				<SelectTrigger class="h-10 w-full sm:w-56">
 					<SelectValue placeholder="All contracts" />
 				</SelectTrigger>
+				<SelectContent>
+					<SelectItem value={ALL_CONTRACTS}>All contracts</SelectItem>
+					{#each genContracts as c (c.id)}
+						<SelectItem value={c.id} label={c.label}>{c.label}</SelectItem>
+					{/each}
+				</SelectContent>
 			</Select>
 			<Button onclick={() => generate(selectedMonth)} disabled={generating || !selectedMonth}>{generating ? "Generating…" : `Generate ${selectedMonth}${selectedContract ? " for selected" : ""}`}</Button>
 		</div>
+	</div>
+
+	<!-- Toolbar: Filter + Sort -->
+	<div class="flex flex-wrap items-center gap-2">
+		<Popover>
+			<PopoverTrigger>
+				{#snippet child({ props })}
+					<Button variant="outline" size="sm" {...props} class="gap-2">
+						<Filter class="h-4 w-4" />
+						Filter
+						{#if hasActiveFilters()}
+							<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
+								{(filterRenter?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)+(filterRoom?1:0)+(filterStatus?1:0)}
+							</Badge>
+						{/if}
+					</Button>
+				{/snippet}
+			</PopoverTrigger>
+			<PopoverContent class="w-80 p-4" side="bottom" align="end">
+				<div class="space-y-4">
+					<div>
+						<Label class="text-sm font-medium">Renter</Label>
+						<FilterCombobox bind:value={filterRenter} items={[{value: "", label: "All renters"}, ...renterNames.map(n => ({value: n, label: n}))]} placeholder="All renters" />
+					</div>
+					<div>
+						<Label class="text-sm font-medium">Location</Label>
+						<FilterCombobox bind:value={filterLocation} items={[{value: "", label: "All locations"}, ...billLocations.map(l => ({value: l, label: l}))]} placeholder="All locations" />
+					</div>
+					<div>
+						<Label class="text-sm font-medium">Building</Label>
+						<FilterCombobox bind:value={filterBuilding} items={[{value: "", label: "All buildings"}, ...billBuildings.map(b => ({value: b, label: b}))]} placeholder="All buildings" />
+					</div>
+					<div>
+						<Label class="text-sm font-medium">Room</Label>
+						<FilterCombobox bind:value={filterRoom} items={[{value: "", label: "All rooms"}, ...billRooms.map(r => ({value: r, label: r}))]} placeholder="All rooms" />
+					</div>
+					<div>
+						<Label class="text-sm font-medium">Status</Label>
+						<FilterCombobox bind:value={filterStatus} items={[{value: "", label: "All statuses"}, ...billStatuses.map(s => ({value: s, label: s}))]} placeholder="All statuses" />
+					</div>
+				</div>
+			</PopoverContent>
+		</Popover>
+
+		<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
+
+		{#if hasActiveFilters()}
+			<Button variant="ghost" size="sm" onclick={() => { filterRenter = ""; filterLocation = ""; filterBuilding = ""; filterRoom = ""; filterStatus = ""; }} class="gap-1">
+				<X class="h-4 w-4" />
+				Clear filters
+			</Button>
+		{/if}
 	</div>
 
 	<div class="rounded-2xl border bg-card">
