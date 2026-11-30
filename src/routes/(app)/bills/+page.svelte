@@ -108,6 +108,17 @@
 	const billRooms = $derived([...new Set(bills.filter((b) => (!filterLocation || b.contracts.rooms.buildings?.locations?.name === filterLocation) && (!filterBuilding || b.contracts.rooms.buildings?.name === filterBuilding)).map((b) => b.contracts.rooms.name))].toSorted());
 	const billStatuses = $derived([...new Set(bills.map((b) => b.status))].toSorted());
 
+	// A parent filter can remove a child's option. Clear the stale child so the
+	// trigger never reads "All ..." while an invisible value still narrows the list.
+	$effect(() => {
+		if (filterBuilding && !billBuildings.includes(filterBuilding)) {
+			filterBuilding = "";
+			filterRoom = "";
+		} else if (filterRoom && !billRooms.includes(filterRoom)) {
+			filterRoom = "";
+		}
+	});
+
 	// Filtered + sorted bills
 	function sortValue(b: Bill, key: SortKey): string | number {
 		switch (key) {

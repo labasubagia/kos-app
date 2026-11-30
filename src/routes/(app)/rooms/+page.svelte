@@ -238,6 +238,12 @@ let sorts = $state<SortState<SortKey>[]>([]);
 			: buildings
 	);
 
+	// Changing the location can drop the selected building; clear it so the
+	// trigger does not read "All buildings" while a hidden id still filters.
+	$effect(() => {
+		if (filterBuilding && !filteredBuildings.some((b) => b.id === filterBuilding)) filterBuilding = "";
+	});
+
 	// Accessor for sort keys
 	function sortValue(room: Room, key: SortKey): string | number {
 		switch (key) {

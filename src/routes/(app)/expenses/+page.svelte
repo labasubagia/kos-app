@@ -208,6 +208,12 @@
 			: buildings
 	);
 
+	// Changing the location can drop the selected building; clear it so the
+	// trigger does not read "All buildings" while a hidden id still filters.
+	$effect(() => {
+		if (filterBuilding && !filteredExpenseBuildings.some((b) => b.id === filterBuilding)) filterBuilding = "";
+	});
+
 	// --- Sort state ---
 	type SortKey = "date" | "category" | "location" | "building" | "amount";
 	let sorts = $state<SortState<SortKey>[]>([]);
