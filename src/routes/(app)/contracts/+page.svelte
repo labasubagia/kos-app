@@ -489,7 +489,7 @@
 						</SelectTrigger>
 						<SelectContent>
 							{#each renters as r}
-								<SelectItem value={r.id}>{r.name}</SelectItem>
+								<SelectItem value={r.id} label={r.name}>{r.name}</SelectItem>
 							{/each}
 						</SelectContent>
 					</Select>
@@ -502,7 +502,7 @@
 						</SelectTrigger>
 						<SelectContent>
 							{#each rooms as r}
-								<SelectItem value={r.id}>{roomLabel(r)}</SelectItem>
+								<SelectItem value={r.id} label={roomLabel(r)}>{roomLabel(r)}</SelectItem>
 							{/each}
 						</SelectContent>
 					</Select>
