@@ -6,7 +6,7 @@
 	import { page } from "$app/state";
 	import { tenant, user, requireAuth, signOut } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button";
-	import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
+	import { Avatar, AvatarFallback } from "$lib/components/ui/avatar";
 	import * as Separator from "$lib/components/ui/separator";
 	import type { LayoutProps } from "./$types";
 	import type { LucideIcon } from "@lucide/svelte";
@@ -14,6 +14,7 @@
 	let { children }: LayoutProps = $props();
 	let ready = $state(false);
 	let mobileSidebarOpen = $state(false);
+	let sidebarEl: HTMLElement | null = $state(null);
 
 	onMount(() => {
 		void requireAuth("/dashboard").then((ok) => {
@@ -34,10 +35,24 @@
 		{ href: base + "/settings", label: "Settings", icon: Settings, ownerOnly: true },
 	];
 
-	// Close the mobile drawer whenever the route changes, so it never covers a new page.
+	// Close the mobile drawer whenever the route changes.
 	$effect(() => {
 		void page.url.pathname;
 		mobileSidebarOpen = false;
+	});
+
+	// Close the mobile drawer when crossing into the desktop breakpoint.
+	$effect(() => {
+		const mq = window.matchMedia("(min-width: 1024px)");
+		const ac = new AbortController();
+		mq.addEventListener(
+			"change",
+			(e) => {
+				if (e.matches) mobileSidebarOpen = false;
+			},
+			{ signal: ac.signal }
+		);
+		return () => ac.abort();
 	});
 
 	// Lock background scroll while the drawer is open.
@@ -47,6 +62,33 @@
 		document.body.style.overflow = "hidden";
 		return () => {
 			document.body.style.overflow = previous;
+		};
+	});
+
+	// Move focus into the drawer and trap Tab while it is open on mobile.
+	$effect(() => {
+		if (!mobileSidebarOpen || !sidebarEl) return;
+		const trigger = document.activeElement as HTMLElement | null;
+		const focusable = Array.from(
+			sidebarEl.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')
+		);
+		const first = focusable[0];
+		const last = focusable[focusable.length - 1];
+		first?.focus();
+		const trap = (e: KeyboardEvent) => {
+			if (e.key !== "Tab" || focusable.length === 0) return;
+			if (e.shiftKey && document.activeElement === first) {
+				e.preventDefault();
+				last?.focus();
+			} else if (!e.shiftKey && document.activeElement === last) {
+				e.preventDefault();
+				first?.focus();
+			}
+		};
+		sidebarEl.addEventListener("keydown", trap);
+		return () => {
+			sidebarEl?.removeEventListener("keydown", trap);
+			trigger?.focus();
 		};
 	});
 
@@ -78,88 +120,92 @@
 
 <svelte:window onkeydown={handleWindowKeydown} />
 
-{#if ready}
-	<div class="flex min-h-screen bg-background">
-		<aside
-			id="app-sidebar"
-			class="fixed inset-y-0 left-0 z-40 w-64 flex-col border-r border-sidebar-border bg-sidebar md:static md:translate-x-0 {mobileSidebarOpen
-				? 'flex translate-x-0'
-				: 'hidden -translate-x-full md:flex'}"
-		>
-			<div class="flex items-center gap-3 px-4 py-5">
-				<div class="flex h-10 w-10 shrink-0 items-center justify-center bg-primary text-sm font-bold text-primary-foreground">
-					K
-				</div>
-				<div class="min-w-0 flex-1">
-					<p class="truncate text-sm font-semibold leading-tight">{$tenant?.tenantName ?? "Kos App"}</p>
-					<p class="text-xs text-muted-foreground capitalize">{$tenant?.role ?? ""} workspace</p>
-				</div>
-				<button
-					type="button"
-					aria-label="Close menu"
-					class="p-1 text-muted-foreground hover:text-foreground md:hidden"
-					onclick={closeMobileSidebar}
-				>
-					<X class="h-5 w-5" />
-				</button>
+<div class="flex min-h-screen bg-background lg:h-screen lg:overflow-hidden">
+	<aside
+		id="app-sidebar"
+		bind:this={sidebarEl}
+		aria-label="Navigation"
+		role={mobileSidebarOpen ? "dialog" : undefined}
+		aria-modal={mobileSidebarOpen ? "true" : undefined}
+		class="fixed inset-y-0 left-0 z-40 w-64 flex-col border-r border-sidebar-border bg-sidebar transition-transform duration-200 {mobileSidebarOpen
+			? 'flex translate-x-0'
+			: 'invisible -translate-x-full pointer-events-none lg:visible lg:flex lg:translate-x-0 lg:pointer-events-auto'}"
+	>
+		<div class="flex items-center gap-3 px-4 py-5">
+			<div class="flex h-10 w-10 shrink-0 items-center justify-center bg-primary text-sm font-bold text-primary-foreground">
+				K
 			</div>
-			<Separator.Root />
-			<nav class="flex-1 space-y-1 overflow-y-auto p-3">
-				{#each nav as item}
-					{#if !item.ownerOnly || $tenant?.role === "owner"}
-						<a
-							href={item.href}
-							onclick={closeMobileSidebar}
-							aria-current={isActive(item.href) ? "page" : undefined}
-							class="group flex items-center gap-3 px-3 py-2 text-sm font-medium transition-all duration-150 {isActive(item.href)
-								? 'bg-primary text-primary-foreground'
-								: 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}"
-						>
-							<item.icon class="h-4 w-4 shrink-0 {isActive(item.href) ? '' : 'opacity-70 group-hover:opacity-100'}" />
-							{item.label}
-						</a>
-					{/if}
-				{/each}
-			</nav>
-			<Separator.Root />
-			<div class="flex items-center gap-3 p-4">
-				<Avatar class="h-9 w-9">
-					<AvatarFallback>{initials($user?.email)}</AvatarFallback>
-				</Avatar>
-				<div class="min-w-0 flex-1">
-					<p class="truncate text-sm font-medium">{$user?.email}</p>
-				</div>
-				<Button variant="ghost" size="sm" onclick={handleSignOut} title="Sign out">Sign out</Button>
+			<div class="min-w-0 flex-1">
+				<p class="truncate text-sm font-semibold leading-tight">{$tenant?.tenantName ?? "Kos App"}</p>
+				<p class="text-xs text-muted-foreground capitalize">{$tenant?.role ?? ""} workspace</p>
 			</div>
-		</aside>
-		<div class="flex min-w-0 flex-1 flex-col">
-			<header class="flex items-center gap-3 border-b bg-background/80 px-4 py-3 backdrop-blur md:hidden">
-				<button
-					type="button"
-					aria-label="Open menu"
-					aria-controls="app-sidebar"
-					aria-expanded={mobileSidebarOpen}
-					class="-ml-2 p-2"
-					onclick={toggleMobileSidebar}
-				>
-					<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
-				</button>
-				<p class="min-w-0 truncate font-semibold">{$tenant?.tenantName ?? "Kos App"}</p>
-			</header>
-			{#if mobileSidebarOpen}
-				<button
-					type="button"
-					tabindex="-1"
-					aria-hidden="true"
-					class="fixed inset-0 z-30 border-none bg-black/50 md:hidden"
-					onclick={closeMobileSidebar}
-				></button>
-			{/if}
-			<main class="flex-1 p-4 md:p-8" transition:fade={{ duration: 120 }}>
-				{@render children()}
-			</main>
+			<button
+				type="button"
+				aria-label="Close menu"
+				class="p-1 text-muted-foreground hover:text-foreground lg:hidden"
+				onclick={closeMobileSidebar}
+			>
+				<X class="h-5 w-5" />
+			</button>
 		</div>
+		<Separator.Root />
+		<nav class="flex-1 space-y-1 overflow-y-auto p-3">
+			{#each nav as item}
+				{#if !item.ownerOnly || $tenant?.role === "owner"}
+					<a
+						href={item.href}
+						onclick={closeMobileSidebar}
+						aria-current={isActive(item.href) ? "page" : undefined}
+						class="group flex items-center gap-3 px-3 py-2 text-sm font-medium transition-all duration-150 {isActive(item.href)
+							? 'bg-primary text-primary-foreground'
+							: 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}"
+					>
+						<item.icon class="h-4 w-4 shrink-0 {isActive(item.href) ? '' : 'opacity-70 group-hover:opacity-100'}" />
+						{item.label}
+					</a>
+				{/if}
+			{/each}
+		</nav>
+		<Separator.Root />
+		<div class="flex items-center gap-3 p-4">
+			<Avatar class="h-9 w-9">
+				<AvatarFallback>{initials($user?.email)}</AvatarFallback>
+			</Avatar>
+			<div class="min-w-0 flex-1">
+				<p class="truncate text-sm font-medium">{$user?.email}</p>
+			</div>
+			<Button variant="ghost" size="sm" onclick={handleSignOut} title="Sign out">Sign out</Button>
+		</div>
+	</aside>
+	<div class="flex min-w-0 flex-1 flex-col lg:pl-64">
+		<header class="flex items-center gap-3 border-b bg-background/80 px-4 py-3 backdrop-blur lg:hidden">
+			<button
+				type="button"
+				aria-label="Open menu"
+				aria-controls="app-sidebar"
+				aria-expanded={mobileSidebarOpen}
+				class="-ml-2 p-2"
+				onclick={toggleMobileSidebar}
+			>
+				<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
+			</button>
+			<p class="min-w-0 truncate font-semibold">{$tenant?.tenantName ?? "Kos App"}</p>
+		</header>
+		{#if mobileSidebarOpen}
+			<button
+				type="button"
+				tabindex="-1"
+				aria-hidden="true"
+				class="fixed inset-0 z-30 border-none bg-black/50 lg:hidden"
+				onclick={closeMobileSidebar}
+			></button>
+		{/if}
+		<main class="flex-1 overflow-y-auto p-4 lg:p-8" transition:fade={{ duration: 120 }}>
+			{#if ready}
+				{@render children()}
+			{:else}
+				<div class="flex h-full items-center justify-center text-muted-foreground">Loading…</div>
+			{/if}
+		</main>
 	</div>
-{:else}
-	<div class="flex min-h-screen items-center justify-center text-muted-foreground">Loading…</div>
-{/if}
+</div>
