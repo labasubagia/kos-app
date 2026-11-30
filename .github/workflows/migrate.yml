@@ -47,6 +47,9 @@ jobs:
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      # Optional: enables the PostgREST reload below. The pooler URI cannot be
+      # derived from the ref and password alone.
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
     steps:
       - name: Check configuration
@@ -91,9 +94,7 @@ jobs:
       # forgot. Optional: skipped until SUPABASE_DB_URL is set, since the ref
       # and password are not enough to know the pooler host.
       - name: Reload PostgREST schema cache
-        # Optional: needs the pooler URI, which is not derivable from the ref and
-        # password alone. Skipped while the secret is unset.
-        if: ${{ secrets.SUPABASE_DB_URL != '' }}
+        # Step-level `if` cannot read the secrets context, so the value is
+        # promoted to job env and tested through `env`.
+        if: env.SUPABASE_DB_URL != ''
         run: psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "select pg_notify('pgrst','reload schema');"
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
