@@ -72,6 +72,14 @@ jobs:
         run: |
           set -euo pipefail
           docker images --format '{{.Repository}}:{{.Tag}}' | grep -E 'supabase/' | sort -u | tee /tmp/supabase-image-list.txt
+          # Guard the mistake in #86: a tar without the excluded images makes every
+          # run pull ~18s at start time. Fail here instead of silently.
+          for img in realtime storage-api; do
+            grep -q "supabase/$img:" /tmp/supabase-image-list.txt || {
+              echo "image list is missing supabase/$img -- refusing to cache a partial tar" >&2
+              exit 1
+            }
+          done
           xargs -r docker save -o /tmp/supabase-images.tar < /tmp/supabase-image-list.txt
           ls -lh /tmp/supabase-images.tar
 
