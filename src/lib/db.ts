@@ -25,7 +25,7 @@ export const deleteBill = (id: string) => supabase.from("bills").delete().eq("id
 export const listPayments = (period?: string) => {
 	const base = supabase
 		.from("payments")
-		.select("*, bills!inner(period, contracts!inner(rooms(name), renters(name)))")
+		.select("*, bills!inner(period, contracts!inner(rooms(name, buildings(name, locations(name))), renters(name)))")
 		.order("date", { ascending: false })
 		.order("id", { ascending: false });
 	if (!period) return base;
