@@ -3,14 +3,141 @@
 // and makes data access swappable/testable in isolation.
 import { supabase } from "$lib/supabase";
 import { periodRange } from "$lib/logic/bills";
+import {
+	applyFilters,
+	applySorts,
+	optionalFilter,
+	pageRange,
+	DEFAULT_PAGE_SIZE,
+	type ListBuilder,
+	type ListFilter,
+	type ListSortColumn,
+} from "$lib/list-query";
+import type { SortState } from "$lib/sorting";
+
+// ---- paged lists ----
+// List pages read a flat `v_*_list` view, so filtering, sorting and paging all
+// happen in Postgres. A response carries one page of rows plus the exact total
+// for the pagination footer, which also means nothing is truncated at the
+// 1000-row response cap any more (see docs/07-list-filter-sort-server-side.md).
+
+export interface PageArgs {
+	filters?: ListFilter[];
+	sorts?: SortState<string>[];
+	page?: number;
+	pageSize?: number;
+}
+
+function paged(view: string, args: PageArgs, columns: Record<string, ListSortColumn>, defaults: SortState<string>[]) {
+	const base = supabase.from(view).select("*", { count: "exact" });
+	const filtered = applyFilters(base as unknown as ListBuilder, args.filters ?? []);
+	const ordered = applySorts(filtered, args.sorts ?? [], columns, defaults) as unknown as typeof base;
+	const { from, to } = pageRange(args.page, args.pageSize ?? DEFAULT_PAGE_SIZE);
+	return ordered.range(from, to);
+}
+
+const LOCATION_SORTS: Record<string, ListSortColumn> = { name: { column: "name" } };
+
+const BUILDING_SORTS: Record<string, ListSortColumn> = {
+	location: { column: "location_name" },
+	name: { column: "name" },
+};
+
+const ROOM_SORTS: Record<string, ListSortColumn> = {
+	location: { column: "location_name" },
+	building: { column: "building_name" },
+	name: { column: "name" },
+	rent: { column: "monthly_rent" },
+	status: { column: "status" },
+	type: { column: "type" },
+	capacity: { column: "capacity" },
+};
+
+const RENTER_SORTS: Record<string, ListSortColumn> = {
+	name: { column: "name" },
+	phone: { column: "phone" },
+	email: { column: "email", nullsFirst: true },
+	nik: { column: "nik", nullsFirst: true },
+};
+
+const CONTRACT_SORTS: Record<string, ListSortColumn> = {
+	renter: { column: "renter_name" },
+	location: { column: "location_name" },
+	building: { column: "building_name" },
+	room: { column: "room_name" },
+	start: { column: "start_date" },
+	end: { column: "end_date", nullsFirst: true },
+	rent: { column: "monthly_rent" },
+};
+
+const BILL_SORTS: Record<string, ListSortColumn> = {
+	period: { column: "period" },
+	renter: { column: "renter_name" },
+	location: { column: "location_name" },
+	building: { column: "building_name" },
+	room: { column: "room_name" },
+	amount: { column: "amount" },
+	paid: { column: "paid" },
+	balance: { column: "balance" },
+	status: { column: "status" },
+	// Not in the menu: the unpaid-first ordering bills fall back to.
+	status_weight: { column: "status_weight" },
+	due_date: { column: "due_date" },
+};
+
+const PAYMENT_SORTS: Record<string, ListSortColumn> = {
+	date: { column: "date" },
+	renter: { column: "renter_name" },
+	location: { column: "location_name" },
+	building: { column: "building_name" },
+	room: { column: "room_name" },
+	period: { column: "bill_period" },
+	method: { column: "method" },
+	amount: { column: "amount" },
+};
+
+const EXPENSE_SORTS: Record<string, ListSortColumn> = {
+	date: { column: "date" },
+	category: { column: "category", nullsFirst: true },
+	location: { column: "location_name", nullsFirst: true },
+	building: { column: "building_name", nullsFirst: true },
+	amount: { column: "amount" },
+};
 
 // ---- bills ----
-export const listBillsForMonth = (period: string) =>
-	supabase
-		.from("bills")
-		.select("*, payments(amount), contracts!inner(rooms(name, buildings(name, locations(name))), renters(name))")
-		.eq("period", period)
-		.order("due_date", { ascending: true });
+export const listBillsPage = (
+	args: PageArgs & {
+		period?: string;
+		renter?: string;
+		location?: string;
+		building?: string;
+		room?: string;
+		status?: string;
+	} = {},
+) =>
+	paged(
+		"v_bills_list",
+		{
+			...args,
+			filters: [
+				...optionalFilter("period", "eq", args.period),
+				...optionalFilter("renter_name", "eq", args.renter),
+				...optionalFilter("location_name", "eq", args.location),
+				...optionalFilter("building_name", "eq", args.building),
+				...optionalFilter("room_name", "eq", args.room),
+				...optionalFilter("status", "eq", args.status),
+			],
+		},
+		BILL_SORTS,
+		[
+			{ key: "status_weight", dir: "asc" },
+			{ key: "due_date", dir: "asc" },
+		],
+	);
+
+// Every period that has bills, newest first, for the payments period filter.
+export const listBillPeriodOptions = () =>
+	supabase.from("bills").select("period").order("period", { ascending: false });
 
 export const generateBills = (input?: { p_period?: string; p_contract_id?: string | null }) =>
 	supabase.rpc("generate_bills", input ?? {});
@@ -21,16 +148,37 @@ export const listActiveContractOptions = () =>
 export const deleteBill = (id: string) => supabase.from("bills").delete().eq("id", id);
 
 // ---- payments ----
-// `period` (YYYY-MM) limits rows to that month; omit it for all payments.
-export const listPayments = (period?: string) => {
-	const base = supabase
-		.from("payments")
-		.select("*, bills!inner(period, contracts!inner(rooms(name, buildings(name, locations(name))), renters(name)))")
-		.order("date", { ascending: false })
-		.order("id", { ascending: false });
-	if (!period) return base;
-	const { start, endExclusive } = periodRange(period);
-	return base.gte("date", start).lt("date", endExclusive);
+// `month` (YYYY-MM) limits rows to that month's payment dates; omit it for all.
+export const listPaymentsPage = (
+	args: PageArgs & {
+		month?: string;
+		renter?: string;
+		location?: string;
+		building?: string;
+		room?: string;
+		period?: string;
+		method?: string;
+	} = {},
+) => {
+	const monthRange = args.month ? periodRange(args.month) : null;
+	return paged(
+		"v_payments_list",
+		{
+			...args,
+			filters: [
+				...optionalFilter("renter_name", "eq", args.renter),
+				...optionalFilter("location_name", "eq", args.location),
+				...optionalFilter("building_name", "eq", args.building),
+				...optionalFilter("room_name", "eq", args.room),
+				...optionalFilter("bill_period", "eq", args.period),
+				...optionalFilter("method", "eq", args.method),
+				...optionalFilter("date", "gte", monthRange?.start),
+				...optionalFilter("date", "lt", monthRange?.endExclusive),
+			],
+		},
+		PAYMENT_SORTS,
+		[{ key: "date", dir: "desc" }],
+	);
 };
 
 export const listActiveContractsWithOutstanding = () =>
@@ -78,11 +226,24 @@ export const sumExpensesForPeriod = (period?: string) => {
 };
 
 // ---- rooms ----
-export const listRoomsDetailed = () =>
-	supabase
-		.from("rooms")
-		.select("id, building_id, name, type, capacity, monthly_rent, status, buildings(id, name, locations(name))")
-		.order("name");
+export const listRoomsPage = (args: PageArgs & { name?: string; location?: string; buildingId?: string } = {}) =>
+	paged(
+		"v_rooms_list",
+		{
+			...args,
+			filters: [
+				...optionalFilter("name", "ilike", args.name),
+				...optionalFilter("location_name", "eq", args.location),
+				...optionalFilter("building_id", "eq", args.buildingId),
+			],
+		},
+		ROOM_SORTS,
+		[{ key: "name", dir: "asc" }],
+	);
+
+// Flat room/building/location options for the filter menus (bounded per tenant).
+export const listPlacementOptions = () =>
+	supabase.from("v_rooms_list").select("id, name, building_id, building_name, location_name").order("name");
 
 export const listBuildingsWithLocations = () =>
 	supabase.from("buildings").select("id, name, locations!inner(name)").order("name");
@@ -93,11 +254,35 @@ export const updateRoom = (id: string, payload: Record<string, unknown>) =>
 export const removeRoom = (id: string) => supabase.from("rooms").delete().eq("id", id);
 
 // ---- contracts ----
-export const listContracts = () =>
-	supabase
-		.from("contracts")
-		.select("*, rooms(buildings(locations(name), name), name), renters(name)")
-		.order("start_date", { ascending: false });
+export const listContractsPage = (
+	args: PageArgs & {
+		renter?: string;
+		location?: string;
+		building?: string;
+		room?: string;
+		/** Keep contracts whose stay window overlaps from..to (YYYY-MM-DD). */
+		from?: string;
+		to?: string;
+	} = {},
+) =>
+	paged(
+		"v_contracts_list",
+		{
+			...args,
+			filters: [
+				...optionalFilter("renter_name", "eq", args.renter),
+				...optionalFilter("location_name", "eq", args.location),
+				...optionalFilter("building_name", "eq", args.building),
+				...optionalFilter("room_name", "eq", args.room),
+				...(args.from
+					? [{ column: "end_date", op: "or" as const, value: `end_date.gte.${args.from},end_date.is.null` }]
+					: []),
+				...optionalFilter("start_date", "lte", args.to),
+			],
+		},
+		CONTRACT_SORTS,
+		[{ key: "start", dir: "desc" }],
+	);
 
 export const listAvailableRooms = () =>
 	supabase
@@ -133,7 +318,10 @@ export const removeMember = (userId: string, tenantId: string) =>
 	supabase.from("memberships").delete().eq("user_id", userId).eq("tenant_id", tenantId);
 
 // ---- locations ----
-export const listLocations = () => supabase.from("locations").select("id, name, buildings(count)").order("name");
+export const listLocationsPage = (args: PageArgs & { name?: string } = {}) =>
+	paged("v_locations_list", { ...args, filters: [...optionalFilter("name", "ilike", args.name)] }, LOCATION_SORTS, [
+		{ key: "name", dir: "asc" },
+	]);
 
 export const createLocation = (payload: Record<string, unknown>) => supabase.from("locations").insert(payload);
 export const updateLocation = (id: string, payload: Record<string, unknown>) =>
@@ -141,7 +329,16 @@ export const updateLocation = (id: string, payload: Record<string, unknown>) =>
 export const removeLocation = (id: string) => supabase.from("locations").delete().eq("id", id);
 
 // ---- buildings ----
-export const listBuildings = () => supabase.from("buildings").select("id, name, locations(id, name)").order("name");
+export const listBuildingsPage = (args: PageArgs & { name?: string; locationId?: string } = {}) =>
+	paged(
+		"v_buildings_list",
+		{
+			...args,
+			filters: [...optionalFilter("name", "ilike", args.name), ...optionalFilter("location_id", "eq", args.locationId)],
+		},
+		BUILDING_SORTS,
+		[{ key: "name", dir: "asc" }],
+	);
 
 export const listLocationOptions = () => supabase.from("locations").select("id, name").order("name");
 
@@ -151,18 +348,26 @@ export const updateBuilding = (id: string, payload: Record<string, unknown>) =>
 export const removeBuilding = (id: string) => supabase.from("buildings").delete().eq("id", id);
 
 // ---- expenses ----
-// `period` (YYYY-MM) limits rows to that month; omit it for all expenses.
-export const listExpenses = (period?: string) => {
-	const base = supabase
-		.from("expenses")
-		.select(
-			"id, category, amount, date, notes, location_id, building_id, locations(id, name), buildings(id, name, locations(name))",
-		)
-		.order("date", { ascending: false })
-		.order("id", { ascending: false });
-	if (!period) return base;
-	const { start, endExclusive } = periodRange(period);
-	return base.gte("date", start).lt("date", endExclusive);
+// `month` (YYYY-MM) limits rows to that month; omit it for all expenses.
+export const listExpensesPage = (
+	args: PageArgs & { month?: string; category?: string; location?: string; buildingId?: string } = {},
+) => {
+	const monthRange = args.month ? periodRange(args.month) : null;
+	return paged(
+		"v_expenses_list",
+		{
+			...args,
+			filters: [
+				...optionalFilter("category", "eq", args.category),
+				...optionalFilter("location_name", "eq", args.location),
+				...optionalFilter("building_id", "eq", args.buildingId),
+				...optionalFilter("date", "gte", monthRange?.start),
+				...optionalFilter("date", "lt", monthRange?.endExclusive),
+			],
+		},
+		EXPENSE_SORTS,
+		[{ key: "date", dir: "desc" }],
+	);
 };
 
 export const listBuildingOptions = () =>
@@ -174,8 +379,26 @@ export const updateExpense = (id: string, payload: Record<string, unknown>) =>
 export const removeExpense = (id: string) => supabase.from("expenses").delete().eq("id", id);
 
 // ---- renters ----
-export const listRentersDetailed = () =>
-	supabase.from("renters").select("id, name, phone, email, nik, notes").order("name");
+export const listRentersPage = (
+	args: PageArgs & { name?: string; email?: string; nik?: string; notes?: string } = {},
+) =>
+	paged(
+		"renters",
+		{
+			...args,
+			filters: [
+				...optionalFilter("name", "ilike", args.name),
+				...optionalFilter("email", "eq", args.email),
+				...optionalFilter("nik", "eq", args.nik),
+				...optionalFilter("notes", "ilike", args.notes),
+			],
+		},
+		RENTER_SORTS,
+		[{ key: "name", dir: "asc" }],
+	);
+
+// Distinct email/NIK values for the renter filter menus (bounded per tenant).
+export const listRenterFilterOptions = () => supabase.from("renters").select("name, email, nik").order("name");
 
 export const createRenter = (payload: Record<string, unknown>) =>
 	supabase.from("renters").insert(payload).select().single();
