@@ -202,7 +202,7 @@
 		{/if}
 		<main class="flex-1 overflow-y-auto p-4 lg:p-8" transition:fade={{ duration: 120 }}>
 			{#if ready}
-				{@render children()}
+				<div data-testid="app-ready">{@render children()}</div>
 			{:else}
 				<div class="flex h-full items-center justify-center text-muted-foreground">Loading…</div>
 			{/if}

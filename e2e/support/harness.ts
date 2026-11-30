@@ -5,7 +5,7 @@ import { E2E_EMAIL, E2E_PASS, SUPABASE_URL, hasCreds } from "../../tests/support
 export const storageStatePath = "e2e/.auth/user.json";
 
 /** The authenticated app shell; only rendered once `requireAuth` resolved. */
-export const APP_SHELL = "#app-sidebar";
+export const APP_SHELL = '[data-testid="app-ready"]';
 
 /** Shown by the `(app)` layout while `requireAuth` is still in flight. */
 export const LOADING_PLACEHOLDER = "Loading…";
