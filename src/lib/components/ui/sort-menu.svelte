@@ -1,0 +1,121 @@
+<script lang="ts">
+	import { ChevronUp, ChevronDown, ArrowUpDown, ArrowUp, ArrowDown, X, Plus } from "@lucide/svelte";
+	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
+	import { Badge } from "$lib/components/ui/badge/index.js";
+	import { Button } from "$lib/components/ui/button/index.js";
+	import { moveSort, addSort, removeSort, toggleSortDir, clearSorts, type SortState } from "$lib/sorting";
+
+	interface SortOption {
+		key: string;
+		label: string;
+	}
+
+	let {
+		sorts = $bindable([] as SortState<string>[]),
+		options = [],
+	}: {
+		sorts: SortState<string>[];
+		options: SortOption[];
+	} = $props();
+</script>
+
+<Popover>
+	<PopoverTrigger>
+		{#snippet child({ props })}
+			<Button variant="outline" size="sm" {...props} class="gap-2">
+				<ArrowUpDown class="h-4 w-4" />
+				Sort
+				{#if sorts.length > 0}
+					<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">{sorts.length}</Badge>
+				{/if}
+			</Button>
+		{/snippet}
+	</PopoverTrigger>
+	<PopoverContent class="w-80 p-4" side="bottom" align="end">
+		{#if sorts.length > 0}
+			<!-- Active sorts (priority order) -->
+			<div>
+				<p class="px-2 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+					Applied sorts (priority order)
+				</p>
+				{#each sorts as s, i (s.key)}
+					<div class="flex items-center gap-2 px-2 py-1.5">
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							class="h-6 w-6 p-0 cursor-pointer opacity-50 hover:opacity-100 disabled:opacity-20 disabled:cursor-not-allowed"
+							onclick={() => (sorts = moveSort(sorts, i, -1))}
+							disabled={i === 0}
+							aria-label="Move up"
+						>
+							<ChevronUp class="h-3.5 w-3.5" />
+						</Button>
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							class="h-6 w-6 p-0 cursor-pointer opacity-50 hover:opacity-100 disabled:opacity-20 disabled:cursor-not-allowed"
+							onclick={() => (sorts = moveSort(sorts, i, 1))}
+							disabled={i === sorts.length - 1}
+							aria-label="Move down"
+						>
+							<ChevronDown class="h-3.5 w-3.5" />
+						</Button>
+						<span class="text-sm flex-1">{options.find(o => o.key === s.key)?.label ?? s.key}</span>
+						<!-- Direction toggle button -->
+						<Button
+							variant="outline"
+							size="sm"
+							class="h-6 px-2 text-xs gap-1 cursor-pointer"
+							onclick={() => (sorts = toggleSortDir(sorts, s.key))}
+						>
+							{#if s.dir === "asc"}
+								<ArrowUp class="h-3.5 w-3.5" />
+							{:else}
+								<ArrowDown class="h-3.5 w-3.5" />
+							{/if}
+						</Button>
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							class="h-6 w-6 p-0 text-destructive hover:bg-destructive/10"
+							onclick={() => (sorts = removeSort(sorts, s.key))}
+							aria-label="Remove sort"
+						>
+							<X class="h-3.5 w-3.5" />
+						</Button>
+					</div>
+				{/each}
+			</div>
+		<hr class="border-border" />
+		{/if}
+		<!-- Available columns to add -->
+		<div>
+			<p class="px-2 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+				Add sort column
+			</p>
+			{#each options as opt (opt.key)}
+				{#if !sorts.some(s => s.key === opt.key)}
+					<button
+						type="button"
+						class="flex items-center justify-between gap-2 w-full px-2 py-1.5 text-sm text-left hover:bg-accent rounded"
+						onclick={() => (sorts = addSort(sorts, opt.key))}
+					>
+						<span>{opt.label}</span>
+						<Plus class="h-3.5 w-3.5 text-muted-foreground" />
+					</button>
+				{/if}
+			{/each}
+		</div>
+
+		<div class="pt-3 border-t">
+			<button
+				type="button"
+				class="text-destructive flex items-center justify-between gap-2 w-full px-2 py-1.5 text-sm hover:bg-destructive/10 rounded"
+				onclick={() => (sorts = clearSorts())}
+			>
+				<span>Clear all sorts</span>
+				<X class="h-3.5 w-3.5" />
+			</button>
+		</div>
+	</PopoverContent>
+</Popover>
