@@ -9,6 +9,11 @@ name: Migrate Production (Supabase)
 #
 # Merge-time path filter keeps this to schema changes only; use the manual
 # trigger to re-run after a transient failure.
+#
+# Note: deploy.yml is not blocked on this job, so a merge that changes both code
+# and schema deploys the site possibly before the migration lands. Keep
+# migrations forward/backward compatible (docs/06-deployment.md) rather than
+# trying to order the two workflows.
 
 on:
   push:
@@ -31,6 +36,9 @@ jobs:
   migrate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # workflow_dispatch can be started from any branch, so pin it: only main may
+    # ever migrate production.
+    if: github.ref == 'refs/heads/main'
     # Require an approval click before anything touches production. The
     # environment must exist in repo settings with required reviewers.
     environment:
@@ -39,7 +47,6 @@ jobs:
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
     steps:
       - name: Check configuration
@@ -84,5 +91,9 @@ jobs:
       # forgot. Optional: skipped until SUPABASE_DB_URL is set, since the ref
       # and password are not enough to know the pooler host.
       - name: Reload PostgREST schema cache
-        if: ${{ env.SUPABASE_DB_URL != '' }}
+        # Optional: needs the pooler URI, which is not derivable from the ref and
+        # password alone. Skipped while the secret is unset.
+        if: ${{ secrets.SUPABASE_DB_URL != '' }}
         run: psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "select pg_notify('pgrst','reload schema');"
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
