@@ -31,7 +31,7 @@
 ## Supabase migrations
 - SQL migrations handled per PR (`supabase db diff`); review before merge. Ensure forward/backward compatibility.
 - **Production is migrated by CI**: `.github/workflows/migrate.yml` runs on every merge to `main` that touches `supabase/migrations/` (or via `workflow_dispatch`) and applies pending migrations with `supabase db push`. It is separate from `deploy.yml` so a failing migration never blocks the site deploy, and it is gated behind the `production` GitHub Environment, so an approval click is required before it touches prod.
-  - Each run logs `supabase migration list`, uploads a pre-push `public` schema dump as the `pre-push-schema` artifact (14 days), prints the pending list via `db push --dry-run`, then applies.
+  - Each run logs `supabase migration list`, prints the pending list via `db push --dry-run`, then applies. There is no pre-push schema dump: `supabase db dump` runs `pg_dump` from the image for `db.major_version` (15), while both projects run Postgres 17.12, so it aborts with a server/client version mismatch. Roll back schema by shipping a forward migration, or restore from a Supabase backup.
   - Runs are serialized (`concurrency: migrate-production`, no cancel) so two merges can never push concurrently.
   - Required config: secrets `SUPABASE_ACCESS_TOKEN` (`sbp_…`) and `SUPABASE_DB_PASSWORD`, variable `SUPABASE_PROJECT_REF` = `kezznnslybhygpwqxlhg`. Optional secret `SUPABASE_DB_URL` (pooler URI incl. password) enables the trailing `pg_notify('pgrst','reload schema')` step.
   - The `production` environment must list required reviewers, otherwise the approval gate is a no-op.

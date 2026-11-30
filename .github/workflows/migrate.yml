@@ -80,15 +80,6 @@ jobs:
       - name: Show migration history
         run: supabase migration list
 
-      - name: Dump schema before push
-        run: supabase db dump --schema public -f pre-push-schema.sql
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pre-push-schema
-          path: pre-push-schema.sql
-          retention-days: 14
-
       - name: Show pending migrations
         run: supabase db push --dry-run
 
