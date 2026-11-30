@@ -73,34 +73,6 @@ jobs:
         if: steps.img-cache.outputs.cache-hit == 'true'
         run: docker load -i /tmp/supabase-images.tar
 
-      # A data directory that already has every migration applied skips initdb
-      # and the migration replay (~25-35s of the start step below). The key is
-      # the migrations + config, so any schema change simply misses and inits
-      # from scratch. Written by "Supabase caches" on main.
-      - name: Restore initialized database
-        id: db-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: /tmp/supabase-pgdata.tar.gz
-          key: supabase-db-${{ env.SUPABASE_CLI_VERSION }}-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml', 'supabase/seed.sql', 'supabase/seeds/**') }}
-
-      # Never let a bad archive break the job: if the volume does not come out
-      # usable, drop it and let the CLI initialise one normally.
-      - name: Seed database volume from cache
-        if: steps.db-cache.outputs.cache-hit == 'true'
-        run: |
-          set -euo pipefail
-          VOL=$(node scripts/supabase-db-volume.mjs)
-          docker volume create "$VOL" >/dev/null
-          if docker run --rm -v "$VOL":/data -v /tmp:/backup alpine \
-               tar --numeric-owner -C /data -xzf /backup/supabase-pgdata.tar.gz \
-             && docker run --rm -v "$VOL":/data alpine test -f /data/PG_VERSION; then
-            echo "restored an initialized data directory into volume $VOL"
-          else
-            echo "cached data directory is unusable; starting from an empty one" >&2
-            docker volume rm "$VOL" >/dev/null
-          fi
-
       - name: Start local Supabase (Docker)
         run: |
           set -euo pipefail
@@ -112,14 +84,6 @@ jobs:
             if supabase start --exclude "$EXCLUDE"; then
               echo "supabase stack ready"
               exit 0
-            fi
-            # A restored data directory the CLI rejects must never cost a red
-            # build: on the first failure drop it and let the CLI initialise a
-            # clean one, which is the path that used to run every time.
-            if [ "$i" = "1" ] && [ "${{ steps.db-cache.outputs.cache-hit }}" = "true" ]; then
-              echo "first attempt failed with a cached data directory; discarding it"
-              supabase stop --no-backup || true
-              docker volume rm "$(node scripts/supabase-db-volume.mjs)" || true
             fi
             echo "attempt $i failed; retrying in 25s"
             sleep 25
