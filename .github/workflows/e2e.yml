@@ -9,6 +9,14 @@ on:
       - "docs/**"
       - ".github/ISSUE_TEMPLATE/**"
       - "supabase/seed-demo.mjs"
+  # Manual run, for validating CI changes and for re-running the suite on a
+  # branch without pushing a commit.
+  workflow_dispatch:
+    inputs:
+      debug:
+        description: "Log every Playwright API call (DEBUG=pw:api)"
+        type: boolean
+        default: false
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -25,8 +33,9 @@ jobs:
     # only runs once the PR is actually reviewable. Of the labels, only
     # `e2e-debug` should spend a run -- any other label change is noise.
     if: |
-      github.event.pull_request.draft == false &&
-      (github.event.action != 'labeled' || github.event.label.name == 'e2e-debug')
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.draft == false &&
+       (github.event.action != 'labeled' || github.event.label.name == 'e2e-debug'))
     env:
       # App + tests talk to the local Supabase stack started below (no hosted secrets).
       E2E_EMAIL: ci-e2e@example.com
@@ -174,7 +183,7 @@ jobs:
           CI: "true"
           # Adding the `e2e-debug` label logs every Playwright API call, which is
           # how a run that stalls mid-test gets pinpointed. Empty by default.
-          DEBUG: ${{ contains(github.event.pull_request.labels.*.name, 'e2e-debug') && 'pw:api' || '' }}
+          DEBUG: ${{ (inputs.debug || contains(github.event.pull_request.labels.*.name, 'e2e-debug')) && 'pw:api' || '' }}
 
       - name: Upload e2e artifacts
         # Also on cancellation: a hung run is exactly when the report and trace
