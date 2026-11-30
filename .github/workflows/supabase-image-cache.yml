@@ -70,7 +70,7 @@ jobs:
         run: |
           set -euo pipefail
           docker ps --format '{{.Image}}' | sort -u | tee /tmp/supabase-image-list.txt
-          xargs docker save -o /tmp/supabase-images.tar < /tmp/supabase-image-list.txt
+          xargs -r docker save -o /tmp/supabase-images.tar < /tmp/supabase-image-list.txt
           ls -lh /tmp/supabase-images.tar
 
       - name: Write cache entry

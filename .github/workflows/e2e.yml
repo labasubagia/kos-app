@@ -22,8 +22,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Drafts and doc-only changes are covered by the `check` job; the full flow
-    # only runs once the PR is actually reviewable.
-    if: github.event.pull_request.draft == false
+    # only runs once the PR is actually reviewable. Of the labels, only
+    # `e2e-debug` should spend a run -- any other label change is noise.
+    if: |
+      github.event.pull_request.draft == false &&
+      (github.event.action != 'labeled' || github.event.label.name == 'e2e-debug')
     env:
       # App + tests talk to the local Supabase stack started below (no hosted secrets).
       E2E_EMAIL: ci-e2e@example.com
