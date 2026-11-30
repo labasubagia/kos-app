@@ -139,6 +139,11 @@ bills, denormalisation or an RPC for mixed nest sorts, per-page query builders,
 debounce + race handling, separate option queries, count queries, and re-testing
 `bills.spec.ts` / `stale-response.spec.ts`.
 
+> The decision changed after this assessment: with the flat `v_*_list` views
+> below doing the joining and the aggregate ordering, the gaps in section 3 stop
+> being blockers, so filters, sorts and paging all run in Postgres. The reasoning
+> is kept because it explains why the views are the shape they are.
+
 Verdict: **do not move the menus server-side wholesale.** The bounded tables are
 fine as they are; the only genuine pressure points are the history tables
 (payments, expenses, bills across all months), where today's 1000-row cap is a
