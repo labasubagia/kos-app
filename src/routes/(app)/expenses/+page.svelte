@@ -25,9 +25,10 @@
 import { Skeleton } from "$lib/components/ui/skeleton";
  import DatePicker from "$lib/components/date-picker.svelte";
 	import { Badge } from "$lib/components/ui/badge/index.js";
-	import { Pencil, Trash2, Plus } from "@lucide/svelte";
+	import { Pencil, Trash2, Plus, ChevronUp, ChevronDown, ArrowUpDown, ArrowUp, ArrowDown, X, Filter } from "@lucide/svelte";
 	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
 	import MonthFilter from "$lib/components/month-filter.svelte";
+	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 
 	type Expense = {
 		id: string;
@@ -187,8 +188,116 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	const categoryLabel = (c: Expense["category"]) => CATEGORIES.find((x) => x.value === c)?.label ?? "";
 	const idr = formatIDR;
 
-	// Latest date first, independent of the order the query returned.
-	const visibleExpenses = $derived([...expenses].toSorted((a, b) => b.date.localeCompare(a.date)));
+	// --- Filter state ---
+	let filterCategory = $state<string>("");
+	let filterLocation = $state<string>("");
+	let filterBuilding = $state<string>("");
+
+	// Derived: unique locations from buildings
+	const expenseLocations = $derived(
+		Array.from(new Set(buildings.map((b) => b.locations?.name).filter(Boolean))) as string[]
+	);
+
+	// Derived: buildings filtered by selected location
+	const filteredExpenseBuildings = $derived(
+		filterLocation
+			? buildings.filter((b) => b.locations?.name === filterLocation)
+			: buildings
+	);
+
+	// --- Sort state ---
+	type SortKey = "date" | "category" | "location" | "building" | "amount";
+	type SortDir = "asc" | "desc";
+	let sorts = $state<{ key: SortKey; dir: SortDir }[]>([]);
+
+	function moveSort(index: number, delta: number) {
+		const newIndex = index + delta;
+		if (newIndex < 0 || newIndex >= sorts.length) return;
+		const next = [...sorts];
+		[next[index], next[newIndex]] = [next[newIndex], next[index]];
+		sorts = next;
+	}
+
+	function sortValue(expense: Expense, key: SortKey): string | number {
+		switch (key) {
+			case "date":
+				return expense.date;
+			case "category":
+				return expense.category ?? "";
+			case "location":
+				return expense.locations?.name ?? "";
+			case "building":
+				return expense.buildings?.name ?? "";
+			case "amount":
+				return expense.amount;
+		}
+	}
+
+	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+		{ key: "date", label: "Date" },
+		{ key: "category", label: "Category" },
+		{ key: "location", label: "Location" },
+		{ key: "building", label: "Building" },
+		{ key: "amount", label: "Amount" }
+	];
+
+	function addSort(key: SortKey) {
+		if (!sorts.some((s) => s.key === key)) {
+			sorts = [...sorts, { key, dir: "asc" }];
+		}
+	}
+
+	function removeSort(key: SortKey) {
+		sorts = sorts.filter((s) => s.key !== key);
+	}
+
+	function toggleSortDir(key: SortKey) {
+		sorts = sorts.map((s) => (s.key === key ? { ...s, dir: s.dir === "asc" ? "desc" : "asc" } : s));
+	}
+
+	function clearSorts() {
+		sorts = [];
+	}
+
+	function getSortDir(key: SortKey): SortDir | null {
+		return sorts.find((s) => s.key === key)?.dir ?? null;
+	}
+
+	async function clearFilters() {
+		filterCategory = "";
+		filterLocation = "";
+		filterBuilding = "";
+		if (month !== "") {
+			month = "";
+			await load();
+		}
+	}
+
+	function hasActiveFilters() {
+		return month !== "" || filterCategory !== "" || filterLocation !== "" || filterBuilding !== "";
+	}
+
+	// Derived: filtered and sorted expenses
+	const visibleExpenses = $derived(
+		expenses
+			.filter((e) => {
+				if (filterCategory && e.category !== filterCategory) return false;
+				if (filterLocation && e.locations?.name !== filterLocation) return false;
+				if (filterBuilding && e.building_id !== filterBuilding) return false;
+				return true;
+			})
+			.toSorted((a, b) => {
+				for (const s of sorts) {
+					const av = sortValue(a, s.key);
+					const bv = sortValue(b, s.key);
+					if (av !== bv) {
+						const cmp = av > bv ? 1 : -1;
+						return s.dir === "asc" ? cmp : -cmp;
+					}
+				}
+				return 0;
+			})
+	);
 </script>
 
 <svelte:head><title>Expenses</title></svelte:head>
@@ -199,9 +308,198 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			<p class="text-sm text-muted-foreground">Record operating costs — utilities, maintenance, and more</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-2 sm:justify-end">
-			<MonthFilter bind:value={month} onchange={changeMonth} />
 			<Button onclick={openCreate}><Plus class="h-4 w-4" /> Add expense</Button>
 		</div>
+	</div>
+
+	<!-- Toolbar: Filter + Sort -->
+	<div class="flex flex-wrap items-center gap-2">
+		<Popover>
+				<PopoverTrigger>
+					{#snippet child({ props })}
+						<Button variant="outline" size="sm" {...props} class="gap-2">
+							<Filter class="h-4 w-4" />
+							Filter
+							{#if hasActiveFilters()}
+								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
+									{ (month ? 1 : 0) + (filterCategory ? 1 : 0) + (filterLocation ? 1 : 0) + (filterBuilding ? 1 : 0) }
+								</Badge>
+							{/if}
+						</Button>
+					{/snippet}
+				</PopoverTrigger>
+				<PopoverContent class="w-80 p-4" side="bottom" align="end">
+					<div class="space-y-4">
+						<div>
+							<Label for="filter-month" class="text-xs font-medium">Month</Label>
+							<MonthFilter bind:value={month} onchange={changeMonth} allowAll={true} />
+						</div>
+						<div>
+							<Label for="filter-category" class="text-xs font-medium">Category</Label>
+							<Select
+								type="single"
+								bind:value={filterCategory}
+								items={[{value: "", label: "All categories"}, ...CATEGORIES.map(c => ({value: c.value, label: c.label}))]}
+							>
+								<SelectTrigger id="filter-category" class="w-full mt-1">
+									<SelectValue placeholder="All categories" />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="">All categories</SelectItem>
+									{#each CATEGORIES as cat (cat.value)}
+										<SelectItem value={cat.value} label={cat.label}>{cat.label}</SelectItem>
+									{/each}
+								</SelectContent>
+							</Select>
+						</div>
+						<div>
+							<Label for="filter-location" class="text-xs font-medium">Location</Label>
+							<Select
+								type="single"
+								bind:value={filterLocation}
+								items={[{value: "", label: "All locations"}, ...expenseLocations.map(l => ({value: l, label: l}))]}
+							>
+								<SelectTrigger id="filter-location" class="w-full mt-1">
+									<SelectValue placeholder="All locations" />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="">All locations</SelectItem>
+									{#each expenseLocations as loc (loc)}
+										<SelectItem value={loc} label={loc}>{loc}</SelectItem>
+									{/each}
+								</SelectContent>
+							</Select>
+						</div>
+						<div>
+							<Label for="filter-building" class="text-xs font-medium">Building</Label>
+							<Select
+								type="single"
+								bind:value={filterBuilding}
+								items={[{value: "", label: "All buildings"}, ...filteredExpenseBuildings.map(b => ({value: b.id, label: `${b.name} (${b.locations.name})`}))]}
+							>
+								<SelectTrigger id="filter-building" class="w-full mt-1">
+									<SelectValue placeholder="All buildings" />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="">All buildings</SelectItem>
+									{#each filteredExpenseBuildings as b (b.id)}
+										<SelectItem value={b.id} label={`${b.name} (${b.locations.name})`}>{b.name} ({b.locations.name})</SelectItem>
+									{/each}
+								</SelectContent>
+							</Select>
+						</div>
+						{#if hasActiveFilters()}
+							<Button variant="ghost" size="sm" class="w-full" onclick={clearFilters}>
+								<X class="h-4 w-4 mr-2" /> Clear all filters
+							</Button>
+						{/if}
+					</div>
+				</PopoverContent>
+			</Popover>
+
+			<Popover>
+				<PopoverTrigger>
+					{#snippet child({ props })}
+						<Button variant="outline" size="sm" {...props} class="gap-2">
+							<ArrowUpDown class="h-4 w-4" />
+							Sort
+							{#if sorts.length > 0}
+								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">{sorts.length}</Badge>
+							{/if}
+						</Button>
+					{/snippet}
+				</PopoverTrigger>
+				<PopoverContent class="w-80 p-4" side="bottom" align="end">
+					{#if sorts.length > 0}
+						<div>
+							<p class="px-2 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+								Applied sorts (priority order)
+							</p>
+							{#each sorts as s, i (s.key)}
+								<div class="flex items-center gap-2 px-2 py-1.5">
+									<Button
+										variant="ghost"
+										size="icon-sm"
+										class="h-6 w-6 p-0 cursor-pointer opacity-50 hover:opacity-100 disabled:opacity-20 disabled:cursor-not-allowed"
+										onclick={() => moveSort(i, -1)}
+										disabled={i === 0}
+										aria-label="Move up"
+									>
+										<ChevronUp class="h-3.5 w-3.5" />
+									</Button>
+									<Button
+										variant="ghost"
+										size="icon-sm"
+										class="h-6 w-6 p-0 cursor-pointer opacity-50 hover:opacity-100 disabled:opacity-20 disabled:cursor-not-allowed"
+										onclick={() => moveSort(i, 1)}
+										disabled={i === sorts.length - 1}
+										aria-label="Move down"
+									>
+										<ChevronDown class="h-3.5 w-3.5" />
+									</Button>
+									<span class="text-sm flex-1">{SORT_OPTIONS.find(o => o.key === s.key)?.label ?? s.key}</span>
+									<Button
+										variant="outline"
+										size="sm"
+										class="h-6 px-2 text-xs gap-1 cursor-pointer"
+										onclick={() => toggleSortDir(s.key)}
+									>
+										{#if s.dir === "asc"}
+											<ArrowUp class="h-3.5 w-3.5" />
+										{:else}
+											<ArrowDown class="h-3.5 w-3.5" />
+										{/if}
+									</Button>
+									<Button
+										variant="ghost"
+										size="icon-sm"
+										class="h-6 w-6 p-0 text-destructive hover:bg-destructive/10"
+										onclick={() => removeSort(s.key)}
+										aria-label="Remove sort"
+									>
+										<X class="h-3.5 w-3.5" />
+									</Button>
+								</div>
+							{/each}
+						</div>
+					<hr class="border-border" />
+					{/if}
+					<div>
+						<p class="px-2 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+							Add sort column
+						</p>
+						{#each SORT_OPTIONS as opt (opt.key)}
+							{#if !sorts.some(s => s.key === opt.key)}
+								<button
+									type="button"
+									class="flex items-center justify-between gap-2 w-full px-2 py-1.5 text-sm text-left hover:bg-accent rounded"
+									onclick={() => addSort(opt.key)}
+								>
+									<span>{opt.label}</span>
+									<Plus class="h-3.5 w-3.5 text-muted-foreground" />
+								</button>
+							{/if}
+						{/each}
+					</div>
+					<div class="pt-3 border-t">
+						<button
+							type="button"
+							class="text-destructive flex items-center justify-between gap-2 w-full px-2 py-1.5 text-sm hover:bg-destructive/10 rounded"
+							onclick={clearSorts}
+						>
+							<span>Clear all sorts</span>
+							<X class="h-3.5 w-3.5" />
+						</button>
+					</div>
+				</PopoverContent>
+			</Popover>
+
+			{#if hasActiveFilters()}
+				<Button variant="ghost" size="sm" onclick={clearFilters} class="gap-1">
+					<X class="h-4 w-4" />
+					Clear filters
+				</Button>
+			{/if}
 	</div>
 
 		<div class="rounded-2xl border bg-card">
