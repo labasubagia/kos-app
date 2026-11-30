@@ -123,17 +123,20 @@
 		}
 	}
 
+	const filteredBills = $derived(
+		bills.filter((b) => {
+			if (filterRenter && b.contracts.renters.name !== filterRenter) return false;
+			if (filterLocation && b.contracts.rooms.buildings?.locations?.name !== filterLocation) return false;
+			if (filterBuilding && b.contracts.rooms.buildings?.name !== filterBuilding) return false;
+			if (filterRoom && b.contracts.rooms.name !== filterRoom) return false;
+			if (filterStatus && b.status !== filterStatus) return false;
+			return true;
+		})
+	);
+
+	// Explicit sorts replace the default order, which keeps unpaid bills on top.
 	const visibleBills = $derived(
-		bills
-			.filter((b) => {
-				if (filterRenter && b.contracts.renters.name !== filterRenter) return false;
-				if (filterLocation && b.contracts.rooms.buildings?.locations?.name !== filterLocation) return false;
-				if (filterBuilding && b.contracts.rooms.buildings?.name !== filterBuilding) return false;
-				if (filterRoom && b.contracts.rooms.name !== filterRoom) return false;
-				if (filterStatus && b.status !== filterStatus) return false;
-				return true;
-			})
-			.toSorted(sorts.length ? makeComparator(sorts, sortValue) : (a, b) => a.due_date.localeCompare(b.due_date))
+		sorts.length ? filteredBills.toSorted(makeComparator(sorts, sortValue)) : sortBills(filteredBills)
 	);
 
 	async function changeMonth() {
@@ -164,7 +167,6 @@
 
 	onMount(load);
 
-	const sortedBills = $derived(sortBills(bills));
 
 	const selectedContract = $derived(genContract === ALL_CONTRACTS ? null : genContract);
 
