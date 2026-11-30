@@ -55,7 +55,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: /tmp/supabase-images.tar
-          key: supabase-images-2.20.9
+          key: supabase-images-2.20.9-all
 
       - name: Load cached Supabase images
         if: steps.img-cache.outputs.cache-hit == 'true'
