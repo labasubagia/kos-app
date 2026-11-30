@@ -8,6 +8,14 @@ const baseURL = `http://localhost:${port}`;
 export default defineConfig({
 	testDir: "./e2e",
 	timeout: 90_000,
+	// A hung browser action (page never settles, click never actionable) would
+	// otherwise leave the step silent until the 15-minute job timeout fires with
+	// no report. Fail the run while it can still tell us what it was doing.
+	globalTimeout: isCI ? 8 * 60_000 : 0,
+	// CI defaults to the `dot` reporter, which prints nothing until a test
+	// finishes -- so a stuck run shows an empty log. `list` prints one line per
+	// test as it ends; the HTML report is what the artifact upload needs.
+	reporter: isCI ? [["list"], ["html", { open: "never" }]] : [["list"]],
 	// Lists re-fetch every row on each mutation; against a tenant with hundreds of
 	// rows one round trip is a few seconds, so the 5s default is too tight.
 	expect: { timeout: 15_000 },
@@ -20,6 +28,9 @@ export default defineConfig({
 	use: {
 		baseURL,
 		headless: true,
+		// Label a PR with `e2e-debug` to log every Playwright API call and see
+		// which action a hanging test is stuck on.
+		trace: "retain-on-failure",
 	},
 	projects: [
 		// Signs in once and saves the session for every spec project.
