@@ -8,7 +8,7 @@ import { periodRange } from "$lib/logic/bills";
 export const listBillsForMonth = (period: string) =>
 	supabase
 		.from("bills")
-		.select("*, payments(amount), contracts!inner(rooms(name), renters(name))")
+		.select("*, payments(amount), contracts!inner(rooms(name, buildings(name, locations(name))), renters(name))")
 		.eq("period", period)
 		.order("due_date", { ascending: true });
 
