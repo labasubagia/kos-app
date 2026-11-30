@@ -418,11 +418,18 @@
 					</div>
 					<div class="grid gap-2">
 						<Label>Method</Label>
-						<Select type="single" bind:value={payMethod}>
+						<Select
+							type="single"
+							bind:value={payMethod}
+							items={[
+								{ value: "cash", label: "Cash" },
+								{ value: "transfer", label: "Transfer" }
+							]}
+						>
 							<SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
 							<SelectContent>
-								<SelectItem value="cash">Cash</SelectItem>
-								<SelectItem value="transfer">Transfer</SelectItem>
+								<SelectItem value="cash" label="Cash">Cash</SelectItem>
+								<SelectItem value="transfer" label="Transfer">Transfer</SelectItem>
 							</SelectContent>
 						</Select>
 					</div>

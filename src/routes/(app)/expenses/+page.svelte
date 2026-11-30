@@ -412,12 +412,19 @@
 		<div class="grid gap-4">
 			<div class="grid gap-2">
 				<Label>Category (optional)</Label>
-				<Select type="single" bind:value={form.category}>
+				<Select
+					type="single"
+					bind:value={form.category}
+					items={[
+						{ value: "none", label: "No category" },
+						...CATEGORIES.map((c) => ({ value: c.value, label: c.label }))
+					]}
+				>
 					<SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
 					<SelectContent>
-						<SelectItem value="none">No category</SelectItem>
+						<SelectItem value="none" label="No category">No category</SelectItem>
 						{#each CATEGORIES as c}
-							<SelectItem value={c.value}>{c.label}</SelectItem>
+							<SelectItem value={c.value} label={c.label}>{c.label}</SelectItem>
 						{/each}
 					</SelectContent>
 				</Select>
@@ -426,10 +433,17 @@
 			<div class="grid gap-2">
 				<div class="grid gap-2">
 					<Label>Location (optional)</Label>
-					<Select type="single" bind:value={form.location_id}>
+					<Select
+						type="single"
+						bind:value={form.location_id}
+						items={[
+							{ value: "none", label: "None" },
+							...locations.map((l) => ({ value: l.id, label: l.name }))
+						]}
+					>
 						<SelectTrigger><SelectValue placeholder="Select location" /></SelectTrigger>
 						<SelectContent>
-							<SelectItem value="none">None</SelectItem>
+							<SelectItem value="none" label="None">None</SelectItem>
 							{#each locations as l}
 							<SelectItem value={l.id} label={l.name}>{l.name}</SelectItem>
 							{/each}
@@ -438,10 +452,17 @@
 				</div>
 				<div class="grid gap-2">
 					<Label>Building (optional)</Label>
-					<Select type="single" bind:value={form.building_id}>
+					<Select
+						type="single"
+						bind:value={form.building_id}
+						items={[
+							{ value: "none", label: "None" },
+							...buildings.map((b) => ({ value: b.id, label: `${b.name} (${b.locations.name})` }))
+						]}
+					>
 						<SelectTrigger><SelectValue placeholder="Select building" /></SelectTrigger>
 						<SelectContent>
-							<SelectItem value="none">None</SelectItem>
+							<SelectItem value="none" label="None">None</SelectItem>
 							{#each buildings as b}
 							<SelectItem value={b.id} label={`${b.name} (${b.locations.name})`}>{b.name} ({b.locations.name})</SelectItem>
 							{/each}
