@@ -2,7 +2,8 @@ name: E2E
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    # `labeled` so adding the `e2e-debug` label re-runs with API logging on.
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
     paths-ignore:
       - "**/*.md"
       - "docs/**"
@@ -42,11 +43,13 @@ jobs:
           version: "2.20.9"
 
       # Registry pulls dominate this job (docker.io / public.ecr.aws rate limits
-      # trigger multi-second retry backoff), so keep the images between runs.
-      # The cache key tracks the exact CLI version, which fixes the image tags.
-      - name: Cache Supabase images
+      # trigger multi-second retry backoff), so restore the image tar instead.
+      # The cache is written by "Supabase image cache" on main only: a cache is
+      # restorable from its own ref or the default branch, so per-PR copies are
+      # invisible to other PRs and just evict each other under the 10 GB quota.
+      - name: Restore Supabase images
         id: img-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: /tmp/supabase-images.tar
           key: supabase-images-2.20.9
@@ -72,10 +75,6 @@ jobs:
           done
           echo "supabase start failed after 5 attempts" >&2
           exit 1
-
-      - name: Save Supabase images for the next run
-        if: steps.img-cache.outputs.cache-hit != 'true'
-        run: docker images --format '{{.Repository}}:{{.Tag}}' | grep 'supabase/' | xargs docker save -o /tmp/supabase-images.tar
 
       - name: Capture local Supabase endpoints
         id: sb
@@ -120,13 +119,25 @@ jobs:
         env:
           CI: "true"
 
+      # Prints every test (file:line + title) up front, so a log that stops
+      # after three lines still says which specs never reported.
+      - name: List e2e tests
+        run: npx playwright test --list
+        env:
+          CI: "true"
+
       - name: E2E tests (local Supabase)
         run: npm run test:e2e
         env:
           CI: "true"
+          # Adding the `e2e-debug` label logs every Playwright API call, which is
+          # how a run that stalls mid-test gets pinpointed. Empty by default.
+          DEBUG: ${{ contains(github.event.pull_request.labels.*.name, 'e2e-debug') && 'pw:api' || '' }}
 
-      - name: Upload e2e artifacts on failure
-        if: failure()
+      - name: Upload e2e artifacts
+        # Also on cancellation: a hung run is exactly when the report and trace
+        # matter, and a cancelled job counts as neither success nor failure.
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
           name: test-results

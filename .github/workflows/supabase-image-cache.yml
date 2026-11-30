@@ -1,0 +1,81 @@
+name: Supabase image cache
+
+# Seeds the docker image cache that the E2E workflow restores.
+#
+# A GitHub Actions cache is only restorable from the ref that wrote it or the
+# default branch, so images saved by a PR run are invisible to every other PR:
+# each one pulled the stack from scratch (~90s) and wrote its own ~940 MB entry,
+# evicting the others. Saving once on main keeps a single entry that every PR
+# can restore.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/e2e.yml"
+      - ".github/workflows/supabase-image-cache.yml"
+      - "supabase/config.toml"
+  workflow_dispatch:
+
+concurrency:
+  group: supabase-image-cache
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # Keep this version in sync with the one in e2e.yml: it fixes the image
+      # tags, and the cache key is the CLI version.
+      - uses: supabase/setup-cli@v3
+        with:
+          version: "2.20.9"
+
+      - name: Check for an existing cache entry
+        id: img-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/supabase-images.tar
+          key: supabase-images-2.20.9
+          lookup-only: true
+
+      - name: Start local Supabase (Docker)
+        if: steps.img-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          EXCLUDE=realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,postgres-meta
+          for i in $(seq 1 5); do
+            echo "== supabase start attempt $i =="
+            if supabase start --exclude "$EXCLUDE"; then
+              echo "supabase stack ready"
+              exit 0
+            fi
+            echo "attempt $i failed; retrying in 25s"
+            sleep 25
+          done
+          echo "supabase start failed after 5 attempts" >&2
+          exit 1
+
+      # Only the images the started stack uses: saving the excluded ones
+      # (realtime, storage-api) just makes every docker load slower.
+      - name: Save images
+        id: save-images
+        if: steps.img-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          docker ps --format '{{.Image}}' | sort -u | tee /tmp/supabase-image-list.txt
+          xargs docker save -o /tmp/supabase-images.tar < /tmp/supabase-image-list.txt
+          ls -lh /tmp/supabase-images.tar
+
+      - name: Write cache entry
+        if: steps.save-images.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/supabase-images.tar
+          key: supabase-images-2.20.9
