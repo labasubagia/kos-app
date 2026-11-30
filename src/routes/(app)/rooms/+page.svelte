@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { createRoom, listBuildingsWithLocations, listRoomsDetailed, removeRoom, updateRoom } from "$lib/db";
+	import { createRoom, listBuildingsWithLocations, listRoomsPage, removeRoom, updateRoom } from "$lib/db";
 	import { toast } from "svelte-sonner";
 	import { tenant } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button/index.js";
@@ -38,8 +38,11 @@
 	} from "$lib/components/ui/popover/index.js";
 import { Pencil, Trash2, Plus, Filter, X } from "@lucide/svelte";
 import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
-import { makeComparator, type SortDir, type SortState } from "$lib/sorting";
+import { type SortState } from "$lib/sorting";
 import SortMenu from "$lib/components/ui/sort-menu.svelte";
+import TablePagination from "$lib/components/ui/table-pagination.svelte";
+import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
+import { debouncedValue } from "$lib/debounced.svelte";
 
 	type Room = {
 		id: string;
@@ -49,7 +52,8 @@ import SortMenu from "$lib/components/ui/sort-menu.svelte";
 		capacity: number;
 		monthly_rent: number;
 		status: "available" | "reserved" | "occupied" | "maintenance";
-		buildings: { id: string; name: string; locations: { name: string } } | null;
+		building_name: string;
+		location_name: string;
 	};
 
 	type Building = {
@@ -72,15 +76,28 @@ import SortMenu from "$lib/components/ui/sort-menu.svelte";
 
 	let rooms = $state<Room[]>([]);
 	let buildings = $state<Building[]>([]);
+	let total = $state(0);
+	let page = $state(1);
+	let pageSize = $state(DEFAULT_PAGE_SIZE);
 	let loading = $state(true);
 
 	// Filter state
 	let filterQuery = $state("");
+	const searchQuery = debouncedValue(() => filterQuery);
 	let filterLocation = $state("");
 	let filterBuilding = $state("");
 
 type SortKey = "location" | "building" | "name" | "rent" | "status" | "type" | "capacity";
 let sorts = $state<SortState<SortKey>[]>([]);
+
+	const query = $derived({
+		page,
+		pageSize,
+		name: searchQuery(),
+		location: filterLocation,
+		buildingId: filterBuilding,
+		sorts
+	});
 
 	const emptyForm = () => ({
 		id: "" as string,
@@ -97,20 +114,35 @@ let sorts = $state<SortState<SortKey>[]>([]);
 	let formError = $state("");
 	let deletingId = $state<string | null>(null);
 
-	// Only the newest response may touch its state, so a slow mount fetch cannot
-	// overwrite rows created after it.
-	let roomsSeq = 0;
+	// Only the newest response may touch its state, so a slow query cannot
+	// overwrite a newer one.
+	let listSeq = 0;
 	let buildingsSeq = 0;
 
-	async function loadRooms() {
-		const seq = ++roomsSeq;
-		const { data, error } = await listRoomsDetailed();
-		if (seq !== roomsSeq) return;
-		if (error) {
-			toast.error("Failed to load rooms", { description: error.message });
-			return;
+	async function loadList(next: typeof query) {
+		const seq = ++listSeq;
+		try {
+			const { data, count, error } = await listRoomsPage({
+				name: next.name,
+				location: next.location,
+				buildingId: next.buildingId,
+				sorts: next.sorts,
+				page: next.page,
+				pageSize: next.pageSize
+			});
+			if (seq !== listSeq) return;
+			if (error) {
+				toast.error("Failed to load rooms", { description: error.message });
+				return;
+			}
+			rooms = (data ?? []) as unknown as Room[];
+			total = count ?? 0;
+			if (rooms.length === 0 && total > 0 && next.page > 1) {
+				page = clampPage(next.page, total, next.pageSize);
+			}
+		} finally {
+			if (seq === listSeq) loading = false;
 		}
-		rooms = (data ?? []) as unknown as Room[];
 	}
 
 	async function loadBuildings() {
@@ -123,11 +155,21 @@ let sorts = $state<SortState<SortKey>[]>([]);
 	}
 
 	onMount(async () => {
-		try {
-			await Promise.all([loadRooms(), loadBuildings()]);
-		} finally {
-			loading = false;
-		}
+		await loadBuildings();
+	});
+
+	$effect(() => {
+		void loadList(query);
+	});
+
+	// A filter or sort change starts again from the first page.
+	const filterSignature = $derived(JSON.stringify([searchQuery(), filterLocation, filterBuilding, sorts]));
+	let lastSignature = "";
+	$effect(() => {
+		if (filterSignature === lastSignature) return;
+		lastSignature = filterSignature;
+		// Only the filter/sort inputs are read here, so paging never re-triggers this.
+		page = 1;
 	});
 
 	function openCreate() {
@@ -198,7 +240,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 			}
 			toast.success(form.id ? "Room updated" : "Room created");
 			dialogOpen = false;
-			await loadRooms();
+			await loadList(query);
 		} finally {
 			submitting = false;
 		}
@@ -219,7 +261,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 			return;
 		}
 		toast.success(`Room "${room.name}" deleted`);
-		await loadRooms();
+		await loadList(query);
 	}
 
 	function formatIDR(n: number) {
@@ -238,43 +280,9 @@ let sorts = $state<SortState<SortKey>[]>([]);
 			: buildings
 	);
 
-	// Changing the location can drop the selected building; clear it so the
-	// trigger does not read "All buildings" while a hidden id still filters.
 	$effect(() => {
 		if (filterBuilding && !filteredBuildings.some((b) => b.id === filterBuilding)) filterBuilding = "";
 	});
-
-	// Accessor for sort keys
-	function sortValue(room: Room, key: SortKey): string | number {
-		switch (key) {
-			case "location":
-				return room.buildings?.locations?.name ?? "";
-			case "building":
-				return room.buildings?.name ?? "";
-			case "name":
-				return room.name;
-			case "rent":
-				return room.monthly_rent;
-			case "status":
-				return room.status;
-			case "type":
-				return room.type;
-			case "capacity":
-				return room.capacity;
-		}
-	}
-
-	// Derived: filtered and sorted rooms
-	const visibleRooms = $derived(
-		rooms
-			.filter((r) => {
-				if (filterQuery && !r.name.toLowerCase().includes(filterQuery.toLowerCase())) return false;
-				if (filterLocation && r.buildings?.locations?.name !== filterLocation) return false;
-				if (filterBuilding && r.building_id !== filterBuilding) return false;
-				return true;
-			})
-			.toSorted(makeComparator(sorts, sortValue))
-	);
 
 	function clearFilters() {
 		filterQuery = "";
@@ -283,7 +291,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 	}
 
 	function hasActiveFilters() {
-		return filterQuery !== "" || filterLocation !== "" || filterBuilding !== "";
+		return searchQuery() !== "" || filterLocation !== "" || filterBuilding !== "";
 	}
 
 	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
@@ -317,7 +325,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 							Filter
 							{#if hasActiveFilters()}
 								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
-									{ (filterQuery ? 1 : 0) + (filterLocation ? 1 : 0) + (filterBuilding ? 1 : 0) }
+									{ (searchQuery() ? 1 : 0) + (filterLocation ? 1 : 0) + (filterBuilding ? 1 : 0) }
 								</Badge>
 							{/if}
 						</Button>
@@ -379,18 +387,18 @@ let sorts = $state<SortState<SortKey>[]>([]);
 						{/each}
 					</TableBody>
 				</Table>
-			{:else if rooms.length === 0}
-			<div class="flex flex-col items-center gap-1 p-10 text-center">
-				<p class="text-sm font-medium">No rooms yet</p>
-				<p class="text-sm text-muted-foreground">Use "Add room" to create one.</p>
-			</div>
-			{:else if visibleRooms.length === 0}
+			{:else if total === 0 && hasActiveFilters()}
 			<div class="flex flex-col items-center gap-1 p-10 text-center">
 				<p class="text-sm font-medium">No rooms match your filters</p>
 				<p class="text-sm text-muted-foreground">Try adjusting or clearing the filters.</p>
 				<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
 					<X class="h-4 w-4 mr-2" /> Clear filters
 				</Button>
+			</div>
+		{:else if total === 0}
+			<div class="flex flex-col items-center gap-1 p-10 text-center">
+				<p class="text-sm font-medium">No rooms yet</p>
+				<p class="text-sm text-muted-foreground">Use "Add room" to create one.</p>
 			</div>
 		{:else}
 			<Table>
@@ -407,11 +415,11 @@ let sorts = $state<SortState<SortKey>[]>([]);
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{#each visibleRooms as room (room.id)}
+					{#each rooms as room (room.id)}
 						<TableRow>
 							<TableCell class="font-medium">{room.name}</TableCell>
-							<TableCell>{room.buildings?.name ?? "—"}</TableCell>
-							<TableCell>{room.buildings?.locations.name ?? "—"}</TableCell>
+							<TableCell>{room.building_name ?? "—"}</TableCell>
+							<TableCell>{room.location_name ?? "—"}</TableCell>
 							<TableCell><Badge variant="outline">{room.type}</Badge></TableCell>
 							<TableCell>{room.capacity}</TableCell>
 							<TableCell>Rp {formatIDR(room.monthly_rent)}</TableCell>
@@ -436,6 +444,9 @@ let sorts = $state<SortState<SortKey>[]>([]);
 					{/each}
 				</TableBody>
 			</Table>
+		{/if}
+		{#if !loading && total > 0}
+			<TablePagination bind:page bind:pageSize {total} />
 		{/if}
 	</div>
 </div>

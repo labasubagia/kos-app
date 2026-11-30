@@ -4,7 +4,7 @@
 	import { onMount } from "svelte";
 	import { Plus, Pencil, Trash2, Filter, X } from "@lucide/svelte";
 	import { tenant } from "$lib/stores/auth.svelte";
-	import { createRenter, listRentersDetailed, removeRenter, updateRenter } from "$lib/db";
+	import { createRenter, listRenterFilterOptions, listRentersPage, removeRenter, updateRenter } from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
 	import * as Dialog from "$lib/components/ui/dialog";
 	import * as Input from "$lib/components/ui/input";
@@ -15,8 +15,11 @@
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
-	import { makeComparator, type SortState } from "$lib/sorting";
+	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
+	import TablePagination from "$lib/components/ui/table-pagination.svelte";
+	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
+	import { debouncedValue } from "$lib/debounced.svelte";
 
 	interface Renter {
 		id: string;
@@ -28,7 +31,12 @@
 	}
 
 	let renters = $state<Renter[]>([]);
+	let total = $state(0);
+	let page = $state(1);
+	let pageSize = $state(DEFAULT_PAGE_SIZE);
 	let loading = $state(true);
+	// Name/email/NIK values for the filter menus, independent of the current page.
+	let filterOptions = $state<{ name: string; email: string | null; nik: string | null }[]>([]);
 
 	let formOpen = $state(false);
 	let editingId = $state<string | null>(null);
@@ -58,73 +66,92 @@
 	let filterNotes = $state("");
 	let sorts = $state<SortState<SortKey>[]>([]);
 
+	// Text inputs are debounced so typing does not fire one query per key.
+	let nameInput = $state("");
+	let notesInput = $state("");
+	const searchName = debouncedValue(() => nameInput);
+	const searchNotes = debouncedValue(() => notesInput);
+
 	const emailOptions = $derived(
-		[...new Set(renters.map((r) => r.email).filter((v): v is string => !!v))].toSorted()
+		[...new Set(filterOptions.map((r) => r.email).filter((v): v is string => !!v))].toSorted()
 	);
 	const nikOptions = $derived(
-		[...new Set(renters.map((r) => r.nik).filter((v): v is string => !!v))].toSorted()
+		[...new Set(filterOptions.map((r) => r.nik).filter((v): v is string => !!v))].toSorted()
 	);
 
 	function hasActiveFilters() {
-		return filterName !== "" || filterEmail !== "" || filterNik !== "" || filterNotes !== "";
+		return searchName() !== "" || filterEmail !== "" || filterNik !== "" || searchNotes() !== "";
 	}
 
 	function clearFilters() {
-		filterName = "";
+		nameInput = "";
 		filterEmail = "";
 		filterNik = "";
-		filterNotes = "";
+		notesInput = "";
 	}
 
-	function matches(value: string | null, query: string) {
-		return (value ?? "").toLowerCase().includes(query.trim().toLowerCase());
-	}
+	const query = $derived({
+		page,
+		pageSize,
+		name: searchName(),
+		email: filterEmail,
+		nik: filterNik,
+		notes: searchNotes(),
+		sorts
+	});
 
-	const visibleRenters = $derived(
-		renters
-			.filter((r) => !filterName || matches(r.name, filterName))
-			.filter((r) => !filterEmail || r.email === filterEmail)
-			.filter((r) => !filterNik || r.nik === filterNik)
-			.filter((r) => !filterNotes || matches(r.notes, filterNotes))
-			.toSorted(
-				makeComparator(sorts, (r, key) => {
-					switch (key) {
-						case "name":
-							return r.name;
-						case "phone":
-							return r.phone;
-						case "email":
-							return r.email ?? "";
-						case "nik":
-							return r.nik ?? "";
-					}
-				})
-			)
-	);
+	// Only the newest response may touch `renters`, so a slow query cannot
+	// overwrite a newer one.
+	let listSeq = 0;
 
-	// Only the newest response may touch `renters`, so a slow mount fetch cannot
-	// overwrite rows created after it.
-	let rentersSeq = 0;
-
-	async function load() {
-		const seq = ++rentersSeq;
+	async function loadList(next: typeof query) {
+		const seq = ++listSeq;
 		try {
-			const { data, error } = await listRentersDetailed();
-			if (seq !== rentersSeq) return;
+			const { data, count, error } = await listRentersPage({
+				name: next.name,
+				email: next.email,
+				nik: next.nik,
+				notes: next.notes,
+				sorts: next.sorts,
+				page: next.page,
+				pageSize: next.pageSize
+			});
+			if (seq !== listSeq) return;
 			if (error) {
 				toast.error(error.message);
 				return;
 			}
 			renters = (data as Renter[]) ?? [];
+			total = count ?? 0;
+			if (renters.length === 0 && total > 0 && next.page > 1) {
+				page = clampPage(next.page, total, next.pageSize);
+			}
 		} finally {
-			// The newest load owns the flag, so a superseded response cannot clear it.
-			if (seq === rentersSeq) loading = false;
+			if (seq === listSeq) loading = false;
 		}
 	}
 
-	onMount(() => {
-		void load();
+	async function loadFilterOptions() {
+		const { data } = await listRenterFilterOptions();
+		filterOptions = (data ?? []) as typeof filterOptions;
+	}
+
+	$effect(() => {
+		void loadList(query);
 	});
+
+	// A filter or sort change starts again from the first page.
+	const filterSignature = $derived(
+		JSON.stringify([searchName(), filterEmail, filterNik, searchNotes(), sorts])
+	);
+	let lastSignature = "";
+	$effect(() => {
+		if (filterSignature === lastSignature) return;
+		lastSignature = filterSignature;
+		// Only the filter/sort inputs are read here, so paging never re-triggers this.
+		page = 1;
+	});
+
 	function openCreate() {
 		editingId = null;
 		name = "";
@@ -177,7 +204,7 @@
 			}
 			formOpen = false;
 			toast.success(editingId ? "Renter updated" : "Renter created");
-			await load();
+			await Promise.all([loadList(query), loadFilterOptions()]);
 		} finally {
 			saving = false;
 		}
@@ -199,8 +226,12 @@
 		}
 		deleting = null;
 		toast.success("Renter deleted");
-		await load();
+		await Promise.all([loadList(query), loadFilterOptions()]);
 	}
+
+	onMount(() => {
+		void loadFilterOptions();
+	});
 </script>
 
 <div class="space-y-6">
@@ -222,7 +253,7 @@
 							Filter
 							{#if hasActiveFilters()}
 								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
-									{ (filterName ? 1 : 0) + (filterEmail ? 1 : 0) + (filterNik ? 1 : 0) + (filterNotes ? 1 : 0) }
+									{ (searchName() ? 1 : 0) + (filterEmail ? 1 : 0) + (filterNik ? 1 : 0) + (searchNotes() ? 1 : 0) }
 								</Badge>
 							{/if}
 						</Button>
@@ -232,7 +263,7 @@
 					<div class="space-y-4">
 						<div>
 							<Label.Root for="filter-name" class="text-sm font-medium">Name</Label.Root>
-							<Input.Root id="filter-name" bind:value={filterName} placeholder="Search renters..." />
+							<Input.Root id="filter-name" bind:value={nameInput} placeholder="Search renters..." />
 						</div>
 						<div>
 							<Label.Root class="text-sm font-medium">Email</Label.Root>
@@ -252,7 +283,7 @@
 						</div>
 						<div>
 							<Label.Root for="filter-notes" class="text-sm font-medium">Notes</Label.Root>
-							<Input.Root id="filter-notes" bind:value={filterNotes} placeholder="Search notes..." />
+							<Input.Root id="filter-notes" bind:value={notesInput} placeholder="Search notes..." />
 						</div>
 					</div>
 					<div class="mt-4 border-t pt-3">
@@ -296,14 +327,7 @@
 							<Table.Cell><Skeleton class="h-4 w-16" /></Table.Cell>
 						</Table.Row>
 					{/each}
-				{:else if renters.length === 0}
-					<Table.Row>
-						<Table.Cell colspan={6} class="h-24 text-center text-muted-foreground">
-							<p class="text-sm font-medium text-foreground">No renters yet</p>
-							<p class="text-sm">Add your first renter to get started.</p>
-						</Table.Cell>
-					</Table.Row>
-				{:else if visibleRenters.length === 0}
+				{:else if total === 0 && hasActiveFilters()}
 					<Table.Row>
 						<Table.Cell colspan={6} class="h-24 text-center text-muted-foreground">
 							<p class="text-sm font-medium text-foreground">No renters match your filters</p>
@@ -313,8 +337,15 @@
 							</Button>
 						</Table.Cell>
 					</Table.Row>
+				{:else if total === 0}
+					<Table.Row>
+						<Table.Cell colspan={6} class="h-24 text-center text-muted-foreground">
+							<p class="text-sm font-medium text-foreground">No renters yet</p>
+							<p class="text-sm">Add your first renter to get started.</p>
+						</Table.Cell>
+					</Table.Row>
 				{:else}
-					{#each visibleRenters as r (r.id)}
+					{#each renters as r (r.id)}
 						<Table.Row>
 							<Table.Cell class="font-medium">{r.name}</Table.Cell>
 							<Table.Cell>{r.phone}</Table.Cell>
@@ -336,6 +367,9 @@
 				{/if}
 			</Table.Body>
 		</Table.Root>
+		{#if !loading && total > 0}
+			<TablePagination bind:page bind:pageSize {total} />
+		{/if}
 	</div>
 </div>
 

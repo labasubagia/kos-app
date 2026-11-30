@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, type ComponentProps } from "svelte";
-	import { checkInContract, checkOutContract, extendContract, listAvailableRooms, listContracts, listRenters } from "$lib/db";
+	import { checkInContract, checkOutContract, extendContract, listAvailableRooms, listContractsPage, listPlacementOptions, listRenters } from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import * as Dialog from "$lib/components/ui/dialog";
@@ -26,13 +26,22 @@
 		PopoverContent,
 		PopoverTrigger
 	} from "$lib/components/ui/popover/index.js";
-	import { makeComparator, type SortState } from "$lib/sorting";
+	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
+	import TablePagination from "$lib/components/ui/table-pagination.svelte";
+	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
 	import { Filter, X, CalendarRange } from "@lucide/svelte";
 
 	type Building = { name: string; locations: { name: string } };
 	type Room = { id: string; name: string; status: string; buildings: Building | null };
 	type Renter = { id: string; name: string };
+	type Placement = {
+		id: string;
+		name: string;
+		building_id: string;
+		building_name: string;
+		location_name: string;
+	};
 	type Contract = {
 		id: string;
 		start_date: string;
@@ -43,39 +52,27 @@
 		grace_days: number;
 		late_fee_per_period: number;
 		active: boolean;
-		rooms: { name: string; buildings: Building | null };
-		renters: { name: string };
+		renter_name: string;
+		room_name: string;
+		building_name: string;
+		location_name: string;
 	};
 
 	let contracts = $state<Contract[]>([]);
 	let rooms = $state<Room[]>([]);
 	let renters = $state<Renter[]>([]);
+	let placements = $state<Placement[]>([]);
+	let total = $state(0);
+	let page = $state(1);
+	let pageSize = $state(DEFAULT_PAGE_SIZE);
 	let loading = $state(true);
 
 	const idr = formatIDR;
 	const roomLabel = (r: { name: string; buildings?: Building | null }) =>
 		[r.buildings?.locations?.name, r.buildings?.name, r.name].filter(Boolean).join(" – ");
+	const contractPlace = (c: Contract) =>
+		[c.location_name, c.building_name, c.room_name].filter(Boolean).join(" – ");
 
-	// Only the newest response may touch these lists, so a slow mount fetch
-	// cannot overwrite rows created after it.
-	let contractsSeq = 0;
-
-	async function load() {
-		const seq = ++contractsSeq;
-		loading = true;
-		try {
-			const [c, r, rn] = await Promise.all([listContracts(), listAvailableRooms(), listRenters()]);
-			if (seq !== contractsSeq) return;
-			contracts = (c.data ?? []) as unknown as Contract[];
-			rooms = (r.data ?? []) as unknown as Room[];
-			renters = (rn.data ?? []) as Renter[];
-		} finally {
-			// The newest load owns the flag, so a superseded response cannot clear it.
-			if (seq === contractsSeq) loading = false;
-		}
-	}
-
-	onMount(load);
 	type SortKey = "renter" | "location" | "building" | "room" | "start" | "end" | "rent";
 	// ---- filter/sort ----
 	let filterRenter = $state("");
@@ -97,33 +94,100 @@
 
 	let sorts = $state<SortState<SortKey>[]>([]);
 
+	const query = $derived({
+		page,
+		pageSize,
+		renter: filterRenter,
+		location: filterLocation,
+		building: filterBuilding,
+		room: filterRoom,
+		from: rangeFrom,
+		to: rangeTo,
+		sorts
+	});
+
 	const renterNames = $derived([...new Set(renters.map((r) => r.name))].toSorted());
-	const contractLocations = $derived(
-		[...new Set(contracts.map((c) => c.rooms.buildings?.locations?.name).filter((v): v is string => !!v))].toSorted()
-	);
+	const contractLocations = $derived([...new Set(placements.map((p) => p.location_name))].toSorted());
 	const contractBuildings = $derived(
 		[
 			...new Set(
-				contracts
-					.filter((c) => !filterLocation || c.rooms.buildings?.locations?.name === filterLocation)
-					.map((c) => c.rooms.buildings?.name)
-					.filter((v): v is string => !!v)
+				placements
+					.filter((p) => !filterLocation || p.location_name === filterLocation)
+					.map((p) => p.building_name)
 			)
 		].toSorted()
 	);
 	const contractRooms = $derived(
 		[
 			...new Set(
-				contracts
+				placements
 					.filter(
-						(c) =>
-							(!filterLocation || c.rooms.buildings?.locations?.name === filterLocation) &&
-							(!filterBuilding || c.rooms.buildings?.name === filterBuilding)
+						(p) =>
+							(!filterLocation || p.location_name === filterLocation) &&
+							(!filterBuilding || p.building_name === filterBuilding)
 					)
-					.map((c) => c.rooms.name)
+					.map((p) => p.name)
 			)
 		].toSorted()
 	);
+
+	// Only the newest response may touch these lists, so a slow query cannot
+	// overwrite rows created after it.
+	let contractsSeq = 0;
+
+	async function loadList(next: typeof query) {
+		const seq = ++contractsSeq;
+		try {
+			const { data, count, error } = await listContractsPage({
+				renter: next.renter,
+				location: next.location,
+				building: next.building,
+				room: next.room,
+				from: next.from,
+				to: next.to,
+				sorts: next.sorts,
+				page: next.page,
+				pageSize: next.pageSize
+			});
+			if (seq !== contractsSeq) return;
+			if (error) {
+				toast.error("Failed to load contracts", { description: error.message });
+				return;
+			}
+			contracts = (data ?? []) as unknown as Contract[];
+			total = count ?? 0;
+			if (contracts.length === 0 && total > 0 && next.page > 1) {
+				page = clampPage(next.page, total, next.pageSize);
+			}
+		} finally {
+			if (seq === contractsSeq) loading = false;
+		}
+	}
+
+	async function loadOptions() {
+		const [r, rn, p] = await Promise.all([listAvailableRooms(), listRenters(), listPlacementOptions()]);
+		rooms = (r.data ?? []) as unknown as Room[];
+		renters = (rn.data ?? []) as Renter[];
+		placements = (p.data ?? []) as unknown as Placement[];
+	}
+
+	$effect(() => {
+		void loadList(query);
+	});
+
+	// A filter or sort change starts again from the first page.
+	const filterSignature = $derived(
+		JSON.stringify([filterRenter, filterLocation, filterBuilding, filterRoom, rangeFrom, rangeTo, sorts])
+	);
+	let lastSignature = "";
+	$effect(() => {
+		if (filterSignature === lastSignature) return;
+		lastSignature = filterSignature;
+		// Only the filter/sort inputs are read here, so paging never re-triggers this.
+		page = 1;
+	});
+
+	onMount(loadOptions);
 
 	// A parent filter can remove a child's option. Clear the stale child so the
 	// trigger never reads "All ..." while an invisible value still narrows the list.
@@ -136,25 +200,6 @@
 		}
 	});
 
-	function sortValue(c: Contract, key: SortKey): string | number {
-		switch (key) {
-			case "renter":
-				return c.renters.name;
-			case "location":
-				return c.rooms.buildings?.locations?.name ?? "";
-			case "building":
-				return c.rooms.buildings?.name ?? "";
-			case "room":
-				return c.rooms.name;
-			case "start":
-				return c.start_date;
-			case "end":
-				return c.end_date ?? "";
-			case "rent":
-				return c.monthly_rent;
-		}
-	}
-
 	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
 		{ key: "renter", label: "Renter" },
 		{ key: "location", label: "Location" },
@@ -164,21 +209,6 @@
 		{ key: "end", label: "End date" },
 		{ key: "rent", label: "Rent" }
 	];
-
-	const visibleContracts = $derived(
-		contracts
-			.filter((c) => {
-				if (filterRenter && c.renters.name !== filterRenter) return false;
-				if (filterLocation && c.rooms.buildings?.locations?.name !== filterLocation) return false;
-				if (filterBuilding && c.rooms.buildings?.name !== filterBuilding) return false;
-				if (filterRoom && c.rooms.name !== filterRoom) return false;
-				const end = c.end_date ?? "9999-12-31";
-				if (rangeFrom && end < rangeFrom) return false;
-				if (rangeTo && c.start_date > rangeTo) return false;
-				return true;
-			})
-			.toSorted(makeComparator(sorts, sortValue))
-	);
 
 	function clearFilters() {
 		filterRenter = "";
@@ -248,7 +278,7 @@
 		toast.success("Checked in");
 		openCheckIn = false;
 		resetCheckIn();
-		await load();
+		await Promise.all([loadList(query), loadOptions()]);
 	}
 
 	// ---- extend dialog ----
@@ -282,7 +312,7 @@
 			toast.success("Contract extended");
 			openExtend = false;
 			extendTarget = null;
-			await load();
+			await Promise.all([loadList(query), loadOptions()]);
 		})();
 	}
 
@@ -314,7 +344,7 @@
 			toast.success(`Checked out — deposit refund ${idr(Number(data))}`);
 			openCheckout = false;
 			checkoutTarget = null;
-			await load();
+			await Promise.all([loadList(query), loadOptions()]);
 		})();
 	}
 </script>
@@ -436,18 +466,18 @@
 					{/each}
 				</Table.Body>
 			</Table.Root>
-		{:else if contracts.length === 0}
-			<div class="flex flex-col items-center gap-1 p-10 text-center">
-				<p class="text-sm font-medium">No contracts yet</p>
-				<p class="text-sm text-muted-foreground">Create your first contract to get started.</p>
-			</div>
-		{:else if visibleContracts.length === 0}
+		{:else if total === 0 && hasActiveFilters()}
 			<div class="flex flex-col items-center gap-1 p-10 text-center">
 				<p class="text-sm font-medium">No contracts match your filters</p>
 				<p class="text-sm text-muted-foreground">Try adjusting or clearing the filters.</p>
 				<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
 					<X class="h-4 w-4 mr-2" /> Clear filters
 				</Button>
+			</div>
+		{:else if total === 0}
+			<div class="flex flex-col items-center gap-1 p-10 text-center">
+				<p class="text-sm font-medium">No contracts yet</p>
+				<p class="text-sm text-muted-foreground">Create your first contract to get started.</p>
 			</div>
 		{:else}
 			<Table.Root>
@@ -464,10 +494,10 @@
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
-					{#each visibleContracts as c (c.id)}
+					{#each contracts as c (c.id)}
 						<Table.Row>
-							<Table.Cell class="font-medium">{c.renters.name}</Table.Cell>
-							<Table.Cell>{roomLabel(c.rooms)}</Table.Cell>
+							<Table.Cell class="font-medium">{c.renter_name}</Table.Cell>
+							<Table.Cell>{contractPlace(c)}</Table.Cell>
 							<Table.Cell>{c.start_date}</Table.Cell>
 							<Table.Cell>{c.end_date ?? "—"}</Table.Cell>
 							<Table.Cell class="text-right">{idr(c.monthly_rent)}</Table.Cell>
@@ -489,6 +519,9 @@
 					{/each}
 				</Table.Body>
 			</Table.Root>
+		{/if}
+		{#if !loading && total > 0}
+			<TablePagination bind:page bind:pageSize {total} />
 		{/if}
 	</div>
 

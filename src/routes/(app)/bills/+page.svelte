@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { deleteBill, generateBills, listActiveContractOptions, listBillsForMonth } from "$lib/db";
+	import { deleteBill, generateBills, listActiveContractOptions, listBillsPage, listPlacementOptions, listRenters } from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import { Label } from "$lib/components/ui/label/index.js";
@@ -17,10 +17,12 @@
 	import * as Dialog from "$lib/components/ui/dialog";
 	import { Trash2 } from "@lucide/svelte";
 	import { toast } from "svelte-sonner";
-	import { balanceOf, formatIDR, isWithinStayWindow, periodKey, periodLabel, sortBills, totalPaid } from "$lib/logic/bills";
+	import { formatIDR, isWithinStayWindow, periodKey, periodLabel } from "$lib/logic/bills";
 	import MonthFilter from "$lib/components/month-filter.svelte";
-	import { makeComparator, type SortState } from "$lib/sorting";
+	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
+	import TablePagination from "$lib/components/ui/table-pagination.svelte";
+	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
 	import {
 		Popover,
 		PopoverContent,
@@ -34,14 +36,20 @@
 		amount: number;
 		due_date: string;
 		status: "unpaid" | "partial" | "paid";
-		payments: { amount: number }[] | null;
-		contracts: {
-			start_date: string;
-			end_date: string | null;
-			active: boolean;
-			rooms: { name: string; buildings: { name: string; locations: { name: string } } };
-			renters: { name: string };
-		};
+		paid: number;
+		balance: number;
+		renter_name: string;
+		room_name: string;
+		building_name: string;
+		location_name: string;
+	};
+
+	type Placement = {
+		id: string;
+		name: string;
+		building_id: string;
+		building_name: string;
+		location_name: string;
 	};
 
 	// PostgREST returns to-one embeds as objects (not arrays); accept both shapes.
@@ -65,6 +73,9 @@
 	const statusVariant = { unpaid: "destructive", partial: "secondary", paid: "default" } as const;
 
 	let bills = $state<Bill[]>([]);
+	let total = $state(0);
+	let page = $state(1);
+	let pageSize = $state(DEFAULT_PAGE_SIZE);
 	let loading = $state(true);
 	let generating = $state(false);
 	let constBill = $state<Bill | null>(null);
@@ -75,6 +86,11 @@
 	let deleting = $state(false);
 	// Selected billing period (YYYY-MM); bills exist per month, so no "all" option here.
 	let selectedMonth = $state(periodKey(new Date()));
+
+	// Filter options come from their own queries, so they stay complete no matter
+	// which page of bills is loaded.
+	let placements = $state<Placement[]>([]);
+	let renterOptions = $state<{ id: string; name: string }[]>([]);
 
 	// Filter state
 	type SortKey = "period" | "renter" | "location" | "building" | "room" | "amount" | "paid" | "balance" | "status";
@@ -113,14 +129,34 @@
 		{ key: "paid", label: "Paid" },
 		{ key: "balance", label: "Balance" },
 		{ key: "status", label: "Status" }
-	]
+	];
 
 	// Derived filter options
-	const renterNames = $derived([...new Set(bills.map((b) => b.contracts.renters.name))].toSorted());
-	const billLocations = $derived([...new Set(bills.map((b) => b.contracts.rooms.buildings?.locations?.name).filter((v): v is string => !!v))].toSorted());
-	const billBuildings = $derived([...new Set(bills.filter((b) => !filterLocation || b.contracts.rooms.buildings?.locations?.name === filterLocation).map((b) => b.contracts.rooms.buildings?.name).filter((v): v is string => !!v))].toSorted());
-	const billRooms = $derived([...new Set(bills.filter((b) => (!filterLocation || b.contracts.rooms.buildings?.locations?.name === filterLocation) && (!filterBuilding || b.contracts.rooms.buildings?.name === filterBuilding)).map((b) => b.contracts.rooms.name))].toSorted());
-	const billStatuses = $derived([...new Set(bills.map((b) => b.status))].toSorted());
+	const renterNames = $derived(renterOptions.map((r) => r.name).toSorted());
+	const billLocations = $derived([...new Set(placements.map((p) => p.location_name))].toSorted());
+	const billBuildings = $derived(
+		[
+			...new Set(
+				placements
+					.filter((p) => !filterLocation || p.location_name === filterLocation)
+					.map((p) => p.building_name)
+			)
+		].toSorted()
+	);
+	const billRooms = $derived(
+		[
+			...new Set(
+				placements
+					.filter(
+						(p) =>
+							(!filterLocation || p.location_name === filterLocation) &&
+							(!filterBuilding || p.building_name === filterBuilding)
+					)
+					.map((p) => p.name)
+			)
+		].toSorted()
+	);
+	const billStatuses = ["unpaid", "partial", "paid"] as const;
 
 	// A parent filter can remove a child's option. Clear the stale child so the
 	// trigger never reads "All ..." while an invisible value still narrows the list.
@@ -133,65 +169,80 @@
 		}
 	});
 
-	// Filtered + sorted bills
-	function sortValue(b: Bill, key: SortKey): string | number {
-		switch (key) {
-			case "period": return b.period;
-			case "renter": return b.contracts.renters.name;
-			case "location": return b.contracts.rooms.buildings?.locations?.name ?? "";
-			case "building": return b.contracts.rooms.buildings?.name ?? "";
-			case "room": return b.contracts.rooms.name;
-			case "amount": return b.amount;
-			case "paid": return totalPaid(b.payments);
-			case "balance": return balanceOf(b.amount, b.payments);
-			case "status": return b.status;
-		}
-	}
-
-	const filteredBills = $derived(
-		bills.filter((b) => {
-			if (filterRenter && b.contracts.renters.name !== filterRenter) return false;
-			if (filterLocation && b.contracts.rooms.buildings?.locations?.name !== filterLocation) return false;
-			if (filterBuilding && b.contracts.rooms.buildings?.name !== filterBuilding) return false;
-			if (filterRoom && b.contracts.rooms.name !== filterRoom) return false;
-			if (filterStatus && b.status !== filterStatus) return false;
-			return true;
-		})
-	);
-
-	// Explicit sorts replace the default order, which keeps unpaid bills on top.
-	const visibleBills = $derived(
-		sorts.length ? filteredBills.toSorted(makeComparator(sorts, sortValue)) : sortBills(filteredBills)
-	);
-
-	async function changeMonth() {
-		await load();
-	}
+	const query = $derived({
+		page,
+		pageSize,
+		period: selectedMonth,
+		renter: filterRenter,
+		location: filterLocation,
+		building: filterBuilding,
+		room: filterRoom,
+		status: filterStatus,
+		sorts
+	});
 
 	// Only the newest response may touch these lists: switching months quickly (or
-	// a slow mount fetch) must not overwrite fresher data.
+	// a slow query) must not overwrite fresher data.
 	let billsSeq = 0;
 
-	async function load() {
+	async function loadList(next: typeof query) {
 		const seq = ++billsSeq;
-		loading = true;
 		try {
-			const [{ data }, { data: cs }] = await Promise.all([
-				listBillsForMonth(selectedMonth),
-				listActiveContractOptions(),
-			]);
+			const { data, count, error } = await listBillsPage({
+				period: next.period,
+				renter: next.renter,
+				location: next.location,
+				building: next.building,
+				room: next.room,
+				status: next.status,
+				sorts: next.sorts,
+				page: next.page,
+				pageSize: next.pageSize
+			});
 			if (seq !== billsSeq) return;
+			if (error) {
+				toast.error("Failed to load bills", { description: error.message });
+				return;
+			}
 			bills = (data ?? []) as Bill[];
-			const opts = (cs ?? []) as ContractOption[];
-			genContracts = opts.map((c) => ({ id: c.id, label: contractLabel(c) }));
+			total = count ?? 0;
+			if (bills.length === 0 && total > 0 && next.page > 1) {
+				page = clampPage(next.page, total, next.pageSize);
+			}
 		} finally {
-			// The newest load owns the flag, so a superseded response cannot clear it.
 			if (seq === billsSeq) loading = false;
 		}
 	}
 
-	onMount(load);
+	async function loadOptions() {
+		const [{ data: cs }, { data: p }, { data: rn }] = await Promise.all([
+			listActiveContractOptions(),
+			listPlacementOptions(),
+			listRenters()
+		]);
+		const opts = (cs ?? []) as ContractOption[];
+		genContracts = opts.map((c) => ({ id: c.id, label: contractLabel(c) }));
+		placements = (p ?? []) as unknown as Placement[];
+		renterOptions = (rn ?? []) as { id: string; name: string }[];
+	}
 
+	$effect(() => {
+		void loadList(query);
+	});
+
+	// A filter or sort change starts again from the first page.
+	const filterSignature = $derived(
+		JSON.stringify([selectedMonth, filterRenter, filterLocation, filterBuilding, filterRoom, filterStatus, sorts])
+	);
+	let lastSignature = "";
+	$effect(() => {
+		if (filterSignature === lastSignature) return;
+		lastSignature = filterSignature;
+		// Only the filter/sort inputs are read here, so paging never re-triggers this.
+		page = 1;
+	});
+
+	onMount(loadOptions);
 
 	const selectedContract = $derived(genContract === ALL_CONTRACTS ? null : genContract);
 
@@ -215,7 +266,7 @@
 		} else {
 			toast.success(`Generated ${data} bill${data === 1 ? "" : "s"}`);
 		}
-		await load();
+		await loadList(query);
 	}
 
 	async function removeBill() {
@@ -229,7 +280,7 @@
 		}
 		toast.success(`Deleted bill for ${constBill.period}`);
 		constBill = null;
-		await load();
+		await loadList(query);
 	}
 </script>
 
@@ -298,7 +349,7 @@
 		</div>
 
 		<div class="flex flex-wrap items-center gap-2">
-			<MonthFilter bind:value={selectedMonth} allowAll={false} onchange={changeMonth} class="h-8" />
+			<MonthFilter bind:value={selectedMonth} allowAll={false} onchange={() => (page = 1)} class="h-8" />
 			<Select
 				type="single"
 				bind:value={genContract}
@@ -339,18 +390,18 @@
 					{/each}
 				</Table.Body>
 			</Table.Root>
-		{:else if bills.length === 0}
-			<div class="flex flex-col items-center gap-1 p-10 text-center">
-				<p class="text-sm font-medium">No bills yet for {periodLabel(selectedMonth)}</p>
-				<p class="text-sm text-muted-foreground">Generate bills for this month to get started.</p>
-			</div>
-		{:else if visibleBills.length === 0}
+		{:else if total === 0 && hasActiveFilters()}
 			<div class="flex flex-col items-center gap-1 p-10 text-center">
 				<p class="text-sm font-medium">No bills match your filters</p>
 				<p class="text-sm text-muted-foreground">Try adjusting or clearing the filters.</p>
 				<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
 					<X class="h-4 w-4 mr-2" /> Clear filters
 				</Button>
+			</div>
+		{:else if total === 0}
+			<div class="flex flex-col items-center gap-1 p-10 text-center">
+				<p class="text-sm font-medium">No bills yet for {periodLabel(selectedMonth)}</p>
+				<p class="text-sm text-muted-foreground">Generate bills for this month to get started.</p>
 			</div>
 		{:else}
 			<Table.Root class="table-fixed">
@@ -370,21 +421,17 @@
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
-					{#each visibleBills as b (b.id)}
+					{#each bills as b (b.id)}
 						<Table.Row>
 							<Table.Cell class="px-1.5 font-mono">{b.period}</Table.Cell>
-							<Table.Cell class="truncate px-1.5" title={b.contracts.renters.name}>{b.contracts.renters.name}</Table.Cell>
-							<Table.Cell class="hidden truncate px-1.5 xl:table-cell" title={b.contracts.rooms.buildings?.locations?.name ?? "-"}
-								>{b.contracts.rooms.buildings?.locations?.name ?? "-"}</Table.Cell
-							>
-							<Table.Cell class="hidden truncate px-1.5 xl:table-cell" title={b.contracts.rooms.buildings?.name ?? "-"}
-								>{b.contracts.rooms.buildings?.name ?? "-"}</Table.Cell
-							>
-							<Table.Cell class="truncate px-1.5" title={b.contracts.rooms.name}>{b.contracts.rooms.name}</Table.Cell>
+							<Table.Cell class="truncate px-1.5" title={b.renter_name}>{b.renter_name}</Table.Cell>
+							<Table.Cell class="hidden truncate px-1.5 xl:table-cell" title={b.location_name || "-"}>{b.location_name || "-"}</Table.Cell>
+							<Table.Cell class="hidden truncate px-1.5 xl:table-cell" title={b.building_name || "-"}>{b.building_name || "-"}</Table.Cell>
+							<Table.Cell class="truncate px-1.5" title={b.room_name}>{b.room_name}</Table.Cell>
 							<Table.Cell class="px-1.5">{b.due_date}</Table.Cell>
 							<Table.Cell class="px-1.5 text-right">{formatIDR(b.amount)}</Table.Cell>
-							<Table.Cell class="hidden px-1.5 text-right xl:table-cell">{formatIDR(totalPaid(b.payments))}</Table.Cell>
-							<Table.Cell class="px-1.5 text-right">{formatIDR(balanceOf(b.amount, b.payments))}</Table.Cell>
+							<Table.Cell class="hidden px-1.5 text-right xl:table-cell">{formatIDR(b.paid)}</Table.Cell>
+							<Table.Cell class="px-1.5 text-right">{formatIDR(b.balance)}</Table.Cell>
 							<Table.Cell class="px-1.5">
 								<Badge variant={statusVariant[b.status]} class="capitalize">{b.status}</Badge>
 							</Table.Cell>
@@ -397,6 +444,9 @@
 					{/each}
 				</Table.Body>
 			</Table.Root>
+		{/if}
+		{#if !loading && total > 0}
+			<TablePagination bind:page bind:pageSize {total} />
 		{/if}
 	</div>
 

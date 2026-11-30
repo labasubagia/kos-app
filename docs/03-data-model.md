@@ -125,3 +125,19 @@ erDiagram
 - Room `status` kept in sync via application logic when opening/closing contracts.
 - Hierarchy FK chain enforces `location` > `building` > `room` (unique `(tenant_id,name)` / `(location_id,name)` / `(building_id,name)`); one tenant may hold multiple locations.
 - Payment cap: `record_payment` rejects any payment that would push the sum of payments on a bill above the bill amount (overpayment exception) — enforced both per payment and across the cumulative installments.
+
+## List views (paged lists)
+The list pages filter, sort and page in PostgREST, so they read flat read-only
+views instead of joining through `bills → contracts → rooms → buildings →
+locations` (see `supabase/migrations/20260101000015_list_views.sql` and
+`docs/07-list-filter-sort-server-side.md`):
+
+- `v_locations_list`, `v_buildings_list`, `v_rooms_list` — hierarchy names and
+  child counts.
+- `v_contracts_list`, `v_bills_list`, `v_payments_list`, `v_expenses_list` — flat
+  renter/room/building/location names; `v_bills_list` also carries `paid`,
+  `balance` and `status_weight` (unpaid-first ordering).
+
+All of them are `security_invoker = on`, so the RLS of the underlying tables still
+applies, and each is granted to `authenticated`. Enums are cast to text to keep
+alphabetical sorting. Writes still go to the base tables.

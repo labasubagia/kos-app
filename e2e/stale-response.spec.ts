@@ -22,7 +22,7 @@ test("a late list response cannot overwrite a row created after it", async ({ pa
 	let held = false;
 	let staleDelivered = false;
 
-	await page.route("**/rest/v1/locations?*", async (route) => {
+	await page.route("**/rest/v1/v_locations_list?*", async (route) => {
 		if (route.request().method() !== "GET" || held) return route.continue();
 		held = true;
 		const stale = await route.fetch(); // snapshot taken before the insert
