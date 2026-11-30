@@ -39,14 +39,6 @@ jobs:
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
 
-      - name: Look for an image cache entry
-        id: img-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: /tmp/supabase-images.tar
-          key: supabase-images-${{ env.SUPABASE_CLI_VERSION }}-all
-          lookup-only: true
-
       # Migrations and config decide the data directory's contents, the CLI
       # version decides the Postgres image that wrote it. `hashFiles` is only
       # available in step scope, hence the duplicated key below.
@@ -60,18 +52,38 @@ jobs:
           key: ${{ env.DB_KEY }}
           lookup-only: true
 
+      - name: Look for an image cache entry
+        id: img-lookup
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/supabase-images.tar
+          key: supabase-images-${{ env.SUPABASE_CLI_VERSION }}-all
+          lookup-only: true
+
       # The stack has to run unless both entries already exist.
       - name: Nothing to seed
-        if: steps.img-cache.outputs.cache-hit == 'true' && steps.db-cache.outputs.cache-hit == 'true'
+        if: steps.img-lookup.outputs.cache-hit == 'true' && steps.db-cache.outputs.cache-hit == 'true'
         run: echo "both caches are current"
 
+      # `lookup-only` above deliberately downloads nothing, so a real restore is
+      # needed before loading. Only when the stack is about to start, and only
+      # when the database tar is missing -- otherwise this would pull 943 MB for
+      # nothing.
+      - name: Restore cached images
+        id: img-cache
+        if: steps.db-cache.outputs.cache-hit != 'true' && steps.img-lookup.outputs.cache-hit == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/supabase-images.tar
+          key: supabase-images-${{ env.SUPABASE_CLI_VERSION }}-all
+
       - name: Load cached images
-        if: steps.img-cache.outputs.cache-hit == 'true'
+        if: steps.img-cache.outcome == 'success'
         run: docker load -i /tmp/supabase-images.tar
 
       - name: Start local Supabase (Docker)
         id: start
-        if: steps.img-cache.outputs.cache-hit != 'true' || steps.db-cache.outputs.cache-hit != 'true'
+        if: steps.db-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           EXCLUDE=realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,postgres-meta
@@ -93,7 +105,7 @@ jobs:
       # (measured in run 46341554196) instead of loading them here.
       - name: Save images
         id: save-images
-        if: steps.img-cache.outputs.cache-hit != 'true'
+        if: steps.img-lookup.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           docker images --format '{{.Repository}}:{{.Tag}}' | grep -E 'supabase/' | sort -u | tee /tmp/supabase-image-list.txt
