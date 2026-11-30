@@ -5,14 +5,28 @@
 import { Skeleton } from "$lib/components/ui/skeleton";
  import * as Dialog from "$lib/components/ui/dialog";
 	import * as Input from "$lib/components/ui/input";
-	import * as Label from "$lib/components/ui/label";
-	import * as Select from "$lib/components/ui/select";
-	import { Button } from "$lib/components/ui/button";
-	import { Badge } from "$lib/components/ui/badge";
+	import { Label } from "$lib/components/ui/label/index.js";
+	import {
+		Select,
+		SelectContent,
+		SelectItem,
+		SelectTrigger,
+		SelectValue
+	} from "$lib/components/ui/select/index.js";
+	import { Button } from "$lib/components/ui/button/index.js";
+	import { Badge } from "$lib/components/ui/badge/index.js";
 	import DatePicker from "$lib/components/date-picker.svelte";
 	import { toast } from "svelte-sonner";
 	import { depositRefund, isValidContractDates } from "$lib/logic/contracts";
 	import { formatIDR } from "$lib/logic/bills";
+	import {
+		Popover,
+		PopoverContent,
+		PopoverTrigger
+	} from "$lib/components/ui/popover/index.js";
+	import { makeComparator, type SortState } from "$lib/sorting";
+	import SortMenu from "$lib/components/ui/sort-menu.svelte";
+	import { Filter, X } from "@lucide/svelte";
 
 	type Building = { name: string; locations: { name: string } };
 	type Room = { id: string; name: string; status: string; buildings: Building | null };
@@ -60,6 +74,108 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	}
 
 	onMount(load);
+	type SortKey = "renter" | "location" | "building" | "room" | "start" | "end" | "rent";
+	// ---- filter/sort ----
+	let filterRenter = $state("");
+	let filterLocation = $state("");
+	let filterBuilding = $state("");
+	let filterRoom = $state("");
+	let rangeFrom = $state("");
+	let rangeTo = $state("");
+
+	let sorts = $state<SortState<SortKey>[]>([]);
+
+const renterNames = $derived([...new Set(renters.map((r) => r.name))].toSorted());
+	const contractLocations = $derived(
+		[...new Set(contracts.map((c) => c.rooms.buildings?.locations?.name).filter((v): v is string => !!v))].toSorted()
+	);
+	const contractBuildings = $derived(
+		[
+			...new Set(
+				contracts
+					.filter((c) => !filterLocation || c.rooms.buildings?.locations?.name === filterLocation)
+					.map((c) => c.rooms.buildings?.name)
+					.filter((v): v is string => !!v)
+			)
+		].toSorted()
+	);
+	const contractRooms = $derived(
+		[
+			...new Set(
+				contracts
+					.filter(
+						(c) =>
+							(!filterLocation || c.rooms.buildings?.locations?.name === filterLocation) &&
+							(!filterBuilding || c.rooms.buildings?.name === filterBuilding)
+					)
+					.map((c) => c.rooms.name)
+			)
+		].toSorted()
+	);
+
+	function sortValue(c: Contract, key: SortKey): string | number {
+		switch (key) {
+			case "renter":
+				return c.renters.name;
+			case "location":
+				return c.rooms.buildings?.locations?.name ?? "";
+			case "building":
+				return c.rooms.buildings?.name ?? "";
+			case "room":
+				return c.rooms.name;
+			case "start":
+				return c.start_date;
+			case "end":
+				return c.end_date ?? "";
+			case "rent":
+				return c.monthly_rent;
+		}
+	}
+
+	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+		{ key: "renter", label: "Renter" },
+		{ key: "location", label: "Location" },
+		{ key: "building", label: "Building" },
+		{ key: "room", label: "Room" },
+		{ key: "start", label: "Start date" },
+		{ key: "end", label: "End date" },
+		{ key: "rent", label: "Rent" }
+	];
+
+	const visibleContracts = $derived(
+		contracts
+			.filter((c) => {
+				if (filterRenter && c.renters.name !== filterRenter) return false;
+				if (filterLocation && c.rooms.buildings?.locations?.name !== filterLocation) return false;
+				if (filterBuilding && c.rooms.buildings?.name !== filterBuilding) return false;
+				if (filterRoom && c.rooms.name !== filterRoom) return false;
+				const end = c.end_date ?? "9999-12-31";
+				if (rangeFrom && end < rangeFrom) return false;
+				if (rangeTo && c.start_date > rangeTo) return false;
+				return true;
+			})
+			.toSorted(makeComparator(sorts, sortValue))
+	);
+
+	function clearFilters() {
+		filterRenter = "";
+		filterLocation = "";
+		filterBuilding = "";
+		filterRoom = "";
+		rangeFrom = "";
+		rangeTo = "";
+	}
+
+	function hasActiveFilters() {
+		return (
+			filterRenter !== "" ||
+			filterLocation !== "" ||
+			filterBuilding !== "" ||
+			filterRoom !== "" ||
+			rangeFrom !== "" ||
+			rangeTo !== ""
+		);
+	}
 
 	// ---- check-in dialog ----
 	let openCheckIn = $state(false);
@@ -189,6 +305,104 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		</div>
 		<Button class="self-start sm:self-auto" onclick={() => { resetCheckIn(); openCheckIn = true; }}>Check-in</Button>
 	</div>
+	<div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
+		<Popover>
+			<PopoverTrigger>
+				{#snippet child({ props })}
+					<Button variant="outline" size="sm" {...props} class="gap-2">
+						<Filter class="h-4 w-4" />
+						Filter
+						{#if hasActiveFilters()}
+							<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
+								{(filterRenter?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)+(filterRoom?1:0)+(rangeFrom?1:0)+(rangeTo?1:0)}
+							</Badge>
+						{/if}
+					</Button>
+				{/snippet}
+			</PopoverTrigger>
+			<PopoverContent class="w-80 p-4" side="bottom" align="end">
+				<div class="space-y-4">
+					<div>
+						<Label for="filter-renter" class="text-sm font-medium">Renter</Label>
+						<Select
+							type="single"
+							bind:value={filterRenter}
+							items={[{value: "", label: "All renters"}, ...renterNames.map(n => ({value: n, label: n}))]}
+						>
+							<SelectTrigger id="filter-renter" class="w-full">
+								<SelectValue placeholder="All renters" />
+							</SelectTrigger>
+						</Select>
+					</div>
+					<div>
+						<Label for="filter-location" class="text-sm font-medium">Location</Label>
+						<Select
+							type="single"
+							bind:value={filterLocation}
+							items={[{value: "", label: "All locations"}, ...contractLocations.map(l => ({value: l, label: l}))]}
+						>
+							<SelectTrigger id="filter-location" class="w-full">
+								<SelectValue placeholder="All locations" />
+							</SelectTrigger>
+						</Select>
+					</div>
+					<div>
+						<Label for="filter-building" class="text-sm font-medium">Building</Label>
+						<Select
+							type="single"
+							bind:value={filterBuilding}
+							items={[{value: "", label: "All buildings"}, ...contractBuildings.map(b => ({value: b, label: b}))]}
+						>
+							<SelectTrigger id="filter-building" class="w-full">
+								<SelectValue placeholder="All buildings" />
+							</SelectTrigger>
+						</Select>
+					</div>
+					<div>
+						<Label for="filter-room" class="text-sm font-medium">Room</Label>
+						<Select
+							type="single"
+							bind:value={filterRoom}
+							items={[{value: "", label: "All rooms"}, ...contractRooms.map(r => ({value: r, label: r}))]}
+						>
+							<SelectTrigger id="filter-room" class="w-full">
+								<SelectValue placeholder="All rooms" />
+							</SelectTrigger>
+						</Select>
+					</div>
+					<div class="grid grid-cols-2 gap-2">
+						<div>
+							<Label for="range-from" class="text-sm font-medium">Start on/after</Label>
+							<input
+								type="date"
+								id="range-from"
+								bind:value={rangeFrom}
+								class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+							/>
+						</div>
+						<div>
+							<Label for="range-to" class="text-sm font-medium">Start on/before</Label>
+							<input
+								type="date"
+								id="range-to"
+								bind:value={rangeTo}
+								class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+							/>
+						</div>
+					</div>
+				</div>
+			</PopoverContent>
+		</Popover>
+
+		<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
+
+		{#if hasActiveFilters()}
+			<Button variant="ghost" size="sm" onclick={clearFilters} class="gap-1">
+				<X class="h-4 w-4" />
+				Clear filters
+			</Button>
+		{/if}
+	</div>
 
 	<div class="rounded-2xl border bg-card">
 		{#if loading}
@@ -228,7 +442,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
-					{#each contracts as c (c.id)}
+					{#each visibleContracts as c (c.id)}
 						<Table.Row>
 							<Table.Cell class="font-medium">{c.renters.name}</Table.Cell>
 							<Table.Cell>{roomLabel(c.rooms)}</Table.Cell>
@@ -265,64 +479,62 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			</Dialog.Header>
 			<div class="grid gap-4 py-4">
 				<div class="grid gap-2">
-					<Label.Root>Renter</Label.Root>
-					<Select.Root type="single" bind:value={ciRenter}>
-						<Select.Trigger class="w-full">
-							{@const sel = renters.find((x) => x.id === ciRenter)}
-							{sel?.name ?? "Select renter"}
-						</Select.Trigger>
-						<Select.Content>
+					<Label>Renter</Label>
+					<Select type="single" bind:value={ciRenter}>
+						<SelectTrigger class="w-full">
+							<SelectValue placeholder="Select renter" />
+						</SelectTrigger>
+						<SelectContent>
 							{#each renters as r}
-								<Select.Item value={r.id}>{r.name}</Select.Item>
+								<SelectItem value={r.id}>{r.name}</SelectItem>
 							{/each}
-						</Select.Content>
-					</Select.Root>
+						</SelectContent>
+					</Select>
 				</div>
 				<div class="grid gap-2">
-					<Label.Root>Room</Label.Root>
-					<Select.Root type="single" bind:value={ciRoom}>
-						<Select.Trigger class="w-full">
-							{@const sel = rooms.find((x) => x.id === ciRoom)}
-							{sel ? roomLabel(sel) : "Select available room"}
-						</Select.Trigger>
-						<Select.Content>
+					<Label>Room</Label>
+					<Select type="single" bind:value={ciRoom}>
+						<SelectTrigger class="w-full">
+							<SelectValue placeholder="Select available room" />
+						</SelectTrigger>
+						<SelectContent>
 							{#each rooms as r}
-								<Select.Item value={r.id}>{roomLabel(r)}</Select.Item>
+								<SelectItem value={r.id}>{roomLabel(r)}</SelectItem>
 							{/each}
-						</Select.Content>
-					</Select.Root>
+						</SelectContent>
+					</Select>
 				</div>
 				<div class="grid grid-cols-2 gap-4">
 					<div class="grid gap-2">
-						<Label.Root>Start date</Label.Root>
+						<Label>Start date</Label>
 					<DatePicker bind:value={ciStart} placeholder="Select start date" />
 					</div>
 					<div class="grid gap-2">
-						<Label.Root>End date (optional)</Label.Root>
+						<Label>End date (optional)</Label>
 					<DatePicker bind:value={ciEnd} placeholder="Select end date" />
 					</div>
 				</div>
 				<div class="grid grid-cols-2 gap-4">
 					<div class="grid gap-2">
-						<Label.Root>Monthly rent (IDR)</Label.Root>
+						<Label>Monthly rent (IDR)</Label>
 						<Input.Root type="number" min="0" bind:value={ciRent} placeholder="0" />
 					</div>
 					<div class="grid gap-2">
-						<Label.Root>Deposit (IDR)</Label.Root>
+						<Label>Deposit (IDR)</Label>
 						<Input.Root type="number" min="0" bind:value={ciDeposit} placeholder="0" />
 					</div>
 				</div>
 				<div class="grid grid-cols-3 gap-4">
 					<div class="grid gap-2">
-						<Label.Root>Due day</Label.Root>
+						<Label>Due day</Label>
 						<Input.Root type="number" min="1" max="31" bind:value={ciDueDay} />
 					</div>
 					<div class="grid gap-2">
-						<Label.Root>Grace days</Label.Root>
+						<Label>Grace days</Label>
 						<Input.Root type="number" min="0" bind:value={ciGrace} />
 					</div>
 					<div class="grid gap-2">
-						<Label.Root>Late fee (IDR)</Label.Root>
+						<Label>Late fee (IDR)</Label>
 						<Input.Root type="number" min="0" bind:value={ciLateFee} placeholder="0" />
 					</div>
 				</div>
@@ -342,7 +554,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 				<Dialog.Description>Set the new end date</Dialog.Description>
 			</Dialog.Header>
 			<div class="grid gap-2 py-4">
-				<Label.Root>New end date</Label.Root>
+				<Label>New end date</Label>
 			<DatePicker bind:value={extEnd} placeholder="Select new end date" />
 			</div>
 			<Dialog.Footer>
@@ -364,7 +576,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					<div class="flex justify-between"><span class="text-muted-foreground">Deposit</span><span>{idr(checkoutTarget.deposit)}</span></div>
 					<div class="flex justify-between"><span class="text-muted-foreground">Est. refund (no arrears/deductions)</span><span>{idr(depositRefund(checkoutTarget.deposit, 0, 0))}</span></div>
 					<div class="grid gap-2 pt-2">
-						<Label.Root>Deductions (IDR)</Label.Root>
+						<Label>Deductions (IDR)</Label>
 						<Input.Root type="number" min="0" bind:value={coDeductions} placeholder="0" />
 					</div>
 				</div>
