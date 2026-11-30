@@ -112,6 +112,17 @@
 	const paymentPeriods = $derived([...new Set(payments.map((p) => p.bills.period))].toSorted());
 	const paymentMethods = $derived([...new Set(payments.map((p) => p.method))].toSorted());
 
+	// A parent filter can remove a child's option. Clear the stale child so the
+	// trigger never reads "All ..." while an invisible value still narrows the list.
+	$effect(() => {
+		if (filterBuilding && !paymentBuildings.includes(filterBuilding)) {
+			filterBuilding = "";
+			filterRoom = "";
+		} else if (filterRoom && !paymentRooms.includes(filterRoom)) {
+			filterRoom = "";
+		}
+	});
+
 	// Filtered + sorted payments
 	const visiblePayments = $derived(
 		payments

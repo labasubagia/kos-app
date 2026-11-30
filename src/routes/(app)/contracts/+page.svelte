@@ -125,6 +125,17 @@
 		].toSorted()
 	);
 
+	// A parent filter can remove a child's option. Clear the stale child so the
+	// trigger never reads "All ..." while an invisible value still narrows the list.
+	$effect(() => {
+		if (filterBuilding && !contractBuildings.includes(filterBuilding)) {
+			filterBuilding = "";
+			filterRoom = "";
+		} else if (filterRoom && !contractRooms.includes(filterRoom)) {
+			filterRoom = "";
+		}
+	});
+
 	function sortValue(c: Contract, key: SortKey): string | number {
 		switch (key) {
 			case "renter":
