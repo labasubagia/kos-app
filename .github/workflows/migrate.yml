@@ -85,11 +85,6 @@ jobs:
 
       # A migration that changes an RPC signature leaves PostgREST serving a
       # stale schema cache ("Could not find the function ... in the schema
-      # cache"). Migrations can notify on their own; this covers the ones that
-      # forgot. Optional: skipped until SUPABASE_DB_URL is set, since the ref
-      # and password are not enough to know the pooler host.
-      # A migration that changes an RPC signature leaves PostgREST serving a
-      # stale schema cache ("Could not find the function ... in the schema
       # cache"). Migrations may notify on their own -- 20260101000013 does --
       # this covers the ones that forget.
       # Uses the pooler host the CLI wrote during `link`, reaching it in session
