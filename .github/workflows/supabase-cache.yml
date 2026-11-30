@@ -1,7 +1,12 @@
 name: Supabase caches
 
-# Seeds the two caches the E2E workflow restores: the docker images and an
-# already-initialized Postgres data directory.
+# Seeds the docker image cache the E2E workflow restores.
+#
+# A cached, already-initialized Postgres data directory was tried and dropped
+# (#90, #94, #96, #98): `supabase stop` deletes the volume, `docker stop`
+# SIGKILLs the container after 120s, the image's pg_ctl is a broken nix wrapper
+# and SIGINT to the postmaster does not stop it either. None of them leave an
+# archivable directory, and the win was ~40s -- not worth more moving parts.
 #
 # A GitHub Actions cache is only restorable from the ref that wrote it or the
 # default branch, so entries saved by a PR run are invisible to every other PR:
@@ -39,19 +44,6 @@ jobs:
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
 
-      # Migrations and config decide the data directory's contents, the CLI
-      # version decides the Postgres image that wrote it. `hashFiles` is only
-      # available in step scope, hence the duplicated key below.
-      - name: Look for a database cache entry
-        id: db-cache
-        uses: actions/cache/restore@v4
-        env:
-          DB_KEY: supabase-db-${{ env.SUPABASE_CLI_VERSION }}-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml', 'supabase/seed.sql', 'supabase/seeds/**') }}
-        with:
-          path: /tmp/supabase-pgdata.tar.gz
-          key: ${{ env.DB_KEY }}
-          lookup-only: true
-
       - name: Look for an image cache entry
         id: img-lookup
         uses: actions/cache/restore@v4
@@ -60,18 +52,15 @@ jobs:
           key: supabase-images-${{ env.SUPABASE_CLI_VERSION }}-all
           lookup-only: true
 
-      # The stack has to run unless both entries already exist.
       - name: Nothing to seed
-        if: steps.img-lookup.outputs.cache-hit == 'true' && steps.db-cache.outputs.cache-hit == 'true'
-        run: echo "both caches are current"
+        if: steps.img-lookup.outputs.cache-hit == 'true'
+        run: echo "the image cache is current"
 
       # `lookup-only` above deliberately downloads nothing, so a real restore is
-      # needed before loading. Only when the stack is about to start, and only
-      # when the database tar is missing -- otherwise this would pull 943 MB for
-      # nothing.
+      # needed before loading.
       - name: Restore cached images
         id: img-cache
-        if: steps.db-cache.outputs.cache-hit != 'true' && steps.img-lookup.outputs.cache-hit == 'true'
+        if: steps.img-lookup.outputs.cache-hit == 'true'
         uses: actions/cache/restore@v4
         with:
           path: /tmp/supabase-images.tar
@@ -83,7 +72,7 @@ jobs:
 
       - name: Start local Supabase (Docker)
         id: start
-        if: steps.db-cache.outputs.cache-hit != 'true'
+        if: steps.img-lookup.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           EXCLUDE=realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,postgres-meta
@@ -126,63 +115,3 @@ jobs:
         with:
           path: /tmp/supabase-images.tar
           key: supabase-images-${{ env.SUPABASE_CLI_VERSION }}-all
-
-      # Three failed ways to get a consistent data directory, all measured:
-      # `supabase stop` deletes the volume (46357139718 archived an empty one),
-      # `docker stop` SIGKILLs the container after 120s (46358265511) and the
-      # image's `pg_ctl` is a broken nix wrapper (46360175748). What does work
-      # is the postmaster's documented signal handling: SIGINT means fast
-      # shutdown, and postmaster.pid holds the pid.
-      - name: Shut Postgres down cleanly
-        id: stop
-        if: steps.db-cache.outputs.cache-hit != 'true' && steps.start.outcome == 'success'
-        run: |
-          set -euo pipefail
-          CTR=$(docker ps --format '{{.Names}}' | grep -E '^supabase_db_' | head -1)
-          echo "asking postgres in $CTR for a fast shutdown"
-          # Note: this exec may exit 137 when the container goes away underneath
-          # it, which is the expected outcome, so its status is ignored; the
-          # checks below are what decide whether the directory is usable.
-          docker exec "$CTR" sh -c 'kill -INT "$(head -1 /var/lib/postgresql/data/postmaster.pid)"' || true
-          for _ in $(seq 1 60); do
-            [ "$(docker inspect -f '{{.State.Running}}' "$CTR")" = "true" ] || break
-            sleep 1
-          done
-          if [ "$(docker inspect -f '{{.State.Running}}' "$CTR")" = "true" ]; then
-            echo "postgres is still running; not archiving a live directory" >&2
-            exit 1
-          fi
-
-      - name: Archive the initialized data directory
-        id: save-db
-        if: steps.stop.outcome == 'success'
-        run: |
-          set -euo pipefail
-          # A wrong volume name would archive an empty directory; print what the
-          # daemon actually has so the log is diagnosable.
-          docker volume ls --format '{{.Name}}'
-          VOL=$(node scripts/supabase-db-volume.mjs)
-          echo "archiving volume $VOL"
-          # postmaster.pid only disappears on a clean shutdown; archiving a
-          # directory that still has it would cache a crash state.
-          docker run --rm -v "$VOL":/data alpine sh -c \
-            '[ -f /data/PG_VERSION ] && [ ! -f /data/postmaster.pid ]' \
-            || { echo "volume $VOL is not a cleanly shut down data directory" >&2; exit 1; }
-          docker run --rm -v "$VOL":/data -v /tmp:/backup alpine \
-            tar --numeric-owner -C /data -czf /backup/supabase-pgdata.tar.gz .
-          SIZE=$(stat -c%s /tmp/supabase-pgdata.tar.gz)
-          echo "archived $VOL to $SIZE bytes"
-          # An empty or half-copied volume would be worse than no cache at all.
-          if [ "$SIZE" -lt 5000000 ]; then
-            echo "database archive is implausibly small ($SIZE bytes)" >&2
-            exit 1
-          fi
-
-      - name: Write database cache
-        if: steps.save-db.outcome == 'success'
-        uses: actions/cache/save@v4
-        env:
-          DB_KEY: supabase-db-${{ env.SUPABASE_CLI_VERSION }}-${{ hashFiles('supabase/migrations/**', 'supabase/config.toml', 'supabase/seed.sql', 'supabase/seeds/**') }}
-        with:
-          path: /tmp/supabase-pgdata.tar.gz
-          key: ${{ env.DB_KEY }}
