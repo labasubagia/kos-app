@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	import { listActiveContractsWithOutstanding, listPayments, recordPayment } from "$lib/db";
-	import { Download, Printer, Receipt, Filter, X } from "@lucide/svelte";
-	import { downloadCsv, toCsv, todayStamp, type CsvCell } from "$lib/csv";
+	import { Printer, Receipt, Filter, X } from "@lucide/svelte";
 	import { tenant } from "$lib/stores/auth.svelte.ts";
 	import { Separator } from "$lib/components/ui/separator";
 	import DatePicker from "$lib/components/date-picker.svelte";
@@ -11,6 +10,8 @@
 	import * as Dialog from "$lib/components/ui/dialog";
 	import * as Input from "$lib/components/ui/input";
 	import { Label } from "$lib/components/ui/label/index.js";
+	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
+	import MonthFilter from "$lib/components/month-filter.svelte";
 	import {
 		Select,
 		SelectContent,
@@ -22,7 +23,6 @@
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { toast } from "svelte-sonner";
 	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
-	import MonthFilter from "$lib/components/month-filter.svelte";
 	import { makeComparator, type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 	import {
@@ -54,10 +54,8 @@
 
 	let payments = $state<Payment[]>([]);
 	let contracts = $state<ContractOption[]>([]);
-	let arrears = $state<{ renter: string; room: string; period: string; amount: number; status: string }[]>([]);
 	let loading = $state(true);
 	// Defaults to the current month; "" means show all months.
-// Defaults to the current month; "" means show all months.
 	let month = $state(periodKey(new Date()));
 
 	// Filter state
@@ -70,6 +68,30 @@
 	let filterMethod = $state("");
 	let sorts = $state<SortState<SortKey>[]>([]);
 
+	function hasActiveFilters() {
+		return (
+			month !== "" ||
+			filterRenter !== "" ||
+			filterLocation !== "" ||
+			filterBuilding !== "" ||
+			filterRoom !== "" ||
+			filterPeriod !== "" ||
+			filterMethod !== ""
+		);
+	}
+
+	function clearFilters() {
+		filterRenter = "";
+		filterLocation = "";
+		filterBuilding = "";
+		filterRoom = "";
+		filterPeriod = "";
+		filterMethod = "";
+		if (month !== "") {
+			month = "";
+			changeMonth();
+		}
+	}
 	const idr = formatIDR;
 	// Sort options
 	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
@@ -162,17 +184,6 @@
 				.filter((o) => o.outstanding > 0)
 				.toSorted((a, b) => a.label.localeCompare(b.label));
 			contracts = opts;
-			arrears = billRows.flatMap((co) =>
-				(co.bills ?? [])
-					.filter((b) => b.status !== "paid")
-					.map((b) => ({
-						renter: co.renters.name,
-						room: co.rooms.name,
-						period: b.period,
-						amount: Number(b.amount),
-						status: b.status,
-					})),
-			);
 		} finally {
 			// The newest load owns the flag, so a superseded response cannot clear it.
 			if (seq === paymentsSeq) loading = false;
@@ -225,29 +236,6 @@
 		openPay = false;
 		await load();
 	}
-	function exportPaymentsCsv() {
-		const rows: CsvCell[][] = [
-			["date", "renter", "room", "period", "method", "amount"],
-			...visiblePayments.map((p) => [
-				p.date,
-				p.bills.contracts.renters.name,
-				p.bills.contracts.rooms.name,
-				p.bills.period,
-				p.method,
-				p.amount,
-			]),
-		];
-		downloadCsv(`payments-${todayStamp()}.csv`, toCsv(rows));
-	}
-
-	function exportArrearsCsv() {
-		const rows: CsvCell[][] = [
-			["renter", "room", "period", "amount", "status"],
-			...arrears.map((a) => [a.renter, a.room, a.period, a.amount, a.status]),
-		];
-		downloadCsv(`arrears-${todayStamp()}.csv`, toCsv(rows));
-	}
-
 	let receiptPayment = $state<Payment | null>(null);
 
 	function openReceipt(p: Payment) {
@@ -255,107 +243,78 @@
 	}
 </script>
 
-	<div class="space-y-6 print:hidden">
+<div class="space-y-6 print:hidden">
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
 			<h1 class="text-3xl font-bold tracking-tight">Payments</h1>
 			<p class="text-sm text-muted-foreground">Record payments — applied FIFO to oldest bills</p>
 		</div>
-		<div class="flex flex-wrap items-center gap-2 sm:justify-end">
-			<MonthFilter bind:value={month} onchange={changeMonth} />
+	</div>
+
+	<div class="flex flex-wrap items-center justify-between gap-2">
+		<div class="flex flex-wrap items-center gap-2">
 			<Popover>
 				<PopoverTrigger>
 					{#snippet child({ props })}
-						<Button variant="outline" {...props}><Filter class="h-4 w-4 mr-1" /> Filter</Button>
+						<Button variant="outline" size="sm" {...props} class="gap-2">
+							<Filter class="h-4 w-4" />
+							Filter
+							{#if hasActiveFilters()}
+								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
+									{(month?1:0)+(filterRenter?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)+(filterRoom?1:0)+(filterPeriod?1:0)+(filterMethod?1:0)}
+								</Badge>
+							{/if}
+						</Button>
 					{/snippet}
 				</PopoverTrigger>
 				<PopoverContent class="w-80 p-4" side="bottom" align="end">
 					<div class="space-y-4">
 						<div>
-							<Label for="filter-renter" class="text-sm font-medium">Renter</Label>
-							<Select
-								type="single"
-								bind:value={filterRenter}
-								items={[{value: "", label: "All renters"}, ...renterNames.map(n => ({value: n, label: n}))]}
-							>
-								<SelectTrigger id="filter-renter" class="w-full">
-									<SelectValue placeholder="All renters" />
-								</SelectTrigger>
-							</Select>
+							<Label class="text-sm font-medium">Month</Label>
+							<MonthFilter bind:value={month} onchange={changeMonth} class="w-full" />
 						</div>
 						<div>
-							<Label for="filter-location" class="text-sm font-medium">Location</Label>
-							<Select
-								type="single"
-								bind:value={filterLocation}
-								items={[{value: "", label: "All locations"}, ...paymentLocations.map(l => ({value: l, label: l}))]}
-							>
-								<SelectTrigger id="filter-location" class="w-full">
-									<SelectValue placeholder="All locations" />
-								</SelectTrigger>
-							</Select>
+							<Label class="text-sm font-medium">Renter</Label>
+							<FilterCombobox bind:value={filterRenter} items={[{value: "", label: "All renters"}, ...renterNames.map(n => ({value: n, label: n}))]} placeholder="All renters" />
 						</div>
 						<div>
-							<Label for="filter-building" class="text-sm font-medium">Building</Label>
-							<Select
-								type="single"
-								bind:value={filterBuilding}
-								items={[{value: "", label: "All buildings"}, ...paymentBuildings.map(b => ({value: b, label: b}))]}
-							>
-								<SelectTrigger id="filter-building" class="w-full">
-									<SelectValue placeholder="All buildings" />
-								</SelectTrigger>
-							</Select>
+							<Label class="text-sm font-medium">Location</Label>
+							<FilterCombobox bind:value={filterLocation} items={[{value: "", label: "All locations"}, ...paymentLocations.map(l => ({value: l, label: l}))]} placeholder="All locations" />
 						</div>
 						<div>
-							<Label for="filter-room" class="text-sm font-medium">Room</Label>
-							<Select
-								type="single"
-								bind:value={filterRoom}
-								items={[{value: "", label: "All rooms"}, ...paymentRooms.map(r => ({value: r, label: r}))]}
-							>
-								<SelectTrigger id="filter-room" class="w-full">
-									<SelectValue placeholder="All rooms" />
-								</SelectTrigger>
-							</Select>
+							<Label class="text-sm font-medium">Building</Label>
+							<FilterCombobox bind:value={filterBuilding} items={[{value: "", label: "All buildings"}, ...paymentBuildings.map(b => ({value: b, label: b}))]} placeholder="All buildings" />
 						</div>
 						<div>
-							<Label for="filter-period" class="text-sm font-medium">Period</Label>
-							<Select
-								type="single"
-								bind:value={filterPeriod}
-								items={[{value: "", label: "All periods"}, ...paymentPeriods.map(p => ({value: p, label: p}))]}
-							>
-								<SelectTrigger id="filter-period" class="w-full">
-									<SelectValue placeholder="All periods" />
-								</SelectTrigger>
-							</Select>
+							<Label class="text-sm font-medium">Room</Label>
+							<FilterCombobox bind:value={filterRoom} items={[{value: "", label: "All rooms"}, ...paymentRooms.map(r => ({value: r, label: r}))]} placeholder="All rooms" />
 						</div>
 						<div>
-							<Label for="filter-method" class="text-sm font-medium">Method</Label>
-							<Select
-								type="single"
-								bind:value={filterMethod}
-								items={[{value: "", label: "All methods"}, ...paymentMethods.map(m => ({value: m, label: m === "cash" ? "Cash" : "Transfer"}))]}
-							>
-								<SelectTrigger id="filter-method" class="w-full">
-									<SelectValue placeholder="All methods" />
-								</SelectTrigger>
-							</Select>
+							<Label class="text-sm font-medium">Period</Label>
+							<FilterCombobox bind:value={filterPeriod} items={[{value: "", label: "All periods"}, ...paymentPeriods.map(p => ({value: p, label: p}))]} placeholder="All periods" />
 						</div>
-						{#if filterRenter || filterLocation || filterBuilding || filterRoom || filterPeriod || filterMethod}
-							<Button variant="ghost" size="sm" class="w-full" onclick={() => { filterRenter = ""; filterLocation = ""; filterBuilding = ""; filterRoom = ""; filterPeriod = ""; filterMethod = ""; }}>
-								<X class="h-4 w-4 mr-2" /> Clear all filters
-							</Button>
-						{/if}
+						<div>
+							<Label class="text-sm font-medium">Method</Label>
+							<FilterCombobox bind:value={filterMethod} items={[{value: "", label: "All methods"}, ...paymentMethods.map(m => ({value: m, label: m === "cash" ? "Cash" : "Transfer"}))]} placeholder="All methods" />
+						</div>
+					</div>
+					<div class="mt-4 border-t pt-3">
+						<button
+							type="button"
+							class="text-destructive flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-destructive/10"
+							onclick={clearFilters}
+						>
+							<span>Clear all filters</span>
+							<X class="h-3.5 w-3.5" />
+						</button>
 					</div>
 				</PopoverContent>
 			</Popover>
+
 			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
-			<Button variant="outline" onclick={exportPaymentsCsv}><Download class="h-4 w-4" /> Export CSV</Button>
-			<Button variant="outline" onclick={exportArrearsCsv}>Arrears CSV</Button>
-			<Button onclick={openRecord} disabled={contracts.length === 0}>Record payment</Button>
 		</div>
+
+		<Button size="sm" onclick={openRecord} disabled={contracts.length === 0}>Record payment</Button>
 	</div>
 
 	<div class="rounded-2xl border bg-card">
