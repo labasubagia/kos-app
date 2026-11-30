@@ -56,11 +56,11 @@
 	"lint-staged": {
 		"*.{js,ts,mjs,cjs}": [
 			"oxlint --fix",
-			"oxfmt --write"
+			"oxfmt --write --no-error-on-unmatched-pattern"
 		],
 		"*.svelte": "oxvelte lint",
 		"*.{json,md,css,html}": [
-			"oxfmt --write"
+			"oxfmt --write --no-error-on-unmatched-pattern"
 		]
 	}
 }
