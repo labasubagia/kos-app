@@ -6,6 +6,7 @@
 		listRooms,
 		sumExpensesForPeriod,
 		sumPaymentsForPeriod,
+		getCashflowBefore,
 	} from "$lib/db";
 	import * as Card from "$lib/components/ui/card";
 	import { Badge } from "$lib/components/ui/badge";
@@ -14,6 +15,7 @@
 	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
 	import {
 		arrearsByContract,
+		balanceAfter,
 		contractsForPeriod,
 		DASHBOARD_LIST_ROWS,
 		DASHBOARD_ROW_REM,
@@ -21,6 +23,7 @@
 		occupiedRoomIds,
 		overflowRowCount,
 		periodEndDate,
+		previousBalance,
 		sortContractRows,
 		sortDueRows,
 		summarizeOccupancy,
@@ -67,6 +70,11 @@
 	let bills = $state<Bill[]>([]);
 	let monthIncome = $state(0);
 	let monthExpense = $state(0);
+	// Cash carried into the selected month, from one aggregate query. Only shown
+	// for a month: `All months` does not have a "before" to carry from.
+	let previous = $state(0);
+	const net = $derived(monthIncome - monthExpense);
+	const balance = $derived(balanceAfter(previous, net));
 
 	const idr = formatIDR;
 	const now = new Date();
@@ -89,14 +97,18 @@
 		const seq = ++periodSeq;
 		loading = true;
 		try {
-			const [p, e, b] = await Promise.all([
+			const [p, e, b, cb] = await Promise.all([
 				sumPaymentsForPeriod(month || undefined),
 				sumExpensesForPeriod(month || undefined),
 				listOpenBills(month || undefined),
+				month ? getCashflowBefore(month) : Promise.resolve({ data: null, error: null }),
 			]);
 			if (seq !== periodSeq) return;
 			monthIncome = (p.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
 			monthExpense = (e.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
+			previous = cb.data
+				? previousBalance(Number(cb.data.income_before), Number(cb.data.expenses_before))
+				: 0;
 			bills = (b.data ?? []) as unknown as Bill[];
 		} finally {
 			// The newest load owns the flag, so a superseded response cannot clear it.
@@ -352,7 +364,7 @@
 		<!-- Cash flow -->
 		<Card.Root class="lg:col-span-4">
 			<Card.Header>
-				<Card.Title class="flex items-center gap-2"><Wallet class="h-4 w-4" /> Cash flow · {periodLabel(month)}</Card.Title>
+				<Card.Title class="flex items-center gap-2"><Wallet class="h-4 w-4" /> Cash Flow · {periodLabel(month)}</Card.Title>
 			</Card.Header>
 			<Card.Content>
 				{#if loading}
@@ -369,8 +381,22 @@
 						</div>
 						<div class="flex items-center justify-between border-t pt-3">
 							<span class="text-sm font-medium">Net</span>
-							<span class="text-2xl font-bold {monthIncome - monthExpense < 0 ? 'text-destructive' : 'text-chart-2'}">{idr(monthIncome - monthExpense)}</span>
+							<span class="text-2xl font-bold {net < 0 ? 'text-destructive' : 'text-chart-2'}">{idr(net)}</span>
 						</div>
+						<!-- Carried-in and carried-out positions: only a specific month has
+						     months before it, `All months` already covers the whole history. -->
+						{#if month}
+							<div class="space-y-2 border-t pt-3" data-testid="cashflow-balances">
+								<div class="flex items-center justify-between">
+									<span class="text-sm text-muted-foreground">Previous Balance</span>
+									<span class="font-semibold {previous < 0 ? 'text-destructive' : ''}">{idr(previous)}</span>
+								</div>
+								<div class="flex items-center justify-between">
+									<span class="text-sm font-medium">Balance</span>
+									<span class="text-lg font-bold {balance < 0 ? 'text-destructive' : ''}">{idr(balance)}</span>
+								</div>
+							</div>
+						{/if}
 					</div>
 				{/if}
 			</Card.Content>

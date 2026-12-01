@@ -67,6 +67,11 @@ Must be ≥ 0; if negative, the renter covers the remainder.
 - **Contract alerts** = active contracts ending within 30/60 days (or with no end date).
 ## Dashboard
 - Every widget is evaluated "as of" the selected month; `All months` shows the live state.
+- **Cash flow card** — income, expenses and net of the selected month:
+  - **previous balance** = every payment minus every expense booked **before** the selected month (payment/expense dates strictly before the first day of the month), aggregated in Postgres by `cashflow_before`;
+  - **balance** = previous balance + the selected month's net;
+  - both are hidden for `All months`, where income, expenses and net already cover the whole period;
+  - a negative net or balance is shown in the destructive colour and zero renders as `Rp 0`, never blank.
 - **Arrears card** — lists unpaid bills (both underpaid and not paid at all):
   - past-due bills (`arrears`) and bills inside the tenant's incoming window (`incoming`, labelled with an `incoming` badge) are visually distinct; `upcoming` bills are not owed yet and are not listed;
   - rows sort by due date ascending (oldest debt first), then by renter name;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	arrearsByContract,
+	balanceAfter,
 	contractCoversPeriod,
 	contractsForPeriod,
 	expiryFlag,
@@ -8,6 +9,7 @@ import {
 	occupiedRoomIds,
 	overflowRowCount,
 	periodEndDate,
+	previousBalance,
 	sortContractRows,
 	sortDueRows,
 	summarizeOccupancy,
@@ -181,6 +183,26 @@ describe("arrearsByContract", () => {
 	});
 	it("ignores bills without a contract id", () => {
 		expect(arrearsByContract([{ contract_id: null, due_stage: "arrears", balance: 50 }]).size).toBe(0);
+	});
+});
+
+describe("previousBalance / balanceAfter", () => {
+	it("subtracts the expenses of the months before, not the selected month's", () => {
+		expect(previousBalance(100_000, 300_000)).toBe(-200_000);
+		expect(previousBalance(900_000 + 200_000, 300_000)).toBe(800_000);
+	});
+	it("is zero when nothing was booked before the month", () => {
+		expect(previousBalance(0, 0)).toBe(0);
+	});
+	it("carries the previous balance plus the month's net forward", () => {
+		expect(balanceAfter(900_000, -200_000)).toBe(700_000);
+		expect(balanceAfter(-50_000, 10_000)).toBe(-40_000);
+		expect(balanceAfter(0, 0)).toBe(0);
+	});
+	it("matches the documented example (previous 900k, net -200k → 700k)", () => {
+		const previous = previousBalance(1_200_000, 300_000);
+		expect(previous).toBe(900_000);
+		expect(balanceAfter(previous, 100_000 - 300_000)).toBe(700_000);
 	});
 });
 

@@ -108,6 +108,20 @@ export function expiryWeight(flag: ExpiryFlag | null): number {
 	return 4;
 }
 
+/**
+ * Cash carried into the selected month: every payment minus every expense booked
+ * strictly before it. Negative when the months before it spent more than they
+ * took in.
+ */
+export function previousBalance(incomeBefore: number, expensesBefore: number): number {
+	return incomeBefore - expensesBefore;
+}
+
+/** Cash position at the end of the month: what was carried in plus the month's net. */
+export function balanceAfter(previous: number, net: number): number {
+	return previous + net;
+}
+
 /** Dashboard cards show this many rows before the list scrolls inside the card. */
 export const DASHBOARD_LIST_ROWS = 5;
 
