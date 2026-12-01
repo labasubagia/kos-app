@@ -5,7 +5,7 @@
 2. **Check-in** is only allowed on a room with status `Available`. On success the room becomes `Occupied`.
 3. **Check-out / termination** closes the active contract → the room becomes `Available`.
 4. **Deposit (security deposit)** is received at check-in; returned at check-out minus arrears and damage deductions.
-5. **Monthly bill** is created one per active contract per period (month). Amount = monthly rent + late fee if the previous period was unpaid past the grace period.
+5. **Monthly bill** is created one per active contract per period (month). Amount = monthly rent + late fee if the previous period was unpaid past the grace period. It is due on the contract's check-in day, clamped to the month's last day (see *Due date*).
 ## Data hierarchy
 - `location` > `building` > `room`; every room belongs to exactly one building, every building to exactly one location.
 - One tenant may own multiple locations (multiple properties/kos-kosan).
@@ -25,8 +25,30 @@ Transitions happen only via contracts (Occupied) or admin action (Available/Main
 - Payments are applied to the oldest unpaid bill first (FIFO).
 - No single payment exceeds the bill amount, and the sum of payments against a bill never exceeds it (overpayment rejected by `record_payment`).
 - Bills list shows all billing data, default-filtered to the current month; unpaid bills appear at the top.
-- **Arrears** = total open balance of unpaid bills (unpaid periods).
+- **Arrears** = total open balance of bills whose due date has passed (`status <> 'paid'` and stage `arrears`). Bills that are not due yet are **current billing**, never arrears.
 - **Late fee**: applies if past `due_date + grace_period`. Configurable formula (e.g., IDR/day or flat per month).
+
+### Due date
+- The rent is due on the **check-in day**, the same calendar day every month: `due_date = min(day(start_date), last day of the billed month)`.
+- The **anchor day never changes**. Clamping applies to the month being billed, never to the anchor:
+  - check-in 31 Jan → 28/29 Feb, 31 Mar, 30 Apr, 31 May, 30 Jun…
+  - check-in 30 Apr → 30 May … 28 Feb … 30 Mar
+  - check-in 29 Feb (leap year) → 29 Mar … 28 Feb (non-leap) … 29 Mar
+- The check-in month's bill is due **on the check-in date**, so it is payable at move-in.
+- `contracts.due_day` is derived from `start_date` and cannot be written; `start_date` is the single source of truth.
+- "Today" is the business day in `Asia/Jakarta`, not UTC (`public.business_today()`).
+
+### Bill stages
+A bill's stage follows from its due date and the tenant's incoming window:
+
+| Stage | When |
+|---|---|
+| `paid` | the bill is fully paid |
+| `upcoming` | today is earlier than `due_date − incoming window` |
+| `incoming` | `due_date − window` ≤ today < `due_date` |
+| `arrears` | today ≥ `due_date` (the due date itself already counts) |
+
+The window is `tenants.invoice_incoming_days` (Settings → *Incoming window (days)*), default 7, allowed 0–90. The stage is computed in Postgres (`public.bill_stage`, exposed as `v_bills_list.due_stage`) so the lists, the arrears tables and the late fee always agree on "today".
 
 ## Deposit calculation at check-out
 ```
@@ -42,6 +64,7 @@ Must be ≥ 0; if negative, the renter covers the remainder.
 - List renters who have not paid in full or have not paid at all:
   - sort by highest arrears amount;
   - among those paid partially, sort by percent paid.
+- Arrears are only bills whose due date has passed; bills inside the incoming window are listed separately and labelled `incoming`.
 - List rooms that are empty (`status = available`).
 
 ## Input validation

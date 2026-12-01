@@ -8,6 +8,7 @@ PostgreSQL schema (Supabase). **Multi-tenant (SaaS)**: each owner has their own 
 | id | pk | |
 | name | varchar | Boarding house/tenant name |
 | created_at | timestamptz | Default now() |
+| invoice_incoming_days | int | Days before a due date a bill counts as `incoming`; default 7, allowed 0–90 (Settings) |
 
 ## `memberships` — user ↔ tenant link + role
 | Column | Type | Notes |
@@ -71,7 +72,7 @@ All data tables carry **`tenant_id`** (fk→tenants): `locations`, `buildings`, 
 | end_date | date | nullable; null = indefinite |
 | monthly_rent | numeric | |
 | deposit | numeric | Security deposit |
-| due_day | int | Day of month; default 1 |
+| due_day | int | **Derived**: `extract(day from start_date)`, a generated column. `start_date` is the source of truth; do not write |
 | grace_days | int | Default 0 (can be 7) |
 | late_fee_per_period | numeric | Default 0 |
 | active | bool | The single active one per room |
@@ -84,7 +85,7 @@ All data tables carry **`tenant_id`** (fk→tenants): `locations`, `buildings`, 
 | contract_id | fk→contracts | |
 | period | varchar | `YYYY-MM` |
 | amount | numeric | Rent + late fee |
-| due_date | date | |
+| due_date | date | `due_date_for(period, start_date)` — check-in day clamped to the period's last day |
 | status | enum | `unpaid` \| `partial` \| `paid` |
 
 ### `payments`
@@ -136,7 +137,9 @@ locations` (see `supabase/migrations/20260101000015_list_views.sql` and
   child counts.
 - `v_contracts_list`, `v_bills_list`, `v_payments_list`, `v_expenses_list` — flat
   renter/room/building/location names; `v_bills_list` also carries `paid`,
-  `balance` and `status_weight` (unpaid-first ordering).
+  `balance` and `status_weight` (unpaid-first ordering), plus `due_stage`
+  (`upcoming` / `incoming` / `arrears` / `paid`) and `due_stage_weight` for
+  ordering, both computed from `public.bill_stage()` and `business_today()`.
 
 All of them are `security_invoker = on`, so the RLS of the underlying tables still
 applies, and each is granted to `authenticated`. Enums are cast to text to keep

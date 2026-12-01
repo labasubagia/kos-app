@@ -10,6 +10,8 @@ export interface TenantCtx {
 	tenantId: string;
 	tenantName: string;
 	role: "owner" | "admin";
+	/** Days before a due date at which a bill counts as "incoming". */
+	invoiceIncomingDays: number;
 }
 
 export type AuthStatus = "loading" | "unauthenticated" | "no-tenant" | "ready";
@@ -21,7 +23,7 @@ export const status = writable<AuthStatus>("loading");
 async function loadTenant(uid: string): Promise<void> {
 	const { data } = await supabase
 		.from("memberships")
-		.select("tenant_id, role, tenants!inner(name)")
+		.select("tenant_id, role, tenants!inner(name, invoice_incoming_days)")
 		.eq("user_id", uid)
 		.maybeSingle();
 
@@ -29,9 +31,14 @@ async function loadTenant(uid: string): Promise<void> {
 		const t = data as unknown as {
 			tenant_id: string;
 			role: "owner" | "admin";
-			tenants: { name: string };
+			tenants: { name: string; invoice_incoming_days: number };
 		};
-		tenant.set({ tenantId: t.tenant_id, tenantName: t.tenants.name, role: t.role });
+		tenant.set({
+			tenantId: t.tenant_id,
+			tenantName: t.tenants.name,
+			role: t.role,
+			invoiceIncomingDays: t.tenants.invoice_incoming_days,
+		});
 		status.set("ready");
 	} else {
 		tenant.set(null);

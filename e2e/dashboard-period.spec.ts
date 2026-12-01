@@ -56,7 +56,6 @@ test("dashboard evaluates occupancy, arrears and contracts as of the selected mo
 			end_date: iso(end),
 			monthly_rent: 500000,
 			deposit: 0,
-			due_day: 1,
 			grace_days: 0,
 			late_fee_per_period: 0,
 			active: false,

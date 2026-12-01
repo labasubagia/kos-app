@@ -10,6 +10,14 @@ requireCreds();
 const today = () => new Date().toISOString().slice(0, 10);
 const corr = `${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
 
+/** Due date of a period per docs/02-business-rules.md: check-in day, clamped. */
+function expectedDueDate(period: string, startDate: string): string {
+	const [y, m] = period.split("-").map(Number);
+	const lastDay = new Date(y, m, 0).getDate();
+	const day = Math.min(Number(startDate.slice(8, 10)), lastDay);
+	return `${period}-${String(day).padStart(2, "0")}`;
+}
+
 type Kind = "bills" | "contracts" | "rooms" | "renters" | "buildings" | "locations";
 
 /** Read a string field from an RPC result after `in`-narrowing the shape. */
@@ -77,7 +85,6 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 			p_end_date: null,
 			p_monthly_rent: 850000,
 			p_deposit: 500000,
-			p_due_day: 1,
 			p_grace_days: 3,
 			p_late_fee_per_period: 25000,
 		});
@@ -86,17 +93,37 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 		const contractId = contract as string;
 		created.push({ kind: "contracts", id: contractId });
 
+		// due_day is derived from the check-in day and cannot be written.
+		const { data: contractRow } = await c.from("contracts").select("due_day, start_date").eq("id", contractId).single();
+		expect(contractRow?.start_date).toBe(startDate);
+		expect(contractRow?.due_day).toBe(Number(startDate.slice(8, 10)));
+
 		const { data: room, error: re } = await c.from("rooms").select("status").eq("id", roomId).single();
 		expect(re).toBeNull();
 		expect(fieldString(room, "status")).toBe("occupied");
 
 		await generateBillsApi(c);
 
-		const { data: bills } = await c.from("bills").select("id, amount, status").eq("contract_id", contractId);
+		const { data: bills } = await c
+			.from("bills")
+			.select("id, amount, status, period, due_date")
+			.eq("contract_id", contractId);
 		expect(bills?.length).toBeGreaterThan(0);
 		const bill = bills![0];
 		expect(bill.status).toBe("unpaid");
+		// The bill is due on the check-in day, clamped to the period's last day.
+		expect(bill.due_date).toBe(expectedDueDate(bill.period, startDate));
 		created.push({ kind: "bills", id: bill.id });
+
+		// v_bills_list exposes the due stage, which the paged lists sort and filter on.
+		const { data: viewRow } = await c
+			.from("v_bills_list")
+			.select("due_stage, due_stage_weight")
+			.eq("id", bill.id)
+			.single();
+		const daysToDue = (new Date(bill.due_date).getTime() - new Date(today()).getTime()) / 864e5;
+		const expectedStage = daysToDue <= 0 ? "arrears" : daysToDue <= 7 ? "incoming" : "upcoming";
+		expect(viewRow?.due_stage).toBe(expectedStage);
 
 		const pay = await c.rpc("record_payment", {
 			p_contract_id: contractId,
