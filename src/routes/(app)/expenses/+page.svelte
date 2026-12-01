@@ -34,6 +34,7 @@
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
 	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
+	import type { ExpenseCategory } from "$lib/db";
 	import ColumnMenu from "$lib/components/ui/column-menu.svelte";
 	import RecordDetail from "$lib/components/ui/record-detail.svelte";
 
@@ -144,11 +145,17 @@
 			formError = "Amount must be a number greater than 0.";
 			return;
 		}
+		const tenantId = $tenant?.tenantId;
+		if (!tenantId) {
+			formError = "No workspace selected.";
+			return;
+		}
 		submitting = true;
 		try {
 			const payload = {
-				tenant_id: $tenant?.tenantId,
-				category: form.category === "none" ? null : form.category,
+				tenant_id: tenantId,
+				// The combobox keeps a plain string; the column is an enum (or null).
+				category: form.category === "none" ? null : (form.category as ExpenseCategory),
 				location_id: form.location_id === "none" ? null : form.location_id,
 				building_id: form.building_id === "none" ? null : form.building_id,
 				amount,

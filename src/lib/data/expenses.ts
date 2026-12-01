@@ -1,0 +1,40 @@
+// Expenses.
+import { supabase } from "$lib/supabase";
+import { optionalFilter, paged, type ListSortColumn, type PageArgs } from "$lib/data/list";
+import { periodRange } from "$lib/logic/bills";
+import type { ExpenseInsert, ExpenseUpdate } from "$lib/data/schema";
+
+const EXPENSE_SORTS: Record<string, ListSortColumn> = {
+	date: { column: "date" },
+	category: { column: "category", nullsFirst: true },
+	location: { column: "location_name", nullsFirst: true },
+	building: { column: "building_name", nullsFirst: true },
+	amount: { column: "amount" },
+};
+
+// `month` (YYYY-MM) limits rows to that month; omit it for all expenses.
+export const listExpensesPage = (
+	args: PageArgs & { month?: string; category?: string; location?: string; buildingId?: string } = {},
+) => {
+	const monthRange = args.month ? periodRange(args.month) : null;
+	return paged(
+		"v_expenses_list",
+		{
+			...args,
+			filters: [
+				...optionalFilter("category", "eq", args.category),
+				...optionalFilter("location_name", "eq", args.location),
+				...optionalFilter("building_id", "eq", args.buildingId),
+				...optionalFilter("date", "gte", monthRange?.start),
+				...optionalFilter("date", "lt", monthRange?.endExclusive),
+			],
+		},
+		EXPENSE_SORTS,
+		[{ key: "date", dir: "desc" }],
+	);
+};
+
+export const createExpense = (payload: ExpenseInsert) => supabase.from("expenses").insert(payload);
+export const updateExpense = (id: string, payload: ExpenseUpdate) =>
+	supabase.from("expenses").update(payload).eq("id", id);
+export const removeExpense = (id: string) => supabase.from("expenses").delete().eq("id", id);

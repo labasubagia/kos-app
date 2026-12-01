@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from "$app/navigation";
 	const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-	import { supabase } from "$lib/supabase";
+	import { signIn } from "$lib/data/auth";
 	import { refresh, tenant } from "$lib/stores/auth.svelte";
 	import * as Card from "$lib/components/ui/card";
 	import * as Input from "$lib/components/ui/input";
@@ -19,7 +19,7 @@
 			return;
 		}
 		loading = true;
-		const { error } = await supabase.auth.signInWithPassword({ email, password });
+		const { error } = await signIn(email, password);
 		loading = false;
 		if (error) {
 			toast.error(error.message);

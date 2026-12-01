@@ -7,7 +7,8 @@
 		listPlacementOptions,
 		listRenters,
 		recordPayment,
-		type ContractBillRow
+		type ContractBillRow,
+		type PaymentMethod
 	} from "$lib/db";
 	import { Printer, Receipt, Filter, X, Info } from "@lucide/svelte";
 	import { tenant } from "$lib/stores/auth.svelte.ts";
@@ -331,7 +332,7 @@
 	// FIFO applies the payment to the oldest bills; a bill id pays that period only.
 	let payBillId = $state<string>(FIFO);
 	let payAmount = $state<number | null>(null);
-	let payMethod = $state("cash");
+	let payMethod = $state<PaymentMethod>("cash");
 	let payDate = $state("");
 	let payNotes = $state("");
 	let payBusy = $state(false);

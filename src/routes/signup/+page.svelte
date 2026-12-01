@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from "$app/navigation";
-	import { supabase } from "$lib/supabase";
+	import { signUp } from "$lib/data/auth";
 	const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 	import { refresh } from "$lib/stores/auth.svelte";
 	import * as Card from "$lib/components/ui/card";
@@ -19,7 +19,7 @@
 			return;
 		}
 		loading = true;
-		const { data, error } = await supabase.auth.signUp({ email, password });
+		const { data, error } = await signUp(email, password);
 		loading = false;
 		if (error) {
 			toast.error(error.message);

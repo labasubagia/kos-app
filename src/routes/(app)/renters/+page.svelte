@@ -227,8 +227,13 @@
 			formError = "Phone must be at most 20 characters.";
 			return;
 		}
+		const tenantId = $tenant?.tenantId;
+		if (!tenantId) {
+			formError = "No workspace selected.";
+			return;
+		}
 		const payload = {
-			tenant_id: $tenant?.tenantId,
+			tenant_id: tenantId,
 			name: trimmedName,
 			phone: trimmedPhone,
 			email: email.trim() || null,
