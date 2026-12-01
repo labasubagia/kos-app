@@ -145,7 +145,9 @@ export async function pickPeriod(page: Page, y: number, m: number, scope?: Locat
 
 export async function expectBillStatus(page: Page, renter: string, status: string) {
 	await gotoApp(page, "/bills");
-	const row = page.locator("tbody tr", { hasText: renter });
+	// The page shows an arrears table above the month table; the status under test
+	// belongs to the selected month's rows.
+	const row = page.getByTestId("bills-table").locator("tbody tr", { hasText: renter });
 	await expect(row.getByText(status)).toBeVisible();
 }
 
