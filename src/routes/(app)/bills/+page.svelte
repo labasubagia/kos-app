@@ -27,7 +27,7 @@
 	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
-	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
+	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
 	import ColumnMenu from "$lib/components/ui/column-menu.svelte";
 	import RecordDetail from "$lib/components/ui/record-detail.svelte";
 	import {
@@ -75,11 +75,16 @@
 	// badge made fully settled rows the loudest thing in the table).
 	const statusVariant = { unpaid: "destructive", partial: "secondary", paid: "outline" } as const;
 
-	let bills = $state<Bill[]>([]);
-	let total = $state(0);
-	let page = $state(1);
-	let pageSize = $state(DEFAULT_PAGE_SIZE);
-	let loading = $state(true);
+	// The race guard and page clamping live in createListPage; these are the
+	// plain names the markup and query read.
+	const list = createListPage<Bill>({
+		onError: (message) => toast.error("Failed to load bills", { description: message })
+	});
+	const bills = $derived(list.rows);
+	const total = $derived(list.total);
+	const page = $derived(list.page);
+	const pageSize = $derived(list.pageSize);
+	const loading = $derived(list.loading);
 	let generating = $state(false);
 	let constBill = $state<Bill | null>(null);
 	let contractOptions = $state<ContractOption[]>([]);
@@ -227,38 +232,8 @@
 		sorts
 	});
 
-	// Only the newest response may touch these lists: switching months quickly (or
-	// a slow query) must not overwrite fresher data.
-	let billsSeq = 0;
-
-	async function loadList(next: typeof query) {
-		const seq = ++billsSeq;
-		try {
-			const { data, count, error } = await listBillsPage({
-				period: next.period,
-				renter: next.renter,
-				location: next.location,
-				building: next.building,
-				room: next.room,
-				status: next.status,
-				sorts: next.sorts,
-				page: next.page,
-				pageSize: next.pageSize
-			});
-			if (seq !== billsSeq) return;
-			if (error) {
-				toast.error("Failed to load bills", { description: error.message });
-				return;
-			}
-			bills = (data ?? []) as Bill[];
-			total = count ?? 0;
-			if (bills.length === 0 && total > 0 && next.page > 1) {
-				page = clampPage(next.page, total, next.pageSize);
-			}
-		} finally {
-			if (seq === billsSeq) loading = false;
-		}
-	}
+	const loadPage = (request: PageRequest) =>
+		listBillsPage({ ...query, page: request.page, pageSize: request.pageSize });
 
 	async function loadOptions() {
 		const [{ data: cs }, { data: p }, { data: rn }] = await Promise.all([
@@ -272,7 +247,7 @@
 	}
 
 	$effect(() => {
-		void loadList(query);
+		void list.load(loadPage);
 	});
 
 	// A filter or sort change starts again from the first page.
@@ -284,7 +259,7 @@
 		if (filterSignature === lastSignature) return;
 		lastSignature = filterSignature;
 		// Only the filter/sort inputs are read here, so paging never re-triggers this.
-		page = 1;
+		list.resetPage();
 	});
 
 	onMount(loadOptions);
@@ -312,20 +287,20 @@
 	async function loadArrears(next: typeof arrearsQuery) {
 		const seq = ++arrearsSeq;
 		try {
-			const [list, summary] = await Promise.all([listArrears(next), getArrearsSummary(next)]);
+			const [arrearsPage, summary] = await Promise.all([listArrears(next), getArrearsSummary(next)]);
 			if (seq !== arrearsSeq) return;
-			if (list.error) {
-				toast.error("Failed to load arrears", { description: list.error.message });
+			if (arrearsPage.error) {
+				toast.error("Failed to load arrears", { description: arrearsPage.error.message });
 				return;
 			}
-			arrears = (list.data ?? []) as Bill[];
+			arrears = (arrearsPage.data ?? []) as Bill[];
 			const row = summary.data;
 			// A failing total must not hide the rows that did load: fall back to the
 			// page's own count and balance so the table still shows the debt.
 			if (summary.error) {
 				toast.error("Failed to load the arrears total", { description: summary.error.message });
 			}
-			arrearsCount = Number(row?.bill_count ?? list.count ?? arrears.length);
+			arrearsCount = Number(row?.bill_count ?? arrearsPage.count ?? arrears.length);
 			arrearsBalance = row
 				? Number(row.total_balance)
 				: arrears.reduce((sum, bill) => sum + Number(bill.balance), 0);
@@ -362,7 +337,7 @@
 		}
 		// A new bill can be past due already (due date = check-in day), so the
 		// arrears table has to refresh too.
-		await Promise.all([loadList(query), loadArrears(arrearsQuery)]);
+		await Promise.all([list.load(loadPage), loadArrears(arrearsQuery)]);
 	}
 
 	async function removeBill() {
@@ -376,7 +351,7 @@
 		}
 		toast.success(`Deleted bill for ${constBill.period}`);
 		constBill = null;
-		await Promise.all([loadList(query), loadArrears(arrearsQuery)]);
+		await Promise.all([list.load(loadPage), loadArrears(arrearsQuery)]);
 	}
 
 	// ---- add single bill dialog ----
@@ -458,7 +433,7 @@
 		}
 		toast.success(`Added bill for ${addPeriod}`);
 		addBillOpen = false;
-		await Promise.all([loadList(query), loadArrears(arrearsQuery)]);
+		await Promise.all([list.load(loadPage), loadArrears(arrearsQuery)]);
 	}
 </script>
 
@@ -528,7 +503,7 @@
 		</div>
 
 		<div class="flex flex-wrap items-center gap-2">
-			<MonthFilter bind:value={selectedMonth} allowAll={false} onchange={() => (page = 1)} class="h-8" />
+			<MonthFilter bind:value={selectedMonth} allowAll={false} onchange={() => list.resetPage()} class="h-8" />
 			<Button size="sm" onclick={() => generate(selectedMonth)} disabled={generating || !selectedMonth}>
 				{generating ? "Generating…" : `Generate ${selectedMonth}`}
 			</Button>
@@ -725,7 +700,7 @@
 			</Table.Root>
 		{/if}
 		{#if !loading && total > 0}
-			<TablePagination bind:page bind:pageSize {total} />
+			<TablePagination bind:page={list.page} bind:pageSize={list.pageSize} {total} />
 		{/if}
 	</div>
 

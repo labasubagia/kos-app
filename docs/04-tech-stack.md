@@ -25,6 +25,14 @@
 - Only `auth.ts` and `src/lib/stores/auth.svelte.ts` hold the session client; pages never import `$lib/supabase`.
 - **Page-level validation is a UX guardrail only.** Dialog checks and disabled buttons keep obvious mistakes from reaching the network; the database decides what is accepted. Constraints, partial unique indexes and RLS are the invariant boundary, so a bug (or a hand-made API call) cannot bend the rules.
 
+## List pages stay client-side (prerendered SPA)
+Decision: the app keeps `adapter-static` + client-side Supabase reads; list pages do **not** move to SvelteKit `load` functions.
+
+- The build is prerendered (`ssr = false` for the app shell via `adapter-static`), so a `load` function would run in the browser anyway unless an app server were added. There is no server to own a session, a service-role key or a cookie, and adding one contradicts the static-hosting decision above.
+- Reads are already single-page: every list query filters, sorts and pages in PostgREST and returns an exact count (`docs/07-list-filter-sort-server-side.md`), so `load` would add a navigation layer without reducing round trips.
+- The documented cost is that race handling is the client's job. That is now one shared implementation, `src/lib/list-page.svelte.ts` (`createListPage`), instead of a counter copied into each of the eight list pages: it keeps the newest-response-wins guard, the page clamp after a delete, and the loading flag in one place. `e2e/stale-response.spec.ts` and `e2e/table-views.spec.ts` guard the behaviour.
+- If reads ever need to be server-rendered (SEO, cookies, service-role joins), the data modules under `src/lib/data/` are the seam: page code calls them, so a `load` + `+page.server.ts` variant can replace them without touching the markup.
+
 ## Alternatives
 - **Next.js + Supabase** — valid, but heavier for the same result; SvelteKit is lighter on GitHub Pages.
 - Laravel/backend server **dropped** — not free, not needed.
