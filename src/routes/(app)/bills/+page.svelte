@@ -110,6 +110,12 @@
 		);
 	}
 
+	// The arrears table follows the renter/location/building/room filters only, so
+	// its empty state must not blame a status filter it never applies.
+	function hasArrearsFilters() {
+		return filterRenter !== "" || filterLocation !== "" || filterBuilding !== "" || filterRoom !== "";
+	}
+
 	function clearFilters() {
 		filterRenter = "";
 		filterLocation = "";
@@ -538,7 +544,7 @@
 	     sideways to find the amount owed. -->
 	{#snippet billHeadRow()}
 		{#if visible.period !== false}<Table.Head class="h-10 w-20 px-1.5">Period</Table.Head>{/if}
-		{#if visible.renter !== false}<Table.Head class="h-10 w-28 px-1.5 sm:w-32">Renter</Table.Head>{/if}
+		{#if visible.renter !== false}<Table.Head class="h-10 w-24 px-1.5 sm:w-32">Renter</Table.Head>{/if}
 		{#if visible.location !== false}<Table.Head class="hidden h-10 w-18 px-1.5 xl:table-cell">Location</Table.Head>{/if}
 		{#if visible.building !== false}<Table.Head class="hidden h-10 w-18 px-1.5 xl:table-cell">Building</Table.Head>{/if}
 		{#if visible.room !== false}<Table.Head class="hidden h-10 w-16 px-1.5 sm:table-cell">Room</Table.Head>{/if}
@@ -571,11 +577,11 @@
 				<Badge variant={statusVariant[b.status]} class="capitalize">{b.status}</Badge>
 			</Table.Cell>
 		{/if}
-		<Table.Cell class="px-1 py-2 text-right">
-			<Button size="sm" variant="ghost" aria-label={`Details for ${b.renter_name}`} onclick={() => (detail = b)}>
+		<Table.Cell class="px-0.5 py-2 text-right">
+			<Button size="icon-sm" variant="ghost" aria-label={`Details for ${b.renter_name}`} onclick={() => (detail = b)}>
 				<Info class="h-4 w-4" />
 			</Button>
-			<Button size="sm" variant="ghost" aria-label={`Delete bill ${b.period}`} onclick={() => (constBill = b)}>
+			<Button size="icon-sm" variant="ghost" aria-label={`Delete bill ${b.period}`} onclick={() => (constBill = b)}>
 				<Trash2 class="h-4 w-4" />
 			</Button>
 		</Table.Cell>
@@ -619,7 +625,7 @@
 			</Table.Root>
 		{:else if arrears.length === 0}
 			<div class="flex h-20 items-center justify-center text-sm text-muted-foreground">
-				{hasActiveFilters() ? "No arrears match your filters" : "No arrears"}
+				{hasArrearsFilters() ? "No arrears match your filters" : "No arrears"}
 			</div>
 		{:else}
 			<!-- Bounded height with internal scroll, so the month table below stays
@@ -641,7 +647,7 @@
 					<Table.Header class="sticky top-0 z-10 bg-card">
 						<Table.Row>
 							{@render billHeadRow()}
-							<Table.Head class="h-10 w-16 px-1 text-right">Actions</Table.Head>
+							<Table.Head class="h-10 w-18 px-0.5 text-right">Actions</Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
@@ -707,7 +713,7 @@
 				<Table.Header>
 					<Table.Row>
 						{@render billHeadRow()}
-						<Table.Head class="h-10 w-16 px-1 text-right">Actions</Table.Head>
+						<Table.Head class="h-10 w-18 px-0.5 text-right">Actions</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
