@@ -201,7 +201,7 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 		created.push({ kind: "contracts", id: contractId });
 
 		for (const period of [prevPeriod, thisPeriod]) {
-			const { error } = await c.rpc("generate_bills", { p_period: period, p_contract_id: contractId });
+			const { error } = await c.rpc("generate_bills_for_contract", { p_period: period, p_contract_id: contractId });
 			expect(error).toBeNull();
 		}
 

@@ -37,7 +37,7 @@
   - The `production` environment must list required reviewers, otherwise the approval gate is a no-op.
 - **Staging stays manual**: link the staging project (`supabase link --project-ref reowqgvohqcwxcbaoysg`) and run `supabase db push` before testing a schema-changing PR — PR previews build against staging data.
 - Never manual migrations in the dashboard.
-- After pushing a migration that changes an RPC signature (e.g. `generate_bills` gaining `p_contract_id`), PostgREST must reload its schema cache or clients hit `Could not find the function … in the schema cache`. `20260101000013` ends with `pg_notify('pgrst','reload schema')` to self-heal on apply. For a DB that already ran the migration before that line existed, run once: `select pg_notify('pgrst','reload schema');`.
+- After pushing a migration that changes an RPC signature (e.g. `generate_bills` gaining `p_contract_id`, or `20260101000023` adding `generate_bills_for_contract` / `generate_bills_for_tenant`), PostgREST must reload its schema cache or clients hit `Could not find the function … in the schema cache`. `20260101000013` and `20260101000023` end with `pg_notify('pgrst','reload schema')` to self-heal on apply. For a DB that already ran a migration before that line existed, run once: `select pg_notify('pgrst','reload schema');`. The new RPCs must be migrated before the bundle that calls them; migration 0023 also keeps the legacy `generate_bills` signature working (scoped to the caller's tenants when a JWT is present) so an older bundle stays safe during the window.
 
 ## Multi-tenant (SaaS)
 - Each env (staging/prod) has its own tenant dataset — staging data never mixes with prod.

@@ -204,3 +204,11 @@ every write validates membership through `public.is_member(tenant_id)`.
   All guard checks run before the first insert, so a rejected payment has no
   side effect. **The five-argument signature is dropped**: a sixth parameter
   would otherwise make a named-argument call ambiguous.
+
+### Bill generation RPCs
+`generate_bills(p_period, p_contract_id)` (`20260101000016`) keeps its signature: with no JWT (cron / service role) it still iterates every active contract, while an authenticated caller is scoped by `20260101000023_scoped_generate_bills.sql` to its own memberships — so older bundles are safe during a rolling deploy. New UI code uses two explicit tenant-scoped entry points, both `security definer`, `set search_path = public`, and checked with `public.is_member` before any INSERT:
+
+- `generate_bills_for_contract(p_period, p_contract_id)` — one contract; derives the tenant from the contract.
+- `generate_bills_for_tenant(p_period)` — every tenant the caller belongs to; used by the Bills page "Generate" button.
+
+Both delegate to a private `generate_bills_in_scope` helper that holds the due-date and late-fee rules, so the calculation stays single-source. The helper has no EXECUTE grant for `anon`/`authenticated`/`PUBLIC`.

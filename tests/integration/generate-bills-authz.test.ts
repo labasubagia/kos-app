@@ -1,0 +1,162 @@
+// Authorization regression for issue #137: the cron-grade `generate_bills`
+// function must not be callable by an authenticated client, and the scoped
+// replacements must write only inside the caller's tenants.
+//
+// Runs in CI against the local Supabase stack (SERVICE_ROLE_KEY injected by
+// e2e.yml). Skips locally without credentials. No hosted project is contacted.
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../support/db";
+import { hasServiceCreds, serviceClient } from "../support/service";
+import { wipeTenant } from "../support/tenant-reset";
+
+const SKIP = !(SUPABASE_URL && SUPABASE_ANON_KEY && hasServiceCreds());
+const PASSWORD = "test-pass-123";
+const period = new Date().toISOString().slice(0, 7);
+
+async function seedContract(c: SupabaseClient, tenantId: string, tag: string): Promise<string> {
+	const suffix = `${tag}_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+	const loc = await c
+		.from("locations")
+		.insert({ tenant_id: tenantId, name: `Loc ${suffix}` })
+		.select("id")
+		.single();
+	expect(loc.error, `location ${tag}: ${loc.error?.message}`).toBeNull();
+	const bld = await c
+		.from("buildings")
+		.insert({ tenant_id: tenantId, location_id: loc.data.id, name: `Bld ${suffix}` })
+		.select("id")
+		.single();
+	expect(bld.error, `building ${tag}: ${bld.error?.message}`).toBeNull();
+	const room = await c
+		.from("rooms")
+		.insert({
+			tenant_id: tenantId,
+			building_id: bld.data.id,
+			name: `Room ${suffix}`,
+			monthly_rent: 100000,
+		})
+		.select("id")
+		.single();
+	expect(room.error, `room ${tag}: ${room.error?.message}`).toBeNull();
+	const renter = await c
+		.from("renters")
+		.insert({ tenant_id: tenantId, name: `Renter ${suffix}`, phone: "081200000001" })
+		.select("id")
+		.single();
+	expect(renter.error, `renter ${tag}: ${renter.error?.message}`).toBeNull();
+	const contract = await c
+		.from("contracts")
+		.insert({
+			tenant_id: tenantId,
+			renter_id: renter.data.id,
+			room_id: room.data.id,
+			start_date: "2020-01-01",
+			end_date: null,
+			monthly_rent: 100000,
+		})
+		.select("id")
+		.single();
+	expect(contract.error, `contract ${tag}: ${contract.error?.message}`).toBeNull();
+	return contract.data.id as string;
+}
+
+describe.skipIf(SKIP)("generate_bills tenant scoping", () => {
+	const createdUsers: string[] = [];
+	const createdTenants: string[] = [];
+	let admin: SupabaseClient;
+
+	beforeAll(() => {
+		admin = serviceClient();
+	}, 30_000);
+
+	afterAll(async () => {
+		const failures: string[] = [];
+		for (const tenantId of createdTenants) {
+			await wipeTenant(admin, tenantId).catch((e: Error) => failures.push(`wipe ${tenantId}: ${e.message}`));
+			const { error } = await admin.from("tenants").delete().eq("id", tenantId);
+			if (error) failures.push(`delete tenant ${tenantId}: ${error.message}`);
+		}
+		for (const id of createdUsers) {
+			const { error } = await admin.auth.admin.deleteUser(id);
+			if (error) failures.push(`delete user ${id}: ${error.message}`);
+		}
+		if (failures.length) throw new Error(`generate-bills authz cleanup: ${failures.join("; ")}`);
+	}, 60_000);
+
+	async function makeOwner(prefix: string): Promise<{ client: SupabaseClient; tenantId: string }> {
+		const suffix = `${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+		const email = `${prefix}-${suffix}@test.dev`;
+		const { data, error } = await admin.auth.admin.createUser({
+			email,
+			password: PASSWORD,
+			email_confirm: true,
+		});
+		expect(error, `createUser ${email}: ${error?.message}`).toBeNull();
+		const userId = data.user.id;
+		createdUsers.push(userId);
+
+		const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+		const { error: signErr } = await client.auth.signInWithPassword({ email, password: PASSWORD });
+		expect(signErr, `signIn ${email}: ${signErr?.message}`).toBeNull();
+
+		const { data: tenantId, error: tenantErr } = await client.rpc("create_tenant_as_owner", {
+			tenant_name: `${prefix} ${suffix}`,
+		});
+		expect(tenantErr, `create tenant ${email}: ${tenantErr?.message}`).toBeNull();
+		const tid = tenantId as string;
+		createdTenants.push(tid);
+		return { client, tenantId: tid };
+	}
+
+	async function billCount(contractId: string): Promise<number> {
+		const { count, error } = await admin
+			.from("bills")
+			.select("id", { count: "exact", head: true })
+			.eq("contract_id", contractId);
+		expect(error, `count bills: ${error?.message}`).toBeNull();
+		return count ?? 0;
+	}
+
+	it("scopes the legacy generate_bills signature to the caller's tenants", async () => {
+		const a = await makeOwner("legacy-a");
+		const b = await makeOwner("legacy-b");
+		const aContract = await seedContract(a.client, a.tenantId, "legacy-a");
+		const bContract = await seedContract(b.client, b.tenantId, "legacy-b");
+
+		const { data, error } = await a.client.rpc("generate_bills", { p_period: period });
+		expect(error, `legacy generate_bills: ${error?.message}`).toBeNull();
+		expect(data).toBe(1);
+		expect(await billCount(aContract)).toBe(1);
+		expect(await billCount(bContract)).toBe(0);
+
+		const foreign = await a.client.rpc("generate_bills", { p_period: period, p_contract_id: bContract });
+		expect(foreign.error, "tenant A must not bill tenant B's contract via the legacy signature").not.toBeNull();
+		expect(await billCount(bContract)).toBe(0);
+	}, 60_000);
+
+	it("rejects a foreign contract id on the scoped RPC", async () => {
+		const a = await makeOwner("a");
+		const b = await makeOwner("b");
+		const bContract = await seedContract(b.client, b.tenantId, "b");
+		const { error } = await a.client.rpc("generate_bills_for_contract", {
+			p_period: period,
+			p_contract_id: bContract,
+		});
+		expect(error, "tenant A must not bill tenant B's contract").not.toBeNull();
+		expect(await billCount(bContract)).toBe(0);
+	}, 60_000);
+
+	it("generates bills only for the caller's tenants", async () => {
+		const a = await makeOwner("a2");
+		const b = await makeOwner("b2");
+		const aContract = await seedContract(a.client, a.tenantId, "a2");
+		const bContract = await seedContract(b.client, b.tenantId, "b2");
+
+		const { data, error } = await a.client.rpc("generate_bills_for_tenant", { p_period: period });
+		expect(error, `generate_bills_for_tenant: ${error?.message}`).toBeNull();
+		expect(data).toBe(1);
+		expect(await billCount(aContract)).toBe(1);
+		expect(await billCount(bContract)).toBe(0);
+	}, 60_000);
+});

@@ -48,6 +48,6 @@ export async function dbClient(): Promise<SupabaseClient> {
 /** Generate the current month's bills via RPC (idempotent). */
 export async function generateBillsApi(c: SupabaseClient): Promise<void> {
 	const period = new Date().toISOString().slice(0, 7);
-	const { error } = await c.rpc("generate_bills", { p_period: period, p_contract_id: null });
-	if (error) throw new Error(`generate_bills: ${error.message}`);
+	const { error } = await c.rpc("generate_bills_for_tenant", { p_period: period });
+	if (error) throw new Error(`generate_bills_for_tenant: ${error.message}`);
 }
