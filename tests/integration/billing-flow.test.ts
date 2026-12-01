@@ -8,7 +8,8 @@ import { dbClient, generateBillsApi, hasCreds, requireCreds } from "../support/d
 requireCreds();
 
 const today = () => new Date().toISOString().slice(0, 10);
-const corr = `${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+/** Unique suffix per fixture: two tests must not collide on a tenant-wide name. */
+const corr = () => `${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
 
 /** Due date of a period per docs/02-business-rules.md: check-in day, clamped. */
 function expectedDueDate(period: string, startDate: string): string {
@@ -16,6 +17,13 @@ function expectedDueDate(period: string, startDate: string): string {
 	const lastDay = new Date(y, m, 0).getDate();
 	const day = Math.min(Number(startDate.slice(8, 10)), lastDay);
 	return `${period}-${String(day).padStart(2, "0")}`;
+}
+
+/** Shift a YYYY-MM period by `months` (negative goes back). */
+function monthOffset(period: string, months: number): string {
+	const [y, m] = period.split("-").map(Number);
+	const d = new Date(Date.UTC(y, m - 1 + months, 1));
+	return d.toISOString().slice(0, 7);
 }
 
 type Kind = "bills" | "contracts" | "rooms" | "renters" | "buildings" | "locations";
@@ -28,6 +36,18 @@ function fieldString(v: unknown, key: string): string {
 	const val = (v as Record<string, unknown>)[key];
 	if (typeof val !== "string") throw new Error(`${key} is not a string`);
 	return val;
+}
+
+async function paidOn(c: SupabaseClient, billId: string): Promise<number> {
+	const { data, error } = await c.from("payments").select("amount").eq("bill_id", billId);
+	if (error) throw error;
+	return (data ?? []).reduce((sum, row) => sum + Number(row.amount), 0);
+}
+
+async function billStatus(c: SupabaseClient, billId: string): Promise<string> {
+	const { data, error } = await c.from("bills").select("status").eq("id", billId).single();
+	if (error) throw error;
+	return fieldString(data, "status");
 }
 
 describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
@@ -45,28 +65,28 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 	async function seedRenterRoom(rent: number): Promise<{ renterId: string; roomId: string }> {
 		const loc = await c
 			.from("locations")
-			.insert({ tenant_id: tid, name: `Loc_${corr}` })
+			.insert({ tenant_id: tid, name: `Loc_${corr()}` })
 			.select()
 			.single();
 		if (loc.error) throw loc.error;
 		created.push({ kind: "locations", id: loc.data.id });
 		const bld = await c
 			.from("buildings")
-			.insert({ tenant_id: tid, location_id: loc.data.id, name: `Bld_${corr}` })
+			.insert({ tenant_id: tid, location_id: loc.data.id, name: `Bld_${corr()}` })
 			.select()
 			.single();
 		if (bld.error) throw bld.error;
 		created.push({ kind: "buildings", id: bld.data.id });
 		const rm = await c
 			.from("rooms")
-			.insert({ tenant_id: tid, building_id: bld.data.id, name: `Rm_${corr}`, monthly_rent: rent })
+			.insert({ tenant_id: tid, building_id: bld.data.id, name: `Rm_${corr()}`, monthly_rent: rent })
 			.select()
 			.single();
 		if (rm.error) throw rm.error;
 		created.push({ kind: "rooms", id: rm.data.id });
 		const rnt = await c
 			.from("renters")
-			.insert({ tenant_id: tid, name: `Rnt_${corr}`, phone: "081200000001" })
+			.insert({ tenant_id: tid, name: `Rnt_${corr()}`, phone: "081200000001" })
 			.select()
 			.single();
 		if (rnt.error) throw rnt.error;
@@ -156,6 +176,101 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 		expect(Number(co.data)).toBeGreaterThanOrEqual(0);
 		const { data: roomAfter } = await c.from("rooms").select("status").eq("id", roomId).single();
 		expect(fieldString(roomAfter, "status")).toBe("available");
+	}, 60_000);
+
+	it("a payment for a chosen period lands on that bill only", async () => {
+		const { renterId, roomId } = await seedRenterRoom(900000);
+		// The business month, so the periods below match what generate_bills and
+		// bill_stage see (the runner's clock may still be in the previous month).
+		const { data: businessToday } = await c.rpc("business_today");
+		const thisPeriod = String(businessToday).slice(0, 7);
+		const prevPeriod = monthOffset(thisPeriod, -1);
+
+		const { data: contract, error: ci } = await c.rpc("check_in_contract", {
+			p_renter_id: renterId,
+			p_room_id: roomId,
+			p_start_date: `${prevPeriod}-01`,
+			p_end_date: null,
+			p_monthly_rent: 900000,
+			p_deposit: 0,
+			p_grace_days: 3,
+			p_late_fee_per_period: 0,
+		});
+		expect(ci).toBeNull();
+		const contractId = contract as string;
+		created.push({ kind: "contracts", id: contractId });
+
+		for (const period of [prevPeriod, thisPeriod]) {
+			const { error } = await c.rpc("generate_bills", { p_period: period, p_contract_id: contractId });
+			expect(error).toBeNull();
+		}
+
+		const { data: bills, error: billError } = await c
+			.from("bills")
+			.select("id, period, amount, status")
+			.eq("contract_id", contractId)
+			.order("period");
+		if (billError) throw billError;
+		expect(bills?.map((b) => b.period)).toEqual([prevPeriod, thisPeriod]);
+		const [prevBill, thisBill] = bills!;
+		created.push({ kind: "bills", id: prevBill.id }, { kind: "bills", id: thisBill.id });
+
+		// Paying this month must not be pulled into the older unpaid bill (FIFO).
+		const partial = await c.rpc("record_payment", {
+			p_contract_id: contractId,
+			p_amount: 100000,
+			p_method: "cash",
+			p_date: today(),
+			p_bill_id: thisBill.id,
+		});
+		expect(partial.error).toBeNull();
+		expect(await paidOn(c, thisBill.id)).toBe(100000);
+		expect(await paidOn(c, prevBill.id)).toBe(0);
+		expect(await billStatus(c, thisBill.id)).toBe("partial");
+		expect(await billStatus(c, prevBill.id)).toBe("unpaid");
+
+		// A bill of another contract (or an unknown id) is refused, not silently applied.
+		const foreign = await c.rpc("record_payment", {
+			p_contract_id: contractId,
+			p_amount: 100000,
+			p_method: "cash",
+			p_date: today(),
+			p_bill_id: "00000000-0000-0000-0000-000000000000",
+		});
+		expect(foreign.error?.message).toMatch(/bill not found/);
+
+		// The single-bill guard rejects an amount above that bill's balance, atomically.
+		const over = await c.rpc("record_payment", {
+			p_contract_id: contractId,
+			p_amount: Number(thisBill.amount) - 100000 + 1,
+			p_method: "cash",
+			p_date: today(),
+			p_bill_id: thisBill.id,
+		});
+		expect(over.error?.message).toMatch(/overpayment/);
+		expect(await paidOn(c, thisBill.id)).toBe(100000);
+
+		// The remainder clears the chosen bill and leaves the older one untouched.
+		const rest = await c.rpc("record_payment", {
+			p_contract_id: contractId,
+			p_amount: Number(thisBill.amount) - 100000,
+			p_method: "cash",
+			p_date: today(),
+			p_bill_id: thisBill.id,
+		});
+		expect(rest.error).toBeNull();
+		expect(await billStatus(c, thisBill.id)).toBe("paid");
+		expect(await billStatus(c, prevBill.id)).toBe("unpaid");
+
+		// Without p_bill_id the default FIFO behaviour is unchanged.
+		const fifo = await c.rpc("record_payment", {
+			p_contract_id: contractId,
+			p_amount: Number(prevBill.amount),
+			p_method: "cash",
+			p_date: today(),
+		});
+		expect(fifo.error).toBeNull();
+		expect(await billStatus(c, prevBill.id)).toBe("paid");
 	}, 60_000);
 
 	afterAll(async () => {

@@ -9,11 +9,14 @@
 	 *
 	 * `outstanding` is split on purpose: arrears (past due), incoming (inside the
 	 * warning window) and the current period's bill are separate lines, so a bill
-	 * that is not late yet is never presented as arrears.
+	 * that is not late yet is never presented as arrears. When the caller has
+	 * picked one billing period (`selected`), that period's balance replaces the
+	 * whole split — a single figure next to the amount being paid.
 	 */
 	let {
 		contract,
 		outstanding = null,
+		selected = null,
 		notice = "",
 		tone = "info",
 	}: {
@@ -27,6 +30,13 @@
 			end_date?: string | null;
 		};
 		outstanding?: ContractOutstanding | null;
+		/** The billing period the dialog is paying, if any. */
+		selected?: {
+			period: string;
+			balance: number;
+			due_date?: string;
+			due_stage?: "paid" | "upcoming" | "incoming" | "arrears";
+		} | null;
 		notice?: string;
 		tone?: "info" | "warning";
 	} = $props();
@@ -55,7 +65,24 @@
 	{#if stay}
 		<div class="text-muted-foreground font-mono text-xs">{stay}</div>
 	{/if}
-	{#if outstanding && outstanding.payable > 0}
+	{#if selected}
+		<div class="space-y-1 border-t pt-1.5" data-slot="contract-selected-period">
+			<div class="flex items-baseline justify-between gap-3">
+				<span class="text-muted-foreground flex items-center gap-1.5 text-xs uppercase tracking-wide">
+					Selected period <span class="font-mono tracking-normal normal-case">{selected.period}</span>
+					{#if selected.due_stage === "incoming"}
+						<Badge variant="secondary" class="h-4 px-1.5 text-[10px] tracking-normal normal-case">incoming</Badge>
+					{:else if selected.due_stage === "upcoming"}
+						<Badge variant="outline" class="h-4 px-1.5 text-[10px] tracking-normal normal-case">not due yet</Badge>
+					{/if}
+				</span>
+				<span class="font-mono text-sm font-semibold">{formatIDR(selected.balance)}</span>
+			</div>
+			{#if selected.due_date}
+				<div class="text-muted-foreground font-mono text-xs">due {selected.due_date}</div>
+			{/if}
+		</div>
+	{:else if outstanding && outstanding.payable > 0}
 		<div class="space-y-1 border-t pt-1.5">
 			{#if outstanding.arrears > 0}
 				<div class="flex items-baseline justify-between gap-3" data-slot="outstanding-arrears">

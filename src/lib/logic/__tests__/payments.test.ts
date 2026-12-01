@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { applyPaymentFifo, contractOutstanding, statusFor, type BillBalance, type ContractBill } from "../payments";
+import {
+	applyPaymentFifo,
+	applyPaymentToBill,
+	contractOutstanding,
+	payableBills,
+	statusFor,
+	type BillBalance,
+	type ContractBill,
+	type PayableBill,
+} from "../payments";
 
 const bill = (id: string, period: string, amount: number, paid = 0): BillBalance => ({
 	id,
@@ -10,6 +19,13 @@ const bill = (id: string, period: string, amount: number, paid = 0): BillBalance
 });
 
 const openBill = (period: string, balance: number, due_stage: ContractBill["due_stage"]): ContractBill => ({
+	period,
+	balance,
+	due_stage,
+});
+
+const pay = (id: string, period: string, balance: number, due_stage: PayableBill["due_stage"]): PayableBill => ({
+	id,
 	period,
 	balance,
 	due_stage,
@@ -46,6 +62,62 @@ describe("applyPaymentFifo", () => {
 	it("throws on non-positive amount", () => {
 		expect(() => applyPaymentFifo([bill("a", "2026-01", 100)], 0)).toThrow();
 		expect(() => applyPaymentFifo([bill("a", "2026-01", 100)], -5)).toThrow();
+	});
+});
+
+describe("applyPaymentToBill", () => {
+	it("allocates the whole payment to the chosen bill, not the oldest one", () => {
+		const bills = [bill("a", "2026-01", 100), bill("b", "2026-02", 100)];
+		const { bills: out, overpayment } = applyPaymentToBill(bills, "b", 60);
+		expect(out[0]).toMatchObject({ id: "a", paid: 0, status: "unpaid" });
+		expect(out[1]).toMatchObject({ id: "b", paid: 60, status: "partial" });
+		expect(overpayment).toBe(0);
+	});
+
+	it("uses the remaining balance of a partially paid bill", () => {
+		const bills = [bill("a", "2026-01", 100, 70)];
+		const { bills: out } = applyPaymentToBill(bills, "a", 30);
+		expect(out[0]).toMatchObject({ paid: 100, status: "paid" });
+	});
+
+	it("reports the leftover above that bill's balance", () => {
+		const bills = [bill("a", "2026-01", 100), bill("b", "2026-02", 100)];
+		const { bills: out, overpayment } = applyPaymentToBill(bills, "a", 140);
+		expect(out[0]).toMatchObject({ paid: 100, status: "paid" });
+		expect(out[1].paid).toBe(0);
+		expect(overpayment).toBe(40);
+	});
+
+	it("preserves the original bill order", () => {
+		const bills = [bill("b", "2026-02", 100), bill("a", "2026-01", 100)];
+		const { bills: out } = applyPaymentToBill(bills, "a", 50);
+		expect(out.map((b) => b.id)).toEqual(["b", "a"]);
+	});
+
+	it("throws on a non-positive amount, an unknown bill or an already paid bill", () => {
+		expect(() => applyPaymentToBill([bill("a", "2026-01", 100)], "a", 0)).toThrow();
+		expect(() => applyPaymentToBill([bill("a", "2026-01", 100)], "missing", 10)).toThrow("bill not found");
+		expect(() => applyPaymentToBill([bill("a", "2026-01", 100, 100)], "a", 10)).toThrow("already paid");
+	});
+});
+
+describe("payableBills", () => {
+	it("lists open bills newest period first", () => {
+		const out = payableBills([
+			pay("jan", "2026-01", 400_000, "arrears"),
+			pay("mar", "2026-03", 1_000_000, "upcoming"),
+			pay("feb", "2026-02", 1_000_000, "incoming"),
+		]);
+		expect(out.map((b) => b.period)).toEqual(["2026-03", "2026-02", "2026-01"]);
+	});
+
+	it("drops paid and zero-balance bills", () => {
+		const out = payableBills([
+			pay("jan", "2026-01", 0, "arrears"),
+			pay("feb", "2026-02", 100, "paid"),
+			pay("mar", "2026-03", 50, "incoming"),
+		]);
+		expect(out.map((b) => b.id)).toEqual(["mar"]);
 	});
 });
 
