@@ -388,7 +388,7 @@
 			<Card.Content>
 				{#if loading}
 					<Skeleton class="h-8 w-2/3" />
-					<div class="mt-4 divide-y">
+					<div class="divide-y">
 						{#each { length: DASHBOARD_LIST_ROWS } as _, i (i)}
 							<div class="flex h-14 items-center justify-between gap-2">
 								<div class="space-y-1.5">
@@ -412,7 +412,7 @@
 					<!-- A scrollable region must be focusable for keyboard scrolling. -->
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<div
-						class="mt-4 {listShell}"
+						class="{listShell}"
 						style="max-height: {listCap}"
 						role="region"
 						aria-label="Arrears bills"
