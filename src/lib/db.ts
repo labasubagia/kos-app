@@ -4,6 +4,7 @@
 import { supabase } from "$lib/supabase";
 import { periodRange } from "$lib/logic/bills";
 import type { ContractBill } from "$lib/logic/payments";
+import type { RenterBill } from "$lib/logic/renters";
 import {
 	applyFilters,
 	applySorts,
@@ -59,6 +60,8 @@ const RENTER_SORTS: Record<string, ListSortColumn> = {
 	phone: { column: "phone" },
 	email: { column: "email", nullsFirst: true },
 	nik: { column: "nik", nullsFirst: true },
+	// Past-due balance, aggregated in v_renters_list.
+	arrears: { column: "arrears_total" },
 };
 
 const CONTRACT_SORTS: Record<string, ListSortColumn> = {
@@ -509,11 +512,14 @@ export const updateExpense = (id: string, payload: Record<string, unknown>) =>
 export const removeExpense = (id: string) => supabase.from("expenses").delete().eq("id", id);
 
 // ---- renters ----
+// Reads the flat view so the arrears balance, sort and filter are Postgres's
+// (docs/03-data-model.md → v_renters_list). `arrears` filters on "arrears" or
+// "clear"; an empty value means every renter.
 export const listRentersPage = (
-	args: PageArgs & { name?: string; email?: string; nik?: string; notes?: string } = {},
+	args: PageArgs & { name?: string; email?: string; nik?: string; notes?: string; arrears?: string } = {},
 ) =>
 	paged(
-		"renters",
+		"v_renters_list",
 		{
 			...args,
 			filters: [
@@ -521,11 +527,47 @@ export const listRentersPage = (
 				...optionalFilter("email", "eq", args.email),
 				...optionalFilter("nik", "eq", args.nik),
 				...optionalFilter("notes", "ilike", args.notes),
+				...optionalFilter("arrears_status", "eq", args.arrears),
 			],
 		},
 		RENTER_SORTS,
 		[{ key: "name", dir: "asc" }],
 	);
+
+/** One bill of a renter, as the detail dialog lists it. */
+export type { RenterBill } from "$lib/logic/renters";
+
+/** `renter_detail(p_renter_id)` — one renter, its contract summary and all bills. */
+export interface RenterDetail {
+	id: string;
+	name: string;
+	phone: string;
+	email: string | null;
+	nik: string | null;
+	notes: string | null;
+	contract_id: string | null;
+	room_name: string | null;
+	building_name: string | null;
+	location_name: string | null;
+	monthly_rent: number | null;
+	deposit: number | null;
+	start_date: string | null;
+	end_date: string | null;
+	due_day: number | null;
+	arrears_total: number;
+	arrears_count: number;
+	current_total: number;
+	/** The server's current business month (YYYY-MM); the current tab groups on it. */
+	current_period: string;
+	last_due_date: string | null;
+	last_payment_date: string | null;
+	bills: RenterBill[];
+}
+
+// One request per opened detail dialog: the summary and every bill arrive
+// together, so a tab switch never waits on the network.
+export const getRenterDetail = (renterId: string) =>
+	supabase.rpc("renter_detail", { p_renter_id: renterId }).maybeSingle<RenterDetail>();
 
 // Distinct email/NIK values for the renter filter menus (bounded per tenant).
 export const listRenterFilterOptions = () => supabase.from("renters").select("name, email, nik").order("name");

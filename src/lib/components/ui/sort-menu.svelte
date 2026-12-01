@@ -3,11 +3,13 @@
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { Button } from "$lib/components/ui/button/index.js";
-	import { moveSort, addSort, removeSort, toggleSortDir, clearSorts, type SortState } from "$lib/sorting";
+	import { moveSort, addSort, removeSort, toggleSortDir, clearSorts, type SortDir, type SortState } from "$lib/sorting";
 
 	interface SortOption {
 		key: string;
 		label: string;
+		// The direction a first click starts in; ascending when omitted.
+		dir?: SortDir;
 	}
 
 	let {
@@ -98,7 +100,7 @@
 					<button
 						type="button"
 						class="flex items-center justify-between gap-2 w-full px-2 py-1.5 text-sm text-left hover:bg-accent rounded"
-						onclick={() => (sorts = addSort(sorts, opt.key))}
+						onclick={() => (sorts = addSort(sorts, opt.key, opt.dir))}
 					>
 						<span>{opt.label}</span>
 						<Plus class="h-3.5 w-3.5 text-muted-foreground" />
