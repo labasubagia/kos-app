@@ -357,6 +357,18 @@ export interface CashflowBefore {
 export const getCashflowBefore = (period: string) =>
 	supabase.rpc("cashflow_before", { p_period: period }).maybeSingle<CashflowBefore>();
 
+export interface MonthlyCashflowRow {
+	month: string;
+	income: number;
+	expenses: number;
+}
+
+// Income and expenses grouped by month over an inclusive month range, aggregated
+// in Postgres for the Finance page. Months without activity are omitted; the
+// page zero-fills them with `fillMonthlyGaps` from $lib/logic/finance.
+export const getMonthlyCashflow = (from: string, to: string) =>
+	supabase.rpc("monthly_cashflow", { p_from: from, p_to: to }).returns<MonthlyCashflowRow[]>();
+
 // ---- rooms ----
 export const listRoomsPage = (args: PageArgs & { name?: string; location?: string; buildingId?: string } = {}) =>
 	paged(

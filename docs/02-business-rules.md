@@ -64,7 +64,36 @@ Must be ≥ 0; if negative, the renter covers the remainder.
 ## Reports
 - **Occupancy** = occupied rooms ÷ total rooms.
 - **Monthly income** = Σ payments in that month.
+- **Monthly expenses** = Σ expenses in that month.
+- **Monthly net cash flow** = monthly income − monthly expenses; negative is a loss.
 - **Contract alerts** = active contracts ending within 30/60 days (or with no end date).
+
+### Finance page
+One page answers "how is the business doing financially?": lifetime totals plus
+the monthly trend.
+
+- **Lifetime tiles** are all-time and never month-filtered: **Total income**
+  (Σ every payment), **Total expenses** (Σ every expense), **Net** (income −
+  expenses, shown in the destructive colour when negative) and **Months with
+  data** (months that have at least one payment or expense).
+- **Monthly cash flow chart** — net cash flow per month, with income and
+  expenses as two further lines and the same three values in the legend and the
+  hover/keyboard tooltip:
+  - ranges: last **6 / 12 / 24 months** (default 12) or a **custom** from-to
+    month pair; the custom pair is charted in calendar order even when the picks
+    are reversed;
+  - a month with no payment and no expense is **zero**, never a gap: months come
+    from `monthly_cashflow`, and the page zero-fills the window in the pure
+    `fillMonthlyGaps` helper (`src/lib/logic/finance.ts`);
+  - the y-axis always contains zero, so a loss is visible below the baseline;
+  - the chart is inline SVG (no charting dependency, no canvas) and its draw
+    animation is disabled under `prefers-reduced-motion`;
+  - arrow keys, Home and End step through months once the chart has focus.
+- **Empty state** — with no payment and no expense yet the page shows a single
+  note linking to Payments and Expenses instead of an empty chart.
+- Totals and every range come from **one** `monthly_cashflow` call; switching
+  ranges never queries again.
+
 ## Dashboard
 - Every widget is evaluated "as of" the selected month; `All months` shows the live state.
 - **Cash flow card** — income, expenses and net of the selected month:
