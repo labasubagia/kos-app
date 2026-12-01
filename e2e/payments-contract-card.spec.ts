@@ -44,7 +44,12 @@ test("payment picker splits arrears from current billing and shows the remaining
 	await expect(card).toBeVisible();
 	// The balance line is labelled by the stage: arrears only once the due date
 	// has passed, otherwise it is this period's bill.
-	await expect(card.getByText(arrears ? "Arrears" : "Current period", { exact: true })).toBeVisible();
-	await expect(card.getByText(balance.toLocaleString("id-ID"))).toBeVisible();
-	if (!arrears) await expect(card.getByText("Arrears", { exact: true })).toHaveCount(0);
+	const line = card.locator(`[data-slot=outstanding-${arrears ? "arrears" : "current"}]`);
+	await expect(line.getByText(arrears ? "Arrears" : "Current period")).toBeVisible();
+	await expect(line.getByText(balance.toLocaleString("id-ID"))).toBeVisible();
+	if (!arrears) await expect(card.locator("[data-slot=outstanding-arrears]")).toHaveCount(0);
+	// The total line follows the split and still carries the whole unpaid amount.
+	const total = card.locator("[data-slot=contract-outstanding-total]");
+	await expect(total.getByText("Total", { exact: true })).toBeVisible();
+	await expect(total.getByText(balance.toLocaleString("id-ID"))).toBeVisible();
 });

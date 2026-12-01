@@ -58,19 +58,19 @@
 	{#if outstanding}
 		<div class="space-y-1 border-t pt-1.5">
 			{#if outstanding.arrears > 0}
-				<div class="flex items-baseline justify-between gap-3">
+				<div class="flex items-baseline justify-between gap-3" data-slot="outstanding-arrears">
 					<span class="text-muted-foreground text-xs uppercase tracking-wide">Arrears</span>
 					<span class="text-destructive font-mono text-sm font-medium">{formatIDR(outstanding.arrears)}</span>
 				</div>
 			{/if}
 			{#if outstanding.incoming > 0}
-				<div class="flex items-baseline justify-between gap-3">
+				<div class="flex items-baseline justify-between gap-3" data-slot="outstanding-incoming">
 					<span class="text-muted-foreground text-xs uppercase tracking-wide">Incoming</span>
 					<span class="font-mono text-sm font-medium">{formatIDR(outstanding.incoming)}</span>
 				</div>
 			{/if}
 			{#if outstanding.current > 0}
-				<div class="flex items-baseline justify-between gap-3">
+				<div class="flex items-baseline justify-between gap-3" data-slot="outstanding-current">
 					<span class="text-muted-foreground flex items-center gap-1.5 text-xs uppercase tracking-wide">
 						Current period
 						{#if outstanding.currentStage === "incoming"}
@@ -78,6 +78,12 @@
 						{/if}
 					</span>
 					<span class="font-mono text-sm font-medium">{formatIDR(outstanding.current)}</span>
+				</div>
+			{/if}
+			{#if outstanding.total > 0}
+				<div class="flex items-baseline justify-between gap-3 border-t pt-1" data-slot="contract-outstanding-total">
+					<span class="text-xs font-medium uppercase tracking-wide">Total</span>
+					<span class="font-mono text-sm font-semibold">{formatIDR(outstanding.total)}</span>
 				</div>
 			{/if}
 		</div>
