@@ -73,6 +73,7 @@ All data tables carry **`tenant_id`** (fk→tenants): `locations`, `buildings`, 
 | monthly_rent | numeric | |
 | deposit | numeric | Security deposit |
 | due_day | int | **Derived**: `extract(day from start_date)`, a generated column. `start_date` is the source of truth; do not write |
+| _p_due_day_ | — | `check_in_contract` still accepts the retired argument for older clients and ignores it, so a half-rolled-out deploy cannot break check-in |
 | grace_days | int | Default 0 (can be 7) |
 | late_fee_per_period | numeric | Default 0 |
 | active | bool | The single active one per room |

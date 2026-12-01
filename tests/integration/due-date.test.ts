@@ -71,6 +71,24 @@ describe.skipIf(!hasCreds)("due-date rule in Postgres", () => {
 		});
 	});
 
+	it("still accepts the retired p_due_day argument for older clients", async () => {
+		// A bundle built before the due-date change sends p_due_day; PostgREST would
+		// answer PGRST202 if no function matched those argument names. The function
+		// is reached and fails later, on the room lookup, which is what we assert.
+		const { error } = await c.rpc("check_in_contract", {
+			p_renter_id: "00000000-0000-0000-0000-000000000001",
+			p_room_id: "00000000-0000-0000-0000-000000000002",
+			p_start_date: "2026-12-01",
+			p_end_date: null,
+			p_monthly_rent: 1,
+			p_deposit: 0,
+			p_due_day: 5,
+			p_grace_days: 0,
+			p_late_fee_per_period: 0,
+		});
+		expect(error?.message).toContain("room not found");
+	});
+
 	describe("bill_stage", () => {
 		const due = "2026-03-28";
 
