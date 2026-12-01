@@ -18,11 +18,14 @@
 	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 	import ColumnMenu from "$lib/components/ui/column-menu.svelte";
-	import RecordDetail from "$lib/components/ui/record-detail.svelte";
+	import RenterDetailDialog from "$lib/components/renter-detail-dialog.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
 	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
+	import { formatIDR } from "$lib/logic/bills";
 	import { debouncedValue } from "$lib/debounced.svelte";
 
+	// A row of v_renters_list: the renter plus its arrears figures, aggregated in
+	// Postgres (docs/03-data-model.md).
 	interface Renter {
 		id: string;
 		name: string;
@@ -30,6 +33,8 @@
 		email: string | null;
 		nik: string | null;
 		notes: string | null;
+		arrears_total: number;
+		arrears_count: number;
 	}
 
 	let renters = $state<Renter[]>([]);
@@ -55,9 +60,11 @@
 	let confirmingDelete = $state(false);
 
 	// ---- filter/sort ----
-	type SortKey = "name" | "phone" | "email" | "nik";
-	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+	type SortKey = "name" | "phone" | "email" | "nik" | "arrears";
+	const SORT_OPTIONS: { key: SortKey; label: string; dir?: SortState<SortKey>["dir"] }[] = [
 		{ key: "name", label: "Name" },
+		// Who owes most comes first: the owner's next call, not the alphabet.
+		{ key: "arrears", label: "Arrears", dir: "desc" },
 		{ key: "phone", label: "Phone" },
 		{ key: "email", label: "Email" },
 		{ key: "nik", label: "NIK" }
@@ -66,27 +73,29 @@
 	// ---- column visibility + detail ----
 	const COLUMNS = [
 		{ key: "name", label: "Name", locked: true },
+		{ key: "arrears", label: "Arrears" },
 		{ key: "phone", label: "Phone" },
 		{ key: "email", label: "Email" },
 		{ key: "nik", label: "NIK" },
 		{ key: "notes", label: "Notes" }
 	];
-	let visible = $state<Record<string, boolean>>({ name: true, phone: true, email: true, nik: true, notes: true });
+	let visible = $state<Record<string, boolean>>({
+		name: true,
+		arrears: true,
+		phone: true,
+		email: true,
+		nik: true,
+		notes: true
+	});
 	let detail = $state<Renter | null>(null);
-	const detailFields = (r: Renter) => [
-		{ label: "Name", value: r.name },
-		{ label: "Phone", value: r.phone },
-		{ label: "Email", value: r.email },
-		{ label: "NIK", value: r.nik },
-		{ label: "Notes", value: r.notes, full: true },
-		{ label: "Renter ID", value: r.id, mono: true, full: true }
-	];
 	// Data columns still shown, plus the always-visible actions column.
 	const columnCount = $derived(1 + COLUMNS.filter((c) => visible[c.key] !== false).length);
 	let filterName = $state("");
 	let filterEmail = $state("");
 	let filterNik = $state("");
 	let filterNotes = $state("");
+	// "arrears" / "clear" (v_renters_list.arrears_status); empty is every renter.
+	let filterArrears = $state("");
 	let sorts = $state<SortState<SortKey>[]>([]);
 
 	// Text inputs are debounced so typing does not fire one query per key.
@@ -103,7 +112,13 @@
 	);
 
 	function hasActiveFilters() {
-		return searchName() !== "" || filterEmail !== "" || filterNik !== "" || searchNotes() !== "";
+		return (
+			searchName() !== "" ||
+			filterEmail !== "" ||
+			filterNik !== "" ||
+			searchNotes() !== "" ||
+			filterArrears !== ""
+		);
 	}
 
 	function clearFilters() {
@@ -111,6 +126,7 @@
 		filterEmail = "";
 		filterNik = "";
 		notesInput = "";
+		filterArrears = "";
 	}
 
 	const query = $derived({
@@ -120,6 +136,7 @@
 		email: filterEmail,
 		nik: filterNik,
 		notes: searchNotes(),
+		arrears: filterArrears,
 		sorts
 	});
 
@@ -135,6 +152,7 @@
 				email: next.email,
 				nik: next.nik,
 				notes: next.notes,
+				arrears: next.arrears,
 				sorts: next.sorts,
 				page: next.page,
 				pageSize: next.pageSize
@@ -165,7 +183,7 @@
 
 	// A filter or sort change starts again from the first page.
 	const filterSignature = $derived(
-		JSON.stringify([searchName(), filterEmail, filterNik, searchNotes(), sorts])
+		JSON.stringify([searchName(), filterEmail, filterNik, searchNotes(), filterArrears, sorts])
 	);
 	let lastSignature = "";
 	$effect(() => {
@@ -186,7 +204,8 @@
 		formOpen = true;
 	}
 
-	function openEdit(r: Renter) {
+	// The editable fields only: the detail dialog carries no arrears figures.
+	function openEdit(r: Omit<Renter, "arrears_total" | "arrears_count">) {
 		editingId = r.id;
 		name = r.name;
 		phone = r.phone;
@@ -276,7 +295,11 @@
 							Filter
 							{#if hasActiveFilters()}
 								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
-									{ (searchName() ? 1 : 0) + (filterEmail ? 1 : 0) + (filterNik ? 1 : 0) + (searchNotes() ? 1 : 0) }
+									{ (searchName() ? 1 : 0) +
+									(filterEmail ? 1 : 0) +
+									(filterNik ? 1 : 0) +
+									(searchNotes() ? 1 : 0) +
+									(filterArrears ? 1 : 0) }
 								</Badge>
 							{/if}
 						</Button>
@@ -308,6 +331,18 @@
 							<Label.Root for="filter-notes" class="text-sm font-medium">Notes</Label.Root>
 							<Input.Root id="filter-notes" bind:value={notesInput} placeholder="Search notes..." />
 						</div>
+						<div>
+							<Label.Root class="text-sm font-medium">Arrears</Label.Root>
+							<FilterCombobox
+								bind:value={filterArrears}
+								items={[
+									{ value: "", label: "All renters" },
+									{ value: "arrears", label: "Has arrears" },
+									{ value: "clear", label: "No arrears" }
+								]}
+								placeholder="All renters"
+							/>
+						</div>
 					</div>
 					<div class="mt-4 border-t pt-3">
 						<button
@@ -334,6 +369,7 @@
 			<Table.Header>
 				<Table.Row>
 					{#if visible.name !== false}<Table.Head>Name</Table.Head>{/if}
+					{#if visible.arrears !== false}<Table.Head class="text-right">Arrears</Table.Head>{/if}
 					{#if visible.phone !== false}<Table.Head>Phone</Table.Head>{/if}
 					{#if visible.email !== false}<Table.Head>Email</Table.Head>{/if}
 					{#if visible.nik !== false}<Table.Head>NIK</Table.Head>{/if}
@@ -372,6 +408,30 @@
 					{#each renters as r (r.id)}
 						<Table.Row>
 							{#if visible.name !== false}<Table.Cell class="font-medium">{r.name}</Table.Cell>{/if}
+							{#if visible.arrears !== false}
+								<Table.Cell class="text-right">
+									{#if r.arrears_total > 0}
+										<!-- Amount first, count pill second: the number is what the owner
+										     reads, the pill only says how many bills it is. A 16px pill
+										     keeps the row the same height as every other row. -->
+										<div class="flex items-center justify-end gap-1.5 whitespace-nowrap">
+											<span class="font-semibold tabular-nums text-destructive" data-testid="renter-arrears-total"
+												>{formatIDR(r.arrears_total)}</span
+											>
+											<Badge
+												variant="destructive"
+												class="h-4 min-w-4 px-1 text-[10px] leading-none tabular-nums"
+												data-testid="renter-arrears-badge"
+												title={`${r.arrears_count} past-due ${r.arrears_count === 1 ? "bill" : "bills"}`}
+											>
+												{r.arrears_count}
+											</Badge>
+										</div>
+									{:else}
+										<span class="text-muted-foreground/60">—</span>
+									{/if}
+								</Table.Cell>
+							{/if}
 							{#if visible.phone !== false}<Table.Cell>{r.phone}</Table.Cell>{/if}
 							{#if visible.email !== false}<Table.Cell>{r.email ?? "—"}</Table.Cell>{/if}
 							{#if visible.nik !== false}<Table.Cell>{r.nik ?? "—"}</Table.Cell>{/if}
@@ -400,14 +460,13 @@
 	</div>
 </div>
 
-<RecordDetail
-	open={detail !== null}
-	onOpenChange={(o) => {
-		if (!o) detail = null;
+<RenterDetailDialog
+	renter={detail}
+	onClose={() => (detail = null)}
+	onEdit={(r) => {
+		detail = null;
+		openEdit(r);
 	}}
-	title={detail?.name ?? "Renter"}
-	description="Renter details"
-	fields={detail ? detailFields(detail) : []}
 />
 
 <Dialog.Root bind:open={formOpen}>

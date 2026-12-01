@@ -141,6 +141,21 @@ locations` (see `supabase/migrations/20260101000015_list_views.sql` and
   `balance` and `status_weight` (unpaid-first ordering), plus `due_stage`
   (`upcoming` / `incoming` / `arrears` / `paid`) and `due_stage_weight` for
   ordering, both computed from `public.bill_stage()` and `business_today()`.
+- `v_renters_list` (`supabase/migrations/20260101000020_renters_list_view.sql`) —
+  the renter's own fields, its active contract (`contract_id`, `room_name`,
+  `building_name`, `location_name`, `monthly_rent`, `deposit`, `start_date`,
+  `end_date`, `due_day`; NULL when there is no active contract) and the money
+  aggregates the renters list sorts and filters on:
+  - `arrears_total` / `arrears_count` — open balance and number of bills whose
+    due date has arrived;
+  - `current_total` — open balance of the current business month **not** already
+    in `arrears_total`, so the two never count the same bill twice;
+  - `last_due_date` — the latest due date the renter missed (NULL when none);
+  - `last_payment_date` — the latest payment date across all their bills;
+  - `arrears_status` — `'arrears'` / `'clear'`, the list's arrears filter.
+  Aggregates cover every contract of the renter, so a former renter keeps the
+  bills they left behind. One row per renter: the active contract is joined
+  through a `lateral … limit 1`.
 
 All of them are `security_invoker = on`, so the RLS of the underlying tables still
 applies, and each is granted to `authenticated`. Enums are cast to text to keep
@@ -154,6 +169,13 @@ instead (`supabase/migrations/20260101000018_arrears_summary.sql`):
   `(bill_count bigint, total_balance numeric)` for every `due_stage = 'arrears'`
   row of `v_bills_list` under the same filters as the arrears table. `security
   invoker`, granted to `authenticated`, so the caller's RLS applies.
+- `renter_detail(p_renter_id uuid)` (`20260101000020_renters_list_view.sql`) →
+  one row: the `v_renters_list` columns above plus `current_period` (the
+  server's `business_today()` month) and `bills jsonb` — every bill of the
+  renter, of every contract, with `amount`, `paid`, `balance`, `status` and
+  `due_stage`. One read per opened renter dialog instead of one query per tab,
+  and the stage still comes from `bill_stage()`. `stable`, `security invoker`,
+  granted to `authenticated`, so the caller's RLS applies.
 
 ## RPCs
 `security definer`, `set search_path = public`, granted to `authenticated`, and
