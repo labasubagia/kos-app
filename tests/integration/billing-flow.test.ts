@@ -115,15 +115,21 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 		expect(bill.due_date).toBe(expectedDueDate(bill.period, startDate));
 		created.push({ kind: "bills", id: bill.id });
 
-		// v_bills_list exposes the due stage, which the paged lists sort and filter on.
+		// v_bills_list exposes the due stage, which the paged lists sort and filter
+		// on. The stage follows the Asia/Jakarta business day and the tenant's own
+		// window, so read both instead of assuming the runner's UTC clock and 7.
 		const { data: viewRow } = await c
 			.from("v_bills_list")
 			.select("due_stage, due_stage_weight")
 			.eq("id", bill.id)
 			.single();
-		const daysToDue = (new Date(bill.due_date).getTime() - new Date(today()).getTime()) / 864e5;
-		const expectedStage = daysToDue <= 0 ? "arrears" : daysToDue <= 7 ? "incoming" : "upcoming";
+		const { data: businessToday } = await c.rpc("business_today");
+		const { data: tenantRow } = await c.from("tenants").select("invoice_incoming_days").eq("id", tid).single();
+		const window = Number(tenantRow?.invoice_incoming_days ?? 7);
+		const daysToDue = (new Date(bill.due_date).getTime() - new Date(String(businessToday)).getTime()) / 864e5;
+		const expectedStage = daysToDue <= 0 ? "arrears" : daysToDue <= window ? "incoming" : "upcoming";
 		expect(viewRow?.due_stage).toBe(expectedStage);
+		expect(viewRow?.due_stage_weight).toBe(["arrears", "incoming", "upcoming"].indexOf(expectedStage));
 
 		const pay = await c.rpc("record_payment", {
 			p_contract_id: contractId,

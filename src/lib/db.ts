@@ -226,11 +226,14 @@ export const sumPaymentsForPeriod = (period?: string) => {
 	return base.gte("date", start).lt("date", endExclusive);
 };
 
-// Unpaid/partial bills already due by `upToPeriod` (YYYY-MM); omit it for all.
-export const listUnpaidBills = (upToPeriod?: string) => {
+// Unpaid/partial bills up to `upToPeriod` (YYYY-MM) with the due stage computed
+// in Postgres; omit the period for all of them.
+export const listOpenBills = (upToPeriod?: string) => {
 	const base = supabase
-		.from("bills")
-		.select("id, period, amount, status, payments(amount), contracts!inner(rooms(name), renters(name))")
+		.from("v_bills_list")
+		.select(
+			"id, period, due_date, amount, paid, balance, status, due_stage, renter_name, room_name, building_name, location_name",
+		)
 		.neq("status", "paid");
 	return upToPeriod ? base.lte("period", upToPeriod) : base;
 };

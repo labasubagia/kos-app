@@ -2,8 +2,8 @@
 	import { onMount } from "svelte";
 	import {
 		listContractsForOverview,
+		listOpenBills,
 		listRooms,
-		listUnpaidBills,
 		sumExpensesForPeriod,
 		sumPaymentsForPeriod,
 	} from "$lib/db";
@@ -11,9 +11,8 @@
 	import { Badge } from "$lib/components/ui/badge";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import { BedDouble, Wallet, AlertTriangle, CalendarClock, CircleDollarSign } from "@lucide/svelte";
-	import { balanceOf, formatIDR, periodKey, periodLabel, totalPaid } from "$lib/logic/bills";
+	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
 	import {
-		billsDueBy,
 		contractsForPeriod,
 		expiryFlag,
 		expiryWeight,
@@ -35,10 +34,15 @@
 	type Bill = {
 		id: string;
 		period: string;
+		due_date: string;
 		amount: number;
+		paid: number;
+		balance: number;
 		status: "unpaid" | "partial" | "paid";
-		contracts: { rooms: { name: string }; renters: { name: string } };
-		payments: { amount: number }[] | null;
+		/** Computed in Postgres from the due date and the tenant's incoming window. */
+		due_stage: "paid" | "upcoming" | "incoming" | "arrears";
+		renter_name: string;
+		room_name: string;
 	};
 
 	type Contract = {
@@ -82,7 +86,7 @@
 			const [p, e, b] = await Promise.all([
 				sumPaymentsForPeriod(month || undefined),
 				sumExpensesForPeriod(month || undefined),
-				listUnpaidBills(month || undefined),
+				listOpenBills(month || undefined),
 			]);
 			if (seq !== periodSeq) return;
 			monthIncome = (p.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
@@ -129,28 +133,34 @@
 	const locationBreakdown = $derived(occupancy.byLocation);
 	const buildingBreakdown = $derived(occupancy.byBuilding);
 
-	type ArrearsRow = { renter: string; room: string; period: string; outstanding: number; pct: number };
-	const dueBills = $derived(billsDueBy(bills, month));
-	const arrearsRows = $derived(
-		dueBills
-			.map((b) => {
-				const paid = totalPaid(b.payments);
-				const outstanding = balanceOf(Number(b.amount), b.payments);
-				return {
-					renter: b.contracts.renters.name,
-					room: b.contracts.rooms.name,
-					period: b.period,
-					outstanding,
-					pct: Number(b.amount) > 0 ? Math.round((paid / Number(b.amount)) * 100) : 0,
-				};
-			})
-			.toSorted((a, b) => {
-				if (b.outstanding !== a.outstanding) return b.outstanding - a.outstanding;
-				return a.pct - b.pct;
-			})
+	// A bill that is not due yet is current billing, never an arrear: the stage is
+	// decided in Postgres, here we only split arrears from incoming (`upcoming`
+	// bills are not owed yet and are not listed).
+	type DueRow = {
+		renter: string;
+		room: string;
+		period: string;
+		due_date: string;
+		outstanding: number;
+		stage: "arrears" | "incoming";
+	};
+	const dueRows = $derived<DueRow[]>(
+		bills
+			.filter((b) => b.due_stage === "arrears" || b.due_stage === "incoming")
+			.map((b) => ({
+				renter: b.renter_name,
+				room: b.room_name,
+				period: b.period,
+				due_date: b.due_date,
+				outstanding: Number(b.balance),
+				stage: b.due_stage as "arrears" | "incoming",
+			}))
+			.toSorted((a, b) => a.due_date.localeCompare(b.due_date) || a.renter.localeCompare(b.renter))
 	);
-
-	const totalOutstanding = $derived(arrearsRows.reduce((sum, r) => sum + r.outstanding, 0));
+	const arrearsRows = $derived(dueRows.filter((r) => r.stage === "arrears"));
+	const incomingRows = $derived(dueRows.filter((r) => r.stage === "incoming"));
+	const totalArrears = $derived(arrearsRows.reduce((sum, r) => sum + r.outstanding, 0));
+	const totalIncoming = $derived(incomingRows.reduce((sum, r) => sum + r.outstanding, 0));
 
 	// Contracts covering the month (or currently active), with expiry measured
 	// from the end of that month.
@@ -227,11 +237,11 @@
 					<AlertTriangle class="h-5 w-5" />
 				</div>
 				<div class="min-w-0">
-					<p class="text-xs font-medium text-muted-foreground">Outstanding</p>
+					<p class="text-xs font-medium text-muted-foreground">Arrears</p>
 					{#if loading}
 						<Skeleton class="mt-1 h-5 w-20" />
 					{:else}
-						<p class="truncate text-lg font-bold">{idr(totalOutstanding)}</p>
+						<p class="truncate text-lg font-bold">{idr(totalArrears)}</p>
 					{/if}
 				</div>
 			</Card.Content>
@@ -345,27 +355,37 @@
 			<Card.Header>
 				<Card.Title class="flex items-center gap-2"><AlertTriangle class="h-4 w-4" /> Arrears</Card.Title>
 				<Card.Description>
-					{month ? `Unpaid bills for ${periodLabel(month)} and earlier` : "All unpaid bills"}
+					{month ? `Bills past due on or before ${periodLabel(month)}` : "All bills past due"}
 				</Card.Description>
 			</Card.Header>
 			<Card.Content>
 				{#if loading}
 					<Skeleton class="h-8 w-1/2" /><Skeleton class="mt-2 h-4 w-2/3" /><Skeleton class="mt-2 h-4 w-3/4" />
-				{:else if dueBills.length === 0}
+				{:else if dueRows.length === 0}
 					<p class="text-sm text-muted-foreground">No outstanding bills.</p>
 				{:else}
 					<div class="flex items-baseline gap-2">
-						<span class="text-2xl font-bold">{idr(totalOutstanding)}</span>
-						<span class="text-sm text-muted-foreground">outstanding ({dueBills.length} {dueBills.length === 1 ? "bill" : "bills"})</span>
+						<span class="text-2xl font-bold">{idr(totalArrears)}</span>
+						<span class="text-sm text-muted-foreground">arrears ({arrearsRows.length} {arrearsRows.length === 1 ? "bill" : "bills"})</span>
 					</div>
+					{#if incomingRows.length > 0}
+						<p class="mt-1 text-sm text-muted-foreground">
+							{idr(totalIncoming)} incoming ({incomingRows.length} not due yet)
+						</p>
+					{/if}
 					<ul class="mt-4 space-y-2.5 text-sm">
-						{#each arrearsRows as r (r.renter + r.room + r.period)}
+						{#each dueRows as r (r.renter + r.room + r.period)}
 							<li class="flex items-center justify-between gap-2">
 								<div class="min-w-0">
-									<p class="truncate font-medium">{r.renter}</p>
-									<p class="truncate text-xs text-muted-foreground">{r.room} · {r.period}</p>
+									<p class="truncate font-medium {r.stage === 'incoming' ? 'text-muted-foreground' : ''}">{r.renter}</p>
+									<p class="truncate text-xs text-muted-foreground">{r.room} · {r.period} · due {r.due_date}</p>
 								</div>
-								<span class="shrink-0 font-medium">{idr(r.outstanding)}</span>
+								<div class="flex shrink-0 items-center gap-2">
+									{#if r.stage === "incoming"}
+										<Badge variant="secondary">incoming</Badge>
+									{/if}
+									<span class="font-medium">{idr(r.outstanding)}</span>
+								</div>
 							</li>
 						{/each}
 					</ul>

@@ -75,6 +75,73 @@ alter table public.tenants
 -- previous day.
 alter table public.payments alter column "date" set default public.business_today();
 
+-- The RPC's own parameter default overrides the column default, so it needs the
+-- business day too; otherwise every payment recorded without a date is stamped
+-- with UTC's current_date. Body unchanged from 20260101000011.
+create or replace function public.record_payment(
+	p_contract_id uuid,
+	p_amount numeric,
+	p_method public.payment_method default 'cash',
+	p_date date default public.business_today(),
+	p_notes text default null
+)
+returns void
+language plpgsql security definer
+set search_path = public
+as $$
+declare
+	v_tenant_id uuid;
+	v_outstanding numeric;
+	v_remaining numeric;
+	v_bill record;
+	v_applied numeric;
+begin
+	if auth.uid() is null then raise exception 'not authenticated'; end if;
+	if p_amount <= 0 then raise exception 'payment amount must be > 0'; end if;
+
+	select tenant_id into v_tenant_id from public.contracts where id = p_contract_id;
+	if v_tenant_id is null then raise exception 'contract not found'; end if;
+	if not public.is_member(v_tenant_id) then raise exception 'not a member of this tenant'; end if;
+
+	select coalesce(sum(b.amount - coalesce(
+			(select sum(p.amount) from public.payments p where p.bill_id = b.id), 0)), 0)
+		into v_outstanding
+		from public.bills b
+	 where b.contract_id = p_contract_id and b.status <> 'paid';
+
+	if p_amount > v_outstanding then
+		raise exception 'overpayment: payment exceeds total outstanding balance by %',
+			p_amount - v_outstanding;
+	end if;
+
+	v_remaining := p_amount;
+
+	for v_bill in
+		select b.id, b.amount,
+		       coalesce((select sum(p.amount) from public.payments p where p.bill_id = b.id), 0) as paid
+		  from public.bills b
+		 where b.contract_id = p_contract_id and b.status <> 'paid'
+		 order by b.period, b.due_date
+	loop
+		exit when v_remaining <= 0;
+		v_applied := least(v_remaining, v_bill.amount - v_bill.paid);
+		if v_applied <= 0 then continue; end if;
+
+		insert into public.payments (tenant_id, bill_id, date, amount, method, notes)
+		values (v_tenant_id, v_bill.id, p_date, v_applied, p_method, p_notes);
+
+		update public.bills
+		   set status = (case
+		     when (select coalesce(sum(p.amount), 0) from public.payments p where p.bill_id = v_bill.id) >= amount then 'paid'
+		     else 'partial'
+		   end)::public.bill_status
+		 where id = v_bill.id;
+
+		v_remaining := v_remaining - v_applied;
+	end loop;
+end;
+$$;
+
 -- --- contracts.due_day becomes derived ----------------------------------------
 -- start_date is the single source of truth. A generated column cannot drift the
 -- way a clamp-and-store value would (28 Feb must not turn a 31st anchor into 28).
@@ -285,3 +352,44 @@ grant execute on function public.generate_bills(text, uuid) to service_role;
 grant execute on function public.business_today() to authenticated;
 grant execute on function public.due_date_for(text, date) to authenticated;
 grant execute on function public.bill_stage(public.bill_status, date, int, date) to authenticated;
+
+-- --- sanity fixtures -----------------------------------------------------------
+-- The migration fails rather than shipping a wrong clamp. These are the cases
+-- agreed in issue #120; tests/integration/due-date.test.ts re-checks them
+-- against the deployed function.
+do $$
+declare
+	v_case record;
+begin
+	for v_case in
+		select * from (values
+			('2026-02', '2026-01-31'::date, '2026-02-28'::date),
+			('2026-03', '2026-01-31'::date, '2026-03-31'::date),
+			('2026-04', '2026-01-31'::date, '2026-04-30'::date),
+			('2026-06', '2026-01-31'::date, '2026-06-30'::date),
+			('2026-05', '2026-04-30'::date, '2026-05-30'::date),
+			('2027-02', '2026-04-30'::date, '2027-02-28'::date),
+			('2028-03', '2028-02-29'::date, '2028-03-29'::date),
+			('2029-02', '2028-02-29'::date, '2029-02-28'::date),
+			('2029-03', '2028-02-29'::date, '2029-03-29'::date),
+			('2026-03', '2026-02-28'::date, '2026-03-28'::date)
+		) as t(period, start_date, expected)
+	loop
+		if public.due_date_for(v_case.period, v_case.start_date) <> v_case.expected then
+			raise exception 'due_date_for(% , %) returned %, expected %',
+				v_case.period, v_case.start_date,
+				public.due_date_for(v_case.period, v_case.start_date), v_case.expected;
+		end if;
+	end loop;
+
+	-- Stage boundaries with a 7 day window, due 2026-03-28.
+	if public.bill_stage('unpaid', '2026-03-28', 7, '2026-03-20') <> 'upcoming'
+		or public.bill_stage('unpaid', '2026-03-28', 7, '2026-03-21') <> 'incoming'
+		or public.bill_stage('unpaid', '2026-03-28', 7, '2026-03-27') <> 'incoming'
+		or public.bill_stage('unpaid', '2026-03-28', 7, '2026-03-28') <> 'arrears'
+		or public.bill_stage('paid', '2026-03-28', 7, '2026-03-28') <> 'paid'
+	then
+		raise exception 'bill_stage fixtures failed';
+	end if;
+end;
+$$;
