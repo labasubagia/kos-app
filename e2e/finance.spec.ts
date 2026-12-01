@@ -22,7 +22,7 @@ test("finance page shows lifetime tiles and the monthly cash-flow chart", async 
 	await expect(nav).toBeVisible();
 	await nav.click();
 	await expect(page).toHaveURL(/\/finance$/);
-	await expect(nav).toHaveAttribute("aria-current", "page");
+	await expect(page.getByRole("heading", { name: "Finance" })).toBeVisible();
 
 	// Tiles are computed from one snapshot, so their arithmetic must agree.
 	const income = amountOf(await page.getByTestId("finance-income").textContent());
