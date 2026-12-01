@@ -137,6 +137,9 @@
 	// decided in Postgres, here we only split arrears from incoming (`upcoming`
 	// bills are not owed yet and are not listed).
 	type DueRow = {
+		/** Keyed by bill id: a renter can have two unpaid bills for one room and
+		 * period (closed contract + new one), so renter+room+period is not unique. */
+		id: string;
 		renter: string;
 		room: string;
 		period: string;
@@ -148,6 +151,7 @@
 		bills
 			.filter((b) => b.due_stage === "arrears" || b.due_stage === "incoming")
 			.map((b) => ({
+				id: b.id,
 				renter: b.renter_name,
 				room: b.room_name,
 				period: b.period,
@@ -374,7 +378,7 @@
 						</p>
 					{/if}
 					<ul class="mt-4 space-y-2.5 text-sm">
-						{#each dueRows as r (r.renter + r.room + r.period)}
+						{#each dueRows as r (r.id)}
 							<li class="flex items-center justify-between gap-2">
 								<div class="min-w-0">
 									<p class="truncate font-medium {r.stage === 'incoming' ? 'text-muted-foreground' : ''}">{r.renter}</p>
