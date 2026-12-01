@@ -203,7 +203,7 @@
 	// Both lists cap at DASHBOARD_LIST_ROWS visible rows (5 × h-14 = 17.5rem) and
 	// scroll inside the card; only then is the list a keyboard tab stop.
 	const listShell =
-		"max-h-[17.5rem] overflow-y-auto [scrollbar-gutter:stable] rounded-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+		"soft-scrollbar max-h-[17.5rem] overflow-y-auto [scrollbar-gutter:stable] rounded-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 </script>
 
 <svelte:head><title>Dashboard</title></svelte:head>
