@@ -107,3 +107,46 @@ export function expiryWeight(flag: ExpiryFlag | null): number {
 	if (flag === null) return 3;
 	return 4;
 }
+
+/** Dashboard cards show this many rows before the list scrolls inside the card. */
+export const DASHBOARD_LIST_ROWS = 5;
+
+/**
+ * Arrears card order: oldest due date first, so the longest overdue debt is at
+ * the top, then renter name to keep rows stable.
+ */
+export function sortDueRows<T extends { due_date: string; renter: string }>(rows: T[]): T[] {
+	return rows.toSorted((a, b) => a.due_date.localeCompare(b.due_date) || a.renter.localeCompare(b.renter));
+}
+
+/**
+ * Sum of past-due balances per contract. Only `arrears` bills count: a bill
+ * inside the incoming window is not overdue yet and never inflates a contract's
+ * arrears figure.
+ */
+export function arrearsByContract(
+	bills: { contract_id: string | null; due_stage: string; balance: number }[],
+): Map<string, number> {
+	const totals = new Map<string, number>();
+	for (const bill of bills) {
+		if (bill.due_stage !== "arrears" || !bill.contract_id) continue;
+		totals.set(bill.contract_id, (totals.get(bill.contract_id) ?? 0) + Number(bill.balance));
+	}
+	return totals;
+}
+
+/**
+ * Contracts card order: highest arrears first (who owes most), then the expiry
+ * flag so the 30d / 60d / ended badges still surface the contracts that need
+ * action.
+ */
+export function sortContractRows<T extends { arrears: number; flag: ExpiryFlag | null; end_date: string | null }>(
+	rows: T[],
+): T[] {
+	return rows.toSorted(
+		(a, b) =>
+			b.arrears - a.arrears ||
+			expiryWeight(a.flag) - expiryWeight(b.flag) ||
+			(a.end_date ?? "9999-12-31").localeCompare(b.end_date ?? "9999-12-31"),
+	);
+}

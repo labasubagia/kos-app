@@ -269,7 +269,7 @@ export const listOpenBills = (upToPeriod?: string) => {
 	const base = supabase
 		.from("v_bills_list")
 		.select(
-			"id, period, due_date, amount, paid, balance, status, due_stage, renter_name, room_name, building_name, location_name",
+			"id, contract_id, period, due_date, amount, paid, balance, status, due_stage, renter_name, room_name, building_name, location_name",
 		)
 		.neq("status", "paid");
 	return upToPeriod ? base.lte("period", upToPeriod) : base;

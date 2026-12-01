@@ -13,11 +13,14 @@
 	import { BedDouble, Wallet, AlertTriangle, CalendarClock, CircleDollarSign } from "@lucide/svelte";
 	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
 	import {
+		arrearsByContract,
 		contractsForPeriod,
+		DASHBOARD_LIST_ROWS,
 		expiryFlag,
-		expiryWeight,
 		occupiedRoomIds,
 		periodEndDate,
+		sortContractRows,
+		sortDueRows,
 		summarizeOccupancy,
 		type ExpiryFlag,
 		type OverviewRoom,
@@ -33,6 +36,7 @@
 
 	type Bill = {
 		id: string;
+		contract_id: string | null;
 		period: string;
 		due_date: string;
 		amount: number;
@@ -148,18 +152,19 @@
 		stage: "arrears" | "incoming";
 	};
 	const dueRows = $derived<DueRow[]>(
-		bills
-			.filter((b) => b.due_stage === "arrears" || b.due_stage === "incoming")
-			.map((b) => ({
-				id: b.id,
-				renter: b.renter_name,
-				room: b.room_name,
-				period: b.period,
-				due_date: b.due_date,
-				outstanding: Number(b.balance),
-				stage: b.due_stage as "arrears" | "incoming",
-			}))
-			.toSorted((a, b) => a.due_date.localeCompare(b.due_date) || a.renter.localeCompare(b.renter))
+		sortDueRows(
+			bills
+				.filter((b) => b.due_stage === "arrears" || b.due_stage === "incoming")
+				.map((b) => ({
+					id: b.id,
+					renter: b.renter_name,
+					room: b.room_name,
+					period: b.period,
+					due_date: b.due_date,
+					outstanding: Number(b.balance),
+					stage: b.due_stage as "arrears" | "incoming",
+				})),
+		),
 	);
 	const arrearsRows = $derived(dueRows.filter((r) => r.stage === "arrears"));
 	const incomingRows = $derived(dueRows.filter((r) => r.stage === "incoming"));
@@ -167,27 +172,38 @@
 	const totalIncoming = $derived(incomingRows.reduce((sum, r) => sum + r.outstanding, 0));
 
 	// Contracts covering the month (or currently active), with expiry measured
-	// from the end of that month.
+	// from the end of that month. The arrears figure is the contract's past-due
+	// balance from the open bills already fetched above — one query, no join.
 	const asOf = $derived(month ? periodEndDate(month) : today);
-	type ContractRow = { id: string; renter: string; room: string; end_date: string | null; flag: ExpiryFlag | null };
+	const contractArrears = $derived(arrearsByContract(bills));
+	type ContractRow = {
+		id: string;
+		renter: string;
+		room: string;
+		end_date: string | null;
+		flag: ExpiryFlag | null;
+		arrears: number;
+	};
 	const contractRows = $derived<ContractRow[]>(
-		(month ? contractsForPeriod(contracts, month) : contracts.filter((c) => c.active))
-			.map((c) => ({
+		sortContractRows(
+			(month ? contractsForPeriod(contracts, month) : contracts.filter((c) => c.active)).map((c) => ({
 				id: c.id,
 				renter: c.renters?.name ?? "Unknown renter",
 				room: c.rooms?.name ?? "Unknown room",
 				end_date: c.end_date,
 				flag: expiryFlag(c.end_date, asOf),
-			}))
-			.toSorted(
-				(a, b) =>
-					expiryWeight(a.flag) - expiryWeight(b.flag) ||
-					(a.end_date ?? "9999-12-31").localeCompare(b.end_date ?? "9999-12-31")
-			)
+				arrears: contractArrears.get(c.id) ?? 0,
+			})),
+		),
 	);
 
 	const flagVariant = { 30: "destructive", 60: "secondary", ended: "outline", indefinite: "outline" } as const;
 	const flagLabel = { 30: "30d", 60: "60d", ended: "ended", indefinite: "indefinite" } as const;
+
+	// Both lists cap at DASHBOARD_LIST_ROWS visible rows (5 × h-14 = 17.5rem) and
+	// scroll inside the card; only then is the list a keyboard tab stop.
+	const listShell =
+		"max-h-[17.5rem] overflow-y-auto [scrollbar-gutter:stable] rounded-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 </script>
 
 <svelte:head><title>Dashboard</title></svelte:head>
@@ -364,7 +380,19 @@
 			</Card.Header>
 			<Card.Content>
 				{#if loading}
-					<Skeleton class="h-8 w-1/2" /><Skeleton class="mt-2 h-4 w-2/3" /><Skeleton class="mt-2 h-4 w-3/4" />
+					<Skeleton class="h-8 w-1/2" />
+					<Skeleton class="mt-2 h-4 w-2/3" />
+					<div class="mt-4 divide-y">
+						{#each { length: DASHBOARD_LIST_ROWS } as _, i (i)}
+							<div class="flex h-14 items-center justify-between gap-2">
+								<div class="space-y-1.5">
+									<Skeleton class="h-4 w-32" />
+									<Skeleton class="h-3 w-24" />
+								</div>
+								<Skeleton class="h-4 w-16 shrink-0" />
+							</div>
+						{/each}
+					</div>
 				{:else if dueRows.length === 0}
 					<p class="text-sm text-muted-foreground">No outstanding bills.</p>
 				{:else}
@@ -377,22 +405,30 @@
 							{idr(totalIncoming)} incoming ({incomingRows.length} not due yet)
 						</p>
 					{/if}
-					<ul class="mt-4 space-y-2.5 text-sm">
-						{#each dueRows as r (r.id)}
-							<li class="flex items-center justify-between gap-2">
-								<div class="min-w-0">
-									<p class="truncate font-medium {r.stage === 'incoming' ? 'text-muted-foreground' : ''}">{r.renter}</p>
-									<p class="truncate text-xs text-muted-foreground">{r.room} · {r.period} · due {r.due_date}</p>
-								</div>
-								<div class="flex shrink-0 items-center gap-2">
-									{#if r.stage === "incoming"}
-										<Badge variant="secondary">incoming</Badge>
-									{/if}
-									<span class="font-medium">{idr(r.outstanding)}</span>
-								</div>
-							</li>
-						{/each}
-					</ul>
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex – a scrollable region must be focusable to scroll by keyboard -->
+					<div
+						class="mt-4 {listShell}"
+						role="region"
+						aria-label="Arrears bills"
+						tabindex={dueRows.length > DASHBOARD_LIST_ROWS ? 0 : undefined}
+					>
+						<ul class="divide-y text-sm">
+							{#each dueRows as r (r.id)}
+								<li class="flex h-14 items-center justify-between gap-2">
+									<div class="min-w-0">
+										<p class="truncate font-medium {r.stage === 'incoming' ? 'text-muted-foreground' : ''}">{r.renter}</p>
+										<p class="truncate text-xs text-muted-foreground">{r.room} · {r.period} · due {r.due_date}</p>
+									</div>
+									<div class="flex shrink-0 items-center gap-2">
+										{#if r.stage === "incoming"}
+											<Badge variant="secondary">incoming</Badge>
+										{/if}
+										<span class="font-medium">{idr(r.outstanding)}</span>
+									</div>
+								</li>
+							{/each}
+						</ul>
+					</div>
 				{/if}
 			</Card.Content>
 		</Card.Root>
@@ -407,29 +443,53 @@
 			</Card.Header>
 			<Card.Content>
 				{#if loading}
-					<Skeleton class="h-4 w-full" /><Skeleton class="mt-2 h-4 w-3/4" /><Skeleton class="mt-2 h-4 w-5/6" />
+					<div class="divide-y">
+						{#each { length: DASHBOARD_LIST_ROWS } as _, i (i)}
+							<div class="flex h-14 items-center justify-between gap-2">
+								<div class="space-y-1.5">
+									<Skeleton class="h-4 w-32" />
+									<Skeleton class="h-3 w-24" />
+								</div>
+								<Skeleton class="h-4 w-16 shrink-0" />
+							</div>
+						{/each}
+					</div>
 				{:else if contractRows.length === 0}
 					<p class="text-sm text-muted-foreground">
 						{month ? `No contracts in ${periodLabel(month)}.` : "No active contracts."}
 					</p>
 				{:else}
-					<ul class="space-y-2.5 text-sm">
-						{#each contractRows as c (c.id)}
-							<li class="flex items-center justify-between gap-2">
-								<div class="min-w-0">
-									<p class="truncate font-medium">{c.renter}</p>
-									<p class="truncate text-xs text-muted-foreground">
-										{c.room} · {c.end_date ?? "Indefinite"}
-									</p>
-								</div>
-								{#if c.flag}
-									<Badge variant={flagVariant[c.flag]} class="shrink-0">
-										{flagLabel[c.flag]}
-									</Badge>
-								{/if}
-							</li>
-						{/each}
-					</ul>
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex – a scrollable region must be focusable to scroll by keyboard -->
+					<div
+						class="{listShell}"
+						role="region"
+						aria-label="Contracts"
+						tabindex={contractRows.length > DASHBOARD_LIST_ROWS ? 0 : undefined}
+					>
+						<ul class="divide-y text-sm">
+							{#each contractRows as c (c.id)}
+								<li class="flex h-14 items-center justify-between gap-2">
+									<div class="min-w-0">
+										<p class="truncate font-medium">{c.renter}</p>
+										<p class="truncate text-xs text-muted-foreground">
+											{c.room} · {c.end_date ?? "Indefinite"}
+										</p>
+									</div>
+									<div class="flex shrink-0 items-center gap-2">
+										<span
+											class="font-medium {c.arrears > 0 ? 'text-destructive' : 'text-muted-foreground'}"
+											title="Arrears">{idr(c.arrears)}</span
+										>
+										{#if c.flag}
+											<Badge variant={flagVariant[c.flag]} class="shrink-0">
+												{flagLabel[c.flag]}
+											</Badge>
+										{/if}
+									</div>
+								</li>
+							{/each}
+						</ul>
+					</div>
 				{/if}
 			</Card.Content>
 		</Card.Root>
