@@ -23,18 +23,18 @@ test("partial pay → overpayment rejected (stays partial) → completes with ex
 	await generateBillsApi(c);
 
 	// positive: partial installment → status `partial`
-	await recordPayment(page, `${renter} — ${room}`, "400000");
+	await recordPayment(page, renter, "400000");
 	await expect(page.getByText("Payment recorded")).toBeVisible();
 	await expectBillStatus(page, renter, "partial");
 
 	// negative: trying to exceed the remaining balance (400k + 600k > 850k) is
 	// rejected atomically — status stays `partial`
-	await recordPayment(page, `${renter} — ${room}`, "600000");
+	await recordPayment(page, renter, "600000");
 	await expect(page.getByText(/overpayment/)).toBeVisible();
 	await expectBillStatus(page, renter, "partial");
 
 	// positive: finish with the exact remainder
-	await recordPayment(page, `${renter} — ${room}`, "450000");
+	await recordPayment(page, renter, "450000");
 	await expect(page.getByText("Payment recorded")).toBeVisible();
 	await expectBillStatus(page, renter, "paid");
 });

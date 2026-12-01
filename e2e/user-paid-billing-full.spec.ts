@@ -24,18 +24,18 @@ const setupBilledTenant = async (page: import("@playwright/test").Page) => {
 
 test("positive: paying exactly the bill amount → paid", async ({ page }) => {
 	test.setTimeout(120_000);
-	const { renter, room } = await setupBilledTenant(page);
+	const { renter } = await setupBilledTenant(page);
 
-	await recordPayment(page, `${renter} — ${room}`, "850000");
+	await recordPayment(page, renter, "850000");
 	await expect(page.getByText("Payment recorded")).toBeVisible();
 	await expectBillStatus(page, renter, "paid");
 });
 
 test("negative: paying more than the bill amount is rejected atomically", async ({ page }) => {
 	test.setTimeout(120_000);
-	const { renter, room } = await setupBilledTenant(page);
+	const { renter } = await setupBilledTenant(page);
 
-	await recordPayment(page, `${renter} — ${room}`, "900000"); // bill is 850k
+	await recordPayment(page, renter, "900000"); // bill is 850k
 	await expect(page.getByText(/overpayment/)).toBeVisible();
 
 	// atomic rejection: nothing applied, bill stays unpaid

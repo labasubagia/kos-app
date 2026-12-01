@@ -7,6 +7,7 @@ import Root from "./combobox.svelte";
 import Separator from "./combobox-separator.svelte";
 import Trigger from "./combobox-trigger.svelte";
 import FilterCombobox from "./filter-combobox.svelte";
+import FieldCombobox from "./field-combobox.svelte";
 
 export {
 	Root,
@@ -18,6 +19,7 @@ export {
 	Trigger,
 	Separator,
 	FilterCombobox,
+	FieldCombobox,
 	//
 	Root as Combobox,
 	Group as ComboboxGroup,
@@ -27,4 +29,5 @@ export {
 	Content as ComboboxContent,
 	Trigger as ComboboxTrigger,
 	Separator as ComboboxSeparator,
+	FieldCombobox as ComboboxField,
 };

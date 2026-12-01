@@ -25,9 +25,12 @@ export const MONTHS = [
 
 const dialog = (page: Page) => page.locator("[data-slot=dialog-content]");
 
+/** The one open popover; closed portals stay mounted, so filter by state. */
+const openPopover = (page: Page) => page.locator("[data-slot=popover-content][data-state=open]");
+
 export async function pickDate(page: Page, trigger: Locator, date: Date) {
 	await trigger.click();
-	const cal = page.locator("[data-slot=popover-content]");
+	const cal = openPopover(page);
 	await expect(cal).toBeVisible();
 	const label = `${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
 	await cal.getByRole("button", { name: new RegExp(label) }).click();
@@ -111,19 +114,24 @@ export async function generateBills(page: Page) {
 	throw new Error("generateBills: RPC never issued after 3 clicks");
 }
 
-export async function recordPayment(page: Page, contractLabel: string, amount: string) {
+export async function recordPayment(page: Page, renter: string, amount: string) {
 	await gotoApp(page, "/payments");
 	await page.getByRole("button", { name: "Record payment" }).click();
-	await selectOption(page, "Contract", contractLabel);
+	// The contract picker is labelled with the renter's name.
+	await selectOption(page, "Contract", renter);
 	await fillByLabel(page, "Amount (IDR)", amount);
 	await dialog(page).getByRole("button", { name: "Record payment" }).click();
 }
 
-/** Open the month picker (shared MonthFilter) and select the given year+month. */
-export async function pickPeriod(page: Page, y: number, m: number) {
+/**
+ * Open the month picker (shared MonthFilter) and select the given year+month.
+ * Pass `scope` to drive a picker inside a dialog instead of the page toolbar.
+ */
+export async function pickPeriod(page: Page, y: number, m: number, scope?: Locator) {
 	const period = `${y}-${String(m).padStart(2, "0")}`;
-	await page.locator("[data-testid=month-filter]").first().click();
-	const content = page.locator("[data-slot=popover-content]");
+	const root = scope ?? page;
+	await root.locator("[data-testid=month-filter]").first().click();
+	const content = openPopover(page);
 	await expect(content).toBeVisible();
 	for (let i = 0; i < 15; i++) {
 		const shown = Number(await content.locator("span.text-sm.font-medium").textContent());
@@ -131,7 +139,7 @@ export async function pickPeriod(page: Page, y: number, m: number) {
 		await content.getByRole("button", { name: shown < y ? "Next year" : "Previous year" }).click();
 	}
 	await content.getByRole("button", { name: MONTHS[m - 1].slice(0, 3), exact: true }).click();
-	await expect(page.locator("[data-testid=month-filter]").first()).toHaveText(`${MONTHS[m - 1]} ${y}`);
+	await expect(root.locator("[data-testid=month-filter]").first()).toHaveText(`${MONTHS[m - 1]} ${y}`);
 	return period;
 }
 

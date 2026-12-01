@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { ensureCreds, login, uniqueName } from "./support/harness";
+import { ensureCreds, login, selectOption, uniqueName } from "./support/harness";
 import { dbClient } from "../tests/support/db";
 import {
 	MONTHS,
@@ -77,7 +77,7 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
 	);
 
 	// pay renterA fully → becomes paid; renterB stays unpaid
-	await recordPayment(page, `${renterA} — ${roomA}`, rent);
+	await recordPayment(page, renterA, rent);
 	await expect(page.getByText("Payment recorded")).toBeVisible();
 
 	// unpaid (renterB) must render above paid (renterA)
@@ -129,4 +129,41 @@ test("backdated and upfront bill generation for selected period", async ({ page 
 	await page.getByRole("button", { name: new RegExp(`^Generate ${futurePeriod}`) }).click();
 	await expect(page.locator("tbody tr", { hasText: renter })).toHaveCount(1, { timeout: 30_000 });
 	await expect(row.getByText("unpaid")).toBeVisible({ timeout: 30_000 });
+});
+
+test("add-bill dialog creates a single bill for the picked renter", async ({ page }) => {
+	test.setTimeout(120_000);
+	const room = uniqueName("Rm");
+	const renter = uniqueName("Rnt");
+
+	await login(page);
+	await seedFixtures(await dbClient(), {
+		location: uniqueName("Loc"),
+		building: uniqueName("Bld"),
+		room,
+		renter,
+		rent: "750000",
+	});
+
+	// A period no other spec generates for, so "already billed" cannot block
+	// this dialog while the suite runs in parallel.
+	const ahead = new Date();
+	ahead.setDate(1);
+	ahead.setMonth(ahead.getMonth() + 3);
+	const period = `${ahead.getFullYear()}-${String(ahead.getMonth() + 1).padStart(2, "0")}`;
+
+	await gotoApp(page, "/bills");
+	await page.getByRole("button", { name: "Add bill" }).click();
+	const dialog = page.locator("[data-slot=dialog-content]");
+	await selectOption(page, "Contract", renter);
+	// The info card confirms the contract behind the renter-only label.
+	await expect(dialog.locator("[data-slot=contract-info-card]")).toContainText(room);
+	await pickPeriod(page, ahead.getFullYear(), ahead.getMonth() + 1, dialog);
+	await dialog.getByRole("button", { name: "Add bill" }).click();
+	await expect(page.getByText(`Added bill for ${period}`)).toBeVisible();
+
+	await pickPeriod(page, ahead.getFullYear(), ahead.getMonth() + 1);
+	const row = page.locator("tbody tr", { hasText: renter });
+	await expect(row.getByText("unpaid")).toBeVisible();
+	await expect(row.getByText("750.000")).toHaveCount(2); // amount + balance
 });

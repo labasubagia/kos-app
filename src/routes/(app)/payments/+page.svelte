@@ -17,7 +17,8 @@
 	import * as Dialog from "$lib/components/ui/dialog";
 	import * as Input from "$lib/components/ui/input";
 	import { Label } from "$lib/components/ui/label/index.js";
-	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
+	import { FieldCombobox, FilterCombobox } from "$lib/components/ui/combobox/index.js";
+	import ContractInfoCard from "$lib/components/contract-info-card.svelte";
 	import MonthFilter from "$lib/components/month-filter.svelte";
 	import {
 		Select,
@@ -61,11 +62,22 @@
 		location_name: string;
 	};
 
+	// One embed shape for both to-one joins and arrays, so a nested room chain
+	// reads the same whichever way PostgREST returns it.
+	type Embed<T> = T | T[] | null;
 	type ContractOption = {
 		id: string;
-		label: string;
+		renter_name: string;
+		room_name: string;
+		building_name: string;
+		location_name: string;
+		monthly_rent: number;
+		start_date: string;
+		end_date: string | null;
 		outstanding: number;
 	};
+
+	const one = <T,>(value: Embed<T>): T | null => (Array.isArray(value) ? (value[0] ?? null) : value);
 
 	let payments = $state<Payment[]>([]);
 	let contracts = $state<ContractOption[]>([]);
@@ -222,8 +234,11 @@
 		]);
 		const billRows = (c.data ?? []) as unknown as {
 			id: string;
-			rooms: { name: string };
-			renters: { name: string };
+			monthly_rent: number;
+			start_date: string;
+			end_date: string | null;
+			rooms: Embed<{ name: string; buildings: Embed<{ name: string; locations: Embed<{ name: string }> }> }>;
+			renters: Embed<{ name: string }>;
 			bills: { amount: number; status: string; period: string }[];
 		}[];
 		const opts = billRows
@@ -231,18 +246,23 @@
 				const outstanding = (co.bills ?? []).reduce((sum, b) => {
 					return b.status === "paid" ? sum : sum + Number(b.amount);
 				}, 0);
-				const unpaidPeriods = (co.bills ?? [])
-					.filter((b) => b.status !== "paid")
-					.map((b) => b.period)
-					.toSorted();
+				const room = one(co.rooms);
+				const building = one(room?.buildings ?? null);
+				const location = one(building?.locations ?? null);
 				return {
 					id: co.id,
-					label: `${co.renters.name} — ${co.rooms.name} (${unpaidPeriods.join(", ")})`,
+					renter_name: one(co.renters)?.name ?? "Unknown renter",
+					room_name: room?.name ?? "",
+					building_name: building?.name ?? "",
+					location_name: location?.name ?? "",
+					monthly_rent: Number(co.monthly_rent),
+					start_date: co.start_date,
+					end_date: co.end_date,
 					outstanding,
 				};
 			})
 			.filter((o) => o.outstanding > 0)
-			.toSorted((a, b) => a.label.localeCompare(b.label));
+			.toSorted((a, b) => a.renter_name.localeCompare(b.renter_name));
 		contracts = opts;
 		placements = (p.data ?? []) as unknown as Placement[];
 		renterOptions = (rn.data ?? []) as { id: string; name: string }[];
@@ -275,6 +295,7 @@
 	let payDate = $state("");
 	let payNotes = $state("");
 	let payBusy = $state(false);
+	const paySelected = $derived(contracts.find((c) => c.id === payContract) ?? null);
 
 	function openRecord() {
 		payContract = "";
@@ -475,18 +496,18 @@
 			</Dialog.Header>
 			<div class="grid gap-4 py-4">
 				<div class="grid gap-2">
-					<Label>Contract</Label>
-					<Select type="single" bind:value={payContract}>
-						<SelectTrigger class="w-full">
-							{@const sel = contracts.find((x) => x.id === payContract)}
-							{sel ? `${sel.label} — ${idr(sel.outstanding)}` : "Select contract with balance"}
-						</SelectTrigger>
-						<SelectContent>
-							{#each contracts as c}
-								<SelectItem value={c.id}>{c.label} — {idr(c.outstanding)}</SelectItem>
-							{/each}
-						</SelectContent>
-					</Select>
+					<Label for="pay-contract">Contract</Label>
+					<FieldCombobox
+						id="pay-contract"
+						bind:value={payContract}
+						items={contracts.map((c) => ({ value: c.id, label: c.renter_name, hint: c.room_name }))}
+						placeholder="Select contract with balance"
+						searchPlaceholder="Search renters..."
+						emptyText="No contract with an outstanding bill."
+					/>
+					{#if paySelected}
+						<ContractInfoCard contract={paySelected} outstanding={paySelected.outstanding} />
+					{/if}
 				</div>
 				<div class="grid grid-cols-2 gap-4">
 					<div class="grid gap-2">

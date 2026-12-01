@@ -14,13 +14,6 @@
 	import { Input } from "$lib/components/ui/input/index.js";
 	import { Label } from "$lib/components/ui/label/index.js";
 	import {
-		Select,
-		SelectContent,
-		SelectItem,
-		SelectTrigger,
-		SelectValue
-	} from "$lib/components/ui/select/index.js";
-	import {
 		Dialog,
 		DialogContent,
 		DialogDescription,
@@ -36,7 +29,7 @@
 	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
 	import MonthFilter from "$lib/components/month-filter.svelte";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
-	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
+	import { FieldCombobox, FilterCombobox } from "$lib/components/ui/combobox/index.js";
 	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
@@ -89,6 +82,23 @@
 	let submitting = $state(false);
 	let formError = $state("");
 	let deletingId = $state<string | null>(null);
+
+	// Buildings the form offers: narrowed by the chosen location, all otherwise.
+	const formBuildings = $derived(
+		form.location_id === "none"
+			? buildings
+			: buildings.filter(
+					(b) => locations.find((l) => l.id === form.location_id)?.name === b.locations?.name
+				)
+	);
+
+	// Picking a location can hide the current building; clear it instead of
+	// keeping a value the user can no longer see.
+	$effect(() => {
+		if (form.building_id !== "none" && !formBuildings.some((b) => b.id === form.building_id)) {
+			form.building_id = "none";
+		}
+	});
 
 	// Only the newest response may touch its state: switching months quickly (or
 	// a slow query) must not overwrite fresher data.
@@ -426,64 +436,45 @@
 
 		<div class="grid gap-4">
 			<div class="grid gap-2">
-				<Label>Category (optional)</Label>
-				<Select
-					type="single"
+				<Label for="exp-category">Category (optional)</Label>
+				<FieldCombobox
+					id="exp-category"
 					bind:value={form.category}
 					items={[
 						{ value: "none", label: "No category" },
 						...CATEGORIES.map((c) => ({ value: c.value, label: c.label }))
 					]}
-				>
-					<SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
-					<SelectContent>
-						<SelectItem value="none" label="No category">No category</SelectItem>
-						{#each CATEGORIES as c}
-							<SelectItem value={c.value} label={c.label}>{c.label}</SelectItem>
-						{/each}
-					</SelectContent>
-				</Select>
+					placeholder="No category"
+					searchPlaceholder="Search categories..."
+				/>
 			</div>
 
 			<div class="grid gap-2">
-				<div class="grid gap-2">
-					<Label>Location (optional)</Label>
-					<Select
-						type="single"
-						bind:value={form.location_id}
-						items={[
-							{ value: "none", label: "None" },
-							...locations.map((l) => ({ value: l.id, label: l.name }))
-						]}
-					>
-						<SelectTrigger><SelectValue placeholder="Select location" /></SelectTrigger>
-						<SelectContent>
-							<SelectItem value="none" label="None">None</SelectItem>
-							{#each locations as l}
-							<SelectItem value={l.id} label={l.name}>{l.name}</SelectItem>
-							{/each}
-						</SelectContent>
-					</Select>
-				</div>
-				<div class="grid gap-2">
-					<Label>Building (optional)</Label>
-					<Select
-						type="single"
-						bind:value={form.building_id}
-						items={[
-							{ value: "none", label: "None" },
-							...buildings.map((b) => ({ value: b.id, label: `${b.name} (${b.locations.name})` }))
-						]}
-					>
-						<SelectTrigger><SelectValue placeholder="Select building" /></SelectTrigger>
-						<SelectContent>
-							<SelectItem value="none" label="None">None</SelectItem>
-							{#each buildings as b}
-							<SelectItem value={b.id} label={`${b.name} (${b.locations.name})`}>{b.name} ({b.locations.name})</SelectItem>
-							{/each}
-						</SelectContent>
-					</Select>
-				</div>
+				<Label for="exp-location">Location (optional)</Label>
+				<FieldCombobox
+					id="exp-location"
+					bind:value={form.location_id}
+					items={[
+						{ value: "none", label: "None" },
+						...locations.map((l) => ({ value: l.id, label: l.name }))
+					]}
+					placeholder="None"
+					searchPlaceholder="Search locations..."
+				/>
+			</div>
+
+			<div class="grid gap-2">
+				<Label for="exp-building">Building (optional)</Label>
+				<FieldCombobox
+					id="exp-building"
+					bind:value={form.building_id}
+					items={[
+						{ value: "none", label: "None" },
+						...formBuildings.map((b) => ({ value: b.id, label: b.name, hint: b.locations?.name }))
+					]}
+					placeholder="None"
+					searchPlaceholder="Search buildings..."
+				/>
 			</div>
 
 			<div class="grid gap-2">
