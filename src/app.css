@@ -186,6 +186,18 @@
 	box-shadow: none;
 }
 
+/* The signed-in shell (src/routes/(app)/+layout.svelte tags <html> with
+   `app-shell`) scrolls inside its own <main>. On desktop the document itself
+   must never scroll as well, so a page taller than the viewport cannot show a
+   second scrollbar next to the shell's one. Below `lg` the document is the
+   scroll container, so this is desktop-only. */
+@media (min-width: 1024px) {
+	html.app-shell,
+	html.app-shell body {
+		overflow: hidden;
+	}
+}
+
 /* In-card list scrollbar (dashboard arrears / contracts): thin and square to
    match --radius: 0, low contrast at rest so it reads as an affordance rather
    than a UI element, stronger while the list or the thumb is hovered. */

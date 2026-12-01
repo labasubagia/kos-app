@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	import { fade } from "svelte/transition";
-	import { Building2, MapPin, Users, FileText, Receipt, Wallet, LayoutDashboard, CircleDollarSign, Settings, DoorOpen, X } from "@lucide/svelte";
+	import { Building2, MapPin, Users, FileText, Receipt, Wallet, LayoutDashboard, CircleDollarSign, Settings, DoorOpen, X, ChartLine } from "@lucide/svelte";
 	const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 	import { page } from "$app/state";
 	import { tenant, user, requireAuth, signOut } from "$lib/stores/auth.svelte";
@@ -24,6 +24,7 @@
 
 	const nav: { href: string; label: string; icon: LucideIcon; ownerOnly?: boolean }[] = [
 		{ href: base + "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+		{ href: base + "/finance", label: "Finance", icon: ChartLine },
 		{ href: base + "/locations", label: "Locations", icon: MapPin },
 		{ href: base + "/buildings", label: "Buildings", icon: Building2 },
 		{ href: base + "/rooms", label: "Rooms", icon: DoorOpen },
@@ -34,6 +35,14 @@
 		{ href: base + "/expenses", label: "Expenses", icon: CircleDollarSign },
 		{ href: base + "/settings", label: "Settings", icon: Settings, ownerOnly: true },
 	];
+
+	// Tag <html> while the app shell is mounted: app.css then stops the document
+	// from scrolling on desktop, so only the shell's <main> scrolls and a tall
+	// page cannot grow a second scrollbar next to it.
+	$effect(() => {
+		document.documentElement.classList.add("app-shell");
+		return () => document.documentElement.classList.remove("app-shell");
+	});
 
 	// Close the mobile drawer whenever the route changes.
 	$effect(() => {
