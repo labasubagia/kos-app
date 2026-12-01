@@ -346,6 +346,17 @@ export const sumExpensesForPeriod = (period?: string) => {
 	return base.gte("date", start).lt("date", endExclusive);
 };
 
+export interface CashflowBefore {
+	income_before: number;
+	expenses_before: number;
+}
+
+// Income and expenses booked before a YYYY-MM period, aggregated in Postgres:
+// the dashboard shows the balance carried into the month, and loading every
+// historical row to add it up is not an option.
+export const getCashflowBefore = (period: string) =>
+	supabase.rpc("cashflow_before", { p_period: period }).maybeSingle<CashflowBefore>();
+
 // ---- rooms ----
 export const listRoomsPage = (args: PageArgs & { name?: string; location?: string; buildingId?: string } = {}) =>
 	paged(
