@@ -209,6 +209,6 @@ every write validates membership through `public.is_member(tenant_id)`.
 `generate_bills(p_period, p_contract_id)` (`20260101000016`) keeps its signature: with no JWT (cron / service role) it still iterates every active contract, while an authenticated caller is scoped by `20260101000023_scoped_generate_bills.sql` to its own memberships — so older bundles are safe during a rolling deploy. New UI code uses two explicit tenant-scoped entry points, both `security definer`, `set search_path = public`, and checked with `public.is_member` before any INSERT:
 
 - `generate_bills_for_contract(p_period, p_contract_id)` — one contract; derives the tenant from the contract.
-- `generate_bills_for_tenant(p_period)` — every tenant the caller belongs to; used by the Bills page "Generate" button.
+- `generate_bills_for_tenant(p_period, p_tenant_id default null)` — the named tenant when supplied (still checked with `is_member`), otherwise every tenant the caller belongs to. The Bills page passes the active workspace id from `20260101000024_bulk_bill_active_tenant.sql`.
 
 Both delegate to a private `generate_bills_in_scope` helper that holds the due-date and late-fee rules, so the calculation stays single-source. The helper has no EXECUTE grant for `anon`/`authenticated`/`PUBLIC`.

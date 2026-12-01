@@ -1,6 +1,6 @@
-// Authorization regression for issue #137: the cron-grade `generate_bills`
-// function must not be callable by an authenticated client, and the scoped
-// replacements must write only inside the caller's tenants.
+// Authorization regression for issue #137: bill generation must never write
+// outside the caller's tenants, whether through the legacy signature or the
+// scoped replacements. The no-JWT cron path may still bill every tenant.
 //
 // Runs in CI against the local Supabase stack (SERVICE_ROLE_KEY injected by
 // e2e.yml). Skips locally without credentials. No hosted project is contacted.
@@ -158,5 +158,58 @@ describe.skipIf(SKIP)("generate_bills tenant scoping", () => {
 		expect(data).toBe(1);
 		expect(await billCount(aContract)).toBe(1);
 		expect(await billCount(bContract)).toBe(0);
+	}, 60_000);
+
+	it("bills only the named workspace when p_tenant_id is supplied", async () => {
+		const a = await makeOwner("workspace-a");
+		const b = await makeOwner("workspace-b");
+		const aContract = await seedContract(a.client, a.tenantId, "workspace-a");
+		const bContract = await seedContract(b.client, b.tenantId, "workspace-b");
+
+		const { data, error } = await a.client.rpc("generate_bills_for_tenant", {
+			p_period: period,
+			p_tenant_id: a.tenantId,
+		});
+		expect(error, `generate_bills_for_tenant with workspace: ${error?.message}`).toBeNull();
+		expect(data).toBe(1);
+		expect(await billCount(aContract)).toBe(1);
+		expect(await billCount(bContract)).toBe(0);
+
+		const foreign = await a.client.rpc("generate_bills_for_tenant", {
+			p_period: period,
+			p_tenant_id: b.tenantId,
+		});
+		expect(foreign.error, "a must not name b's workspace").not.toBeNull();
+		expect(await billCount(bContract)).toBe(0);
+	}, 60_000);
+
+	it("keeps the no-JWT cron path global", async () => {
+		const a = await makeOwner("cron-a");
+		const b = await makeOwner("cron-b");
+		const aContract = await seedContract(a.client, a.tenantId, "cron-a");
+		const bContract = await seedContract(b.client, b.tenantId, "cron-b");
+
+		const { data, error } = await admin.rpc("generate_bills", { p_period: period });
+		expect(error, `cron generate_bills: ${error?.message}`).toBeNull();
+		expect(data).toBeGreaterThanOrEqual(2);
+		expect(await billCount(aContract)).toBe(1);
+		expect(await billCount(bContract)).toBe(1);
+	}, 60_000);
+
+	it("does not expose the billing RPCs to anon", async () => {
+		const anon = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+		const attempts = [
+			anon.rpc("generate_bills", { p_period: period }),
+			anon.rpc("generate_bills_in_scope", { p_period: period }),
+			anon.rpc("generate_bills_for_contract", {
+				p_period: period,
+				p_contract_id: "00000000-0000-0000-0000-000000000000",
+			}),
+			anon.rpc("generate_bills_for_tenant", { p_period: period }),
+		];
+		for (const attempt of attempts) {
+			const { error } = await attempt;
+			expect(error, "anon must not execute any billing RPC").not.toBeNull();
+		}
 	}, 60_000);
 });
