@@ -113,7 +113,7 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 		if (failures.length) throw new Error(`rls-isolation cleanup: ${failures.join("; ")}`);
 	}, 60_000);
 
-	async function makeUser(prefix: string): Promise<{ email: string }> {
+	async function makeUser(prefix: string): Promise<{ id: string; email: string }> {
 		const email = `${prefix}-${Date.now()}@test.dev`;
 		const { data, error } = await admin.auth.admin.createUser({
 			email,
@@ -122,7 +122,7 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 		});
 		expect(error, `createUser ${email}: ${error?.message}`).toBeNull();
 		createdUserIds.push(data.user.id);
-		return { email };
+		return { id: data.user.id, email };
 	}
 
 	it("A sees its own rows; B sees zero of A's", async () => {
