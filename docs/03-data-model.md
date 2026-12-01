@@ -126,7 +126,7 @@ erDiagram
 - `bills` unique on `(contract_id, period)`.
 - Room `status` kept in sync via application logic when opening/closing contracts.
 - Hierarchy FK chain enforces `location` > `building` > `room` (unique `(tenant_id,name)` / `(location_id,name)` / `(building_id,name)`); one tenant may hold multiple locations.
-- Payment cap: `record_payment` rejects any payment that would push the sum of payments on a bill above the bill amount (overpayment exception) — enforced both per payment and across the cumulative installments.
+- Payment cap: `record_payment` rejects any payment that would push the sum of payments on a bill above the bill amount (overpayment exception) — enforced both per payment and across the cumulative installments. With `p_bill_id` set, the cap is that bill's remaining balance; without it, the contract's total outstanding balance.
 
 ## List views (paged lists)
 The list pages filter, sort and page in PostgREST, so they read flat read-only
@@ -154,3 +154,20 @@ instead (`supabase/migrations/20260101000018_arrears_summary.sql`):
   `(bill_count bigint, total_balance numeric)` for every `due_stage = 'arrears'`
   row of `v_bills_list` under the same filters as the arrears table. `security
   invoker`, granted to `authenticated`, so the caller's RLS applies.
+
+## RPCs
+`security definer`, `set search_path = public`, granted to `authenticated`, and
+every write validates membership through `public.is_member(tenant_id)`.
+
+- `record_payment(p_contract_id uuid, p_amount numeric, p_method
+  public.payment_method default 'cash', p_date date default
+  public.business_today(), p_notes text default null, p_bill_id uuid default
+  null)` → `void` (`supabase/migrations/20260101000019_record_payment_bill.sql`).
+  `p_bill_id` null applies the amount **FIFO** across the contract's open bills
+  and rejects a payment above their total outstanding balance; a non-null id
+  pays that bill only, after checking that it belongs to the contract, is not
+  fully paid, and covers the amount. One `payments` row is written per allocated
+  bill share, and every touched bill's `status` is recomputed from its payments.
+  All guard checks run before the first insert, so a rejected payment has no
+  side effect. **The five-argument signature is dropped**: a sixth parameter
+  would otherwise make a named-argument call ambiguous.

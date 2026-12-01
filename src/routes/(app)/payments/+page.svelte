@@ -6,7 +6,8 @@
 		listPaymentsPage,
 		listPlacementOptions,
 		listRenters,
-		recordPayment
+		recordPayment,
+		type ContractBillRow
 	} from "$lib/db";
 	import { Printer, Receipt, Filter, X, Info } from "@lucide/svelte";
 	import { tenant } from "$lib/stores/auth.svelte.ts";
@@ -31,7 +32,7 @@
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { toast } from "svelte-sonner";
 	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
-	import { contractOutstanding, type ContractBill, type ContractOutstanding } from "$lib/logic/payments";
+	import { contractOutstanding, payableBills, type ContractOutstanding } from "$lib/logic/payments";
 	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
@@ -65,7 +66,8 @@
 		location_name: string;
 	};
 
-	// Contracts come from the list view (flat names) plus their open bill balances.
+	// Contracts come from the list view (flat names) plus their open bill balances,
+	// newest period first so the payment picker can address one period.
 	type ContractOption = {
 		id: string;
 		renter_name: string;
@@ -75,8 +77,13 @@
 		monthly_rent: number;
 		start_date: string;
 		end_date: string | null;
+		bills: ContractBillRow[];
 		outstanding: ContractOutstanding;
 	};
+
+	// The billing period a bill belongs to is a calendar month in the owner's
+	// timezone, so one value serves the whole page.
+	const currentPeriod = periodKey(new Date());
 
 	let payments = $state<Payment[]>([]);
 	let contracts = $state<ContractOption[]>([]);
@@ -264,7 +271,6 @@
 			listRenters(),
 			listBillPeriodOptions()
 		]);
-		const currentPeriod = periodKey(new Date());
 		const rows = (c.data ?? []) as unknown as {
 			id: string;
 			renter_name: string;
@@ -274,7 +280,7 @@
 			monthly_rent: number;
 			start_date: string;
 			end_date: string | null;
-			bills: ContractBill[];
+			bills: ContractBillRow[];
 		}[];
 		const opts = rows
 			.map((co) => ({
@@ -286,6 +292,7 @@
 				monthly_rent: Number(co.monthly_rent),
 				start_date: co.start_date,
 				end_date: co.end_date,
+				bills: payableBills(co.bills ?? []),
 				outstanding: contractOutstanding(co.bills ?? [], currentPeriod),
 			}))
 			.filter((o) => o.outstanding.total > 0)
@@ -317,15 +324,50 @@
 	// ---- record payment dialog ----
 	let openPay = $state(false);
 	let payContract = $state("");
+	// "" applies the payment FIFO; a bill id pays that period only.
+	let payBillId = $state("");
 	let payAmount = $state<number | null>(null);
 	let payMethod = $state("cash");
 	let payDate = $state("");
 	let payNotes = $state("");
 	let payBusy = $state(false);
 	const paySelected = $derived(contracts.find((c) => c.id === payContract) ?? null);
+	const payBills = $derived(paySelected?.bills ?? []);
+	const payBill = $derived(payBillId ? (payBills.find((b) => b.id === payBillId) ?? null) : null);
+	const payPeriodItems = $derived([
+		{ value: "", label: "Oldest first (FIFO)" },
+		...payBills.map((b) => ({
+			value: b.id,
+			label: [b.period, b.due_date ? `due ${b.due_date}` : "", idr(b.balance), b.due_stage === "incoming" ? "incoming" : ""]
+				.filter(Boolean)
+				.join(" · ")
+		}))
+	]);
+
+	// A payment above the chosen period's balance is explained before the RPC is
+	// called. Only the chosen period is blocked here: the FIFO default keeps the
+	// RPC's own cumulative guard (and its message) as the single source of truth.
+	const payBlockedReason = $derived.by(() => {
+		if (!payBill) return "";
+		const amount = Number(payAmount ?? 0);
+		if (!(amount > 0)) return "";
+		return amount > payBill.balance
+			? `Amount exceeds the ${idr(payBill.balance)} balance of ${payBill.period}.`
+			: "";
+	});
+
+	// Changing the contract invalidates the period choice; changing the period
+	// keeps the typed amount (only its validation follows the chosen bill).
+	let lastPayContract = "";
+	$effect(() => {
+		if (payContract === lastPayContract) return;
+		lastPayContract = payContract;
+		payBillId = "";
+	});
 
 	function openRecord() {
 		payContract = "";
+		payBillId = "";
 		payAmount = null;
 		payMethod = "cash";
 		payDate = "";
@@ -342,6 +384,10 @@
 			toast.error("Amount must be greater than zero");
 			return;
 		}
+		if (payBlockedReason) {
+			toast.error(payBlockedReason);
+			return;
+		}
 		payBusy = true;
 		const { error } = await recordPayment({
 			p_contract_id: payContract,
@@ -349,6 +395,7 @@
 			p_method: payMethod,
 			p_date: payDate || undefined,
 			p_notes: payNotes || null,
+			p_bill_id: payBillId || null,
 		});
 		payBusy = false;
 		if (error) {
@@ -370,7 +417,7 @@
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
 			<h1 class="text-3xl font-bold tracking-tight">Payments</h1>
-			<p class="text-sm text-muted-foreground">Record payments — applied FIFO to oldest bills</p>
+			<p class="text-sm text-muted-foreground">Record payments — one period directly, or the oldest bills first</p>
 		</div>
 	</div>
 
@@ -532,7 +579,7 @@
 		<Dialog.Content>
 			<Dialog.Header>
 				<Dialog.Title>Record payment</Dialog.Title>
-				<Dialog.Description>Applied to the oldest unpaid bills first</Dialog.Description>
+				<Dialog.Description>Oldest unpaid bill first, or choose one period to pay</Dialog.Description>
 			</Dialog.Header>
 			<div class="grid gap-4 py-4">
 				<div class="grid gap-2">
@@ -546,8 +593,38 @@
 						emptyText="No contract with an outstanding bill."
 					/>
 					{#if paySelected}
-						<ContractInfoCard contract={paySelected} outstanding={paySelected.outstanding} />
+						<ContractInfoCard
+							contract={paySelected}
+							outstanding={paySelected.outstanding}
+							selected={payBill
+								? {
+										period: payBill.period,
+										balance: payBill.balance,
+										due_date: payBill.due_date,
+										due_stage: payBill.due_stage
+									}
+								: null}
+						/>
 					{/if}
+				</div>
+				<div class="grid gap-2">
+					<Label for="pay-period">Period</Label>
+					<Select type="single" bind:value={payBillId} items={payPeriodItems} disabled={!paySelected}>
+						<SelectTrigger class="w-full" id="pay-period"><SelectValue /></SelectTrigger>
+						<SelectContent>
+							{#each payPeriodItems as item (item.value)}
+								<SelectItem value={item.value} label={item.label}>{item.label}</SelectItem>
+							{/each}
+						</SelectContent>
+					</Select>
+					<p class="text-muted-foreground text-xs">
+						{#if payBill}
+							Pays {payBill.period} only — {idr(payBill.balance)} outstanding{#if payBill.due_date}, due
+								{payBill.due_date}{/if}.
+						{:else}
+							Applied to the oldest unpaid bills first.
+						{/if}
+					</p>
 				</div>
 				<div class="grid grid-cols-2 gap-4">
 					<div class="grid gap-2">
@@ -582,10 +659,15 @@
 						<Input.Root type="text" bind:value={payNotes} />
 					</div>
 				</div>
+				{#if payBlockedReason}
+					<p class="text-destructive text-sm" data-slot="payment-blocked">{payBlockedReason}</p>
+				{/if}
 			</div>
 			<Dialog.Footer>
 				<Button variant="outline" onclick={() => (openPay = false)}>Cancel</Button>
-				<Button onclick={submitPayment} disabled={payBusy}>{payBusy ? "Saving…" : "Record payment"}</Button>
+				<Button onclick={submitPayment} disabled={payBusy || !!payBlockedReason}>
+					{payBusy ? "Saving…" : "Record payment"}
+				</Button>
 			</Dialog.Footer>
 		</Dialog.Content>
 	</Dialog.Root>

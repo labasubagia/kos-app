@@ -254,17 +254,23 @@ export const listPaymentsPage = (
 // letting a big tenant lose balances (and contracts) silently.
 const OPEN_BILLS_PAGE = 1000;
 
+/** An open bill row as the payment picker needs it: addressable and dated. */
+export interface ContractBillRow extends ContractBill {
+	id: string;
+	due_date: string;
+}
+
 export async function listOpenBillBalances() {
-	const rows: (ContractBill & { contract_id: string })[] = [];
+	const rows: (ContractBillRow & { contract_id: string })[] = [];
 	for (let from = 0; ; from += OPEN_BILLS_PAGE) {
 		const { data, error } = await supabase
 			.from("v_bills_list")
-			.select("contract_id, period, balance, due_stage")
+			.select("id, contract_id, period, due_date, balance, due_stage")
 			.neq("status", "paid")
 			.order("id")
 			.range(from, from + OPEN_BILLS_PAGE - 1);
 		if (error) return { data: null, error };
-		rows.push(...((data ?? []) as unknown as (ContractBill & { contract_id: string })[]));
+		rows.push(...((data ?? []) as unknown as (ContractBillRow & { contract_id: string })[]));
 		if ((data ?? []).length < OPEN_BILLS_PAGE) return { data: rows, error: null };
 	}
 }
@@ -297,6 +303,8 @@ export const recordPayment = (input: {
 	p_method: string;
 	p_date?: string;
 	p_notes?: string | null;
+	/** Omit (or null) to apply FIFO; a bill id pays that period only. */
+	p_bill_id?: string | null;
 }) => supabase.rpc("record_payment", input);
 
 // ---- dashboard ----
