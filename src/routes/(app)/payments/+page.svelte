@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	import {
-		listActiveContractsWithOutstanding,
 		listBillPeriodOptions,
+		listContractsWithOpenBills,
 		listPaymentsPage,
 		listPlacementOptions,
 		listRenters,
@@ -31,6 +31,7 @@
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { toast } from "svelte-sonner";
 	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
+	import { contractOutstanding, type ContractBill, type ContractOutstanding } from "$lib/logic/payments";
 	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
@@ -64,9 +65,7 @@
 		location_name: string;
 	};
 
-	// One embed shape for both to-one joins and arrays, so a nested room chain
-	// reads the same whichever way PostgREST returns it.
-	type Embed<T> = T | T[] | null;
+	// Contracts come from the list view (flat names) plus their open bill balances.
 	type ContractOption = {
 		id: string;
 		renter_name: string;
@@ -76,10 +75,8 @@
 		monthly_rent: number;
 		start_date: string;
 		end_date: string | null;
-		outstanding: number;
+		outstanding: ContractOutstanding;
 	};
-
-	const one = <T,>(value: Embed<T>): T | null => (Array.isArray(value) ? (value[0] ?? null) : value);
 
 	let payments = $state<Payment[]>([]);
 	let contracts = $state<ContractOption[]>([]);
@@ -262,41 +259,36 @@
 
 	async function loadOptions() {
 		const [c, p, rn, pr] = await Promise.all([
-			listActiveContractsWithOutstanding(),
+			listContractsWithOpenBills(),
 			listPlacementOptions(),
 			listRenters(),
 			listBillPeriodOptions()
 		]);
-		const billRows = (c.data ?? []) as unknown as {
+		const currentPeriod = periodKey(new Date());
+		const rows = (c.data ?? []) as unknown as {
 			id: string;
+			renter_name: string;
+			room_name: string;
+			building_name: string;
+			location_name: string;
 			monthly_rent: number;
 			start_date: string;
 			end_date: string | null;
-			rooms: Embed<{ name: string; buildings: Embed<{ name: string; locations: Embed<{ name: string }> }> }>;
-			renters: Embed<{ name: string }>;
-			bills: { amount: number; status: string; period: string }[];
+			bills: ContractBill[];
 		}[];
-		const opts = billRows
-			.map((co) => {
-				const outstanding = (co.bills ?? []).reduce((sum, b) => {
-					return b.status === "paid" ? sum : sum + Number(b.amount);
-				}, 0);
-				const room = one(co.rooms);
-				const building = one(room?.buildings ?? null);
-				const location = one(building?.locations ?? null);
-				return {
-					id: co.id,
-					renter_name: one(co.renters)?.name ?? "Unknown renter",
-					room_name: room?.name ?? "",
-					building_name: building?.name ?? "",
-					location_name: location?.name ?? "",
-					monthly_rent: Number(co.monthly_rent),
-					start_date: co.start_date,
-					end_date: co.end_date,
-					outstanding,
-				};
-			})
-			.filter((o) => o.outstanding > 0)
+		const opts = rows
+			.map((co) => ({
+				id: co.id,
+				renter_name: co.renter_name,
+				room_name: co.room_name,
+				building_name: co.building_name,
+				location_name: co.location_name,
+				monthly_rent: Number(co.monthly_rent),
+				start_date: co.start_date,
+				end_date: co.end_date,
+				outstanding: contractOutstanding(co.bills ?? [], currentPeriod),
+			}))
+			.filter((o) => o.outstanding.total > 0)
 			.toSorted((a, b) => a.renter_name.localeCompare(b.renter_name));
 		contracts = opts;
 		placements = (p.data ?? []) as unknown as Placement[];

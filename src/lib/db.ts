@@ -3,6 +3,7 @@
 // and makes data access swappable/testable in isolation.
 import { supabase } from "$lib/supabase";
 import { periodRange } from "$lib/logic/bills";
+import type { ContractBill } from "$lib/logic/payments";
 import {
 	applyFilters,
 	applySorts,
@@ -199,13 +200,36 @@ export const listPaymentsPage = (
 	);
 };
 
-export const listActiveContractsWithOutstanding = () =>
+// Open bill balances of every active contract, straight from the list view so
+// the balance comes from Postgres (amount − payments) and never overstates a
+// partially paid bill. No contract details are embedded, so nothing inflates.
+export const listOpenBillBalances = () =>
 	supabase
-		.from("contracts")
-		.select(
-			"id, monthly_rent, start_date, end_date, rooms(name, buildings(name, locations(name))), renters(name), bills(amount, status, period)",
-		)
-		.eq("active", true);
+		.from("v_bills_list")
+		.select("contract_id, period, due_date, balance, status, due_stage")
+		.neq("status", "paid");
+
+// Active contracts with their flat names, rent and open bills, for the bill and
+// payment dialogs. The caller turns the bills into arrears/current with
+// `contractOutstanding()`, so an amount is never read outside this shape.
+export async function listContractsWithOpenBills() {
+	const [contracts, bills] = await Promise.all([listActiveContractDetails(), listOpenBillBalances()]);
+	const error = contracts.error ?? bills.error;
+	if (error) return { data: null, error };
+
+	const byContract = new Map<string, ContractBill[]>();
+	for (const bill of (bills.data ?? []) as unknown as (ContractBill & { contract_id: string })[]) {
+		const rows = byContract.get(bill.contract_id) ?? [];
+		rows.push(bill);
+		byContract.set(bill.contract_id, rows);
+	}
+
+	const data = (contracts.data ?? []).map((contract) => ({
+		...contract,
+		bills: byContract.get(contract.id) ?? [],
+	}));
+	return { data, error: null };
+}
 
 export const recordPayment = (input: {
 	p_contract_id: string;

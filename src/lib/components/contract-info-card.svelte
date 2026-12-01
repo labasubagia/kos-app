@@ -1,9 +1,15 @@
 <script lang="ts">
 	import { formatIDR } from "$lib/logic/bills";
+	import { Badge } from "$lib/components/ui/badge";
+	import type { ContractOutstanding } from "$lib/logic/payments";
 
 	/**
 	 * Read-only summary of a contract, shown under a contract picker so the
 	 * choice can be verified without leaving the dialog.
+	 *
+	 * `outstanding` is split on purpose: arrears (past due), incoming (inside the
+	 * warning window) and the current period's bill are separate lines, so a bill
+	 * that is not late yet is never presented as arrears.
 	 */
 	let {
 		contract,
@@ -20,7 +26,7 @@
 			start_date?: string;
 			end_date?: string | null;
 		};
-		outstanding?: number | null;
+		outstanding?: ContractOutstanding | null;
 		notice?: string;
 		tone?: "info" | "warning";
 	} = $props();
@@ -49,10 +55,31 @@
 	{#if stay}
 		<div class="text-muted-foreground font-mono text-xs">{stay}</div>
 	{/if}
-	{#if outstanding !== null}
-		<div class="flex items-baseline justify-between gap-3 border-t pt-1.5">
-			<span class="text-muted-foreground text-xs uppercase tracking-wide">Outstanding</span>
-			<span class="font-mono text-sm font-medium">{formatIDR(outstanding)}</span>
+	{#if outstanding}
+		<div class="space-y-1 border-t pt-1.5">
+			{#if outstanding.arrears > 0}
+				<div class="flex items-baseline justify-between gap-3">
+					<span class="text-muted-foreground text-xs uppercase tracking-wide">Arrears</span>
+					<span class="text-destructive font-mono text-sm font-medium">{formatIDR(outstanding.arrears)}</span>
+				</div>
+			{/if}
+			{#if outstanding.incoming > 0}
+				<div class="flex items-baseline justify-between gap-3">
+					<span class="text-muted-foreground text-xs uppercase tracking-wide">Incoming</span>
+					<span class="font-mono text-sm font-medium">{formatIDR(outstanding.incoming)}</span>
+				</div>
+			{/if}
+			{#if outstanding.current > 0}
+				<div class="flex items-baseline justify-between gap-3">
+					<span class="text-muted-foreground flex items-center gap-1.5 text-xs uppercase tracking-wide">
+						Current period
+						{#if outstanding.currentStage === "incoming"}
+							<Badge variant="secondary" class="h-4 px-1.5 text-[10px] tracking-normal normal-case">incoming</Badge>
+						{/if}
+					</span>
+					<span class="font-mono text-sm font-medium">{formatIDR(outstanding.current)}</span>
+				</div>
+			{/if}
 		</div>
 	{/if}
 	{#if notice}
