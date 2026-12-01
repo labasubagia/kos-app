@@ -23,7 +23,9 @@
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
 	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
-	import { Filter, X, CalendarRange } from "@lucide/svelte";
+	import ColumnMenu from "$lib/components/ui/column-menu.svelte";
+	import RecordDetail from "$lib/components/ui/record-detail.svelte";
+	import { Filter, X, CalendarRange, Info } from "@lucide/svelte";
 
 	type Building = { name: string; locations: { name: string } };
 	type Room = {
@@ -210,6 +212,42 @@
 		{ key: "start", label: "Start date" },
 		{ key: "end", label: "End date" },
 		{ key: "rent", label: "Rent" }
+	];
+
+	// ---- column visibility + detail ----
+	const COLUMNS = [
+		{ key: "renter", label: "Renter", locked: true },
+		{ key: "room", label: "Room" },
+		{ key: "start", label: "Start" },
+		{ key: "end", label: "End" },
+		{ key: "rent", label: "Rent" },
+		{ key: "deposit", label: "Deposit" },
+		{ key: "status", label: "Status" }
+	];
+	let visible = $state<Record<string, boolean>>({
+		renter: true,
+		room: true,
+		start: true,
+		end: true,
+		rent: true,
+		deposit: true,
+		status: true
+	});
+	let detail = $state<Contract | null>(null);
+	const detailFields = (c: Contract) => [
+		{ label: "Renter", value: c.renter_name },
+		{ label: "Location", value: c.location_name },
+		{ label: "Building", value: c.building_name },
+		{ label: "Room", value: c.room_name },
+		{ label: "Start date", value: c.start_date },
+		{ label: "End date", value: c.end_date },
+		{ label: "Monthly rent", value: idr(c.monthly_rent) },
+		{ label: "Deposit", value: idr(c.deposit) },
+		{ label: "Due day", value: c.due_day },
+		{ label: "Grace days", value: c.grace_days },
+		{ label: "Late fee per period", value: idr(c.late_fee_per_period) },
+		{ label: "Status", value: c.active ? "Active" : "Closed" },
+		{ label: "Contract ID", value: c.id, mono: true, full: true }
 	];
 
 	function clearFilters() {
@@ -487,6 +525,7 @@
 			</Popover>
 
 			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
+			<ColumnMenu bind:visible options={COLUMNS} storageKey="kos.columns.contracts" />
 		</div>
 
 		<Button size="sm" onclick={() => { resetCheckIn(); openCheckIn = true; }}>Check-in</Button>
@@ -498,14 +537,12 @@
 				<Table.Body>
 					{#each [1, 2, 3] as _}
 						<Table.Row>
-							<Table.Cell><Skeleton class="h-4 w-32" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-32" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-20" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-20" /></Table.Cell>
-							<Table.Cell class="text-right"><Skeleton class="h-4 w-20" /></Table.Cell>
-							<Table.Cell class="text-right"><Skeleton class="h-4 w-20" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-16" /></Table.Cell>
-							<Table.Cell class="text-right"><Skeleton class="h-4 w-20" /></Table.Cell>
+							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
+								<Table.Cell class={col.key === "rent" || col.key === "deposit" ? "text-right" : ""}>
+									<Skeleton class="ml-auto h-4 w-20" />
+								</Table.Cell>
+							{/each}
+							<Table.Cell class="text-right"><Skeleton class="ml-auto h-4 w-20" /></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>
@@ -527,33 +564,38 @@
 			<Table.Root>
 				<Table.Header>
 					<Table.Row>
-						<Table.Head>Renter</Table.Head>
-						<Table.Head>Room</Table.Head>
-						<Table.Head>Start</Table.Head>
-						<Table.Head>End</Table.Head>
-						<Table.Head class="text-right">Rent</Table.Head>
-						<Table.Head class="text-right">Deposit</Table.Head>
-						<Table.Head>Status</Table.Head>
+						{#if visible.renter !== false}<Table.Head>Renter</Table.Head>{/if}
+						{#if visible.room !== false}<Table.Head>Room</Table.Head>{/if}
+						{#if visible.start !== false}<Table.Head>Start</Table.Head>{/if}
+						{#if visible.end !== false}<Table.Head>End</Table.Head>{/if}
+						{#if visible.rent !== false}<Table.Head class="text-right">Rent</Table.Head>{/if}
+						{#if visible.deposit !== false}<Table.Head class="text-right">Deposit</Table.Head>{/if}
+						{#if visible.status !== false}<Table.Head>Status</Table.Head>{/if}
 						<Table.Head class="text-right">Actions</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
 					{#each contracts as c (c.id)}
 						<Table.Row>
-							<Table.Cell class="font-medium">{c.renter_name}</Table.Cell>
-							<Table.Cell>{contractPlace(c)}</Table.Cell>
-							<Table.Cell>{c.start_date}</Table.Cell>
-							<Table.Cell>{c.end_date ?? "—"}</Table.Cell>
-							<Table.Cell class="text-right">{idr(c.monthly_rent)}</Table.Cell>
-							<Table.Cell class="text-right">{idr(c.deposit)}</Table.Cell>
-							<Table.Cell>
-								{#if c.active}
-									<Badge>Active</Badge>
-								{:else}
-									<Badge variant="secondary">Closed</Badge>
-								{/if}
-							</Table.Cell>
+							{#if visible.renter !== false}<Table.Cell class="font-medium">{c.renter_name}</Table.Cell>{/if}
+							{#if visible.room !== false}<Table.Cell>{contractPlace(c)}</Table.Cell>{/if}
+							{#if visible.start !== false}<Table.Cell>{c.start_date}</Table.Cell>{/if}
+							{#if visible.end !== false}<Table.Cell>{c.end_date ?? "—"}</Table.Cell>{/if}
+							{#if visible.rent !== false}<Table.Cell class="text-right">{idr(c.monthly_rent)}</Table.Cell>{/if}
+							{#if visible.deposit !== false}<Table.Cell class="text-right">{idr(c.deposit)}</Table.Cell>{/if}
+							{#if visible.status !== false}
+								<Table.Cell>
+									{#if c.active}
+										<Badge>Active</Badge>
+									{:else}
+										<Badge variant="secondary">Closed</Badge>
+									{/if}
+								</Table.Cell>
+							{/if}
 							<Table.Cell class="text-right">
+								<Button variant="ghost" size="sm" onclick={() => (detail = c)} title="Details" aria-label={`Details for ${c.renter_name}`}>
+									<Info class="h-4 w-4" />
+								</Button>
 								{#if c.active}
 									<Button variant="ghost" size="sm" onclick={() => startExtend(c)}>Extend</Button>
 									<Button variant="ghost" size="sm" onclick={() => startCheckout(c)}>Check out</Button>
@@ -568,6 +610,17 @@
 			<TablePagination bind:page bind:pageSize {total} />
 		{/if}
 	</div>
+
+	<!-- Detail dialog -->
+	<RecordDetail
+		open={detail !== null}
+		onOpenChange={(o) => {
+			if (!o) detail = null;
+		}}
+		title={detail?.renter_name ?? "Contract"}
+		description="Contract details"
+		fields={detail ? detailFields(detail) : []}
+	/>
 
 	<!-- Check-in dialog -->
 	<Dialog.Root bind:open={openCheckIn}>
