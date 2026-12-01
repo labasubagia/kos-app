@@ -78,7 +78,7 @@ Must be ≥ 0; if negative, the renter covers the remainder.
 - A hidden-rows hint (`+N more … · scroll`) always sits under each list, so a truncated list is never mistaken for the whole list.
 - List cards reserve their loading geometry (stat line, five rows, hint line), so data landing does not move the rows.
 - The arrears card has no placeholder stat line: the stat line never wraps (its label truncates) and the incoming total rides in the fixed-height footer next to the `+N more` hint.
-- List rooms that are empty (`status = available`).
+- The occupancy card counts rooms with a contract in the selected month (`status = occupied` for `All months`) and groups them by location and building; empty rooms are managed on the Rooms page.
 
 ## Input validation
 - Check-out date ≥ check-in date.
