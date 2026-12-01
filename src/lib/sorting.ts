@@ -13,9 +13,13 @@ export function moveSort<T extends string>(sorts: SortState<T>[], index: number,
 	return next;
 }
 
-export function addSort<T extends string>(sorts: SortState<T>[], key: T): SortState<T>[] {
+/**
+ * Append a sort. `dir` is the direction the column is most useful in on its
+ * first click: a plain name reads A→Z, an amount reads largest→smallest first.
+ */
+export function addSort<T extends string>(sorts: SortState<T>[], key: T, dir: SortDir = "asc"): SortState<T>[] {
 	if (!sorts.some((s) => s.key === key)) {
-		return [...sorts, { key, dir: "asc" }];
+		return [...sorts, { key, dir }];
 	}
 	return sorts;
 }

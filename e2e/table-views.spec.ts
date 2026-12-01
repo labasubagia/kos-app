@@ -70,10 +70,13 @@ test("columns toggle, persist per table and restore; details dialog shows the re
 	await expect(phoneCell).toHaveCount(1);
 	await page.keyboard.press("Escape");
 
-	// Details action opens a read-only dialog with the row's fields.
+	// Details action opens the tabbed dialog: the renter's name is the title and
+	// the contact fields live in the Info tab.
 	await row.locator('button[title="Details"]').click();
 	const dialog = page.locator("[data-slot=dialog-content]");
 	await expect(dialog.getByText("Renter details")).toBeVisible();
+	await expect(dialog.getByRole("tab", { name: "Summary" })).toBeVisible();
+	await dialog.getByRole("tab", { name: "Info" }).click();
 	await expect(dialog.getByText(renter).first()).toBeVisible();
 	await expect(dialog.getByText("081200000001")).toBeVisible();
 	await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
