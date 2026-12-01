@@ -19,7 +19,7 @@
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import * as Dialog from "$lib/components/ui/dialog";
-	import { Plus, Trash2, Info, AlertTriangle } from "@lucide/svelte";
+	import { Plus, Trash2, Info, AlertTriangle, CalendarDays } from "@lucide/svelte";
 	import { toast } from "svelte-sonner";
 	import { formatIDR, isWithinStayWindow, periodKey, periodLabel } from "$lib/logic/bills";
 	import MonthFilter from "$lib/components/month-filter.svelte";
@@ -69,7 +69,10 @@
 		end_date: string | null;
 	};
 
-	const statusVariant = { unpaid: "destructive", partial: "secondary", paid: "default" } as const;
+	// Status tone follows what needs attention: a red badge is a bill asking for
+	// money, a paid bill stays quiet instead of competing with it (a solid primary
+	// badge made fully settled rows the loudest thing in the table).
+	const statusVariant = { unpaid: "destructive", partial: "secondary", paid: "outline" } as const;
 
 	let bills = $state<Bill[]>([]);
 	let total = $state(0);
@@ -529,36 +532,46 @@
 	</div>
 
 	<!-- One row renderer for both tables: the arrears table reuses the month
-	     table's columns, detail dialog, delete action and visibility choices. -->
+	     table's columns, detail dialog, delete action and visibility choices.
+	     Below `sm` only Period/Renter/Balance/Actions remain — the rest move into
+	     the renter cell's second line — so a phone never has to scroll a table
+	     sideways to find the amount owed. -->
 	{#snippet billHeadRow()}
-		{#if visible.period !== false}<Table.Head class="w-20 px-1.5">Period</Table.Head>{/if}
-		{#if visible.renter !== false}<Table.Head class="w-24 px-1.5">Renter</Table.Head>{/if}
-		{#if visible.location !== false}<Table.Head class="hidden w-18 px-1.5 xl:table-cell">Location</Table.Head>{/if}
-		{#if visible.building !== false}<Table.Head class="hidden w-18 px-1.5 xl:table-cell">Building</Table.Head>{/if}
-		{#if visible.room !== false}<Table.Head class="w-16 px-1.5">Room</Table.Head>{/if}
-		{#if visible.due !== false}<Table.Head class="w-24 px-1.5">Due</Table.Head>{/if}
-		{#if visible.amount !== false}<Table.Head class="w-28 px-1.5 text-right">Amount</Table.Head>{/if}
-		{#if visible.paid !== false}<Table.Head class="hidden w-28 px-1.5 text-right xl:table-cell">Paid</Table.Head>{/if}
-		{#if visible.balance !== false}<Table.Head class="w-28 px-1.5 text-right">Balance</Table.Head>{/if}
-		{#if visible.status !== false}<Table.Head class="w-20 px-1.5">Status</Table.Head>{/if}
+		{#if visible.period !== false}<Table.Head class="h-10 w-20 px-1.5">Period</Table.Head>{/if}
+		{#if visible.renter !== false}<Table.Head class="h-10 w-28 px-1.5 sm:w-32">Renter</Table.Head>{/if}
+		{#if visible.location !== false}<Table.Head class="hidden h-10 w-18 px-1.5 xl:table-cell">Location</Table.Head>{/if}
+		{#if visible.building !== false}<Table.Head class="hidden h-10 w-18 px-1.5 xl:table-cell">Building</Table.Head>{/if}
+		{#if visible.room !== false}<Table.Head class="hidden h-10 w-16 px-1.5 sm:table-cell">Room</Table.Head>{/if}
+		{#if visible.due !== false}<Table.Head class="hidden h-10 w-24 px-1.5 md:table-cell">Due</Table.Head>{/if}
+		{#if visible.amount !== false}<Table.Head class="hidden h-10 w-28 px-1.5 text-right md:table-cell">Amount</Table.Head>{/if}
+		{#if visible.paid !== false}<Table.Head class="hidden h-10 w-28 px-1.5 text-right xl:table-cell">Paid</Table.Head>{/if}
+		{#if visible.balance !== false}<Table.Head class="h-10 w-24 px-1.5 text-right sm:w-28">Balance</Table.Head>{/if}
+		{#if visible.status !== false}<Table.Head class="hidden h-10 w-20 px-1.5 sm:table-cell">Status</Table.Head>{/if}
 	{/snippet}
 
 	{#snippet billRow(b: Bill)}
-		{#if visible.period !== false}<Table.Cell class="px-1.5 font-mono">{b.period}</Table.Cell>{/if}
-		{#if visible.renter !== false}<Table.Cell class="truncate px-1.5" title={b.renter_name}>{b.renter_name}</Table.Cell>{/if}
-		{#if visible.location !== false}<Table.Cell class="hidden truncate px-1.5 xl:table-cell" title={b.location_name || "-"}>{b.location_name || "-"}</Table.Cell>{/if}
-		{#if visible.building !== false}<Table.Cell class="hidden truncate px-1.5 xl:table-cell" title={b.building_name || "-"}>{b.building_name || "-"}</Table.Cell>{/if}
-		{#if visible.room !== false}<Table.Cell class="truncate px-1.5" title={b.room_name}>{b.room_name}</Table.Cell>{/if}
-		{#if visible.due !== false}<Table.Cell class="px-1.5">{b.due_date}</Table.Cell>{/if}
-		{#if visible.amount !== false}<Table.Cell class="px-1.5 text-right">{formatIDR(b.amount)}</Table.Cell>{/if}
-		{#if visible.paid !== false}<Table.Cell class="hidden px-1.5 text-right xl:table-cell">{formatIDR(b.paid)}</Table.Cell>{/if}
-		{#if visible.balance !== false}<Table.Cell class="px-1.5 text-right">{formatIDR(b.balance)}</Table.Cell>{/if}
+		{#if visible.period !== false}<Table.Cell class="px-1.5 py-2 font-mono tabular-nums">{b.period}</Table.Cell>{/if}
+		{#if visible.renter !== false}
+			<Table.Cell class="px-1.5 py-2">
+				<p class="truncate font-medium" title={b.renter_name}>{b.renter_name}</p>
+				<p class="truncate text-xs text-muted-foreground sm:hidden" title={`${b.room_name} · due ${b.due_date}`}>
+					{b.room_name} · due {b.due_date}
+				</p>
+			</Table.Cell>
+		{/if}
+		{#if visible.location !== false}<Table.Cell class="hidden truncate px-1.5 py-2 xl:table-cell" title={b.location_name || "-"}>{b.location_name || "-"}</Table.Cell>{/if}
+		{#if visible.building !== false}<Table.Cell class="hidden truncate px-1.5 py-2 xl:table-cell" title={b.building_name || "-"}>{b.building_name || "-"}</Table.Cell>{/if}
+		{#if visible.room !== false}<Table.Cell class="hidden truncate px-1.5 py-2 sm:table-cell" title={b.room_name}>{b.room_name}</Table.Cell>{/if}
+		{#if visible.due !== false}<Table.Cell class="hidden px-1.5 py-2 tabular-nums md:table-cell">{b.due_date}</Table.Cell>{/if}
+		{#if visible.amount !== false}<Table.Cell class="hidden px-1.5 py-2 text-right tabular-nums md:table-cell">{formatIDR(b.amount)}</Table.Cell>{/if}
+		{#if visible.paid !== false}<Table.Cell class="hidden px-1.5 py-2 text-right tabular-nums text-muted-foreground xl:table-cell">{formatIDR(b.paid)}</Table.Cell>{/if}
+		{#if visible.balance !== false}<Table.Cell class="px-1.5 py-2 text-right font-medium tabular-nums">{formatIDR(b.balance)}</Table.Cell>{/if}
 		{#if visible.status !== false}
-			<Table.Cell class="px-1.5">
+			<Table.Cell class="hidden px-1.5 py-2 sm:table-cell">
 				<Badge variant={statusVariant[b.status]} class="capitalize">{b.status}</Badge>
 			</Table.Cell>
 		{/if}
-		<Table.Cell class="px-1 text-right">
+		<Table.Cell class="px-1 py-2 text-right">
 			<Button size="sm" variant="ghost" aria-label={`Details for ${b.renter_name}`} onclick={() => (detail = b)}>
 				<Info class="h-4 w-4" />
 			</Button>
@@ -571,19 +584,22 @@
 	<!-- Arrears: every past-due bill, across all periods. The selected month is
 	     irrelevant here on purpose, so the header says so. -->
 	<div class="rounded-2xl border bg-card" data-testid="arrears-card">
-		<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-2.5">
-			<div class="flex items-center gap-2">
-				<AlertTriangle class="h-4 w-4 text-destructive" aria-hidden="true" />
+		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b px-2 py-2">
+			<div class="flex min-w-0 items-center gap-2">
+				<AlertTriangle class="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
 				<h2 class="text-sm font-semibold">Arrears</h2>
 				{#if arrearsLoading}
-					<Skeleton class="h-4 w-28" />
+					<Skeleton class="h-5 w-32" />
 				{:else}
-					<span class="text-sm text-muted-foreground" data-testid="arrears-summary">
-						{arrearsCount} {arrearsCount === 1 ? "bill" : "bills"} · {formatIDR(arrearsBalance)}
+					<span class="truncate text-sm text-muted-foreground" data-testid="arrears-summary">
+						{arrearsCount}
+						{arrearsCount === 1 ? "bill" : "bills"} · <span
+							class="font-semibold text-destructive tabular-nums">{formatIDR(arrearsBalance)}</span
+						>
 					</span>
 				{/if}
 			</div>
-			<p class="text-xs text-muted-foreground">Past due, all periods — the month filter does not apply</p>
+			<p class="text-xs text-muted-foreground">All periods · the month filter does not apply</p>
 		</div>
 
 		{#if arrearsLoading}
@@ -592,26 +608,40 @@
 					{#each [1, 2, 3] as _}
 						<Table.Row>
 							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
-								<Table.Cell class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 text-right" : "px-1.5"}>
+								<Table.Cell class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 py-2 text-right" : "px-1.5 py-2"}>
 									<Skeleton class="h-4 w-16" />
 								</Table.Cell>
 							{/each}
-							<Table.Cell class="px-1 text-right"><Skeleton class="ml-auto h-4 w-14" /></Table.Cell>
+							<Table.Cell class="px-1 py-2 text-right"><Skeleton class="ml-auto h-4 w-14" /></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>
 			</Table.Root>
 		{:else if arrears.length === 0}
-			<p class="p-6 text-center text-sm text-muted-foreground">{hasActiveFilters() ? "No arrears match your filters" : "No arrears"}</p>
+			<div class="flex h-20 items-center justify-center text-sm text-muted-foreground">
+				{hasActiveFilters() ? "No arrears match your filters" : "No arrears"}
+			</div>
 		{:else}
 			<!-- Bounded height with internal scroll, so the month table below stays
-			     reachable however far behind a tenant is. -->
-			<div class="max-h-64 overflow-y-auto" data-testid="arrears-scroll">
+			     reachable however far behind a tenant is. Focusable for keyboard scroll. -->
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+			<!-- The table container `Table.Root` generates is itself a scroll port
+			     (`overflow-x-auto`), which would stop `sticky` from tracking this
+			     vertical scroller. Flatten it into this one so the header can pin. -->
+			<div
+				class="soft-scrollbar max-h-64 overflow-auto focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&>[data-slot=table-container]]:overflow-visible"
+				data-testid="arrears-scroll"
+				role="region"
+				aria-label="Arrears bills"
+				tabindex={arrears.length > 5 ? 0 : undefined}
+			>
 				<Table.Root class="table-fixed" data-testid="arrears-table">
-					<Table.Header>
+					<!-- Stays put while the rows scroll under it, so the columns keep
+					     their labels however far down an owner scrolls. -->
+					<Table.Header class="sticky top-0 z-10 bg-card">
 						<Table.Row>
 							{@render billHeadRow()}
-							<Table.Head class="w-18 px-1 text-right">Actions</Table.Head>
+							<Table.Head class="h-10 w-16 px-1 text-right">Actions</Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
@@ -622,7 +652,7 @@
 				</Table.Root>
 			</div>
 			{#if arrearsCount > arrears.length}
-				<p class="border-t px-4 py-2 text-xs text-muted-foreground">
+				<p class="border-t px-2 py-1.5 text-xs text-muted-foreground">
 					Showing the {arrears.length} oldest of {arrearsCount} — narrow the filters to see the rest.
 				</p>
 			{/if}
@@ -630,17 +660,31 @@
 	</div>
 
 	<div class="rounded-2xl border bg-card">
+		<!-- Same frame as the arrears card, so the two tables read as one pair of
+		     sections rather than a titled card above a bare table. -->
+		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b px-2 py-2">
+			<div class="flex min-w-0 items-center gap-2">
+				<CalendarDays class="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+				<h2 class="text-sm font-semibold">Bills</h2>
+				{#if !loading}
+					<span class="truncate text-sm text-muted-foreground">
+						{total}
+						{total === 1 ? "bill" : "bills"} · {periodLabel(selectedMonth)}
+					</span>
+				{/if}
+			</div>
+		</div>
 		{#if loading}
 			<Table.Root>
 				<Table.Body>
 					{#each [1, 2, 3] as _}
 						<Table.Row>
 							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
-								<Table.Cell class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 text-right" : "px-1.5"}>
+								<Table.Cell class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 py-2 text-right" : "px-1.5 py-2"}>
 									<Skeleton class="h-4 w-16" />
 								</Table.Cell>
 							{/each}
-							<Table.Cell class="px-1 text-right"><Skeleton class="ml-auto h-4 w-14" /></Table.Cell>
+							<Table.Cell class="px-1 py-2 text-right"><Skeleton class="ml-auto h-4 w-14" /></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>
@@ -655,7 +699,7 @@
 			</div>
 		{:else if total === 0}
 			<div class="flex flex-col items-center gap-1 p-10 text-center">
-				<p class="text-sm font-medium">No bills yet for {periodLabel(selectedMonth)}</p>
+				<p class="text-sm font-medium">No bills for this month</p>
 				<p class="text-sm text-muted-foreground">Generate bills for this month to get started.</p>
 			</div>
 		{:else}
@@ -663,7 +707,7 @@
 				<Table.Header>
 					<Table.Row>
 						{@render billHeadRow()}
-						<Table.Head class="w-18 px-1 text-right">Actions</Table.Head>
+						<Table.Head class="h-10 w-16 px-1 text-right">Actions</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
