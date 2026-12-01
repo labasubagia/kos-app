@@ -80,6 +80,12 @@
 					<span class="font-mono text-sm font-medium">{formatIDR(outstanding.current)}</span>
 				</div>
 			{/if}
+			{#if outstanding.upcoming > 0}
+				<div class="flex items-baseline justify-between gap-3" data-slot="outstanding-upcoming">
+					<span class="text-muted-foreground text-xs uppercase tracking-wide">Upcoming</span>
+					<span class="text-muted-foreground font-mono text-sm font-medium">{formatIDR(outstanding.upcoming)}</span>
+				</div>
+			{/if}
 			{#if outstanding.total > 0}
 				<div class="flex items-baseline justify-between gap-3 border-t pt-1" data-slot="contract-outstanding-total">
 					<span class="text-xs font-medium uppercase tracking-wide">Total</span>

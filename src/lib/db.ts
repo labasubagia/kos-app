@@ -203,11 +203,24 @@ export const listPaymentsPage = (
 // Open bill balances of every active contract, straight from the list view so
 // the balance comes from Postgres (amount − payments) and never overstates a
 // partially paid bill. No contract details are embedded, so nothing inflates.
-export const listOpenBillBalances = () =>
-	supabase
-		.from("v_bills_list")
-		.select("contract_id, period, due_date, balance, status, due_stage")
-		.neq("status", "paid");
+// PostgREST caps one response at 1000 rows, so this pages through instead of
+// letting a big tenant lose balances (and contracts) silently.
+const OPEN_BILLS_PAGE = 1000;
+
+export async function listOpenBillBalances() {
+	const rows: (ContractBill & { contract_id: string })[] = [];
+	for (let from = 0; ; from += OPEN_BILLS_PAGE) {
+		const { data, error } = await supabase
+			.from("v_bills_list")
+			.select("contract_id, period, balance, due_stage")
+			.neq("status", "paid")
+			.order("id")
+			.range(from, from + OPEN_BILLS_PAGE - 1);
+		if (error) return { data: null, error };
+		rows.push(...((data ?? []) as unknown as (ContractBill & { contract_id: string })[]));
+		if ((data ?? []).length < OPEN_BILLS_PAGE) return { data: rows, error: null };
+	}
+}
 
 // Active contracts with their flat names, rent and open bills, for the bill and
 // payment dialogs. The caller turns the bills into arrears/current with
@@ -218,7 +231,7 @@ export async function listContractsWithOpenBills() {
 	if (error) return { data: null, error };
 
 	const byContract = new Map<string, ContractBill[]>();
-	for (const bill of (bills.data ?? []) as unknown as (ContractBill & { contract_id: string })[]) {
+	for (const bill of bills.data ?? []) {
 		const rows = byContract.get(bill.contract_id) ?? [];
 		rows.push(bill);
 		byContract.set(bill.contract_id, rows);

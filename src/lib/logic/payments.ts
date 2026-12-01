@@ -18,7 +18,6 @@ export type DueStage = "paid" | "upcoming" | "incoming" | "arrears";
 
 /** One open bill of a contract, as the outstanding summary needs it. */
 export interface ContractBill {
-	id?: string;
 	period: string; // YYYY-MM
 	balance: number;
 	due_stage: DueStage;
@@ -33,16 +32,19 @@ export interface ContractBill {
  *   bill (kept apart so the window is visible before it turns late);
  * - `current`: this period's bill while it is not late yet, so paying it early
  *   is a visible choice rather than part of the arrears figure;
- * - `total`: everything the renter still owes (the three above).
+ * - `upcoming`: bills that are not owed yet (a period billed ahead of time and
+ *   still outside the window) — listed rather than dropped, so the total is
+ *   every open balance and no contract with a debt disappears from the picker;
+ * - `total`: every open balance, i.e. all four above.
  *
- * Bills with stage `upcoming` for a later period are not owed yet and are left
- * out; the stages come from Postgres so the boundary rule is not repeated here.
+ * The stages come from Postgres, so the boundary rule is not repeated here.
  */
 export interface ContractOutstanding {
 	arrears: number;
 	incoming: number;
 	current: number;
 	currentStage: "incoming" | "upcoming" | null;
+	upcoming: number;
 	total: number;
 }
 
@@ -50,6 +52,7 @@ export function contractOutstanding(bills: ContractBill[], currentPeriod: string
 	let arrears = 0;
 	let incoming = 0;
 	let current = 0;
+	let upcoming = 0;
 	let currentStage: "incoming" | "upcoming" | null = null;
 	for (const b of bills) {
 		const balance = Number(b.balance);
@@ -62,9 +65,18 @@ export function contractOutstanding(bills: ContractBill[], currentPeriod: string
 			if (b.due_stage === "incoming" || currentStage === null) currentStage = b.due_stage;
 		} else if (b.due_stage === "incoming") {
 			incoming += balance;
+		} else {
+			upcoming += balance;
 		}
 	}
-	return { arrears, incoming, current, currentStage, total: arrears + incoming + current };
+	return {
+		arrears,
+		incoming,
+		current,
+		currentStage,
+		upcoming,
+		total: arrears + incoming + current + upcoming,
+	};
 }
 
 /**

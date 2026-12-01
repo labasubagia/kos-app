@@ -69,6 +69,7 @@ describe("contractOutstanding", () => {
 			incoming: 0,
 			current: 1_000_000,
 			currentStage: "upcoming",
+			upcoming: 0,
 			total: 1_400_000,
 		});
 	});
@@ -92,12 +93,29 @@ describe("contractOutstanding", () => {
 		expect(out.total).toBe(250_000);
 	});
 
-	it("leaves out later-period upcoming bills and settled bills", () => {
+	it("keeps a later-period upcoming bill out of arrears but in the total", () => {
 		const out = contractOutstanding(
 			[openBill("2026-03", 1_000_000, "upcoming"), openBill("2026-02", 0, "paid"), openBill("2026-01", 0, "arrears")],
 			"2026-02",
 		);
-		expect(out).toEqual({ arrears: 0, incoming: 0, current: 0, currentStage: null, total: 0 });
+		expect(out).toEqual({
+			arrears: 0,
+			incoming: 0,
+			current: 0,
+			currentStage: null,
+			upcoming: 1_000_000,
+			total: 1_000_000,
+		});
+	});
+
+	it("counts every open balance, so a contract billed ahead is not dropped", () => {
+		const out = contractOutstanding(
+			[openBill("2026-01", 300_000, "arrears"), openBill("2026-03", 900_000, "upcoming")],
+			"2026-02",
+		);
+		expect(out.arrears).toBe(300_000);
+		expect(out.upcoming).toBe(900_000);
+		expect(out.total).toBe(1_200_000);
 	});
 
 	it("returns zeroes for a contract with no bills", () => {
@@ -106,6 +124,7 @@ describe("contractOutstanding", () => {
 			incoming: 0,
 			current: 0,
 			currentStage: null,
+			upcoming: 0,
 			total: 0,
 		});
 	});
