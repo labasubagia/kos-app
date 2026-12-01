@@ -19,6 +19,9 @@ export const tenant = writable<TenantCtx | null>(null);
 export const status = writable<AuthStatus>("loading");
 
 async function loadTenant(uid: string): Promise<void> {
+	// Deliberately only columns that exist in every deployed schema: this load
+	// decides whether the app is usable, so a column added by a not-yet-applied
+	// migration must not be able to send everyone to /create-tenant.
 	const { data } = await supabase
 		.from("memberships")
 		.select("tenant_id, role, tenants!inner(name)")

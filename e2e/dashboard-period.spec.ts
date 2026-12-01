@@ -56,7 +56,6 @@ test("dashboard evaluates occupancy, arrears and contracts as of the selected mo
 			end_date: iso(end),
 			monthly_rent: 500000,
 			deposit: 0,
-			due_day: 1,
 			grace_days: 0,
 			late_fee_per_period: 0,
 			active: false,
@@ -100,11 +99,13 @@ test("dashboard evaluates occupancy, arrears and contracts as of the selected mo
 		occ.getByText(`Rooms with a contract in ${MONTHS[start.getMonth()]} ${start.getFullYear()}`),
 	).toBeVisible();
 
-	// arrears for that month include the bill
+	// arrears for that month include the bill, with its due date (the card only
+	// lists bills whose due date has passed)
 	const arrears = page.locator("[data-slot=card]", { hasText: "Arrears" });
 	await expect(arrears.locator("li", { hasText: renter })).toBeVisible();
+	await expect(arrears.locator("li", { hasText: renter })).toContainText(`due ${billPeriod}-10`);
 	await expect(
-		arrears.getByText(`Unpaid bills for ${MONTHS[start.getMonth()]} ${start.getFullYear()} and earlier`),
+		arrears.getByText(`Bills past due on or before ${MONTHS[start.getMonth()]} ${start.getFullYear()}`),
 	).toBeVisible();
 
 	// the month before it: no occupancy, no arrears

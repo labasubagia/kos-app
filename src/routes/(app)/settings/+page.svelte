@@ -1,7 +1,6 @@
 <script lang="ts">
-	import { onMount } from "svelte";
-	import { tenant, user, refresh } from "$lib/stores/auth.svelte";
-	import { updateTenant } from "$lib/db";
+	import { tenant, refresh } from "$lib/stores/auth.svelte";
+	import { getTenantSettings, updateTenant } from "$lib/db";
 	import * as Card from "$lib/components/ui/card";
 	import * as Input from "$lib/components/ui/input";
 	import * as Label from "$lib/components/ui/label";
@@ -11,18 +10,52 @@
 	import { Save, Loader2 } from "@lucide/svelte";
 
 	const MAX_NAME_LENGTH = 255;
+	// Mirrors the tenants.invoice_incoming_days check constraint.
+	const MAX_INCOMING_DAYS = 90;
+	const DEFAULT_INCOMING_DAYS = 7;
 
 	let formName = $state("");
+	let incomingDays = $state<number | null>(DEFAULT_INCOMING_DAYS);
+	// What the database currently holds, so a save only sends what changed.
+	let savedName = $state("");
+	let savedIncomingDays = $state(DEFAULT_INCOMING_DAYS);
+	// False while the incoming-window column is missing (migration not applied
+	// yet). The rest of the page keeps working and only the name is written.
+	let incomingAvailable = $state(true);
 	let saving = $state(false);
 
-	function loadName() {
-		formName = $tenant?.tenantName ?? "";
+	const isOwner = $derived($tenant?.role === "owner");
+
+	async function loadSettings(tenantId: string, tenantName: string) {
+		formName = tenantName;
+		savedName = tenantName;
+		incomingDays = DEFAULT_INCOMING_DAYS;
+		savedIncomingDays = DEFAULT_INCOMING_DAYS;
+		incomingAvailable = true;
+
+		const { data, error } = await getTenantSettings(tenantId);
+		if (error) {
+			// The workspace itself still loads from the membership; a missing
+			// settings column must not break the page.
+			incomingAvailable = false;
+			return;
+		}
+		const row = data as { name: string; invoice_incoming_days: number };
+		formName = row.name;
+		savedName = row.name;
+		incomingDays = row.invoice_incoming_days;
+		savedIncomingDays = row.invoice_incoming_days;
 	}
 
-	onMount(() => {
-		if ($tenant?.tenantId) {
-			loadName();
-		}
+	// The tenant context arrives asynchronously (auth init), so load once it is
+	// known instead of only on mount.
+	let loadedFor = "";
+	$effect(() => {
+		const id = $tenant?.tenantId;
+		const name = $tenant?.tenantName;
+		if (!id || !name || id === loadedFor) return;
+		loadedFor = id;
+		void loadSettings(id, name);
 	});
 
 	async function save() {
@@ -35,7 +68,18 @@
 			toast.error(`Name too long (max ${MAX_NAME_LENGTH} characters)`);
 			return;
 		}
-		if (name === $tenant?.tenantName) {
+		const days = incomingDays;
+		// An empty field binds as null; Number(null) is 0, which would silently
+		// mean "no incoming window" instead of "not filled in".
+		if (incomingAvailable && (days === null || !Number.isInteger(days) || days < 0 || days > MAX_INCOMING_DAYS)) {
+			toast.error(`Incoming window must be a whole number between 0 and ${MAX_INCOMING_DAYS}`);
+			return;
+		}
+
+		const payload: { name?: string; invoice_incoming_days?: number } = {};
+		if (name !== savedName) payload.name = name;
+		if (incomingAvailable && days !== savedIncomingDays) payload.invoice_incoming_days = days as number;
+		if (Object.keys(payload).length === 0) {
 			toast.info("No changes");
 			return;
 		}
@@ -43,14 +87,14 @@
 
 		saving = true;
 		try {
-			const { error } = await updateTenant($tenant.tenantId, { name });
+			const { error } = await updateTenant($tenant.tenantId, payload);
 			if (error) {
 				toast.error(error.message);
 				return;
 			}
 			toast.success("Workspace updated");
 			await refresh();
-			loadName();
+			await loadSettings($tenant.tenantId, payload.name ?? savedName);
 		} finally {
 			saving = false;
 		}
@@ -70,27 +114,55 @@
 	<Card.Root>
 		<Card.Header>
 			<Card.Title>Workspace</Card.Title>
-			<Card.Description>Update your workspace name</Card.Description>
+			<Card.Description>Workspace name and billing rules</Card.Description>
 		</Card.Header>
 		<Card.Content class="space-y-4">
 			<div class="grid gap-2">
 				<Label.Root for="name">Workspace name</Label.Root>
-				<Input.Root id="name" bind:value={formName} placeholder="Enter workspace name" disabled={saving} maxlength={MAX_NAME_LENGTH} />
+				<Input.Root id="name" bind:value={formName} placeholder="Enter workspace name" disabled={saving || !isOwner} maxlength={MAX_NAME_LENGTH} />
 			</div>
+
 			<Separator.Root />
-			<Button onclick={save} disabled={saving}>
-				{#if saving}
-					<Loader2 class="mr-2 h-4 w-4 animate-spin" />
-					Saving…
+
+			<div class="grid gap-2">
+				<Label.Root for="incoming-days">Incoming window (days)</Label.Root>
+				<Input.Root
+					id="incoming-days"
+					type="number"
+					min="0"
+					max={MAX_INCOMING_DAYS}
+					bind:value={incomingDays}
+					disabled={saving || !isOwner || !incomingAvailable}
+				/>
+				{#if incomingAvailable}
+					<p class="text-xs text-muted-foreground">
+						A bill shows as <span class="font-medium">incoming</span> this many days before its due date. It becomes an
+						arrear on the due date itself.
+					</p>
 				{:else}
-					<Save class="mr-2 h-4 w-4" />
-					Save changes
+					<p class="text-xs text-muted-foreground">
+						Not available in this workspace yet — it appears after the next database update.
+					</p>
 				{/if}
-			</Button>
+			</div>
+
+			{#if isOwner}
+				<Button onclick={save} disabled={saving}>
+					{#if saving}
+						<Loader2 class="mr-2 h-4 w-4 animate-spin" />
+						Saving…
+					{:else}
+						<Save class="mr-2 h-4 w-4" />
+						Save changes
+					{/if}
+				</Button>
+			{:else}
+				<p class="text-sm text-muted-foreground">Only the owner can change workspace settings.</p>
+			{/if}
 		</Card.Content>
 	</Card.Root>
 
-	{#if $tenant?.role === "owner"}
+	{#if isOwner}
 		<Card.Root>
 			<Card.Header>
 				<Card.Title>Danger zone</Card.Title>

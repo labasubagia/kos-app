@@ -83,6 +83,8 @@ const BILL_SORTS: Record<string, ListSortColumn> = {
 	// Not in the menu: the unpaid-first ordering bills fall back to.
 	status_weight: { column: "status_weight" },
 	due_date: { column: "due_date" },
+	// Not in the menu: upcoming/incoming/arrears ordering.
+	due_stage_weight: { column: "due_stage_weight" },
 };
 
 const PAYMENT_SORTS: Record<string, ListSortColumn> = {
@@ -224,11 +226,14 @@ export const sumPaymentsForPeriod = (period?: string) => {
 	return base.gte("date", start).lt("date", endExclusive);
 };
 
-// Unpaid/partial bills already due by `upToPeriod` (YYYY-MM); omit it for all.
-export const listUnpaidBills = (upToPeriod?: string) => {
+// Unpaid/partial bills up to `upToPeriod` (YYYY-MM) with the due stage computed
+// in Postgres; omit the period for all of them.
+export const listOpenBills = (upToPeriod?: string) => {
 	const base = supabase
-		.from("bills")
-		.select("id, period, amount, status, payments(amount), contracts!inner(rooms(name), renters(name))")
+		.from("v_bills_list")
+		.select(
+			"id, period, due_date, amount, paid, balance, status, due_stage, renter_name, room_name, building_name, location_name",
+		)
 		.neq("status", "paid");
 	return upToPeriod ? base.lte("period", upToPeriod) : base;
 };
@@ -334,7 +339,6 @@ export const checkInContract = (input: {
 	p_end_date?: string | null;
 	p_monthly_rent: number;
 	p_deposit: number;
-	p_due_day: number;
 	p_grace_days: number;
 	p_late_fee_per_period: number;
 }) => supabase.rpc("check_in_contract", input);
@@ -440,5 +444,10 @@ export const updateRenter = (id: string, payload: Record<string, unknown>) =>
 	supabase.from("renters").update(payload).eq("id", id).select().single();
 export const removeRenter = (id: string) => supabase.from("renters").delete().eq("id", id);
 // ---- tenant ----
-export const updateTenant = (tenantId: string, payload: { name: string }) =>
+// The due day is derived from contracts.start_date in Postgres, so it is not
+// part of any write payload here.
+export const updateTenant = (tenantId: string, payload: { name?: string; invoice_incoming_days?: number }) =>
 	supabase.from("tenants").update(payload).eq("id", tenantId).select().single();
+
+export const getTenantSettings = (tenantId: string) =>
+	supabase.from("tenants").select("name, invoice_incoming_days").eq("id", tenantId).single();

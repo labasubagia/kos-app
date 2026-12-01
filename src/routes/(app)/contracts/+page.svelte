@@ -243,7 +243,7 @@
 		{ label: "End date", value: c.end_date },
 		{ label: "Monthly rent", value: idr(c.monthly_rent) },
 		{ label: "Deposit", value: idr(c.deposit) },
-		{ label: "Due day", value: c.due_day },
+		{ label: "Due day (from start date)", value: c.due_day },
 		{ label: "Grace days", value: c.grace_days },
 		{ label: "Late fee per period", value: idr(c.late_fee_per_period) },
 		{ label: "Status", value: c.active ? "Active" : "Closed" },
@@ -279,7 +279,6 @@
 	let ciEnd = $state("");
 	let ciRent = $state<number | null>(null);
 	let ciDeposit = $state<number | null>(null);
-	let ciDueDay = $state(1);
 	let ciGrace = $state(0);
 	let ciLateFee = $state<number | null>(null);
 	let ciBusy = $state(false);
@@ -327,7 +326,6 @@
 		ciRenter = ciRoom = ciStart = ciEnd = "";
 		ciLocation = ciBuilding = "";
 		ciRent = ciDeposit = ciLateFee = null;
-		ciDueDay = 1;
 		ciGrace = 0;
 	}
 
@@ -348,7 +346,6 @@
 			p_end_date: ciEnd || null,
 			p_monthly_rent: Number(ciRent),
 			p_deposit: Number(ciDeposit ?? 0),
-			p_due_day: ciDueDay,
 			p_grace_days: ciGrace,
 			p_late_fee_per_period: Number(ciLateFee ?? 0),
 		});
@@ -706,11 +703,7 @@
 						<Input.Root id="ci-deposit" type="number" min="0" bind:value={ciDeposit} placeholder="0" />
 					</div>
 				</div>
-				<div class="grid grid-cols-3 gap-4">
-					<div class="grid gap-2">
-						<Label for="ci-due-day">Due day</Label>
-						<Input.Root id="ci-due-day" type="number" min="1" max="31" bind:value={ciDueDay} />
-					</div>
+				<div class="grid grid-cols-2 gap-4">
 					<div class="grid gap-2">
 						<Label for="ci-grace">Grace days</Label>
 						<Input.Root id="ci-grace" type="number" min="0" bind:value={ciGrace} />

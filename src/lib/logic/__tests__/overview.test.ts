@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-	billsDueBy,
 	contractCoversPeriod,
 	contractsForPeriod,
 	expiryFlag,
@@ -92,16 +91,6 @@ describe("summarizeOccupancy", () => {
 	});
 	it("survives an empty room list", () => {
 		expect(summarizeOccupancy([], []).pct).toBe(0);
-	});
-});
-
-describe("billsDueBy", () => {
-	const bills = [{ period: "2026-01" }, { period: "2026-03" }, { period: "2026-05" }];
-	it("keeps bills due up to the selected month", () => {
-		expect(billsDueBy(bills, "2026-03").map((b) => b.period)).toEqual(["2026-01", "2026-03"]);
-	});
-	it("keeps everything for all months", () => {
-		expect(billsDueBy(bills, "")).toHaveLength(3);
 	});
 });
 
