@@ -52,7 +52,10 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 			endDate: monthEnd(period),
 		});
 		if (renter === bigOwed) bigContractId = fixtures.contractId;
-		const { error } = await client.rpc("generate_bills", { p_period: period, p_contract_id: fixtures.contractId });
+		const { error } = await client.rpc("generate_bills_for_contract", {
+			p_period: period,
+			p_contract_id: fixtures.contractId,
+		});
 		expect(error).toBeNull();
 	}
 

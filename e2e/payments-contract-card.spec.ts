@@ -56,7 +56,7 @@ test("payment picker splits arrears from current billing and shows the remaining
 	// A bill added ahead of time (Bills → Add bill allows a future period) is not
 	// due yet: the card must not show it, the total must keep adding up only what
 	// is payable, and the contract must stay in the picker so it can still be paid.
-	const { error: genError } = await c.rpc("generate_bills", {
+	const { error: genError } = await c.rpc("generate_bills_for_contract", {
 		p_period: nextMonthPeriod(),
 		p_contract_id: contractId,
 	});

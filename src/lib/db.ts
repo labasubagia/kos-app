@@ -192,8 +192,17 @@ export const getArrearsSummary = (args: ArrearsArgs = {}) =>
 export const listBillPeriodOptions = () =>
 	supabase.from("bills").select("period").order("period", { ascending: false });
 
-export const generateBills = (input?: { p_period?: string; p_contract_id?: string | null }) =>
-	supabase.rpc("generate_bills", input ?? {});
+// The unscoped `generate_bills` RPC is cron/service-role only. UI calls go
+// through the tenant-scoped entry points, which derive tenant_id in Postgres.
+// p_tenant_id names the active workspace; the RPC still checks membership.
+export const generateBills = (input?: { p_period?: string; p_contract_id?: string | null; p_tenant_id?: string }) => {
+	const period = input?.p_period ? { p_period: input.p_period } : {};
+	if (input?.p_contract_id) {
+		return supabase.rpc("generate_bills_for_contract", { ...period, p_contract_id: input.p_contract_id });
+	}
+	const workspace = input?.p_tenant_id ? { p_tenant_id: input.p_tenant_id } : {};
+	return supabase.rpc("generate_bills_for_tenant", { ...period, ...workspace });
+};
 
 // Active contracts with the flat names and rent the bill/payment dialogs show
 // in their info card. Reads the list view so no nested embeds are needed.

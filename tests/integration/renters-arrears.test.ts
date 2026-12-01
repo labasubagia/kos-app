@@ -152,7 +152,7 @@ describe.skipIf(!hasCreds)("renter arrears aggregation", () => {
 		expect(checkInError).toBeNull();
 		created.push({ kind: "contracts", id: contractId as string });
 
-		const generated = await c.rpc("generate_bills", { p_period: overdue, p_contract_id: contractId });
+		const generated = await c.rpc("generate_bills_for_contract", { p_period: overdue, p_contract_id: contractId });
 		expect(generated.error).toBeNull();
 		expect(generated.data).toBe(1);
 		const { data: bills } = await c
@@ -228,7 +228,7 @@ describe.skipIf(!hasCreds)("renter arrears aggregation", () => {
 		expect(error).toBeNull();
 		created.push({ kind: "contracts", id: contractId as string });
 
-		const billed = await c.rpc("generate_bills", { p_period: period, p_contract_id: contractId });
+		const billed = await c.rpc("generate_bills_for_contract", { p_period: period, p_contract_id: contractId });
 		expect(billed.error).toBeNull();
 		const { data: bills } = await c
 			.from("bills")
