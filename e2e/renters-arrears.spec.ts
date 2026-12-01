@@ -98,7 +98,7 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 	await rowOf(bigOwed).getByTitle("Details").click();
 	const dialog = page.locator("[data-slot=dialog-content]");
 	await expect(dialog.getByRole("heading", { name: bigOwed })).toBeVisible();
-	// Summary: arrears are the overdue bill, the current period owes nothing yet.
+	// Summary: arrears are the overdue bill; nothing is billed for the current month.
 	await expect(dialog.getByTestId("detail-arrears-total")).not.toHaveText(/^Rp\s*0$/);
 
 	await dialog.getByRole("tab", { name: /Arrears/ }).click();
@@ -106,8 +106,8 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 	await expect(arrearsTable).toContainText(period);
 	await expect(arrearsTable.locator("tbody tr")).toHaveCount(1);
 
-	await dialog.getByRole("tab", { name: "Current period" }).click();
-	await expect(dialog.getByTestId("detail-current-empty")).toBeVisible();
+	await dialog.getByRole("tab", { name: "Payment", exact: true }).click();
+	await expect(dialog.getByTestId("detail-payment-empty")).toBeVisible();
 
 	// The edit form stays reachable from the Info tab.
 	await dialog.getByRole("tab", { name: "Info" }).click();

@@ -133,7 +133,7 @@
 						>
 					{/if}
 				</Tabs.Trigger>
-				<Tabs.Trigger value="current">Current period</Tabs.Trigger>
+				<Tabs.Trigger value="payment">Payment</Tabs.Trigger>
 			</Tabs.List>
 
 			<Tabs.Content value="summary" class="pt-2">
@@ -185,7 +185,7 @@
 							</div>
 							<div class="rounded-lg border px-3 py-2">
 								<p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-									Current period
+									Payment
 								</p>
 								<p class="font-semibold tabular-nums">{formatIDR(detail.current_total)}</p>
 							</div>
@@ -270,7 +270,7 @@
 				{/if}
 			</Tabs.Content>
 
-			<Tabs.Content value="current" class="pt-2">
+			<Tabs.Content value="payment" class="pt-2">
 				{#if loading}
 					<div class="space-y-2" aria-busy="true">
 						{#each [1, 2] as _}
@@ -281,7 +281,7 @@
 					<p class="py-6 text-center text-sm text-muted-foreground">This renter could not be loaded.</p>
 				{:else if split.current.length === 0}
 					<div class="flex h-20 flex-col items-center justify-center gap-1 text-sm text-muted-foreground">
-						<p data-testid="detail-current-empty">No bill for {periodLabel(detail.current_period)}</p>
+						<p data-testid="detail-payment-empty">No bill for {periodLabel(detail.current_period)}</p>
 						{#if currentIsLate}
 							<p class="text-xs">This month's bill is past due — see Arrears.</p>
 						{/if}
@@ -295,7 +295,7 @@
 							Balance <span class="font-semibold tabular-nums">{formatIDR(detail.current_total)}</span>
 						</p>
 					</div>
-					<Table.Root data-testid="detail-current-table">
+					<Table.Root data-testid="detail-payment-table">
 						<Table.Header>
 							<Table.Row>
 								<Table.Head class="h-9">Period</Table.Head>
