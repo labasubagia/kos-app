@@ -537,14 +537,12 @@
 				<Table.Body>
 					{#each [1, 2, 3] as _}
 						<Table.Row>
-							<Table.Cell><Skeleton class="h-4 w-32" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-32" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-20" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-20" /></Table.Cell>
-							<Table.Cell class="text-right"><Skeleton class="h-4 w-20" /></Table.Cell>
-							<Table.Cell class="text-right"><Skeleton class="h-4 w-20" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-16" /></Table.Cell>
-							<Table.Cell class="text-right"><Skeleton class="h-4 w-20" /></Table.Cell>
+							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
+								<Table.Cell class={col.key === "rent" || col.key === "deposit" ? "text-right" : ""}>
+									<Skeleton class="ml-auto h-4 w-20" />
+								</Table.Cell>
+							{/each}
+							<Table.Cell class="text-right"><Skeleton class="ml-auto h-4 w-20" /></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>

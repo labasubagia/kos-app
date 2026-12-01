@@ -455,13 +455,12 @@
 				<Table.Body>
 					{#each [1, 2, 3] as _}
 						<Table.Row>
-							<Table.Cell><Skeleton class="h-4 w-20" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-32" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-24" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-16" /></Table.Cell>
-							<Table.Cell><Skeleton class="h-4 w-16" /></Table.Cell>
-							<Table.Cell class="text-right"><Skeleton class="h-4 w-20" /></Table.Cell>
-							<Table.Cell class="w-16 text-right"><Skeleton class="h-4 w-8" /></Table.Cell>
+							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
+								<Table.Cell class={col.key === "amount" ? "text-right" : ""}>
+									<Skeleton class="ml-auto h-4 w-20" />
+								</Table.Cell>
+							{/each}
+							<Table.Cell class="w-24 text-right"><Skeleton class="ml-auto h-4 w-14" /></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>
@@ -476,7 +475,7 @@
 						{#if visible.period !== false}<Table.Head>Period</Table.Head>{/if}
 						{#if visible.method !== false}<Table.Head>Method</Table.Head>{/if}
 						{#if visible.amount !== false}<Table.Head class="text-right">Amount</Table.Head>{/if}
-						<Table.Head class="w-24"></Table.Head>
+						<Table.Head class="w-24 text-right">Actions</Table.Head>
 					</Table.Row>
 				</Table.Header>
 					<Table.Body>

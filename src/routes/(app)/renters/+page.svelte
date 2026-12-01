@@ -345,10 +345,10 @@
 				{#if loading}
 					{#each Array(3) as _, i (i)}
 						<Table.Row>
-							{#each Array(5) as _, j (j)}
+							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
 								<Table.Cell><Skeleton class="h-4 w-20" /></Table.Cell>
 							{/each}
-							<Table.Cell><Skeleton class="h-4 w-16" /></Table.Cell>
+							<Table.Cell class="text-right"><Skeleton class="ml-auto h-4 w-16" /></Table.Cell>
 						</Table.Row>
 					{/each}
 				{:else if total === 0 && hasActiveFilters()}

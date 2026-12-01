@@ -129,12 +129,12 @@
 	const COLUMNS = [
 		{ key: "period", label: "Period", locked: true },
 		{ key: "renter", label: "Renter" },
-		{ key: "location", label: "Location" },
-		{ key: "building", label: "Building" },
+		{ key: "location", label: "Location", hint: "wide screens" },
+		{ key: "building", label: "Building", hint: "wide screens" },
 		{ key: "room", label: "Room" },
 		{ key: "due", label: "Due" },
 		{ key: "amount", label: "Amount" },
-		{ key: "paid", label: "Paid" },
+		{ key: "paid", label: "Paid", hint: "wide screens" },
 		{ key: "balance", label: "Balance" },
 		{ key: "status", label: "Status" }
 	];
@@ -481,17 +481,12 @@
 				<Table.Body>
 					{#each [1, 2, 3] as _}
 						<Table.Row>
-							<Table.Cell class="px-1.5"><Skeleton class="h-4 w-14" /></Table.Cell>
-							<Table.Cell class="px-1.5"><Skeleton class="h-4 w-20" /></Table.Cell>
-							<Table.Cell class="hidden px-1.5 xl:table-cell"><Skeleton class="h-4 w-16" /></Table.Cell>
-							<Table.Cell class="hidden px-1.5 xl:table-cell"><Skeleton class="h-4 w-16" /></Table.Cell>
-							<Table.Cell class="px-1.5"><Skeleton class="h-4 w-12" /></Table.Cell>
-							<Table.Cell class="px-1.5"><Skeleton class="h-4 w-20" /></Table.Cell>
-							<Table.Cell class="px-1.5 text-right"><Skeleton class="ml-auto h-4 w-20" /></Table.Cell>
-							<Table.Cell class="hidden px-1.5 text-right xl:table-cell"><Skeleton class="ml-auto h-4 w-20" /></Table.Cell>
-							<Table.Cell class="px-1.5 text-right"><Skeleton class="ml-auto h-4 w-20" /></Table.Cell>
-							<Table.Cell class="px-1.5"><Skeleton class="h-4 w-14" /></Table.Cell>
-							<Table.Cell class="px-1 text-right"><Skeleton class="ml-auto h-4 w-8" /></Table.Cell>
+							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
+								<Table.Cell class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 text-right" : "px-1.5"}>
+									<Skeleton class="h-4 w-16" />
+								</Table.Cell>
+							{/each}
+							<Table.Cell class="px-1 text-right"><Skeleton class="ml-auto h-4 w-14" /></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>

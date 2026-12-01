@@ -11,6 +11,9 @@
 		// A locked column (usually the row's identifier) can never be hidden, so a
 		// table always keeps something to recognise its rows by.
 		locked?: boolean;
+		// Where a column is visible only above a breakpoint, say so: the toggle is
+		// honest about what the reader will actually see.
+		hint?: string;
 	}
 
 	let {
@@ -104,6 +107,9 @@
 						<Square class="h-3.5 w-3.5 text-muted-foreground" />
 					{/if}
 					<span class="flex-1">{opt.label}</span>
+					{#if opt.hint}
+						<span class="text-xs text-muted-foreground">{opt.hint}</span>
+					{/if}
 					{#if opt.locked}
 						<span class="text-xs text-muted-foreground">fixed</span>
 					{/if}
