@@ -21,6 +21,10 @@ export interface ContractBill {
 	period: string; // YYYY-MM
 	balance: number;
 	due_stage: DueStage;
+	// Present when the row comes from `v_bills_list`; the payment picker needs
+	// them to address one period, the outstanding summary does not.
+	id?: string;
+	due_date?: string;
 }
 
 /**
@@ -117,6 +121,67 @@ export function applyPaymentFifo(
 	// preserve original order/paid bills untouched
 	const out = bills.map((b) => allocated.get(b.id) ?? { ...b });
 	return { bills: out, overpayment: remaining };
+}
+
+/**
+ * A bill the payment dialog can address directly: it carries the id the RPC
+ * needs, plus the due date the option label shows.
+ */
+export interface PayableBill {
+	id: string;
+	period: string; // YYYY-MM
+	due_date?: string;
+	balance: number;
+	due_stage: DueStage;
+}
+
+/**
+ * The open bills of a contract, newest period first — the order the payment
+ * period picker lists them in, so the month being paid sits at the top instead
+ * of behind the arrears (which is what FIFO is for). A bill with no balance is
+ * not payable and is dropped.
+ */
+export function payableBills<T extends PayableBill>(bills: T[]): T[] {
+	return bills
+		.filter((b) => b.due_stage !== "paid" && Number(b.balance) > 0)
+		.toSorted((a, b) => b.period.localeCompare(a.period) || a.id.localeCompare(b.id));
+}
+
+/**
+ * Apply a payment to one chosen bill instead of FIFO.
+ *
+ * The chosen bill is the only one touched: a renter paying this month while an
+ * older month is still open must not have the money pulled into the old bill.
+ * Returns the leftover above that bill's balance as `overpayment` (the dialog
+ * blocks it and the RPC rejects it; this keeps the arithmetic honest).
+ * Throws if `amount` is not positive, if the bill is unknown, or if it is
+ * already fully paid.
+ */
+export function applyPaymentToBill(
+	bills: BillBalance[],
+	billId: string,
+	amount: number,
+): {
+	bills: BillBalance[];
+	overpayment: number;
+} {
+	if (!(amount > 0)) throw new Error("payment amount must be > 0");
+	const target = bills.find((b) => b.id === billId);
+	if (!target) throw new Error("bill not found");
+	const due = billBalance(target);
+	if (due <= 0) throw new Error("bill is already paid");
+
+	const applied = Math.min(due, amount);
+	const paid = target.paid + applied;
+	const updated: BillBalance = {
+		...target,
+		paid,
+		status: paid >= target.amount ? "paid" : "partial",
+	};
+	return {
+		bills: bills.map((b) => (b.id === billId ? updated : { ...b })),
+		overpayment: amount - applied,
+	};
 }
 
 /** Recompute a single bill's status from its paid/amount. */

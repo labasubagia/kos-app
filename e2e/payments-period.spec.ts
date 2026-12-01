@@ -1,0 +1,151 @@
+import { test, expect } from "@playwright/test";
+import { ensureCreds, fillByLabel, login, uniqueName, selectOption } from "./support/harness";
+import { dbClient } from "../tests/support/db";
+import { gotoApp, seedFixtures } from "./support/helpers";
+
+ensureCreds();
+
+const dialog = (page: import("@playwright/test").Page) => page.locator("[data-slot=dialog-content]");
+
+/** Shift a YYYY-MM period by `months` (negative goes back). */
+function monthOffset(period: string, months: number): string {
+	const [y, m] = period.split("-").map(Number);
+	return new Date(Date.UTC(y, m - 1 + months, 1)).toISOString().slice(0, 7);
+}
+
+/** The billing month in the owner's timezone, so periods match generate_bills. */
+async function businessPeriods(c: Awaited<ReturnType<typeof dbClient>>) {
+	const { data } = await c.rpc("business_today");
+	const thisPeriod = String(data).slice(0, 7);
+	return { thisPeriod, prevPeriod: monthOffset(thisPeriod, -1) };
+}
+
+test("a payment pinned to a chosen period leaves the older unpaid bill alone", async ({ page }) => {
+	test.setTimeout(120_000);
+	const c = await dbClient();
+	const { thisPeriod, prevPeriod } = await businessPeriods(c);
+
+	await login(page);
+	const renter = uniqueName("Rnt");
+	const { contractId } = await seedFixtures(c, {
+		location: uniqueName("Loc"),
+		building: uniqueName("Bld"),
+		room: uniqueName("Rm"),
+		renter,
+		rent: "900000",
+		// Two months of stay, so both periods can be billed.
+		startDate: `${prevPeriod}-01`,
+	});
+	for (const period of [prevPeriod, thisPeriod]) {
+		const { error } = await c.rpc("generate_bills", { p_period: period, p_contract_id: contractId });
+		if (error) throw new Error(`seed: cannot bill ${period}: ${error.message}`);
+	}
+
+	const { data: bills, error: billError } = await c
+		.from("bills")
+		.select("id, period, amount, status")
+		.eq("contract_id", contractId)
+		.order("period");
+	if (billError || !bills) throw new Error(`seed: cannot read bills: ${billError?.message ?? "none"}`);
+	const prevBill = bills.find((b) => b.period === prevPeriod)!;
+	const thisBill = bills.find((b) => b.period === thisPeriod)!;
+
+	await gotoApp(page, "/payments");
+	await page.getByRole("button", { name: "Record payment" }).click();
+	await selectOption(page, "Contract", renter);
+	// Oldest first (FIFO) is the default; choosing the newer period is the point.
+	const periodTrigger = page.locator("#pay-period");
+	await expect(periodTrigger).toContainText("Oldest first (FIFO)");
+	await selectOption(page, "Period", thisPeriod);
+	await expect(periodTrigger).toContainText(thisPeriod);
+
+	// The card drops the arrears/current split for the chosen period's balance.
+	const card = page.locator("[data-slot=contract-info-card]");
+	await expect(card.locator("[data-slot=contract-selected-period]")).toContainText(thisPeriod);
+	await expect(card.locator("[data-slot=contract-outstanding-total]")).toHaveCount(0);
+
+	// More than the chosen bill's balance is blocked before the RPC is called.
+	await fillByLabel(page, "Amount (IDR)", String(Number(thisBill.amount) + 1000));
+	const blocked = page.locator("[data-slot=payment-blocked]");
+	await expect(blocked).toContainText(thisPeriod);
+	await expect(dialog(page).getByRole("button", { name: "Record payment" })).toBeDisabled();
+
+	// A partial amount lands on this period only.
+	await fillByLabel(page, "Amount (IDR)", "100000");
+	await expect(blocked).toHaveCount(0);
+	await dialog(page).getByRole("button", { name: "Record payment" }).click();
+	await expect(page.getByText("Payment recorded")).toBeVisible();
+
+	const { data: after } = await c
+		.from("bills")
+		.select("id, period, status")
+		.eq("contract_id", contractId)
+		.order("period");
+	expect(after?.find((b) => b.id === thisBill.id)?.status).toBe("partial");
+	expect(after?.find((b) => b.id === prevBill.id)?.status).toBe("unpaid");
+
+	const { data: paid } = await c.from("payments").select("bill_id, amount").in("bill_id", [prevBill.id, thisBill.id]);
+	const sumOn = (id: string) =>
+		(paid ?? []).filter((p) => p.bill_id === id).reduce((total, p) => total + Number(p.amount), 0);
+	expect(sumOn(thisBill.id)).toBe(100000);
+	expect(sumOn(prevBill.id)).toBe(0);
+});
+
+test("changing the contract resets the period, changing the period keeps the amount", async ({ page }) => {
+	test.setTimeout(120_000);
+	const c = await dbClient();
+	const { thisPeriod } = await businessPeriods(c);
+
+	await login(page);
+	const renters = [uniqueName("Rnt"), uniqueName("Rnt")];
+	const contractIds: string[] = [];
+	for (const renter of renters) {
+		const { contractId } = await seedFixtures(c, {
+			location: uniqueName("Loc"),
+			building: uniqueName("Bld"),
+			room: uniqueName("Rm"),
+			renter,
+			rent: "900000",
+			startDate: `${thisPeriod}-01`,
+		});
+		contractIds.push(contractId);
+		const { error } = await c.rpc("generate_bills", { p_period: thisPeriod, p_contract_id: contractId });
+		if (error) throw new Error(`seed: cannot bill ${thisPeriod}: ${error.message}`);
+	}
+
+	await gotoApp(page, "/payments");
+	await page.getByRole("button", { name: "Record payment" }).click();
+	const periodTrigger = page.locator("#pay-period");
+	// The dialog labels are not tied to their control by id, so address the
+	// amount input directly (the same input `fillByLabel` drives).
+	const amount = dialog(page).locator("input[type=number]");
+
+	await selectOption(page, "Contract", renters[0]);
+	await selectOption(page, "Period", thisPeriod);
+	await fillByLabel(page, "Amount (IDR)", "100000");
+	await expect(periodTrigger).toContainText(thisPeriod);
+
+	// Another contract invalidates a period that belongs to the previous one.
+	await selectOption(page, "Contract", renters[1]);
+	await expect(periodTrigger).toContainText("Oldest first (FIFO)");
+	await expect(amount).toHaveValue("100000");
+
+	// Changing the period keeps what was typed.
+	await selectOption(page, "Period", thisPeriod);
+	await expect(periodTrigger).toContainText(thisPeriod);
+	await expect(amount).toHaveValue("100000");
+
+	// Cancel leaves no payment behind (only these two contracts are checked: the
+	// other spec in this file pays on the same tenant in parallel).
+	await dialog(page).getByRole("button", { name: "Cancel" }).click();
+	const { data: seededBills } = await c.from("bills").select("id").in("contract_id", contractIds);
+	expect(seededBills?.length).toBe(2);
+	const { data: payments } = await c
+		.from("payments")
+		.select("id")
+		.in(
+			"bill_id",
+			(seededBills ?? []).map((b) => b.id),
+		);
+	expect(payments ?? []).toHaveLength(0);
+});
