@@ -213,14 +213,24 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 		expect(payErr, "A recording a payment on B's bill must be rejected").not.toBeNull();
 
 		// contracts.renter_id → renters: A cannot contract B's renter in A's room.
+		// A fresh room is used on purpose: graphA.roomId already holds an active
+		// contract, so reusing it would be rejected by contracts_single_active_idx
+		// and would prove nothing about the foreign key.
+		const { data: spareRoom, error: spareErr } = await admin
+			.from("rooms")
+			.insert({ tenant_id: tenantA, building_id: graphA.buildingId, name: "Room A spare", monthly_rent: 500000 })
+			.select("id")
+			.single();
+		expect(spareErr, `seed spare room: ${spareErr?.message}`).toBeNull();
+
 		const { error: renterErr } = await clientA.from("contracts").insert({
 			tenant_id: tenantA,
 			renter_id: graphB.renterId,
-			room_id: graphA.roomId,
+			room_id: spareRoom!.id,
 			start_date: "2026-02-01",
 			monthly_rent: 500000,
 		});
-		expect(renterErr, "A referencing B's renter must be rejected").not.toBeNull();
+		expect(renterErr?.code, "A referencing B's renter must be rejected by the tenant-bound FK").toBe("23503");
 
 		// contracts.room_id → rooms: B's room cannot be used by A either.
 		const { error: roomErr } = await clientA.from("contracts").insert({
