@@ -36,6 +36,14 @@
 		{ href: base + "/settings", label: "Settings", icon: Settings, ownerOnly: true },
 	];
 
+	// Tag <html> while the app shell is mounted: app.css then stops the document
+	// from scrolling on desktop, so only the shell's <main> scrolls and a tall
+	// page cannot grow a second scrollbar next to it.
+	$effect(() => {
+		document.documentElement.classList.add("app-shell");
+		return () => document.documentElement.classList.remove("app-shell");
+	});
+
 	// Close the mobile drawer whenever the route changes.
 	$effect(() => {
 		void page.url.pathname;

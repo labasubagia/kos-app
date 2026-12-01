@@ -35,7 +35,10 @@
 	// 16:9 plot area at the measured container width; the fallback only covers
 	// the first paint (and a hidden tab) before the width is known.
 	const chartWidth = $derived(Math.max(1, containerWidth || 640));
-	const chartHeight = $derived(Math.round((chartWidth * 9) / 16));
+	// 16:9 while the container is narrow (phones), capped on a wide card so the
+	// chart stays a card element instead of dominating the page.
+	const CHART_MAX_HEIGHT = 300;
+	const chartHeight = $derived(Math.min(Math.round((chartWidth * 9) / 16), CHART_MAX_HEIGHT));
 
 	// Narrow screens keep the same gutter but a smaller label size, so the y-axis
 	// text ("-Rp 400 rb") fits inside the SVG instead of being clipped.
