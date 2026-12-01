@@ -405,7 +405,8 @@
 							{idr(totalIncoming)} incoming ({incomingRows.length} not due yet)
 						</p>
 					{/if}
-					<!-- svelte-ignore a11y_no_noninteractive_tabindex – a scrollable region must be focusable to scroll by keyboard -->
+					<!-- A scrollable region must be focusable for keyboard scrolling. -->
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<div
 						class="mt-4 {listShell}"
 						role="region"
@@ -439,6 +440,7 @@
 				<Card.Title class="flex items-center gap-2"><CalendarClock class="h-4 w-4" /> Contracts</Card.Title>
 				<Card.Description>
 					{month ? `Contracts covering ${periodLabel(month)}` : "Currently active contracts"}
+					· amounts are arrears (past due)
 				</Card.Description>
 			</Card.Header>
 			<Card.Content>
@@ -459,7 +461,8 @@
 						{month ? `No contracts in ${periodLabel(month)}.` : "No active contracts."}
 					</p>
 				{:else}
-					<!-- svelte-ignore a11y_no_noninteractive_tabindex – a scrollable region must be focusable to scroll by keyboard -->
+					<!-- A scrollable region must be focusable for keyboard scrolling. -->
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<div
 						class="{listShell}"
 						role="region"
