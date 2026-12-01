@@ -67,7 +67,7 @@ Must be ≥ 0; if negative, the renter covers the remainder.
 - **Arrears card** — lists unpaid bills (both underpaid and not paid at all):
   - past-due bills (`arrears`) and bills inside the tenant's incoming window (`incoming`, labelled with an `incoming` badge) are visually distinct; `upcoming` bills are not owed yet and are not listed;
   - rows sort by due date ascending (oldest debt first), then by renter name;
-  - the card total sums past-due balances only; the incoming amount and count are reported on a separate line;
+  - the card total sums past-due balances only; the incoming amount is reported separately in the card footer, never in the total;
   - at most 5 rows are visible, further rows scroll inside the card (header total and bill count stay visible);
   - a partially paid bill shows its remaining balance, not the original amount.
 - **Contracts card** — lists contracts covering the selected month (all active contracts for `All months`):
@@ -77,6 +77,7 @@ Must be ≥ 0; if negative, the renter covers the remainder.
 - Both lists are keyboard scrollable: the list becomes a focusable region with a visible focus ring only when it overflows.
 - A hidden-rows hint (`+N more … · scroll`) always sits under each list, so a truncated list is never mistaken for the whole list.
 - List cards reserve their loading geometry (stat line, five rows, hint line), so data landing does not move the rows.
+- The arrears card has no placeholder stat line: the stat line never wraps (its label truncates) and the incoming total rides in the fixed-height footer next to the `+N more` hint.
 - List rooms that are empty (`status = available`).
 
 ## Input validation

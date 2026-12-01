@@ -388,7 +388,6 @@
 			<Card.Content>
 				{#if loading}
 					<Skeleton class="h-8 w-2/3" />
-					<Skeleton class="mt-0.5 h-4 w-1/2" />
 					<div class="mt-4 divide-y">
 						{#each { length: DASHBOARD_LIST_ROWS } as _, i (i)}
 							<div class="flex h-14 items-center justify-between gap-2">
@@ -404,19 +403,12 @@
 				{:else if dueRows.length === 0}
 					<p class="text-sm text-muted-foreground">No outstanding bills.</p>
 				{:else}
-					<!-- The incoming line keeps its slot when empty, so the card does
-					     not grow or shrink when the data lands. -->
 					<div class="flex items-baseline gap-2 overflow-hidden">
 						<span class="text-2xl font-bold whitespace-nowrap">{idr(totalArrears)}</span>
 						<span class="min-w-0 truncate text-xs text-muted-foreground"
 							>arrears ({arrearsRows.length} {arrearsRows.length === 1 ? "bill" : "bills"})</span
 						>
 					</div>
-					<p class="mt-0.5 h-4 truncate text-xs text-muted-foreground">
-						{incomingRows.length > 0
-							? `${idr(totalIncoming)} incoming · ${incomingRows.length} not due yet`
-							: ""}
-					</p>
 					<!-- A scrollable region must be focusable for keyboard scrolling. -->
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<div
@@ -443,9 +435,16 @@
 							{/each}
 						</ul>
 					</div>
-					<p class="mt-1.5 h-4 text-xs text-muted-foreground">
-						{hiddenDueCount > 0 ? `+${hiddenDueCount} more ${hiddenDueCount === 1 ? "bill" : "bills"} · scroll` : ""}
-					</p>
+					<!-- Fixed-height footer: the scroll hint on the left, the incoming
+					     total (never part of the arrears total) on the right. -->
+					<div class="mt-1.5 flex h-4 items-center justify-between gap-2 text-xs text-muted-foreground">
+						<span class="min-w-0 truncate">
+							{hiddenDueCount > 0 ? `+${hiddenDueCount} more ${hiddenDueCount === 1 ? "bill" : "bills"} · scroll` : ""}
+						</span>
+						{#if incomingRows.length > 0}
+							<span class="shrink-0">{idr(totalIncoming)} incoming</span>
+						{/if}
+					</div>
 				{/if}
 			</Card.Content>
 		</Card.Root>
@@ -511,9 +510,9 @@
 							{/each}
 						</ul>
 					</div>
-					<p class="mt-1.5 h-4 text-xs text-muted-foreground">
+					<div class="mt-1.5 h-4 truncate text-xs text-muted-foreground">
 						{hiddenContractCount > 0 ? `+${hiddenContractCount} more contracts · scroll` : ""}
-					</p>
+					</div>
 				{/if}
 			</Card.Content>
 		</Card.Root>
