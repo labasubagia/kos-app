@@ -84,11 +84,6 @@ export function summarizeOccupancy(rooms: OverviewRoom[], occupiedIds: string[])
 	};
 }
 
-/** Bills already due by the selected period (`""` = all unpaid bills). */
-export function billsDueBy<T extends { period: string }>(bills: T[], upToPeriod: string): T[] {
-	return upToPeriod ? bills.filter((b) => b.period <= upToPeriod) : [...bills];
-}
-
 export type ExpiryFlag = 30 | 60 | "ended" | "indefinite";
 
 /**

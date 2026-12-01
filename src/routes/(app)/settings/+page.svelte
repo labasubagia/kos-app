@@ -15,7 +15,7 @@
 	const DEFAULT_INCOMING_DAYS = 7;
 
 	let formName = $state("");
-	let incomingDays = $state(DEFAULT_INCOMING_DAYS);
+	let incomingDays = $state<number | null>(DEFAULT_INCOMING_DAYS);
 	// What the database currently holds, so a save only sends what changed.
 	let savedName = $state("");
 	let savedIncomingDays = $state(DEFAULT_INCOMING_DAYS);
@@ -68,15 +68,17 @@
 			toast.error(`Name too long (max ${MAX_NAME_LENGTH} characters)`);
 			return;
 		}
-		const days = Number(incomingDays);
-		if (incomingAvailable && (!Number.isInteger(days) || days < 0 || days > MAX_INCOMING_DAYS)) {
+		const days = incomingDays;
+		// An empty field binds as null; Number(null) is 0, which would silently
+		// mean "no incoming window" instead of "not filled in".
+		if (incomingAvailable && (days === null || !Number.isInteger(days) || days < 0 || days > MAX_INCOMING_DAYS)) {
 			toast.error(`Incoming window must be a whole number between 0 and ${MAX_INCOMING_DAYS}`);
 			return;
 		}
 
 		const payload: { name?: string; invoice_incoming_days?: number } = {};
 		if (name !== savedName) payload.name = name;
-		if (incomingAvailable && days !== savedIncomingDays) payload.invoice_incoming_days = days;
+		if (incomingAvailable && days !== savedIncomingDays) payload.invoice_incoming_days = days as number;
 		if (Object.keys(payload).length === 0) {
 			toast.info("No changes");
 			return;

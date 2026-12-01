@@ -255,11 +255,12 @@ select
 	bd.name as building_name,
 	lc.name as location_name,
 	public.bill_stage(b.status, b.due_date, t.invoice_incoming_days) as due_stage,
-	case
-		when b.status = 'paid' then 3
-		when public.business_today() >= b.due_date then 0
-		when public.business_today() >= b.due_date - t.invoice_incoming_days then 1
-		else 2
+	-- Derived from the stage itself: the boundary rule must not exist twice.
+	case public.bill_stage(b.status, b.due_date, t.invoice_incoming_days)
+		when 'arrears' then 0
+		when 'incoming' then 1
+		when 'upcoming' then 2
+		else 3
 	end as due_stage_weight
 from public.bills b
 join public.contracts c on c.id = b.contract_id
@@ -293,7 +294,12 @@ where c.id = b.contract_id
 	and b.due_date <> public.due_date_for(b.period, c.start_date);
 
 -- --- generate_bills: per-contract due date ------------------------------------
-create or replace function public.generate_bills(p_period text default to_char(now(), 'YYYY-MM'), p_contract_id uuid default null)
+-- The default period is the business month, not UTC's: at 00:30 WIB on the 1st
+-- it is still the previous month in UTC, and the cron run would bill the old one.
+create or replace function public.generate_bills(
+	p_period text default to_char(public.business_today(), 'YYYY-MM'),
+	p_contract_id uuid default null
+)
 returns int
 language plpgsql security definer
 set search_path = public
@@ -347,6 +353,7 @@ $$;
 
 grant execute on function public.generate_bills(text, uuid) to authenticated;
 grant execute on function public.generate_bills(text, uuid) to service_role;
+grant execute on function public.record_payment(uuid, numeric, public.payment_method, date, text) to authenticated;
 
 -- --- grants -------------------------------------------------------------------
 grant execute on function public.business_today() to authenticated;
