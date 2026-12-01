@@ -25,9 +25,12 @@ export const MONTHS = [
 
 const dialog = (page: Page) => page.locator("[data-slot=dialog-content]");
 
+/** The one open popover; closed portals stay mounted, so filter by state. */
+const openPopover = (page: Page) => page.locator("[data-slot=popover-content][data-state=open]");
+
 export async function pickDate(page: Page, trigger: Locator, date: Date) {
 	await trigger.click();
-	const cal = page.locator("[data-slot=popover-content]");
+	const cal = openPopover(page);
 	await expect(cal).toBeVisible();
 	const label = `${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
 	await cal.getByRole("button", { name: new RegExp(label) }).click();
@@ -128,7 +131,7 @@ export async function pickPeriod(page: Page, y: number, m: number, scope?: Locat
 	const period = `${y}-${String(m).padStart(2, "0")}`;
 	const root = scope ?? page;
 	await root.locator("[data-testid=month-filter]").first().click();
-	const content = page.locator("[data-slot=popover-content]");
+	const content = openPopover(page);
 	await expect(content).toBeVisible();
 	for (let i = 0; i < 15; i++) {
 		const shown = Number(await content.locator("span.text-sm.font-medium").textContent());

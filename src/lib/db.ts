@@ -142,9 +142,6 @@ export const listBillPeriodOptions = () =>
 export const generateBills = (input?: { p_period?: string; p_contract_id?: string | null }) =>
 	supabase.rpc("generate_bills", input ?? {});
 
-export const listActiveContractOptions = () =>
-	supabase.from("contracts").select("id, start_date, end_date, renters(name), rooms(name)").eq("active", true);
-
 // Active contracts with the flat names and rent the bill/payment dialogs show
 // in their info card. Reads the list view so no nested embeds are needed.
 export const listActiveContractDetails = () =>

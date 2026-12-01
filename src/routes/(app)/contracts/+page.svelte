@@ -251,27 +251,31 @@
 	const ciLocations = $derived(
 		Array.from(new Set(rooms.map((r) => r.buildings?.locations?.name).filter(Boolean))) as string[]
 	);
-	const ciBuildingNames = $derived(
+	// Keyed by id: two buildings in different locations may share a name.
+	const ciBuildings = $derived(
 		Array.from(
-			new Set(
+			new Map(
 				rooms
 					.filter((r) => r.buildings && (!ciLocation || r.buildings.locations?.name === ciLocation))
-					.map((r) => r.buildings!.name)
-			)
-		).toSorted()
+					.map((r) => [
+						r.building_id,
+						{ id: r.building_id, name: r.buildings!.name, location: r.buildings!.locations?.name ?? "" }
+					])
+			).values()
+		).toSorted((a, b) => a.name.localeCompare(b.name))
 	);
 	const ciRooms = $derived(
 		rooms.filter(
 			(r) =>
 				(!ciLocation || r.buildings?.locations?.name === ciLocation) &&
-				(!ciBuilding || r.buildings?.name === ciBuilding)
+				(!ciBuilding || r.building_id === ciBuilding)
 		)
 	);
 
 	// A parent choice can hide the current child; drop it so the trigger never
 	// shows a value that is no longer in the list.
 	$effect(() => {
-		if (ciBuilding && !ciBuildingNames.includes(ciBuilding)) ciBuilding = "";
+		if (ciBuilding && !ciBuildings.some((b) => b.id === ciBuilding)) ciBuilding = "";
 		if (ciRoom && !ciRooms.some((r) => r.id === ciRoom)) ciRoom = "";
 	});
 
@@ -606,7 +610,7 @@
 							bind:value={ciBuilding}
 							items={[
 								{ value: "", label: "All buildings" },
-								...ciBuildingNames.map((name) => ({ value: name, label: name }))
+								...ciBuildings.map((b) => ({ value: b.id, label: b.name, hint: b.location }))
 							]}
 							placeholder="All buildings"
 							searchPlaceholder="Search buildings..."

@@ -236,7 +236,12 @@
 	onMount(loadOptions);
 
 	async function generate(period: string) {
-		if (!contractOptions.some((c) => isWithinStayWindow(period, c.start_date, c.end_date))) {
+		// Only pre-check once the contract options have loaded; otherwise a slow
+		// load would wrongly report that nothing covers the month.
+		if (
+			contractOptions.length > 0 &&
+			!contractOptions.some((c) => isWithinStayWindow(period, c.start_date, c.end_date))
+		) {
 			toast.error(`No active contract covers ${period}`);
 			return;
 		}
@@ -297,12 +302,23 @@
 		return "";
 	});
 
+	// Only the newest period's response may set the list, so flipping the month
+	// quickly cannot leave a stale "already billed" warning behind.
+	let billedSeq = 0;
 	async function loadBilledContracts(period: string) {
+		const seq = ++billedSeq;
 		if (!period) {
 			billedContractIds = [];
 			return;
 		}
-		const { data } = await listBilledContractIds(period);
+		const { data, error } = await listBilledContractIds(period);
+		if (seq !== billedSeq) return;
+		if (error) {
+			// The RPC still refuses duplicates; the card just cannot warn first.
+			toast.error("Failed to check existing bills", { description: error.message });
+			billedContractIds = [];
+			return;
+		}
 		billedContractIds = data ?? [];
 	}
 
@@ -506,7 +522,13 @@
 			<div class="grid gap-4">
 				<div class="grid gap-2">
 					<Label for="bill-period">Period</Label>
-					<MonthFilter value={addPeriod} allowAll={false} onchange={changeAddPeriod} class="w-full" />
+					<MonthFilter
+						id="bill-period"
+						value={addPeriod}
+						allowAll={false}
+						onchange={changeAddPeriod}
+						class="w-full"
+					/>
 				</div>
 				<div class="grid gap-2">
 					<Label for="bill-contract">Contract</Label>
