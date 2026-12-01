@@ -1,7 +1,6 @@
 <script lang="ts">
-	import { onMount } from "svelte";
 	import { tenant, refresh } from "$lib/stores/auth.svelte";
-	import { updateTenant } from "$lib/db";
+	import { getTenantSettings, updateTenant } from "$lib/db";
 	import * as Card from "$lib/components/ui/card";
 	import * as Input from "$lib/components/ui/input";
 	import * as Label from "$lib/components/ui/label";
@@ -13,22 +12,50 @@
 	const MAX_NAME_LENGTH = 255;
 	// Mirrors the tenants.invoice_incoming_days check constraint.
 	const MAX_INCOMING_DAYS = 90;
+	const DEFAULT_INCOMING_DAYS = 7;
 
 	let formName = $state("");
-	let incomingDays = $state(7);
+	let incomingDays = $state(DEFAULT_INCOMING_DAYS);
+	// What the database currently holds, so a save only sends what changed.
+	let savedName = $state("");
+	let savedIncomingDays = $state(DEFAULT_INCOMING_DAYS);
+	// False while the incoming-window column is missing (migration not applied
+	// yet). The rest of the page keeps working and only the name is written.
+	let incomingAvailable = $state(true);
 	let saving = $state(false);
 
 	const isOwner = $derived($tenant?.role === "owner");
 
-	function loadSettings() {
-		formName = $tenant?.tenantName ?? "";
-		incomingDays = $tenant?.invoiceIncomingDays ?? 7;
+	async function loadSettings(tenantId: string, tenantName: string) {
+		formName = tenantName;
+		savedName = tenantName;
+		incomingDays = DEFAULT_INCOMING_DAYS;
+		savedIncomingDays = DEFAULT_INCOMING_DAYS;
+		incomingAvailable = true;
+
+		const { data, error } = await getTenantSettings(tenantId);
+		if (error) {
+			// The workspace itself still loads from the membership; a missing
+			// settings column must not break the page.
+			incomingAvailable = false;
+			return;
+		}
+		const row = data as { name: string; invoice_incoming_days: number };
+		formName = row.name;
+		savedName = row.name;
+		incomingDays = row.invoice_incoming_days;
+		savedIncomingDays = row.invoice_incoming_days;
 	}
 
-	onMount(() => {
-		if ($tenant?.tenantId) {
-			loadSettings();
-		}
+	// The tenant context arrives asynchronously (auth init), so load once it is
+	// known instead of only on mount.
+	let loadedFor = "";
+	$effect(() => {
+		const id = $tenant?.tenantId;
+		const name = $tenant?.tenantName;
+		if (!id || !name || id === loadedFor) return;
+		loadedFor = id;
+		void loadSettings(id, name);
 	});
 
 	async function save() {
@@ -42,11 +69,15 @@
 			return;
 		}
 		const days = Number(incomingDays);
-		if (!Number.isInteger(days) || days < 0 || days > MAX_INCOMING_DAYS) {
+		if (incomingAvailable && (!Number.isInteger(days) || days < 0 || days > MAX_INCOMING_DAYS)) {
 			toast.error(`Incoming window must be a whole number between 0 and ${MAX_INCOMING_DAYS}`);
 			return;
 		}
-		if (name === $tenant?.tenantName && days === ($tenant?.invoiceIncomingDays ?? 7)) {
+
+		const payload: { name?: string; invoice_incoming_days?: number } = {};
+		if (name !== savedName) payload.name = name;
+		if (incomingAvailable && days !== savedIncomingDays) payload.invoice_incoming_days = days;
+		if (Object.keys(payload).length === 0) {
 			toast.info("No changes");
 			return;
 		}
@@ -54,17 +85,14 @@
 
 		saving = true;
 		try {
-			const { error } = await updateTenant($tenant.tenantId, {
-				name,
-				invoice_incoming_days: days,
-			});
+			const { error } = await updateTenant($tenant.tenantId, payload);
 			if (error) {
 				toast.error(error.message);
 				return;
 			}
 			toast.success("Workspace updated");
 			await refresh();
-			loadSettings();
+			await loadSettings($tenant.tenantId, payload.name ?? savedName);
 		} finally {
 			saving = false;
 		}
@@ -102,12 +130,18 @@
 					min="0"
 					max={MAX_INCOMING_DAYS}
 					bind:value={incomingDays}
-					disabled={saving || !isOwner}
+					disabled={saving || !isOwner || !incomingAvailable}
 				/>
-				<p class="text-xs text-muted-foreground">
-					A bill shows as <span class="font-medium">incoming</span> this many days before its due date. It becomes an
-					arrear on the due date itself.
-				</p>
+				{#if incomingAvailable}
+					<p class="text-xs text-muted-foreground">
+						A bill shows as <span class="font-medium">incoming</span> this many days before its due date. It becomes an
+						arrear on the due date itself.
+					</p>
+				{:else}
+					<p class="text-xs text-muted-foreground">
+						Not available in this workspace yet — it appears after the next database update.
+					</p>
+				{/if}
 			</div>
 
 			{#if isOwner}

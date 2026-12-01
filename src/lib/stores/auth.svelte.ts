@@ -10,8 +10,6 @@ export interface TenantCtx {
 	tenantId: string;
 	tenantName: string;
 	role: "owner" | "admin";
-	/** Days before a due date at which a bill counts as "incoming". */
-	invoiceIncomingDays: number;
 }
 
 export type AuthStatus = "loading" | "unauthenticated" | "no-tenant" | "ready";
@@ -21,9 +19,12 @@ export const tenant = writable<TenantCtx | null>(null);
 export const status = writable<AuthStatus>("loading");
 
 async function loadTenant(uid: string): Promise<void> {
+	// Deliberately only columns that exist in every deployed schema: this load
+	// decides whether the app is usable, so a column added by a not-yet-applied
+	// migration must not be able to send everyone to /create-tenant.
 	const { data } = await supabase
 		.from("memberships")
-		.select("tenant_id, role, tenants!inner(name, invoice_incoming_days)")
+		.select("tenant_id, role, tenants!inner(name)")
 		.eq("user_id", uid)
 		.maybeSingle();
 
@@ -31,14 +32,9 @@ async function loadTenant(uid: string): Promise<void> {
 		const t = data as unknown as {
 			tenant_id: string;
 			role: "owner" | "admin";
-			tenants: { name: string; invoice_incoming_days: number };
+			tenants: { name: string };
 		};
-		tenant.set({
-			tenantId: t.tenant_id,
-			tenantName: t.tenants.name,
-			role: t.role,
-			invoiceIncomingDays: t.tenants.invoice_incoming_days,
-		});
+		tenant.set({ tenantId: t.tenant_id, tenantName: t.tenants.name, role: t.role });
 		status.set("ready");
 	} else {
 		tenant.set(null);
