@@ -2,7 +2,7 @@
 
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { Plus, Pencil, Trash2, Filter, X } from "@lucide/svelte";
+	import { Plus, Pencil, Trash2, Filter, X, Info } from "@lucide/svelte";
 	import { tenant } from "$lib/stores/auth.svelte";
 	import { createRenter, listRenterFilterOptions, listRentersPage, removeRenter, updateRenter } from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
@@ -17,6 +17,8 @@
 	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
 	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
+	import ColumnMenu from "$lib/components/ui/column-menu.svelte";
+	import RecordDetail from "$lib/components/ui/record-detail.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
 	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
 	import { debouncedValue } from "$lib/debounced.svelte";
@@ -60,6 +62,27 @@
 		{ key: "email", label: "Email" },
 		{ key: "nik", label: "NIK" }
 	];
+
+	// ---- column visibility + detail ----
+	const COLUMNS = [
+		{ key: "name", label: "Name", locked: true },
+		{ key: "phone", label: "Phone" },
+		{ key: "email", label: "Email" },
+		{ key: "nik", label: "NIK" },
+		{ key: "notes", label: "Notes" }
+	];
+	let visible = $state<Record<string, boolean>>({ name: true, phone: true, email: true, nik: true, notes: true });
+	let detail = $state<Renter | null>(null);
+	const detailFields = (r: Renter) => [
+		{ label: "Name", value: r.name },
+		{ label: "Phone", value: r.phone },
+		{ label: "Email", value: r.email },
+		{ label: "NIK", value: r.nik },
+		{ label: "Notes", value: r.notes, full: true },
+		{ label: "Renter ID", value: r.id, mono: true, full: true }
+	];
+	// Data columns still shown, plus the always-visible actions column.
+	const columnCount = $derived(1 + COLUMNS.filter((c) => visible[c.key] !== false).length);
 	let filterName = $state("");
 	let filterEmail = $state("");
 	let filterNik = $state("");
@@ -300,6 +323,7 @@
 			</Popover>
 
 			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
+			<ColumnMenu bind:visible options={COLUMNS} storageKey="kos.columns.renters" />
 		</div>
 
 		<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add renter</Button>
@@ -309,27 +333,27 @@
 		<Table.Root>
 			<Table.Header>
 				<Table.Row>
-					<Table.Head>Name</Table.Head>
-					<Table.Head>Phone</Table.Head>
-					<Table.Head>Email</Table.Head>
-					<Table.Head>NIK</Table.Head>
-					<Table.Head>Notes</Table.Head>
-					<Table.Head class="w-24 text-right">Actions</Table.Head>
+					{#if visible.name !== false}<Table.Head>Name</Table.Head>{/if}
+					{#if visible.phone !== false}<Table.Head>Phone</Table.Head>{/if}
+					{#if visible.email !== false}<Table.Head>Email</Table.Head>{/if}
+					{#if visible.nik !== false}<Table.Head>NIK</Table.Head>{/if}
+					{#if visible.notes !== false}<Table.Head>Notes</Table.Head>{/if}
+					<Table.Head class="w-32 text-right">Actions</Table.Head>
 				</Table.Row>
 			</Table.Header>
 			<Table.Body>
 				{#if loading}
 					{#each Array(3) as _, i (i)}
 						<Table.Row>
-							{#each Array(5) as _, j (j)}
+							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
 								<Table.Cell><Skeleton class="h-4 w-20" /></Table.Cell>
 							{/each}
-							<Table.Cell><Skeleton class="h-4 w-16" /></Table.Cell>
+							<Table.Cell class="text-right"><Skeleton class="ml-auto h-4 w-16" /></Table.Cell>
 						</Table.Row>
 					{/each}
 				{:else if total === 0 && hasActiveFilters()}
 					<Table.Row>
-						<Table.Cell colspan={6} class="h-24 text-center text-muted-foreground">
+						<Table.Cell colspan={columnCount} class="h-24 text-center text-muted-foreground">
 							<p class="text-sm font-medium text-foreground">No renters match your filters</p>
 							<p class="text-sm">Try adjusting or clearing the filters.</p>
 							<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
@@ -339,7 +363,7 @@
 					</Table.Row>
 				{:else if total === 0}
 					<Table.Row>
-						<Table.Cell colspan={6} class="h-24 text-center text-muted-foreground">
+						<Table.Cell colspan={columnCount} class="h-24 text-center text-muted-foreground">
 							<p class="text-sm font-medium text-foreground">No renters yet</p>
 							<p class="text-sm">Add your first renter to get started.</p>
 						</Table.Cell>
@@ -347,13 +371,16 @@
 				{:else}
 					{#each renters as r (r.id)}
 						<Table.Row>
-							<Table.Cell class="font-medium">{r.name}</Table.Cell>
-							<Table.Cell>{r.phone}</Table.Cell>
-							<Table.Cell>{r.email ?? "—"}</Table.Cell>
-							<Table.Cell>{r.nik ?? "—"}</Table.Cell>
-							<Table.Cell class="max-w-xs truncate">{r.notes ?? "—"}</Table.Cell>
+							{#if visible.name !== false}<Table.Cell class="font-medium">{r.name}</Table.Cell>{/if}
+							{#if visible.phone !== false}<Table.Cell>{r.phone}</Table.Cell>{/if}
+							{#if visible.email !== false}<Table.Cell>{r.email ?? "—"}</Table.Cell>{/if}
+							{#if visible.nik !== false}<Table.Cell>{r.nik ?? "—"}</Table.Cell>{/if}
+							{#if visible.notes !== false}<Table.Cell class="max-w-xs truncate">{r.notes ?? "—"}</Table.Cell>{/if}
 							<Table.Cell class="text-right">
 								<div class="flex justify-end gap-1">
+									<Button variant="ghost" size="sm" onclick={() => (detail = r)} title="Details">
+										<Info class="h-4 w-4" />
+									</Button>
 									<Button variant="ghost" size="sm" onclick={() => openEdit(r)} title="Edit">
 										<Pencil class="h-4 w-4" />
 									</Button>
@@ -372,6 +399,16 @@
 		{/if}
 	</div>
 </div>
+
+<RecordDetail
+	open={detail !== null}
+	onOpenChange={(o) => {
+		if (!o) detail = null;
+	}}
+	title={detail?.name ?? "Renter"}
+	description="Renter details"
+	fields={detail ? detailFields(detail) : []}
+/>
 
 <Dialog.Root bind:open={formOpen}>
 	<Dialog.Content class="sm:max-w-md">

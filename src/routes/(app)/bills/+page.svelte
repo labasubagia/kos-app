@@ -17,7 +17,7 @@
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import * as Dialog from "$lib/components/ui/dialog";
-	import { Plus, Trash2 } from "@lucide/svelte";
+	import { Plus, Trash2, Info } from "@lucide/svelte";
 	import { toast } from "svelte-sonner";
 	import { formatIDR, isWithinStayWindow, periodKey, periodLabel } from "$lib/logic/bills";
 	import MonthFilter from "$lib/components/month-filter.svelte";
@@ -25,6 +25,8 @@
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
 	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
+	import ColumnMenu from "$lib/components/ui/column-menu.svelte";
+	import RecordDetail from "$lib/components/ui/record-detail.svelte";
 	import {
 		Popover,
 		PopoverContent,
@@ -121,6 +123,46 @@
 		{ key: "paid", label: "Paid" },
 		{ key: "balance", label: "Balance" },
 		{ key: "status", label: "Status" }
+	];
+
+	// ---- column visibility + detail ----
+	const COLUMNS = [
+		{ key: "period", label: "Period", locked: true },
+		{ key: "renter", label: "Renter" },
+		{ key: "location", label: "Location", hint: "wide screens" },
+		{ key: "building", label: "Building", hint: "wide screens" },
+		{ key: "room", label: "Room" },
+		{ key: "due", label: "Due" },
+		{ key: "amount", label: "Amount" },
+		{ key: "paid", label: "Paid", hint: "wide screens" },
+		{ key: "balance", label: "Balance" },
+		{ key: "status", label: "Status" }
+	];
+	let visible = $state<Record<string, boolean>>({
+		period: true,
+		renter: true,
+		location: true,
+		building: true,
+		room: true,
+		due: true,
+		amount: true,
+		paid: true,
+		balance: true,
+		status: true
+	});
+	let detail = $state<Bill | null>(null);
+	const detailFields = (b: Bill) => [
+		{ label: "Period", value: b.period, mono: true },
+		{ label: "Renter", value: b.renter_name },
+		{ label: "Location", value: b.location_name },
+		{ label: "Building", value: b.building_name },
+		{ label: "Room", value: b.room_name },
+		{ label: "Due date", value: b.due_date },
+		{ label: "Amount", value: formatIDR(b.amount) },
+		{ label: "Paid", value: formatIDR(b.paid) },
+		{ label: "Balance", value: formatIDR(b.balance) },
+		{ label: "Status", value: b.status },
+		{ label: "Bill ID", value: b.id, mono: true, full: true }
 	];
 
 	// Derived filter options
@@ -419,6 +461,7 @@
 			</Popover>
 
 			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
+			<ColumnMenu bind:visible options={COLUMNS} storageKey="kos.columns.bills" />
 		</div>
 
 		<div class="flex flex-wrap items-center gap-2">
@@ -438,17 +481,12 @@
 				<Table.Body>
 					{#each [1, 2, 3] as _}
 						<Table.Row>
-							<Table.Cell class="px-1.5"><Skeleton class="h-4 w-14" /></Table.Cell>
-							<Table.Cell class="px-1.5"><Skeleton class="h-4 w-20" /></Table.Cell>
-							<Table.Cell class="hidden px-1.5 xl:table-cell"><Skeleton class="h-4 w-16" /></Table.Cell>
-							<Table.Cell class="hidden px-1.5 xl:table-cell"><Skeleton class="h-4 w-16" /></Table.Cell>
-							<Table.Cell class="px-1.5"><Skeleton class="h-4 w-12" /></Table.Cell>
-							<Table.Cell class="px-1.5"><Skeleton class="h-4 w-20" /></Table.Cell>
-							<Table.Cell class="px-1.5 text-right"><Skeleton class="ml-auto h-4 w-20" /></Table.Cell>
-							<Table.Cell class="hidden px-1.5 text-right xl:table-cell"><Skeleton class="ml-auto h-4 w-20" /></Table.Cell>
-							<Table.Cell class="px-1.5 text-right"><Skeleton class="ml-auto h-4 w-20" /></Table.Cell>
-							<Table.Cell class="px-1.5"><Skeleton class="h-4 w-14" /></Table.Cell>
-							<Table.Cell class="px-1 text-right"><Skeleton class="ml-auto h-4 w-8" /></Table.Cell>
+							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
+								<Table.Cell class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 text-right" : "px-1.5"}>
+									<Skeleton class="h-4 w-16" />
+								</Table.Cell>
+							{/each}
+							<Table.Cell class="px-1 text-right"><Skeleton class="ml-auto h-4 w-14" /></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>
@@ -470,35 +508,40 @@
 			<Table.Root class="table-fixed">
 				<Table.Header>
 					<Table.Row>
-						<Table.Head class="w-20 px-1.5">Period</Table.Head>
-						<Table.Head class="w-24 px-1.5">Renter</Table.Head>
-						<Table.Head class="hidden w-18 px-1.5 xl:table-cell">Location</Table.Head>
-						<Table.Head class="hidden w-18 px-1.5 xl:table-cell">Building</Table.Head>
-						<Table.Head class="w-16 px-1.5">Room</Table.Head>
-						<Table.Head class="w-24 px-1.5">Due</Table.Head>
-						<Table.Head class="w-28 px-1.5 text-right">Amount</Table.Head>
-						<Table.Head class="hidden w-28 px-1.5 text-right xl:table-cell">Paid</Table.Head>
-						<Table.Head class="w-28 px-1.5 text-right">Balance</Table.Head>
-						<Table.Head class="w-20 px-1.5">Status</Table.Head>
-						<Table.Head class="w-14 px-1 text-right">Actions</Table.Head>
+						{#if visible.period !== false}<Table.Head class="w-20 px-1.5">Period</Table.Head>{/if}
+						{#if visible.renter !== false}<Table.Head class="w-24 px-1.5">Renter</Table.Head>{/if}
+						{#if visible.location !== false}<Table.Head class="hidden w-18 px-1.5 xl:table-cell">Location</Table.Head>{/if}
+						{#if visible.building !== false}<Table.Head class="hidden w-18 px-1.5 xl:table-cell">Building</Table.Head>{/if}
+						{#if visible.room !== false}<Table.Head class="w-16 px-1.5">Room</Table.Head>{/if}
+						{#if visible.due !== false}<Table.Head class="w-24 px-1.5">Due</Table.Head>{/if}
+						{#if visible.amount !== false}<Table.Head class="w-28 px-1.5 text-right">Amount</Table.Head>{/if}
+						{#if visible.paid !== false}<Table.Head class="hidden w-28 px-1.5 text-right xl:table-cell">Paid</Table.Head>{/if}
+						{#if visible.balance !== false}<Table.Head class="w-28 px-1.5 text-right">Balance</Table.Head>{/if}
+						{#if visible.status !== false}<Table.Head class="w-20 px-1.5">Status</Table.Head>{/if}
+						<Table.Head class="w-18 px-1 text-right">Actions</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
 					{#each bills as b (b.id)}
 						<Table.Row>
-							<Table.Cell class="px-1.5 font-mono">{b.period}</Table.Cell>
-							<Table.Cell class="truncate px-1.5" title={b.renter_name}>{b.renter_name}</Table.Cell>
-							<Table.Cell class="hidden truncate px-1.5 xl:table-cell" title={b.location_name || "-"}>{b.location_name || "-"}</Table.Cell>
-							<Table.Cell class="hidden truncate px-1.5 xl:table-cell" title={b.building_name || "-"}>{b.building_name || "-"}</Table.Cell>
-							<Table.Cell class="truncate px-1.5" title={b.room_name}>{b.room_name}</Table.Cell>
-							<Table.Cell class="px-1.5">{b.due_date}</Table.Cell>
-							<Table.Cell class="px-1.5 text-right">{formatIDR(b.amount)}</Table.Cell>
-							<Table.Cell class="hidden px-1.5 text-right xl:table-cell">{formatIDR(b.paid)}</Table.Cell>
-							<Table.Cell class="px-1.5 text-right">{formatIDR(b.balance)}</Table.Cell>
-							<Table.Cell class="px-1.5">
-								<Badge variant={statusVariant[b.status]} class="capitalize">{b.status}</Badge>
-							</Table.Cell>
+							{#if visible.period !== false}<Table.Cell class="px-1.5 font-mono">{b.period}</Table.Cell>{/if}
+							{#if visible.renter !== false}<Table.Cell class="truncate px-1.5" title={b.renter_name}>{b.renter_name}</Table.Cell>{/if}
+							{#if visible.location !== false}<Table.Cell class="hidden truncate px-1.5 xl:table-cell" title={b.location_name || "-"}>{b.location_name || "-"}</Table.Cell>{/if}
+							{#if visible.building !== false}<Table.Cell class="hidden truncate px-1.5 xl:table-cell" title={b.building_name || "-"}>{b.building_name || "-"}</Table.Cell>{/if}
+							{#if visible.room !== false}<Table.Cell class="truncate px-1.5" title={b.room_name}>{b.room_name}</Table.Cell>{/if}
+							{#if visible.due !== false}<Table.Cell class="px-1.5">{b.due_date}</Table.Cell>{/if}
+							{#if visible.amount !== false}<Table.Cell class="px-1.5 text-right">{formatIDR(b.amount)}</Table.Cell>{/if}
+							{#if visible.paid !== false}<Table.Cell class="hidden px-1.5 text-right xl:table-cell">{formatIDR(b.paid)}</Table.Cell>{/if}
+							{#if visible.balance !== false}<Table.Cell class="px-1.5 text-right">{formatIDR(b.balance)}</Table.Cell>{/if}
+							{#if visible.status !== false}
+								<Table.Cell class="px-1.5">
+									<Badge variant={statusVariant[b.status]} class="capitalize">{b.status}</Badge>
+								</Table.Cell>
+							{/if}
 							<Table.Cell class="px-1 text-right">
+								<Button size="sm" variant="ghost" aria-label={`Details for ${b.renter_name}`} onclick={() => (detail = b)}>
+									<Info class="h-4 w-4" />
+								</Button>
 								<Button size="sm" variant="ghost" aria-label={`Delete bill ${b.period}`} onclick={() => (constBill = b)}>
 									<Trash2 class="h-4 w-4" />
 								</Button>
@@ -512,6 +555,16 @@
 			<TablePagination bind:page bind:pageSize {total} />
 		{/if}
 	</div>
+
+	<RecordDetail
+		open={detail !== null}
+		onOpenChange={(o) => {
+			if (!o) detail = null;
+		}}
+		title={detail ? `Bill ${detail.period} — ${detail.renter_name}` : "Bill"}
+		description="Bill details"
+		fields={detail ? detailFields(detail) : []}
+	/>
 
 	<Dialog.Root bind:open={addBillOpen}>
 		<Dialog.Content class="sm:max-w-md">
