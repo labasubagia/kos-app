@@ -42,6 +42,10 @@
 	--sidebar-border: oklch(0.88 0.02 258);
 	--sidebar-ring: oklch(0.45 0.18 258);
 
+	/* In-card scrollbars: square, low contrast at rest, stronger on hover. */
+	--scrollbar-thumb: oklch(0.45 0.02 258 / 0.3);
+	--scrollbar-thumb-strong: oklch(0.45 0.02 258 / 0.55);
+
 	--shadow-xs: none;
 	--shadow-sm: none;
 	--shadow-md: none;
@@ -96,6 +100,9 @@
 	--sidebar-accent-foreground: oklch(0.9 0.02 258);
 	--sidebar-border: oklch(0.25 0.03 258);
 	--sidebar-ring: oklch(0.65 0.2 258);
+
+	--scrollbar-thumb: oklch(0.65 0.02 258 / 0.35);
+	--scrollbar-thumb-strong: oklch(0.65 0.02 258 / 0.6);
 
 	--shadow-xs: none;
 	--shadow-sm: none;
@@ -177,4 +184,33 @@
 [data-sonner-toast].cn-toast {
 	border-radius: 0;
 	box-shadow: none;
+}
+
+/* In-card list scrollbar (dashboard arrears / contracts): thin and square to
+   match --radius: 0, low contrast at rest so it reads as an affordance rather
+   than a UI element, stronger while the list or the thumb is hovered. */
+@utility soft-scrollbar {
+	scrollbar-width: thin;
+	scrollbar-color: var(--scrollbar-thumb) transparent;
+
+	&::-webkit-scrollbar {
+		width: 8px;
+		height: 8px;
+	}
+	&::-webkit-scrollbar-track {
+		background: transparent;
+	}
+	&::-webkit-scrollbar-thumb {
+		background: var(--scrollbar-thumb);
+		border-radius: 0;
+	}
+	&:hover {
+		scrollbar-color: var(--scrollbar-thumb-strong) transparent;
+	}
+	&:hover::-webkit-scrollbar-thumb {
+		background: var(--scrollbar-thumb-strong);
+	}
+	&::-webkit-scrollbar-thumb:hover {
+		background: var(--scrollbar-thumb-strong);
+	}
 }

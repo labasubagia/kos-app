@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+	arrearsByContract,
 	contractCoversPeriod,
 	contractsForPeriod,
 	expiryFlag,
 	expiryWeight,
 	occupiedRoomIds,
+	overflowRowCount,
 	periodEndDate,
+	sortContractRows,
+	sortDueRows,
 	summarizeOccupancy,
 	type OverviewRoom,
 } from "../overview";
@@ -111,5 +115,94 @@ describe("expiryFlag", () => {
 		expect(expiryWeight("ended")).toBeLessThan(expiryWeight(30));
 		expect(expiryWeight(30)).toBeLessThan(expiryWeight(60));
 		expect(expiryWeight(null)).toBeLessThan(expiryWeight("indefinite"));
+	});
+});
+
+const dueRow = (id: string, due_date: string, renter: string) => ({ id, due_date, renter });
+const contractRow = (
+	id: string,
+	arrears: number,
+	flag: Parameters<typeof expiryWeight>[0],
+	end_date: string | null,
+) => ({
+	id,
+	arrears,
+	flag,
+	end_date,
+});
+
+describe("overflowRowCount", () => {
+	it("counts only the rows hidden behind the cap", () => {
+		expect(overflowRowCount(9)).toBe(4);
+		expect(overflowRowCount(6, 5)).toBe(1);
+	});
+	it("is zero when the list fits", () => {
+		expect(overflowRowCount(5)).toBe(0);
+		expect(overflowRowCount(0)).toBe(0);
+	});
+});
+
+describe("sortDueRows", () => {
+	it("puts the oldest due date first", () => {
+		const rows = [
+			dueRow("b", "2026-05-10", "Budi"),
+			dueRow("a", "2026-03-10", "Ani"),
+			dueRow("c", "2026-04-10", "Citra"),
+		];
+		expect(sortDueRows(rows).map((r) => r.id)).toEqual(["a", "c", "b"]);
+	});
+	it("breaks due-date ties by renter name", () => {
+		const rows = [dueRow("z", "2026-05-10", "Zainal"), dueRow("a", "2026-05-10", "Ani")];
+		expect(sortDueRows(rows).map((r) => r.id)).toEqual(["a", "z"]);
+	});
+	it("does not mutate its input", () => {
+		const rows = [dueRow("b", "2026-05-10", "Budi"), dueRow("a", "2026-04-10", "Ani")];
+		sortDueRows(rows);
+		expect(rows.map((r) => r.id)).toEqual(["b", "a"]);
+	});
+});
+
+describe("arrearsByContract", () => {
+	it("sums past-due balances per contract", () => {
+		const totals = arrearsByContract([
+			{ contract_id: "c1", due_stage: "arrears", balance: 500 },
+			{ contract_id: "c1", due_stage: "arrears", balance: 250 },
+			{ contract_id: "c2", due_stage: "arrears", balance: 100 },
+		]);
+		expect(totals.get("c1")).toBe(750);
+		expect(totals.get("c2")).toBe(100);
+	});
+	it("ignores incoming and upcoming bills — not overdue yet", () => {
+		const totals = arrearsByContract([
+			{ contract_id: "c1", due_stage: "incoming", balance: 900 },
+			{ contract_id: "c1", due_stage: "upcoming", balance: 900 },
+		]);
+		expect(totals.has("c1")).toBe(false);
+	});
+	it("ignores bills without a contract id", () => {
+		expect(arrearsByContract([{ contract_id: null, due_stage: "arrears", balance: 50 }]).size).toBe(0);
+	});
+});
+
+describe("sortContractRows", () => {
+	it("puts the largest arrears first and zero-owed contracts last", () => {
+		const rows = [
+			contractRow("a", 0, null, null),
+			contractRow("b", 900, null, null),
+			contractRow("c", 300, null, null),
+		];
+		expect(sortContractRows(rows).map((r) => r.id)).toEqual(["b", "c", "a"]);
+	});
+	it("breaks arrears ties by expiry flag, ended first", () => {
+		const rows = [
+			contractRow("indef", 100, "indefinite", null),
+			contractRow("ended", 100, "ended", "2026-01-31"),
+			contractRow("soon", 100, 30, "2026-06-15"),
+		];
+		expect(sortContractRows(rows).map((r) => r.id)).toEqual(["ended", "soon", "indef"]);
+	});
+	it("breaks flag ties by the earliest end date", () => {
+		const rows = [contractRow("late", 100, 60, "2026-07-20"), contractRow("early", 100, 60, "2026-07-01")];
+		expect(sortContractRows(rows).map((r) => r.id)).toEqual(["early", "late"]);
 	});
 });

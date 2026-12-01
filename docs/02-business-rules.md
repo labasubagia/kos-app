@@ -63,11 +63,22 @@ Must be ≥ 0; if negative, the renter covers the remainder.
 - **Monthly income** = Σ payments in that month.
 - **Contract alerts** = active contracts ending within 30/60 days (or with no end date).
 ## Dashboard
-- List renters who have not paid in full or have not paid at all:
-  - sort by highest arrears amount;
-  - among those paid partially, sort by percent paid.
-- Arrears are only bills whose due date has passed; bills inside the incoming window are listed separately and labelled `incoming`.
-- List rooms that are empty (`status = available`).
+- Every widget is evaluated "as of" the selected month; `All months` shows the live state.
+- **Arrears card** — lists unpaid bills (both underpaid and not paid at all):
+  - past-due bills (`arrears`) and bills inside the tenant's incoming window (`incoming`, labelled with an `incoming` badge) are visually distinct; `upcoming` bills are not owed yet and are not listed;
+  - rows sort by due date ascending (oldest debt first), then by renter name;
+  - the card total sums past-due balances only; the incoming amount is reported separately in the card footer, never in the total;
+  - at most 5 rows are visible, further rows scroll inside the card (header total and bill count stay visible);
+  - a partially paid bill shows its remaining balance, not the original amount.
+- **Contracts card** — lists contracts covering the selected month (all active contracts for `All months`):
+  - each row shows the contract's arrears total (sum of its past-due balances; `Rp 0` when none);
+  - rows sort by arrears descending (who owes most first), then by expiry flag (ended, 30d, 60d, indefinite), then by end date;
+  - at most 5 rows are visible, further rows scroll inside the card.
+- Both lists are keyboard scrollable: the list becomes a focusable region with a visible focus ring only when it overflows.
+- A hidden-rows hint (`+N more … · scroll`) always sits under each list, so a truncated list is never mistaken for the whole list.
+- List cards reserve their loading geometry (stat line, five rows, hint line), so data landing does not move the rows.
+- The arrears card has no placeholder stat line: the stat line never wraps (its label truncates) and the incoming total rides in the fixed-height footer next to the `+N more` hint.
+- The occupancy card counts rooms with a contract in the selected month (`status = occupied` for `All months`) and groups them by location and building; empty rooms are managed on the Rooms page.
 
 ## Input validation
 - Check-out date ≥ check-in date.

@@ -149,7 +149,7 @@
 			</button>
 		</div>
 		<Separator.Root />
-		<nav class="flex-1 space-y-1 overflow-y-auto p-3">
+		<nav class="soft-scrollbar flex-1 space-y-1 overflow-y-auto p-3">
 			{#each nav as item}
 				{#if !item.ownerOnly || $tenant?.role === "owner"}
 					<a
@@ -200,7 +200,7 @@
 				onclick={closeMobileSidebar}
 			></button>
 		{/if}
-		<main class="flex-1 overflow-y-auto p-4 lg:p-8" transition:fade={{ duration: 120 }}>
+		<main class="soft-scrollbar flex-1 overflow-y-auto p-4 lg:p-8" transition:fade={{ duration: 120 }}>
 			{#if ready}
 				<div data-testid="app-ready">{@render children()}</div>
 			{:else}
