@@ -22,6 +22,7 @@
 	import { Plus, Trash2, Info, AlertTriangle, CalendarDays } from "@lucide/svelte";
 	import { toast } from "svelte-sonner";
 	import { formatIDR, isWithinStayWindow, periodKey, periodLabel } from "$lib/logic/bills";
+	import { tenant } from "$lib/stores/auth.svelte";
 	import MonthFilter from "$lib/components/month-filter.svelte";
 	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
@@ -348,7 +349,7 @@
 			return;
 		}
 		generating = true;
-		const { data, error } = await generateBills({ p_period: period });
+		const { data, error } = await generateBills({ p_period: period, p_tenant_id: $tenant?.tenantId });
 		generating = false;
 		if (error) {
 			toast.error(error.message);

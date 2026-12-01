@@ -37,7 +37,7 @@ test("a payment pinned to a chosen period leaves the older unpaid bill alone", a
 		startDate: `${prevPeriod}-01`,
 	});
 	for (const period of [prevPeriod, thisPeriod]) {
-		const { error } = await c.rpc("generate_bills", { p_period: period, p_contract_id: contractId });
+		const { error } = await c.rpc("generate_bills_for_contract", { p_period: period, p_contract_id: contractId });
 		if (error) throw new Error(`seed: cannot bill ${period}: ${error.message}`);
 	}
 
@@ -109,7 +109,7 @@ test("changing the contract resets the period, changing the period keeps the amo
 			startDate: `${thisPeriod}-01`,
 		});
 		contractIds.push(contractId);
-		const { error } = await c.rpc("generate_bills", { p_period: thisPeriod, p_contract_id: contractId });
+		const { error } = await c.rpc("generate_bills_for_contract", { p_period: thisPeriod, p_contract_id: contractId });
 		if (error) throw new Error(`seed: cannot bill ${thisPeriod}: ${error.message}`);
 	}
 
