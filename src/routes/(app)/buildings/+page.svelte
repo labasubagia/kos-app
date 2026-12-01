@@ -23,17 +23,10 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		DialogHeader,
 		DialogTitle
 	} from "$lib/components/ui/dialog/index.js";
-	import {
-		Select,
-		SelectContent,
-		SelectItem,
-		SelectTrigger,
-		SelectValue
-	} from "$lib/components/ui/select/index.js";
 	import { Pencil, Trash2, Plus, Filter, X } from "@lucide/svelte";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
-	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
+	import { FilterCombobox, FieldCombobox } from "$lib/components/ui/combobox/index.js";
 	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
@@ -358,22 +351,13 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		<div class="grid gap-4">
 			<div class="grid gap-2">
 				<Label for="bld-loc">Location</Label>
-				<Select type="single" bind:value={form.location_id}>
-					<SelectTrigger id="bld-loc" class="w-full">
-						<SelectValue placeholder="Select location">
-							{#snippet children({ selection })}
-								{selection.type === "single"
-									? (locations.find((l) => l.id === selection.selected?.value)?.name ?? "")
-									: selection.selected.map((s) => locations.find((l) => l.id === s.value)?.name ?? "").join(", ")}
-							{/snippet}
-						</SelectValue>
-					</SelectTrigger>
-					<SelectContent>
-						{#each locations as loc}
-							<SelectItem value={loc.id}>{loc.name}</SelectItem>
-						{/each}
-					</SelectContent>
-				</Select>
+				<FieldCombobox
+					id="bld-loc"
+					bind:value={form.location_id}
+					items={locations.map((l) => ({ value: l.id, label: l.name }))}
+					placeholder="Select location"
+					searchPlaceholder="Search locations..."
+				/>
 			</div>
 			<div class="grid gap-2">
 				<Label for="bld-name">Name</Label>

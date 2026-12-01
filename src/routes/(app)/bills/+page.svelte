@@ -1,21 +1,23 @@
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { deleteBill, generateBills, listActiveContractOptions, listBillsPage, listPlacementOptions, listRenters } from "$lib/db";
+	import {
+		deleteBill,
+		generateBills,
+		listActiveContractDetails,
+		listBilledContractIds,
+		listBillsPage,
+		listPlacementOptions,
+		listRenters
+	} from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import { Label } from "$lib/components/ui/label/index.js";
-	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
-	import {
-		Select,
-		SelectContent,
-		SelectItem,
-		SelectTrigger,
-		SelectValue
-	} from "$lib/components/ui/select/index.js";
+	import { FieldCombobox, FilterCombobox } from "$lib/components/ui/combobox/index.js";
+	import ContractInfoCard from "$lib/components/contract-info-card.svelte";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import * as Dialog from "$lib/components/ui/dialog";
-	import { Trash2 } from "@lucide/svelte";
+	import { Plus, Trash2 } from "@lucide/svelte";
 	import { toast } from "svelte-sonner";
 	import { formatIDR, isWithinStayWindow, periodKey, periodLabel } from "$lib/logic/bills";
 	import MonthFilter from "$lib/components/month-filter.svelte";
@@ -52,23 +54,16 @@
 		location_name: string;
 	};
 
-	// PostgREST returns to-one embeds as objects (not arrays); accept both shapes.
-	type Embed = { name: string } | { name: string }[] | null;
 	type ContractOption = {
 		id: string;
+		renter_name: string;
+		room_name: string;
+		building_name: string;
+		location_name: string;
+		monthly_rent: number;
 		start_date: string;
 		end_date: string | null;
-		renters: Embed;
-		rooms: Embed;
 	};
-
-	function embedName(value: Embed): string {
-		const row = Array.isArray(value) ? value[0] : value;
-		return row?.name ?? "";
-	}
-
-	const contractLabel = (c: ContractOption) =>
-		`${embedName(c.renters) || "Unknown renter"} — ${embedName(c.rooms) || "Unknown room"}`;
 
 	const statusVariant = { unpaid: "destructive", partial: "secondary", paid: "default" } as const;
 
@@ -79,10 +74,7 @@
 	let loading = $state(true);
 	let generating = $state(false);
 	let constBill = $state<Bill | null>(null);
-	// Sentinel for "every contract"; an empty bits-ui select value cannot be reselected.
-	const ALL_CONTRACTS = "all";
-	let genContract = $state<string>(ALL_CONTRACTS);
-	let genContracts = $state<{ id: string; label: string }[]>([]);
+	let contractOptions = $state<ContractOption[]>([]);
 	let deleting = $state(false);
 	// Selected billing period (YYYY-MM); bills exist per month, so no "all" option here.
 	let selectedMonth = $state(periodKey(new Date()));
@@ -216,12 +208,11 @@
 
 	async function loadOptions() {
 		const [{ data: cs }, { data: p }, { data: rn }] = await Promise.all([
-			listActiveContractOptions(),
+			listActiveContractDetails(),
 			listPlacementOptions(),
 			listRenters()
 		]);
-		const opts = (cs ?? []) as ContractOption[];
-		genContracts = opts.map((c) => ({ id: c.id, label: contractLabel(c) }));
+		contractOptions = (cs ?? []) as unknown as ContractOption[];
 		placements = (p ?? []) as unknown as Placement[];
 		renterOptions = (rn ?? []) as { id: string; name: string }[];
 	}
@@ -244,18 +235,13 @@
 
 	onMount(loadOptions);
 
-	const selectedContract = $derived(genContract === ALL_CONTRACTS ? null : genContract);
-
 	async function generate(period: string) {
-		const { data: cs } = await listActiveContractOptions();
-		const all = (cs ?? []) as ContractOption[];
-		const candidates = selectedContract ? all.filter((c) => c.id === selectedContract) : all;
-		if (!candidates.some((c) => isWithinStayWindow(period, c.start_date, c.end_date))) {
-			toast.error(selectedContract ? `Selected contract does not cover ${period}` : `No active contract covers ${period}`);
+		if (!contractOptions.some((c) => isWithinStayWindow(period, c.start_date, c.end_date))) {
+			toast.error(`No active contract covers ${period}`);
 			return;
 		}
 		generating = true;
-		const { data, error } = await generateBills({ p_period: period, p_contract_id: selectedContract });
+		const { data, error } = await generateBills({ p_period: period });
 		generating = false;
 		if (error) {
 			toast.error(error.message);
@@ -280,6 +266,77 @@
 		}
 		toast.success(`Deleted bill for ${constBill.period}`);
 		constBill = null;
+		await loadList(query);
+	}
+
+	// ---- add single bill dialog ----
+	let addBillOpen = $state(false);
+	let addContract = $state("");
+	let addPeriod = $state("");
+	let billedContractIds = $state<string[]>([]);
+	let addBusy = $state(false);
+
+	const addContractItems = $derived(
+		contractOptions.map((c) => ({
+			value: c.id,
+			label: c.renter_name,
+			hint: c.room_name
+		}))
+	);
+	const addSelected = $derived(contractOptions.find((c) => c.id === addContract) ?? null);
+
+	// Why the chosen contract cannot be billed for the chosen period, if it can't.
+	const addBlockedReason = $derived.by(() => {
+		if (!addSelected) return "";
+		if (!isWithinStayWindow(addPeriod, addSelected.start_date, addSelected.end_date)) {
+			return `${addSelected.renter_name} is not staying in ${addPeriod}.`;
+		}
+		if (billedContractIds.includes(addSelected.id)) {
+			return `A bill for ${addPeriod} already exists for this contract.`;
+		}
+		return "";
+	});
+
+	async function loadBilledContracts(period: string) {
+		if (!period) {
+			billedContractIds = [];
+			return;
+		}
+		const { data } = await listBilledContractIds(period);
+		billedContractIds = data ?? [];
+	}
+
+	function openAddBill() {
+		addContract = "";
+		// Default to the month the list is showing; the dialog can change it.
+		addPeriod = selectedMonth || periodKey(new Date());
+		void loadBilledContracts(addPeriod);
+		addBillOpen = true;
+	}
+
+	function changeAddPeriod(period: string) {
+		addPeriod = period;
+		void loadBilledContracts(period);
+	}
+
+	async function submitAddBill() {
+		if (!addContract) {
+			toast.error("Select a contract");
+			return;
+		}
+		if (addBlockedReason) {
+			toast.error(addBlockedReason);
+			return;
+		}
+		addBusy = true;
+		const { error } = await generateBills({ p_period: addPeriod, p_contract_id: addContract });
+		addBusy = false;
+		if (error) {
+			toast.error(error.message);
+			return;
+		}
+		toast.success(`Added bill for ${addPeriod}`);
+		addBillOpen = false;
 		await loadList(query);
 	}
 </script>
@@ -350,22 +407,12 @@
 
 		<div class="flex flex-wrap items-center gap-2">
 			<MonthFilter bind:value={selectedMonth} allowAll={false} onchange={() => (page = 1)} class="h-8" />
-			<Select
-				type="single"
-				bind:value={genContract}
-				items={[{ value: ALL_CONTRACTS, label: "All contracts" }, ...genContracts.map((c) => ({ value: c.id, label: c.label }))]}
-			>
-				<SelectTrigger size="sm" class="w-full sm:w-56">
-					<SelectValue placeholder="All contracts" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value={ALL_CONTRACTS} label="All contracts">All contracts</SelectItem>
-					{#each genContracts as c (c.id)}
-						<SelectItem value={c.id} label={c.label}>{c.label}</SelectItem>
-					{/each}
-				</SelectContent>
-			</Select>
-			<Button size="sm" onclick={() => generate(selectedMonth)} disabled={generating || !selectedMonth}>{generating ? "Generating…" : `Generate ${selectedMonth}${selectedContract ? " for selected" : ""}`}</Button>
+			<Button size="sm" onclick={() => generate(selectedMonth)} disabled={generating || !selectedMonth}>
+				{generating ? "Generating…" : `Generate ${selectedMonth}`}
+			</Button>
+			<Button size="sm" variant="outline" onclick={openAddBill} disabled={contractOptions.length === 0}>
+				<Plus class="h-4 w-4" /> Add bill
+			</Button>
 		</div>
 	</div>
 
@@ -449,6 +496,41 @@
 			<TablePagination bind:page bind:pageSize {total} />
 		{/if}
 	</div>
+
+	<Dialog.Root bind:open={addBillOpen}>
+		<Dialog.Content class="sm:max-w-md">
+			<Dialog.Header>
+				<Dialog.Title>Add bill</Dialog.Title>
+				<Dialog.Description>Create one bill for a single contract.</Dialog.Description>
+			</Dialog.Header>
+			<div class="grid gap-4">
+				<div class="grid gap-2">
+					<Label for="bill-period">Period</Label>
+					<MonthFilter value={addPeriod} allowAll={false} onchange={changeAddPeriod} class="w-full" />
+				</div>
+				<div class="grid gap-2">
+					<Label for="bill-contract">Contract</Label>
+					<FieldCombobox
+						id="bill-contract"
+						bind:value={addContract}
+						items={addContractItems}
+						placeholder="Select renter"
+						searchPlaceholder="Search renters..."
+						emptyText="No active contract found."
+					/>
+				</div>
+				{#if addSelected}
+					<ContractInfoCard contract={addSelected} notice={addBlockedReason} tone="warning" />
+				{/if}
+			</div>
+			<Dialog.Footer>
+				<Button variant="outline" onclick={() => (addBillOpen = false)}>Cancel</Button>
+				<Button onclick={submitAddBill} disabled={addBusy || !addContract || !!addBlockedReason}>
+					{addBusy ? "Adding…" : "Add bill"}
+				</Button>
+			</Dialog.Footer>
+		</Dialog.Content>
+	</Dialog.Root>
 
 	<Dialog.Root open={constBill !== null} onOpenChange={(o) => { if (!o) constBill = null; }}>
 		<Dialog.Content class="sm:max-w-sm">

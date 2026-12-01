@@ -37,7 +37,7 @@
 		PopoverTrigger
 	} from "$lib/components/ui/popover/index.js";
 import { Pencil, Trash2, Plus, Filter, X } from "@lucide/svelte";
-import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
+import { FilterCombobox, FieldCombobox } from "$lib/components/ui/combobox/index.js";
 import { type SortState } from "$lib/sorting";
 import SortMenu from "$lib/components/ui/sort-menu.svelte";
 import TablePagination from "$lib/components/ui/table-pagination.svelte";
@@ -101,6 +101,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 
 	const emptyForm = () => ({
 		id: "" as string,
+		location_id: "" as string,
 		building_id: "" as string,
 		name: "" as string,
 		type: "regular" as "regular" | "vip",
@@ -181,6 +182,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 	function openEdit(room: Room) {
 		form = {
 			id: room.id,
+			location_id: buildings.find((b) => b.id === room.building_id)?.locations?.name ?? "",
 			building_id: room.building_id,
 			name: room.name,
 			type: room.type,
@@ -283,6 +285,33 @@ let sorts = $state<SortState<SortKey>[]>([]);
 	$effect(() => {
 		if (filterBuilding && !filteredBuildings.some((b) => b.id === filterBuilding)) filterBuilding = "";
 	});
+
+	// The location field only narrows the building list; the building decides
+	// the room's real placement.
+	const formLocations = $derived(
+		Array.from(new Set(buildings.map((b) => b.locations?.name).filter(Boolean))) as string[]
+	);
+	const formBuildings = $derived(
+		form.location_id ? buildings.filter((b) => b.locations?.name === form.location_id) : buildings
+	);
+
+	// A location change can hide the chosen building, so drop it rather than
+	// keeping a value the user can no longer see.
+	$effect(() => {
+		if (form.building_id && !formBuildings.some((b) => b.id === form.building_id)) form.building_id = "";
+	});
+
+	function selectBuilding(buildingId: string) {
+		form.building_id = buildingId;
+		form.location_id = buildings.find((b) => b.id === buildingId)?.locations?.name ?? form.location_id;
+	}
+
+	const ROOM_STATUS_BADGE: Record<Room["status"], string> = {
+		available: "border-emerald-300 bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+		reserved: "border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300",
+		occupied: "border-sky-300 bg-sky-100 text-sky-800 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300",
+		maintenance: "border-border bg-muted text-muted-foreground"
+	};
 
 	function clearFilters() {
 		filterQuery = "";
@@ -423,7 +452,9 @@ let sorts = $state<SortState<SortKey>[]>([]);
 							<TableCell><Badge variant="outline">{room.type}</Badge></TableCell>
 							<TableCell>{room.capacity}</TableCell>
 							<TableCell>Rp {formatIDR(room.monthly_rent)}</TableCell>
-							<TableCell><Badge>{room.status}</Badge></TableCell>
+							<TableCell>
+								<Badge variant="outline" class={ROOM_STATUS_BADGE[room.status]}>{room.status}</Badge>
+							</TableCell>
 							<TableCell class="text-right">
 								<div class="flex justify-end gap-1">
 									<Button variant="ghost" size="icon-sm" onclick={() => openEdit(room)} aria-label="Edit room">
@@ -462,19 +493,29 @@ let sorts = $state<SortState<SortKey>[]>([]);
 
 		<div class="grid gap-4">
 			<div class="grid gap-2">
+				<Label for="room-location">Location</Label>
+				<FieldCombobox
+					id="room-location"
+					bind:value={form.location_id}
+					items={[
+						{ value: "", label: "All locations" },
+						...formLocations.map((name) => ({ value: name, label: name }))
+					]}
+					placeholder="All locations"
+					searchPlaceholder="Search locations..."
+				/>
+			</div>
+
+			<div class="grid gap-2">
 				<Label for="room-building">Building *</Label>
-				<Select type="single" bind:value={form.building_id}>
-					<SelectTrigger id="room-building" class="w-full">
-						<SelectValue placeholder="Select building" />
-					</SelectTrigger>
-					<SelectContent>
-						{#each buildings as building (building.id)}
-							<SelectItem value={building.id} label={`${building.name} (${building.locations.name})`}>
-								{building.name} ({building.locations.name})
-							</SelectItem>
-						{/each}
-					</SelectContent>
-				</Select>
+				<FieldCombobox
+					id="room-building"
+					value={form.building_id}
+					items={formBuildings.map((b) => ({ value: b.id, label: b.name, hint: b.locations?.name }))}
+					placeholder="Select building"
+					searchPlaceholder="Search buildings..."
+					onchange={selectBuilding}
+				/>
 			</div>
 
 			<div class="grid gap-2">

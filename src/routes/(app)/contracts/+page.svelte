@@ -1,20 +1,13 @@
 <script lang="ts">
 	import { onMount, type ComponentProps } from "svelte";
-	import { checkInContract, checkOutContract, extendContract, listAvailableRooms, listContractsPage, listPlacementOptions, listRenters } from "$lib/db";
+	import { checkInContract, checkOutContract, extendContract, listAvailableRooms, listContractsPage, listPlacementOptions, listRentersWithoutActiveContract } from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import * as Dialog from "$lib/components/ui/dialog";
 	import * as Input from "$lib/components/ui/input";
 	import { Label } from "$lib/components/ui/label/index.js";
-	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
+	import { FilterCombobox, FieldCombobox } from "$lib/components/ui/combobox/index.js";
 	import { RangeCalendar } from "$lib/components/ui/range-calendar/index.js";
-	import {
-		Select,
-		SelectContent,
-		SelectItem,
-		SelectTrigger,
-		SelectValue
-	} from "$lib/components/ui/select/index.js";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import DatePicker from "$lib/components/date-picker.svelte";
@@ -33,7 +26,14 @@
 	import { Filter, X, CalendarRange } from "@lucide/svelte";
 
 	type Building = { name: string; locations: { name: string } };
-	type Room = { id: string; name: string; status: string; buildings: Building | null };
+	type Room = {
+		id: string;
+		name: string;
+		status: string;
+		monthly_rent: number;
+		building_id: string;
+		buildings: Building | null;
+	};
 	type Renter = { id: string; name: string };
 	type Placement = {
 		id: string;
@@ -68,8 +68,6 @@
 	let loading = $state(true);
 
 	const idr = formatIDR;
-	const roomLabel = (r: { name: string; buildings?: Building | null }) =>
-		[r.buildings?.locations?.name, r.buildings?.name, r.name].filter(Boolean).join(" – ");
 	const contractPlace = (c: Contract) =>
 		[c.location_name, c.building_name, c.room_name].filter(Boolean).join(" – ");
 
@@ -165,7 +163,11 @@
 	}
 
 	async function loadOptions() {
-		const [r, rn, p] = await Promise.all([listAvailableRooms(), listRenters(), listPlacementOptions()]);
+		const [r, rn, p] = await Promise.all([
+			listAvailableRooms(),
+			listRentersWithoutActiveContract(),
+			listPlacementOptions()
+		]);
 		rooms = (r.data ?? []) as unknown as Room[];
 		renters = (rn.data ?? []) as Renter[];
 		placements = (p.data ?? []) as unknown as Placement[];
@@ -232,6 +234,8 @@
 	// ---- check-in dialog ----
 	let openCheckIn = $state(false);
 	let ciRenter = $state("");
+	let ciLocation = $state("");
+	let ciBuilding = $state("");
 	let ciRoom = $state("");
 	let ciStart = $state("");
 	let ciEnd = $state("");
@@ -242,8 +246,44 @@
 	let ciLateFee = $state<number | null>(null);
 	let ciBusy = $state(false);
 
+	// Placement pickers narrow top-down: location -> building -> room. Leaving a
+	// level empty keeps every option of the level below it.
+	const ciLocations = $derived(
+		Array.from(new Set(rooms.map((r) => r.buildings?.locations?.name).filter(Boolean))) as string[]
+	);
+	const ciBuildingNames = $derived(
+		Array.from(
+			new Set(
+				rooms
+					.filter((r) => r.buildings && (!ciLocation || r.buildings.locations?.name === ciLocation))
+					.map((r) => r.buildings!.name)
+			)
+		).toSorted()
+	);
+	const ciRooms = $derived(
+		rooms.filter(
+			(r) =>
+				(!ciLocation || r.buildings?.locations?.name === ciLocation) &&
+				(!ciBuilding || r.buildings?.name === ciBuilding)
+		)
+	);
+
+	// A parent choice can hide the current child; drop it so the trigger never
+	// shows a value that is no longer in the list.
+	$effect(() => {
+		if (ciBuilding && !ciBuildingNames.includes(ciBuilding)) ciBuilding = "";
+		if (ciRoom && !ciRooms.some((r) => r.id === ciRoom)) ciRoom = "";
+	});
+
+	function selectCheckInRoom(roomId: string) {
+		ciRoom = roomId;
+		const room = rooms.find((r) => r.id === roomId);
+		if (room) ciRent = room.monthly_rent;
+	}
+
 	function resetCheckIn() {
 		ciRenter = ciRoom = ciStart = ciEnd = "";
+		ciLocation = ciBuilding = "";
 		ciRent = ciDeposit = ciLateFee = null;
 		ciDueDay = 1;
 		ciGrace = 0;
@@ -534,63 +574,93 @@
 			</Dialog.Header>
 			<div class="grid gap-4 py-4">
 				<div class="grid gap-2">
-					<Label>Renter</Label>
-					<Select type="single" bind:value={ciRenter}>
-						<SelectTrigger class="w-full">
-							<SelectValue placeholder="Select renter" />
-						</SelectTrigger>
-						<SelectContent>
-							{#each renters as r}
-								<SelectItem value={r.id} label={r.name}>{r.name}</SelectItem>
-							{/each}
-						</SelectContent>
-					</Select>
+					<Label for="ci-renter">Renter</Label>
+					<FieldCombobox
+						id="ci-renter"
+						bind:value={ciRenter}
+						items={renters.map((r) => ({ value: r.id, label: r.name }))}
+						placeholder="Select renter"
+						searchPlaceholder="Search renters..."
+						emptyText={renters.length === 0 ? "Every renter already has a contract." : "No renter found."}
+					/>
+					<p class="text-muted-foreground text-xs">Only renters without an active contract are listed.</p>
+				</div>
+				<div class="grid grid-cols-2 gap-4">
+					<div class="grid gap-2">
+						<Label for="ci-location">Location</Label>
+						<FieldCombobox
+							id="ci-location"
+							bind:value={ciLocation}
+							items={[
+								{ value: "", label: "All locations" },
+								...ciLocations.map((name) => ({ value: name, label: name }))
+							]}
+							placeholder="All locations"
+							searchPlaceholder="Search locations..."
+						/>
+					</div>
+					<div class="grid gap-2">
+						<Label for="ci-building">Building</Label>
+						<FieldCombobox
+							id="ci-building"
+							bind:value={ciBuilding}
+							items={[
+								{ value: "", label: "All buildings" },
+								...ciBuildingNames.map((name) => ({ value: name, label: name }))
+							]}
+							placeholder="All buildings"
+							searchPlaceholder="Search buildings..."
+						/>
+					</div>
 				</div>
 				<div class="grid gap-2">
-					<Label>Room</Label>
-					<Select type="single" bind:value={ciRoom}>
-						<SelectTrigger class="w-full">
-							<SelectValue placeholder="Select available room" />
-						</SelectTrigger>
-						<SelectContent>
-							{#each rooms as r}
-								<SelectItem value={r.id} label={roomLabel(r)}>{roomLabel(r)}</SelectItem>
-							{/each}
-						</SelectContent>
-					</Select>
+					<Label for="ci-room">Room</Label>
+					<FieldCombobox
+						id="ci-room"
+						value={ciRoom}
+						items={ciRooms.map((r) => ({
+							value: r.id,
+							label: r.name,
+							hint: [r.buildings?.name, r.buildings?.locations?.name].filter(Boolean).join(" · ")
+						}))}
+						placeholder="Select available room"
+						searchPlaceholder="Search rooms..."
+						emptyText="No available room matches."
+						onchange={selectCheckInRoom}
+					/>
 				</div>
 				<div class="grid grid-cols-2 gap-4">
 					<div class="grid gap-2">
 						<Label>Start date</Label>
-					<DatePicker bind:value={ciStart} placeholder="Select start date" />
+						<DatePicker bind:value={ciStart} placeholder="Select start date" />
 					</div>
 					<div class="grid gap-2">
 						<Label>End date (optional)</Label>
-					<DatePicker bind:value={ciEnd} placeholder="Select end date" />
+						<DatePicker bind:value={ciEnd} placeholder="Select end date" />
 					</div>
 				</div>
 				<div class="grid grid-cols-2 gap-4">
 					<div class="grid gap-2">
-						<Label>Monthly rent (IDR)</Label>
-						<Input.Root type="number" min="0" bind:value={ciRent} placeholder="0" />
+						<Label for="ci-rent">Monthly rent (IDR)</Label>
+						<Input.Root id="ci-rent" type="number" min="0" bind:value={ciRent} placeholder="0" />
 					</div>
 					<div class="grid gap-2">
-						<Label>Deposit (IDR)</Label>
-						<Input.Root type="number" min="0" bind:value={ciDeposit} placeholder="0" />
+						<Label for="ci-deposit">Deposit (IDR)</Label>
+						<Input.Root id="ci-deposit" type="number" min="0" bind:value={ciDeposit} placeholder="0" />
 					</div>
 				</div>
 				<div class="grid grid-cols-3 gap-4">
 					<div class="grid gap-2">
-						<Label>Due day</Label>
-						<Input.Root type="number" min="1" max="31" bind:value={ciDueDay} />
+						<Label for="ci-due-day">Due day</Label>
+						<Input.Root id="ci-due-day" type="number" min="1" max="31" bind:value={ciDueDay} />
 					</div>
 					<div class="grid gap-2">
-						<Label>Grace days</Label>
-						<Input.Root type="number" min="0" bind:value={ciGrace} />
+						<Label for="ci-grace">Grace days</Label>
+						<Input.Root id="ci-grace" type="number" min="0" bind:value={ciGrace} />
 					</div>
 					<div class="grid gap-2">
-						<Label>Late fee (IDR)</Label>
-						<Input.Root type="number" min="0" bind:value={ciLateFee} placeholder="0" />
+						<Label for="ci-late-fee">Late fee (IDR)</Label>
+						<Input.Root id="ci-late-fee" type="number" min="0" bind:value={ciLateFee} placeholder="0" />
 					</div>
 				</div>
 			</div>
