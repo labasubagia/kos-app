@@ -115,25 +115,36 @@
 		if (!open) onClose();
 	}}
 >
-	<Dialog.Content class="sm:max-w-2xl">
+	<!-- `[&>*]:min-w-0`: a grid item defaults to min-width:auto, so the bill tables
+	     would widen the column past the dialog on a phone instead of scrolling. -->
+	<Dialog.Content class="sm:max-w-2xl [&>*]:min-w-0">
 		<Dialog.Header>
 			<Dialog.Title>{renter?.name ?? "Renter"}</Dialog.Title>
 			<Dialog.Description>Renter details</Dialog.Description>
 		</Dialog.Header>
 
 		<Tabs.Root bind:value={tab}>
+			<!-- Compact triggers: four labels plus the arrears count overflow a phone's
+			     dialog width at the stock size, and a tab bar that scrolls hides the
+			     last tab. `min-w-0` lets each one shrink to an equal quarter. -->
 			<Tabs.List class="w-full">
-				<Tabs.Trigger value="summary">Summary</Tabs.Trigger>
-				<Tabs.Trigger value="info">Info</Tabs.Trigger>
-				<Tabs.Trigger value="arrears">
+				<Tabs.Trigger value="summary" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm">
+					Summary
+				</Tabs.Trigger>
+				<Tabs.Trigger value="info" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm">Info</Tabs.Trigger>
+				<Tabs.Trigger value="arrears" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm">
 					Arrears
 					{#if detail && detail.arrears_count > 0}
-						<Badge variant="destructive" class="h-4 px-1 text-[10px] tabular-nums"
+						<Badge
+							variant="destructive"
+							class="h-4 min-w-4 px-1 text-[10px] leading-none tabular-nums"
 							>{detail.arrears_count}</Badge
 						>
 					{/if}
 				</Tabs.Trigger>
-				<Tabs.Trigger value="payment">Payment</Tabs.Trigger>
+				<Tabs.Trigger value="payment" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm">
+					Payment
+				</Tabs.Trigger>
 			</Tabs.List>
 
 			<Tabs.Content value="summary" class="pt-2">
@@ -174,26 +185,32 @@
 							</p>
 						{/if}
 
-						<div class="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
-							<div class="rounded-lg border px-3 py-2">
-								<p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Arrears</p>
+						<!-- One strip with dividers instead of three separate cards: at phone
+						     width the odd third card was left hanging on its own row. -->
+						<div class="grid divide-y rounded-md border text-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+							<div class="px-3 py-2">
+								<p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+									Arrears{detail.arrears_count > 0
+										? ` · ${detail.arrears_count} ${detail.arrears_count === 1 ? "bill" : "bills"}`
+										: ""}
+								</p>
 								<p
-									class="font-semibold tabular-nums"
+									class="text-base font-semibold tabular-nums"
 									class:text-destructive={detail.arrears_total > 0}
 									data-testid="detail-arrears-total">{formatIDR(detail.arrears_total)}</p
 								>
 							</div>
-							<div class="rounded-lg border px-3 py-2">
+							<div class="px-3 py-2">
 								<p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
 									Payment
 								</p>
-								<p class="font-semibold tabular-nums">{formatIDR(detail.current_total)}</p>
+								<p class="text-base font-semibold tabular-nums">{formatIDR(detail.current_total)}</p>
 							</div>
-							<div class="rounded-lg border px-3 py-2">
+							<div class="px-3 py-2">
 								<p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
 									Last payment
 								</p>
-								<p class="font-semibold tabular-nums">{shown(detail.last_payment_date)}</p>
+								<p class="text-base font-semibold tabular-nums">{shown(detail.last_payment_date)}</p>
 							</div>
 						</div>
 					</div>
@@ -229,43 +246,58 @@
 					</div>
 				{:else if split.arrears.length === 0}
 					<div
-						class="flex h-20 items-center justify-center text-sm text-muted-foreground"
-						data-testid="detail-arrears-empty">No arrears</div
+						class="flex h-24 flex-col items-center justify-center gap-0.5 rounded-md border border-dashed text-sm text-muted-foreground"
+						data-testid="detail-arrears-empty"
 					>
+						<p class="font-medium text-foreground">No arrears</p>
+						<p class="text-xs">Every bill is settled.</p>
+					</div>
 				{:else}
-					<Table.Root data-testid="detail-arrears-table">
-						<Table.Header>
-							<Table.Row>
-								<Table.Head class="h-9">Period</Table.Head>
-								<Table.Head class="h-9">Due</Table.Head>
-								<Table.Head class="h-9 text-right">Amount</Table.Head>
-								<Table.Head class="h-9 text-right">Paid</Table.Head>
-								<Table.Head class="h-9 text-right">Balance</Table.Head>
-							</Table.Row>
-						</Table.Header>
-						<Table.Body>
-							{#each split.arrears as bill (bill.id)}
+					<!-- Bounded height with a pinned header: a renter years behind cannot push
+					     the dialog past the viewport, and the columns keep their labels. -->
+					<div
+						class="soft-scrollbar max-h-64 overflow-auto [&>[data-slot=table-container]]:overflow-visible"
+					>
+						<Table.Root data-testid="detail-arrears-table">
+							<Table.Header class="sticky top-0 z-10 bg-popover">
 								<Table.Row>
-									<Table.Cell class="font-mono tabular-nums">{bill.period}</Table.Cell>
-									<Table.Cell class="tabular-nums">{bill.due_date}</Table.Cell>
-									<Table.Cell class="text-right tabular-nums">{formatIDR(bill.amount)}</Table.Cell>
-									<Table.Cell class="text-right tabular-nums text-muted-foreground"
-										>{formatIDR(bill.paid)}</Table.Cell
-									>
-									<Table.Cell class="text-right font-medium tabular-nums"
-										>{formatIDR(bill.balance)}</Table.Cell
+									<Table.Head class="h-9">Period</Table.Head>
+									<Table.Head class="h-9">Due</Table.Head>
+									<Table.Head class="h-9 text-right">Amount</Table.Head>
+									<Table.Head class="h-9 text-right">Paid</Table.Head>
+									<Table.Head class="h-9 text-right">Balance</Table.Head>
+								</Table.Row>
+							</Table.Header>
+							<Table.Body>
+								{#each split.arrears as bill (bill.id)}
+									<Table.Row>
+										<Table.Cell class="whitespace-nowrap font-mono tabular-nums">{bill.period}</Table.Cell>
+										<Table.Cell class="whitespace-nowrap tabular-nums">{bill.due_date}</Table.Cell>
+										<Table.Cell class="whitespace-nowrap text-right tabular-nums">{formatIDR(bill.amount)}</Table.Cell>
+										<Table.Cell class="whitespace-nowrap text-right tabular-nums text-muted-foreground"
+											>{formatIDR(bill.paid)}</Table.Cell
+										>
+										<Table.Cell class="whitespace-nowrap text-right font-medium tabular-nums"
+											>{formatIDR(bill.balance)}</Table.Cell
+										>
+									</Table.Row>
+								{/each}
+							</Table.Body>
+							<!-- The total is the server's arrears figure, so it cannot drift from
+							     the column the dialog was opened from, and it sits under Balance
+							     instead of floating in its own bar. -->
+							<Table.Footer>
+								<Table.Row class="border-t">
+									<Table.Cell colspan={3} class="text-xs text-muted-foreground">
+										{split.arrears.length} {split.arrears.length === 1 ? "bill" : "bills"}
+									</Table.Cell>
+									<Table.Cell class="text-right text-xs font-medium text-muted-foreground">Total</Table.Cell>
+									<Table.Cell class="text-right font-semibold tabular-nums text-destructive"
+										>{formatIDR(detail?.arrears_total ?? 0)}</Table.Cell
 									>
 								</Table.Row>
-							{/each}
-						</Table.Body>
-					</Table.Root>
-					<!-- The total is the server's arrears figure, so it cannot drift from
-					     the table column the dialog was opened from. -->
-					<div class="flex items-center justify-between border-t px-3 py-1.5 text-sm">
-						<span class="text-muted-foreground">
-							{split.arrears.length} {split.arrears.length === 1 ? "bill" : "bills"}
-						</span>
-						<span class="font-semibold tabular-nums text-destructive">{formatIDR(detail?.arrears_total ?? 0)}</span>
+							</Table.Footer>
+						</Table.Root>
 					</div>
 				{/if}
 			</Tabs.Content>
@@ -280,19 +312,27 @@
 				{:else if !detail}
 					<p class="py-6 text-center text-sm text-muted-foreground">This renter could not be loaded.</p>
 				{:else if split.current.length === 0}
-					<div class="flex h-20 flex-col items-center justify-center gap-1 text-sm text-muted-foreground">
-						<p data-testid="detail-payment-empty">No bill for {periodLabel(detail.current_period)}</p>
-						{#if currentIsLate}
-							<p class="text-xs">This month's bill is past due — see Arrears.</p>
-						{/if}
+					<div
+						class="flex h-24 flex-col items-center justify-center gap-0.5 rounded-md border border-dashed text-sm text-muted-foreground"
+					>
+						<p class="font-medium text-foreground" data-testid="detail-payment-empty">
+							No bill for {periodLabel(detail.current_period)}
+						</p>
+						<p class="text-xs">
+							{currentIsLate
+								? "This month's bill is past due — see Arrears."
+								: "Nothing has been generated for this month yet."}
+						</p>
 					</div>
 				{:else}
-					<div class="flex items-center justify-between pb-1">
+					<div class="flex flex-wrap items-baseline justify-between gap-x-3 pb-1">
 						<p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
 							{periodLabel(detail.current_period)}
 						</p>
-						<p class="text-sm">
-							Balance <span class="font-semibold tabular-nums">{formatIDR(detail.current_total)}</span>
+						<p class="text-xs text-muted-foreground">
+							Balance <span class="text-sm font-semibold text-foreground tabular-nums"
+								>{formatIDR(detail.current_total)}</span
+							>
 						</p>
 					</div>
 					<Table.Root data-testid="detail-payment-table">
@@ -303,22 +343,22 @@
 								<Table.Head class="h-9 text-right">Amount</Table.Head>
 								<Table.Head class="h-9 text-right">Paid</Table.Head>
 								<Table.Head class="h-9 text-right">Balance</Table.Head>
-								<Table.Head class="h-9">Status</Table.Head>
+								<Table.Head class="h-9 text-right">Status</Table.Head>
 							</Table.Row>
 						</Table.Header>
 						<Table.Body>
 							{#each split.current as bill (bill.id)}
 								<Table.Row>
-									<Table.Cell class="font-mono tabular-nums">{bill.period}</Table.Cell>
-									<Table.Cell class="tabular-nums">{bill.due_date}</Table.Cell>
-									<Table.Cell class="text-right tabular-nums">{formatIDR(bill.amount)}</Table.Cell>
-									<Table.Cell class="text-right tabular-nums text-muted-foreground"
+									<Table.Cell class="whitespace-nowrap font-mono tabular-nums">{bill.period}</Table.Cell>
+									<Table.Cell class="whitespace-nowrap tabular-nums">{bill.due_date}</Table.Cell>
+									<Table.Cell class="whitespace-nowrap text-right tabular-nums">{formatIDR(bill.amount)}</Table.Cell>
+									<Table.Cell class="whitespace-nowrap text-right tabular-nums text-muted-foreground"
 										>{formatIDR(bill.paid)}</Table.Cell
 									>
-									<Table.Cell class="text-right font-medium tabular-nums"
+									<Table.Cell class="whitespace-nowrap text-right font-medium tabular-nums"
 										>{formatIDR(bill.balance)}</Table.Cell
 									>
-									<Table.Cell>
+									<Table.Cell class="text-right">
 										<Badge
 											variant={bill.due_stage === "incoming" ? "secondary" : "outline"}
 											class="capitalize">{stageBadge(bill)}</Badge

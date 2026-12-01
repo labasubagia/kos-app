@@ -411,13 +411,16 @@
 							{#if visible.arrears !== false}
 								<Table.Cell class="text-right">
 									{#if r.arrears_total > 0}
-										<div class="flex items-center justify-end gap-1.5">
-											<span class="font-medium tabular-nums text-destructive" data-testid="renter-arrears-total"
+										<!-- Amount first, count pill second: the number is what the owner
+										     reads, the pill only says how many bills it is. A 16px pill
+										     keeps the row the same height as every other row. -->
+										<div class="flex items-center justify-end gap-1.5 whitespace-nowrap">
+											<span class="font-semibold tabular-nums text-destructive" data-testid="renter-arrears-total"
 												>{formatIDR(r.arrears_total)}</span
 											>
 											<Badge
 												variant="destructive"
-												class="h-5 px-1.5 text-[10px] tabular-nums"
+												class="h-4 min-w-4 px-1 text-[10px] leading-none tabular-nums"
 												data-testid="renter-arrears-badge"
 												title={`${r.arrears_count} past-due ${r.arrears_count === 1 ? "bill" : "bills"}`}
 											>
@@ -425,7 +428,7 @@
 											</Badge>
 										</div>
 									{:else}
-										<span class="text-muted-foreground">—</span>
+										<span class="text-muted-foreground/60">—</span>
 									{/if}
 								</Table.Cell>
 							{/if}

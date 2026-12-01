@@ -34,6 +34,7 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 	const clean = `${base} C`;
 
 	// Two renters with one overdue bill each (Rp 800.000 and Rp 500.000).
+	let bigContractId = "";
 	for (const [renter, rent] of [
 		[bigOwed, "800000"],
 		[smallOwed, "500000"],
@@ -50,6 +51,7 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 			// contract is skipped, so the arrears figures stay exact.
 			endDate: monthEnd(period),
 		});
+		if (renter === bigOwed) bigContractId = fixtures.contractId;
 		const { error } = await client.rpc("generate_bills", { p_period: period, p_contract_id: fixtures.contractId });
 		expect(error).toBeNull();
 	}
@@ -119,6 +121,26 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 
 	await dialog.getByRole("tab", { name: "Payment", exact: true }).click();
 	await expect(dialog.getByTestId("detail-payment-empty")).toBeVisible();
+
+	// Bill the current month inside the incoming window (due in two business
+	// days): the Payment tab then shows the bill with its `incoming` badge.
+	await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+	const { data: today } = await client.rpc("business_today");
+	const dueDate = new Date(`${today}T00:00:00Z`);
+	dueDate.setUTCDate(dueDate.getUTCDate() + 2);
+	const { error: billError } = await client.from("bills").insert({
+		tenant_id: member!.tenant_id,
+		contract_id: bigContractId,
+		period: String(today).slice(0, 7),
+		amount: 800_000,
+		due_date: dueDate.toISOString().slice(0, 10),
+	});
+	expect(billError).toBeNull();
+
+	await rowOf(bigOwed).getByTitle("Details").click();
+	await dialog.getByRole("tab", { name: "Payment", exact: true }).click();
+	const paymentTable = dialog.getByTestId("detail-payment-table");
+	await expect(paymentTable).toContainText("incoming");
 
 	// The edit form stays reachable from the Info tab.
 	await dialog.getByRole("tab", { name: "Info" }).click();
