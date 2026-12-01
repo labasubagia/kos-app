@@ -3,7 +3,9 @@
 	import {
 		deleteBill,
 		generateBills,
+		getArrearsSummary,
 		listActiveContractDetails,
+		listArrears,
 		listBilledContractIds,
 		listBillsPage,
 		listPlacementOptions,
@@ -17,7 +19,7 @@
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import * as Dialog from "$lib/components/ui/dialog";
-	import { Plus, Trash2, Info } from "@lucide/svelte";
+	import { Plus, Trash2, Info, AlertTriangle } from "@lucide/svelte";
 	import { toast } from "svelte-sonner";
 	import { formatIDR, isWithinStayWindow, periodKey, periodLabel } from "$lib/logic/bills";
 	import MonthFilter from "$lib/components/month-filter.svelte";
@@ -277,6 +279,55 @@
 
 	onMount(loadOptions);
 
+	// ---- arrears ----
+	// Past-due bills across every period. The month filter deliberately does not
+	// apply: an overdue bill from three months ago is exactly what this table is
+	// for, and the selected month would hide it. The list is capped in `db.ts`, so
+	// the header figures come from Postgres instead of the loaded rows.
+	let arrears = $state<Bill[]>([]);
+	let arrearsCount = $state(0);
+	let arrearsBalance = $state(0);
+	let arrearsLoading = $state(true);
+
+	const arrearsQuery = $derived({
+		renter: filterRenter,
+		location: filterLocation,
+		building: filterBuilding,
+		room: filterRoom
+	});
+
+	// Only the newest response may touch the arrears table, like the month list.
+	let arrearsSeq = 0;
+
+	async function loadArrears(next: typeof arrearsQuery) {
+		const seq = ++arrearsSeq;
+		try {
+			const [list, summary] = await Promise.all([listArrears(next), getArrearsSummary(next)]);
+			if (seq !== arrearsSeq) return;
+			if (list.error) {
+				toast.error("Failed to load arrears", { description: list.error.message });
+				return;
+			}
+			arrears = (list.data ?? []) as Bill[];
+			const row = (summary.data ?? [])[0] as { bill_count: number; total_balance: number } | undefined;
+			// A failing total must not hide the rows that did load: fall back to the
+			// page's own count and balance so the table still shows the debt.
+			if (summary.error) {
+				toast.error("Failed to load the arrears total", { description: summary.error.message });
+			}
+			arrearsCount = Number(row?.bill_count ?? list.count ?? arrears.length);
+			arrearsBalance = row
+				? Number(row.total_balance)
+				: arrears.reduce((sum, bill) => sum + Number(bill.balance), 0);
+		} finally {
+			if (seq === arrearsSeq) arrearsLoading = false;
+		}
+	}
+
+	$effect(() => {
+		void loadArrears(arrearsQuery);
+	});
+
 	async function generate(period: string) {
 		// Only pre-check once the contract options have loaded; otherwise a slow
 		// load would wrongly report that nothing covers the month.
@@ -299,7 +350,9 @@
 		} else {
 			toast.success(`Generated ${data} bill${data === 1 ? "" : "s"}`);
 		}
-		await loadList(query);
+		// A new bill can be past due already (due date = check-in day), so the
+		// arrears table has to refresh too.
+		await Promise.all([loadList(query), loadArrears(arrearsQuery)]);
 	}
 
 	async function removeBill() {
@@ -313,7 +366,7 @@
 		}
 		toast.success(`Deleted bill for ${constBill.period}`);
 		constBill = null;
-		await loadList(query);
+		await Promise.all([loadList(query), loadArrears(arrearsQuery)]);
 	}
 
 	// ---- add single bill dialog ----
@@ -395,7 +448,7 @@
 		}
 		toast.success(`Added bill for ${addPeriod}`);
 		addBillOpen = false;
-		await loadList(query);
+		await Promise.all([loadList(query), loadArrears(arrearsQuery)]);
 	}
 </script>
 
@@ -475,6 +528,107 @@
 		</div>
 	</div>
 
+	<!-- One row renderer for both tables: the arrears table reuses the month
+	     table's columns, detail dialog, delete action and visibility choices. -->
+	{#snippet billHeadRow()}
+		{#if visible.period !== false}<Table.Head class="w-20 px-1.5">Period</Table.Head>{/if}
+		{#if visible.renter !== false}<Table.Head class="w-24 px-1.5">Renter</Table.Head>{/if}
+		{#if visible.location !== false}<Table.Head class="hidden w-18 px-1.5 xl:table-cell">Location</Table.Head>{/if}
+		{#if visible.building !== false}<Table.Head class="hidden w-18 px-1.5 xl:table-cell">Building</Table.Head>{/if}
+		{#if visible.room !== false}<Table.Head class="w-16 px-1.5">Room</Table.Head>{/if}
+		{#if visible.due !== false}<Table.Head class="w-24 px-1.5">Due</Table.Head>{/if}
+		{#if visible.amount !== false}<Table.Head class="w-28 px-1.5 text-right">Amount</Table.Head>{/if}
+		{#if visible.paid !== false}<Table.Head class="hidden w-28 px-1.5 text-right xl:table-cell">Paid</Table.Head>{/if}
+		{#if visible.balance !== false}<Table.Head class="w-28 px-1.5 text-right">Balance</Table.Head>{/if}
+		{#if visible.status !== false}<Table.Head class="w-20 px-1.5">Status</Table.Head>{/if}
+	{/snippet}
+
+	{#snippet billRow(b: Bill)}
+		{#if visible.period !== false}<Table.Cell class="px-1.5 font-mono">{b.period}</Table.Cell>{/if}
+		{#if visible.renter !== false}<Table.Cell class="truncate px-1.5" title={b.renter_name}>{b.renter_name}</Table.Cell>{/if}
+		{#if visible.location !== false}<Table.Cell class="hidden truncate px-1.5 xl:table-cell" title={b.location_name || "-"}>{b.location_name || "-"}</Table.Cell>{/if}
+		{#if visible.building !== false}<Table.Cell class="hidden truncate px-1.5 xl:table-cell" title={b.building_name || "-"}>{b.building_name || "-"}</Table.Cell>{/if}
+		{#if visible.room !== false}<Table.Cell class="truncate px-1.5" title={b.room_name}>{b.room_name}</Table.Cell>{/if}
+		{#if visible.due !== false}<Table.Cell class="px-1.5">{b.due_date}</Table.Cell>{/if}
+		{#if visible.amount !== false}<Table.Cell class="px-1.5 text-right">{formatIDR(b.amount)}</Table.Cell>{/if}
+		{#if visible.paid !== false}<Table.Cell class="hidden px-1.5 text-right xl:table-cell">{formatIDR(b.paid)}</Table.Cell>{/if}
+		{#if visible.balance !== false}<Table.Cell class="px-1.5 text-right">{formatIDR(b.balance)}</Table.Cell>{/if}
+		{#if visible.status !== false}
+			<Table.Cell class="px-1.5">
+				<Badge variant={statusVariant[b.status]} class="capitalize">{b.status}</Badge>
+			</Table.Cell>
+		{/if}
+		<Table.Cell class="px-1 text-right">
+			<Button size="sm" variant="ghost" aria-label={`Details for ${b.renter_name}`} onclick={() => (detail = b)}>
+				<Info class="h-4 w-4" />
+			</Button>
+			<Button size="sm" variant="ghost" aria-label={`Delete bill ${b.period}`} onclick={() => (constBill = b)}>
+				<Trash2 class="h-4 w-4" />
+			</Button>
+		</Table.Cell>
+	{/snippet}
+
+	<!-- Arrears: every past-due bill, across all periods. The selected month is
+	     irrelevant here on purpose, so the header says so. -->
+	<div class="rounded-2xl border bg-card" data-testid="arrears-card">
+		<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-2.5">
+			<div class="flex items-center gap-2">
+				<AlertTriangle class="h-4 w-4 text-destructive" aria-hidden="true" />
+				<h2 class="text-sm font-semibold">Arrears</h2>
+				{#if arrearsLoading}
+					<Skeleton class="h-4 w-28" />
+				{:else}
+					<span class="text-sm text-muted-foreground" data-testid="arrears-summary">
+						{arrearsCount} {arrearsCount === 1 ? "bill" : "bills"} · {formatIDR(arrearsBalance)}
+					</span>
+				{/if}
+			</div>
+			<p class="text-xs text-muted-foreground">Past due, all periods — the month filter does not apply</p>
+		</div>
+
+		{#if arrearsLoading}
+			<Table.Root>
+				<Table.Body>
+					{#each [1, 2, 3] as _}
+						<Table.Row>
+							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
+								<Table.Cell class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 text-right" : "px-1.5"}>
+									<Skeleton class="h-4 w-16" />
+								</Table.Cell>
+							{/each}
+							<Table.Cell class="px-1 text-right"><Skeleton class="ml-auto h-4 w-14" /></Table.Cell>
+						</Table.Row>
+					{/each}
+				</Table.Body>
+			</Table.Root>
+		{:else if arrears.length === 0}
+			<p class="p-6 text-center text-sm text-muted-foreground">{hasActiveFilters() ? "No arrears match your filters" : "No arrears"}</p>
+		{:else}
+			<!-- Bounded height with internal scroll, so the month table below stays
+			     reachable however far behind a tenant is. -->
+			<div class="max-h-64 overflow-y-auto" data-testid="arrears-scroll">
+				<Table.Root class="table-fixed" data-testid="arrears-table">
+					<Table.Header>
+						<Table.Row>
+							{@render billHeadRow()}
+							<Table.Head class="w-18 px-1 text-right">Actions</Table.Head>
+						</Table.Row>
+					</Table.Header>
+					<Table.Body>
+						{#each arrears as b (b.id)}
+							<Table.Row>{@render billRow(b)}</Table.Row>
+						{/each}
+					</Table.Body>
+				</Table.Root>
+			</div>
+			{#if arrearsCount > arrears.length}
+				<p class="border-t px-4 py-2 text-xs text-muted-foreground">
+					Showing the {arrears.length} oldest of {arrearsCount} — narrow the filters to see the rest.
+				</p>
+			{/if}
+		{/if}
+	</div>
+
 	<div class="rounded-2xl border bg-card">
 		{#if loading}
 			<Table.Root>
@@ -505,48 +659,16 @@
 				<p class="text-sm text-muted-foreground">Generate bills for this month to get started.</p>
 			</div>
 		{:else}
-			<Table.Root class="table-fixed">
+			<Table.Root class="table-fixed" data-testid="bills-table">
 				<Table.Header>
 					<Table.Row>
-						{#if visible.period !== false}<Table.Head class="w-20 px-1.5">Period</Table.Head>{/if}
-						{#if visible.renter !== false}<Table.Head class="w-24 px-1.5">Renter</Table.Head>{/if}
-						{#if visible.location !== false}<Table.Head class="hidden w-18 px-1.5 xl:table-cell">Location</Table.Head>{/if}
-						{#if visible.building !== false}<Table.Head class="hidden w-18 px-1.5 xl:table-cell">Building</Table.Head>{/if}
-						{#if visible.room !== false}<Table.Head class="w-16 px-1.5">Room</Table.Head>{/if}
-						{#if visible.due !== false}<Table.Head class="w-24 px-1.5">Due</Table.Head>{/if}
-						{#if visible.amount !== false}<Table.Head class="w-28 px-1.5 text-right">Amount</Table.Head>{/if}
-						{#if visible.paid !== false}<Table.Head class="hidden w-28 px-1.5 text-right xl:table-cell">Paid</Table.Head>{/if}
-						{#if visible.balance !== false}<Table.Head class="w-28 px-1.5 text-right">Balance</Table.Head>{/if}
-						{#if visible.status !== false}<Table.Head class="w-20 px-1.5">Status</Table.Head>{/if}
+						{@render billHeadRow()}
 						<Table.Head class="w-18 px-1 text-right">Actions</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
 					{#each bills as b (b.id)}
-						<Table.Row>
-							{#if visible.period !== false}<Table.Cell class="px-1.5 font-mono">{b.period}</Table.Cell>{/if}
-							{#if visible.renter !== false}<Table.Cell class="truncate px-1.5" title={b.renter_name}>{b.renter_name}</Table.Cell>{/if}
-							{#if visible.location !== false}<Table.Cell class="hidden truncate px-1.5 xl:table-cell" title={b.location_name || "-"}>{b.location_name || "-"}</Table.Cell>{/if}
-							{#if visible.building !== false}<Table.Cell class="hidden truncate px-1.5 xl:table-cell" title={b.building_name || "-"}>{b.building_name || "-"}</Table.Cell>{/if}
-							{#if visible.room !== false}<Table.Cell class="truncate px-1.5" title={b.room_name}>{b.room_name}</Table.Cell>{/if}
-							{#if visible.due !== false}<Table.Cell class="px-1.5">{b.due_date}</Table.Cell>{/if}
-							{#if visible.amount !== false}<Table.Cell class="px-1.5 text-right">{formatIDR(b.amount)}</Table.Cell>{/if}
-							{#if visible.paid !== false}<Table.Cell class="hidden px-1.5 text-right xl:table-cell">{formatIDR(b.paid)}</Table.Cell>{/if}
-							{#if visible.balance !== false}<Table.Cell class="px-1.5 text-right">{formatIDR(b.balance)}</Table.Cell>{/if}
-							{#if visible.status !== false}
-								<Table.Cell class="px-1.5">
-									<Badge variant={statusVariant[b.status]} class="capitalize">{b.status}</Badge>
-								</Table.Cell>
-							{/if}
-							<Table.Cell class="px-1 text-right">
-								<Button size="sm" variant="ghost" aria-label={`Details for ${b.renter_name}`} onclick={() => (detail = b)}>
-									<Info class="h-4 w-4" />
-								</Button>
-								<Button size="sm" variant="ghost" aria-label={`Delete bill ${b.period}`} onclick={() => (constBill = b)}>
-									<Trash2 class="h-4 w-4" />
-								</Button>
-							</Table.Cell>
-						</Table.Row>
+						<Table.Row>{@render billRow(b)}</Table.Row>
 					{/each}
 				</Table.Body>
 			</Table.Root>

@@ -145,3 +145,12 @@ locations` (see `supabase/migrations/20260101000015_list_views.sql` and
 All of them are `security_invoker = on`, so the RLS of the underlying tables still
 applies, and each is granted to `authenticated`. Enums are cast to text to keep
 alphabetical sorting. Writes still go to the base tables.
+
+### Aggregates
+The bills page cannot sum a capped list, so its arrears header reads an aggregate
+instead (`supabase/migrations/20260101000018_arrears_summary.sql`):
+
+- `arrears_summary(p_renter, p_location, p_building, p_room)` →
+  `(bill_count bigint, total_balance numeric)` for every `due_stage = 'arrears'`
+  row of `v_bills_list` under the same filters as the arrears table. `security
+  invoker`, granted to `authenticated`, so the caller's RLS applies.

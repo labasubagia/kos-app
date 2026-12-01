@@ -13,6 +13,9 @@ import {
 
 ensureCreds();
 
+/** Rows of the selected month's table; the page now also shows an arrears table. */
+const monthRows = (page: import("@playwright/test").Page) => page.getByTestId("bills-table").locator("tbody tr");
+
 test("bills table exposes amount/paid/balance; new bill is unpaid with zero paid", async ({ page }) => {
 	test.setTimeout(120_000);
 	const room = uniqueName("Rm");
@@ -29,10 +32,10 @@ test("bills table exposes amount/paid/balance; new bill is unpaid with zero paid
 	});
 	await generateBills(page);
 
-	const heads = page.locator("thead th");
+	const heads = page.getByTestId("bills-table").locator("thead th");
 	await expect(heads).toContainText(["Paid", "Balance"]);
 
-	const billRow = page.locator("tbody tr", { hasText: renter });
+	const billRow = monthRows(page).filter({ hasText: renter });
 	await expect(billRow.getByText("unpaid")).toBeVisible();
 	const zero = (0).toLocaleString("id-ID", {
 		style: "currency",
@@ -82,8 +85,8 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
 
 	// unpaid (renterB) must render above paid (renterA)
 	await gotoApp(page, "/bills");
-	const rowA = page.locator("tbody tr", { hasText: renterA });
-	const rowB = page.locator("tbody tr", { hasText: renterB });
+	const rowA = monthRows(page).filter({ hasText: renterA });
+	const rowB = monthRows(page).filter({ hasText: renterB });
 	await expect(rowB.getByText("unpaid")).toBeVisible();
 	await expect(rowA.getByText("paid")).toBeVisible();
 	expect(await rowB.evaluate((el) => el.rowIndex)).toBeLessThan(await rowA.evaluate((el) => el.rowIndex));
@@ -116,18 +119,18 @@ test("backdated and upfront bill generation for selected period", async ({ page 
 	await gotoApp(page, "/bills");
 	await pickPeriod(page, past.getFullYear(), past.getMonth() + 1);
 	await page.getByRole("button", { name: new RegExp(`^Generate ${pastPeriod}`) }).click();
-	const row = page.locator("tbody tr", { hasText: renter });
+	const row = monthRows(page).filter({ hasText: renter });
 	await expect(row).toBeVisible({ timeout: 30_000 });
 	await expect(row.getByText("unpaid")).toBeVisible({ timeout: 30_000 });
 
 	// idempotent regenerate: still exactly one bill
 	await page.getByRole("button", { name: new RegExp(`^Generate ${pastPeriod}`) }).click();
-	await expect(page.locator("tbody tr", { hasText: renter })).toHaveCount(1, { timeout: 30_000 });
+	await expect(monthRows(page).filter({ hasText: renter })).toHaveCount(1, { timeout: 30_000 });
 
 	// upfront: generate a future month
 	await pickPeriod(page, future.getFullYear(), future.getMonth() + 1);
 	await page.getByRole("button", { name: new RegExp(`^Generate ${futurePeriod}`) }).click();
-	await expect(page.locator("tbody tr", { hasText: renter })).toHaveCount(1, { timeout: 30_000 });
+	await expect(monthRows(page).filter({ hasText: renter })).toHaveCount(1, { timeout: 30_000 });
 	await expect(row.getByText("unpaid")).toBeVisible({ timeout: 30_000 });
 });
 
@@ -163,7 +166,47 @@ test("add-bill dialog creates a single bill for the picked renter", async ({ pag
 	await expect(page.getByText(`Added bill for ${period}`)).toBeVisible();
 
 	await pickPeriod(page, ahead.getFullYear(), ahead.getMonth() + 1);
-	const row = page.locator("tbody tr", { hasText: renter });
+	const row = monthRows(page).filter({ hasText: renter });
 	await expect(row.getByText("unpaid")).toBeVisible();
 	await expect(row.getByText("750.000")).toHaveCount(2); // amount + balance
+});
+
+test("arrears table lists past-due bills across every period", async ({ page }) => {
+	test.setTimeout(180_000);
+	const now = new Date();
+	const past = new Date(now.getFullYear(), now.getMonth() - 3, 1);
+	const future = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+
+	const room = uniqueName("Rm");
+	const renter = uniqueName("Rnt");
+
+	await login(page);
+	await seedFixtures(await dbClient(), {
+		location: uniqueName("Loc"),
+		building: uniqueName("Bld"),
+		room,
+		renter,
+		rent: "900000",
+		// Checked in three months ago, so the generated bill is already due.
+		startDate: past.toISOString().slice(0, 10),
+	});
+	const pastPeriod = `${past.getFullYear()}-${String(past.getMonth() + 1).padStart(2, "0")}`;
+
+	await gotoApp(page, "/bills");
+	await pickPeriod(page, past.getFullYear(), past.getMonth() + 1);
+	await page.getByRole("button", { name: new RegExp(`^Generate ${pastPeriod}`) }).click();
+
+	const arrearsRows = page.getByTestId("arrears-table").locator("tbody tr", { hasText: renter });
+	await expect(arrearsRows).toHaveCount(1, { timeout: 30_000 });
+	await expect(arrearsRows).toContainText(pastPeriod);
+
+	// The header reports the whole arrears set (count + outstanding), which the
+	// capped list itself cannot guarantee.
+	await expect(page.getByTestId("arrears-summary")).toContainText(/bills? · Rp/);
+
+	// The month filter must not narrow the arrears table: a later month keeps it.
+	await pickPeriod(page, future.getFullYear(), future.getMonth() + 1);
+	await expect(page.getByTestId("arrears-table").locator("tbody tr", { hasText: renter })).toHaveCount(1, {
+		timeout: 30_000,
+	});
 });

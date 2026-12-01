@@ -138,6 +138,53 @@ export const listBillsPage = (
 		],
 	);
 
+// A capped arrears list for the bills page. Arrears span every period, so the
+// month filter does not apply; the renter/location/building/room filters do. The
+// cap keeps the month table reachable when a tenant is far behind.
+export const ARREARS_LIMIT = 50;
+
+export interface ArrearsArgs {
+	renter?: string;
+	location?: string;
+	building?: string;
+	room?: string;
+}
+
+// A filter value that is set but empty means "all", which PostgREST must not
+// receive as an equal-to-empty predicate.
+const blankToNull = (value: string | undefined) => (value ? value : null);
+
+export const listArrears = (args: ArrearsArgs = {}) =>
+	paged(
+		"v_bills_list",
+		{
+			page: 1,
+			pageSize: ARREARS_LIMIT,
+			filters: [
+				{ column: "due_stage", op: "eq", value: "arrears" },
+				...optionalFilter("renter_name", "eq", args.renter),
+				...optionalFilter("location_name", "eq", args.location),
+				...optionalFilter("building_name", "eq", args.building),
+				...optionalFilter("room_name", "eq", args.room),
+			],
+		},
+		BILL_SORTS,
+		[
+			{ key: "due_date", dir: "asc" },
+			{ key: "renter", dir: "asc" },
+		],
+	);
+
+// Exact count and outstanding total behind the arrears table header, aggregated
+// in Postgres so the cap above cannot shorten the figures.
+export const getArrearsSummary = (args: ArrearsArgs = {}) =>
+	supabase.rpc("arrears_summary", {
+		p_renter: blankToNull(args.renter),
+		p_location: blankToNull(args.location),
+		p_building: blankToNull(args.building),
+		p_room: blankToNull(args.room),
+	});
+
 // Every period that has bills, newest first, for the payments period filter.
 export const listBillPeriodOptions = () =>
 	supabase.from("bills").select("period").order("period", { ascending: false });
