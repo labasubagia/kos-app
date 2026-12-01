@@ -247,7 +247,11 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 			p_renter_id: graphB.renterId,
 			p_room_id: graphA.roomId,
 			p_start_date: "2026-02-01",
+			p_end_date: null,
 			p_monthly_rent: 500000,
+			p_deposit: 0,
+			p_grace_days: 0,
+			p_late_fee_per_period: 0,
 		});
 		expect(rpcErr?.message ?? "", "check_in with B's renter must be rejected").toContain(
 			"renter belongs to another tenant",
