@@ -10,6 +10,13 @@ import { ensureCreds, login, uniqueName } from "./support/harness";
 
 ensureCreds();
 
+/** Last calendar day of a YYYY-MM period. */
+function monthEnd(period: string): string {
+	const [y, m] = period.split("-").map(Number);
+	const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+	return `${period}-${String(lastDay).padStart(2, "0")}`;
+}
+
 /** A YYYY-MM period a couple of months back, so its due date has passed. */
 function monthsAgo(n: number): string {
 	const d = new Date();
@@ -38,6 +45,10 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 			renter,
 			rent,
 			startDate: `${period}-01`,
+			// The stay window ends with the billed month: another spec generates the
+			// current month's bills for every active contract, and an out-of-window
+			// contract is skipped, so the arrears figures stay exact.
+			endDate: monthEnd(period),
 		});
 		const { error } = await client.rpc("generate_bills", { p_period: period, p_contract_id: fixtures.contractId });
 		expect(error).toBeNull();
@@ -54,7 +65,7 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 	await gotoApp(page, "/renters");
 
 	// Narrow to the three seeded renters (the search box debounces).
-	await page.getByRole("button", { name: "Filter" }).click();
+	await page.getByRole("button", { name: /^Filter/ }).click();
 	await page.locator("#filter-name").fill(base);
 	await page.keyboard.press("Escape");
 	const rows = page.locator("tbody tr");
@@ -73,7 +84,7 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 	await expect(rows.nth(1)).toContainText(smallOwed);
 
 	// Filter: only renters who owe.
-	await page.getByRole("button", { name: "Filter" }).click();
+	await page.getByRole("button", { name: /^Filter/ }).click();
 	await page.locator("[data-slot=popover-content]").getByText("All renters").click();
 	await page.locator("[role=option]", { hasText: "Has arrears" }).click();
 	await page.keyboard.press("Escape");
@@ -81,7 +92,7 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 	await expect(rowOf(clean)).toHaveCount(0);
 
 	// And the ones who do not.
-	await page.getByRole("button", { name: "Filter" }).click();
+	await page.getByRole("button", { name: /^Filter/ }).click();
 	await page.locator("[data-slot=popover-content]").getByText("Has arrears").click();
 	await page.locator("[role=option]", { hasText: "No arrears" }).click();
 	await page.keyboard.press("Escape");
@@ -89,7 +100,7 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 	await expect(rowOf(clean)).toHaveCount(1);
 
 	// Back to everyone who owes, then open the detail dialog.
-	await page.getByRole("button", { name: "Filter" }).click();
+	await page.getByRole("button", { name: /^Filter/ }).click();
 	await page.locator("[data-slot=popover-content]").getByText("No arrears").click();
 	await page.locator("[role=option]", { hasText: "Has arrears" }).click();
 	await page.keyboard.press("Escape");

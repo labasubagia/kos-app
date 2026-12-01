@@ -161,6 +161,8 @@ export async function seedFixtures(
 		renter: string;
 		rent: string;
 		startDate?: string;
+		/** End of the stay window; a bounded fixture is skipped by generate_bills. */
+		endDate?: string | null;
 	},
 ): Promise<{ renterId: string; roomId: string; contractId: string }> {
 	const { data: member, error: me } = await c.from("memberships").select("tenant_id").limit(1).single();
@@ -203,6 +205,7 @@ export async function seedFixtures(
 			renter_id: rnt.id,
 			room_id: rm.id,
 			start_date: opts.startDate ?? new Date().toISOString().slice(0, 10),
+			end_date: opts.endDate ?? null,
 			monthly_rent: Number(opts.rent),
 		})
 		.select()
