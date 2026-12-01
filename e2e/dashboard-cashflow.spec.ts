@@ -74,10 +74,10 @@ test("cash flow carries the previous balance into the selected month", async ({ 
 	const balances = page.getByTestId("cashflow-balances");
 	await expect(balances).toBeVisible();
 	// Previous balance = the expense booked before the month (no earlier income).
-	await expect(balances.locator("div", { hasText: "Previous Balance" })).toContainText("-Rp 300.000");
+	await expect(page.getByTestId("cashflow-previous")).toHaveText("-Rp 300.000");
 	// Balance = previous balance + the month's income (no expenses in it).
-	await expect(balances.locator("div", { hasText: "Balance" }).last()).toContainText("-Rp 100.000");
-	await expect(cashflow.locator("div", { hasText: "Net" }).last()).toContainText("Rp 200.000");
+	await expect(page.getByTestId("cashflow-balance")).toHaveText("-Rp 100.000");
+	await expect(page.getByTestId("cashflow-net")).toHaveText("Rp 200.000");
 
 	// `All months` has nothing before it: the carried-in pair is hidden there.
 	await page.locator("[data-testid=month-filter]").first().click();

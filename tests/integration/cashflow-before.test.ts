@@ -79,23 +79,38 @@ describe.skipIf(!hasCreds)("cashflow_before", () => {
 		expect(Number(after.income_before)).toBe(Number(before.income_before));
 	}, 30_000);
 
-	it("excludes the selected month's own rows", async () => {
-		const period = monthOffset(-1); // a whole month of its own
-		const start = `${period}-01`;
-		const end = `${monthOffset(0)}-01`;
-		const [payments, expenses] = await Promise.all([
-			c.from("payments").select("amount").gte("date", start).lt("date", end),
-			c.from("expenses").select("amount").gte("date", start).lt("date", end),
-		]);
-		const monthRows = sum(payments.data) - sum(expenses.data);
+	it("excludes a row dated on the first day of the month but counts the day before", async () => {
+		// The boundary must be strict: an expense dated on the 1st belongs to the
+		// month itself, one dated the day before is carried in. Read through the
+		// RPC so a wrong comparison (<= instead of <, or a UTC/midnight slip) shows
+		// up here. Deltas only: other suites post payments and expenses of their own.
+		const period = monthOffset(-1);
+		const before = await cashflowBefore(period);
+		const beforeNext = await cashflowBefore(monthOffset(0));
 
-		// The next month carries in what this one did, and this month's own
-		// figures are not part of its carried-in balance.
-		const thisMonth = await cashflowBefore(period);
-		const nextMonth = await cashflowBefore(monthOffset(0));
-		expect(Number(nextMonth.income_before) - Number(nextMonth.expenses_before)).toBe(
-			Number(thisMonth.income_before) - Number(thisMonth.expenses_before) + monthRows,
-		);
+		const onFirstDay = await c
+			.from("expenses")
+			.insert({ tenant_id: tid, amount: 40_000, date: `${period}-01` })
+			.select("id")
+			.single();
+		expect(onFirstDay.error).toBeNull();
+		createdExpenses.push(onFirstDay.data.id);
+
+		const dayBefore = await c
+			.from("expenses")
+			.insert({ tenant_id: tid, amount: 10_000, date: `${monthOffset(-2)}-28` })
+			.select("id")
+			.single();
+		expect(dayBefore.error).toBeNull();
+		createdExpenses.push(dayBefore.data.id);
+
+		const after = await cashflowBefore(period);
+		const afterNext = await cashflowBefore(monthOffset(0));
+		// The 1st is inside the month: not carried into it, but carried into the next.
+		expect(Number(after.expenses_before) - Number(before.expenses_before)).toBe(10_000);
+		expect(Number(afterNext.expenses_before) - Number(beforeNext.expenses_before)).toBe(50_000);
+		// Income is untouched by expenses.
+		expect(Number(after.income_before)).toBe(Number(before.income_before));
 	}, 30_000);
 
 	it("rejects a malformed period", async () => {

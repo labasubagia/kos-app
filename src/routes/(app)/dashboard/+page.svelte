@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	import {
+		getCashflowBefore,
 		listContractsForOverview,
 		listOpenBills,
 		listRooms,
 		sumExpensesForPeriod,
 		sumPaymentsForPeriod,
-		getCashflowBefore,
 	} from "$lib/db";
 	import * as Card from "$lib/components/ui/card";
 	import { Badge } from "$lib/components/ui/badge";
@@ -381,7 +381,9 @@
 						</div>
 						<div class="flex items-center justify-between border-t pt-3">
 							<span class="text-sm font-medium">Net</span>
-							<span class="text-2xl font-bold {net < 0 ? 'text-destructive' : 'text-chart-2'}">{idr(net)}</span>
+							<span class="text-2xl font-bold {net < 0 ? 'text-destructive' : 'text-chart-2'}" data-testid="cashflow-net"
+								>{idr(net)}</span
+							>
 						</div>
 						<!-- Carried-in and carried-out positions: only a specific month has
 						     months before it, `All months` already covers the whole history. -->
@@ -389,11 +391,15 @@
 							<div class="space-y-2 border-t pt-3" data-testid="cashflow-balances">
 								<div class="flex items-center justify-between">
 									<span class="text-sm text-muted-foreground">Previous Balance</span>
-									<span class="font-semibold {previous < 0 ? 'text-destructive' : ''}">{idr(previous)}</span>
+									<span class="font-semibold {previous < 0 ? 'text-destructive' : ''}" data-testid="cashflow-previous"
+										>{idr(previous)}</span
+									>
 								</div>
 								<div class="flex items-center justify-between">
 									<span class="text-sm font-medium">Balance</span>
-									<span class="text-lg font-bold {balance < 0 ? 'text-destructive' : ''}">{idr(balance)}</span>
+									<span class="text-lg font-bold {balance < 0 ? 'text-destructive' : ''}" data-testid="cashflow-balance"
+										>{idr(balance)}</span
+									>
 								</div>
 							</div>
 						{/if}
