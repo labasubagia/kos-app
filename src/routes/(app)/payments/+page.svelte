@@ -322,10 +322,14 @@
 	onMount(loadOptions);
 
 	// ---- record payment dialog ----
+	// FIFO is a value of its own: an empty string reads as "nothing selected" to
+	// the select, which would leave the trigger blank instead of showing the
+	// default option.
+	const FIFO = "fifo";
 	let openPay = $state(false);
 	let payContract = $state("");
-	// "" applies the payment FIFO; a bill id pays that period only.
-	let payBillId = $state("");
+	// FIFO applies the payment to the oldest bills; a bill id pays that period only.
+	let payBillId = $state<string>(FIFO);
 	let payAmount = $state<number | null>(null);
 	let payMethod = $state("cash");
 	let payDate = $state("");
@@ -333,9 +337,9 @@
 	let payBusy = $state(false);
 	const paySelected = $derived(contracts.find((c) => c.id === payContract) ?? null);
 	const payBills = $derived(paySelected?.bills ?? []);
-	const payBill = $derived(payBillId ? (payBills.find((b) => b.id === payBillId) ?? null) : null);
+	const payBill = $derived(payBillId === FIFO ? null : (payBills.find((b) => b.id === payBillId) ?? null));
 	const payPeriodItems = $derived([
-		{ value: "", label: "Oldest first (FIFO)" },
+		{ value: FIFO, label: "Oldest first (FIFO)" },
 		...payBills.map((b) => ({
 			value: b.id,
 			label: [b.period, b.due_date ? `due ${b.due_date}` : "", idr(b.balance), b.due_stage === "incoming" ? "incoming" : ""]
@@ -362,12 +366,12 @@
 	$effect(() => {
 		if (payContract === lastPayContract) return;
 		lastPayContract = payContract;
-		payBillId = "";
+		payBillId = FIFO;
 	});
 
 	function openRecord() {
 		payContract = "";
-		payBillId = "";
+		payBillId = FIFO;
 		payAmount = null;
 		payMethod = "cash";
 		payDate = "";
@@ -395,7 +399,7 @@
 			p_method: payMethod,
 			p_date: payDate || undefined,
 			p_notes: payNotes || null,
-			p_bill_id: payBillId || null,
+			p_bill_id: payBill?.id ?? null,
 		});
 		payBusy = false;
 		if (error) {
