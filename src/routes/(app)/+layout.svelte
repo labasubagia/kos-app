@@ -17,7 +17,12 @@
 	let sidebarEl: HTMLElement | null = $state(null);
 
 	onMount(() => {
-		void requireAuth("/dashboard").then((ok) => {
+		// Send the visitor back to the page they opened (`/bills?period=…`), not to a
+		// fixed one: requireAuth puts this path in `?redirect=` and login navigates
+		// it. The path stays absolute, base included — `BASE_URL` is `"./"` for the
+		// static build, so it is not a prefix that can be stripped from a pathname.
+		const target = `${page.url.pathname}${page.url.search}${page.url.hash}`;
+		void requireAuth(target).then((ok) => {
 			if (ok) ready = true;
 		});
 	});
