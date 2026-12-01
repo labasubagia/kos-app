@@ -142,8 +142,24 @@ export const listBillPeriodOptions = () =>
 export const generateBills = (input?: { p_period?: string; p_contract_id?: string | null }) =>
 	supabase.rpc("generate_bills", input ?? {});
 
-export const listActiveContractOptions = () =>
-	supabase.from("contracts").select("id, start_date, end_date, renters(name), rooms(name)").eq("active", true);
+// Active contracts with the flat names and rent the bill/payment dialogs show
+// in their info card. Reads the list view so no nested embeds are needed.
+export const listActiveContractDetails = () =>
+	supabase
+		.from("v_contracts_list")
+		.select(
+			"id, renter_name, room_name, building_name, location_name, monthly_rent, deposit, due_day, start_date, end_date",
+		)
+		.eq("active", true)
+		.order("renter_name");
+
+// Contract ids that already have a bill for the period, so the add-bill dialog
+// can say so before the RPC silently does nothing.
+export const listBilledContractIds = async (period: string) => {
+	const { data, error } = await supabase.from("bills").select("contract_id").eq("period", period);
+	if (error) return { data: null, error };
+	return { data: (data ?? []).map((row) => row.contract_id as string), error: null };
+};
 
 export const deleteBill = (id: string) => supabase.from("bills").delete().eq("id", id);
 
@@ -182,7 +198,12 @@ export const listPaymentsPage = (
 };
 
 export const listActiveContractsWithOutstanding = () =>
-	supabase.from("contracts").select("id, rooms(name), renters(name), bills(amount, status, period)").eq("active", true);
+	supabase
+		.from("contracts")
+		.select(
+			"id, monthly_rent, start_date, end_date, rooms(name, buildings(name, locations(name))), renters(name), bills(amount, status, period)",
+		)
+		.eq("active", true);
 
 export const recordPayment = (input: {
 	p_contract_id: string;
@@ -287,11 +308,24 @@ export const listContractsPage = (
 export const listAvailableRooms = () =>
 	supabase
 		.from("rooms")
-		.select("id, name, status, buildings(locations(name), name)")
+		.select("id, name, status, monthly_rent, building_id, buildings(locations(name), name)")
 		.eq("status", "available")
 		.order("name");
 
 export const listRenters = () => supabase.from("renters").select("id, name").order("name");
+
+// Renters who can be checked in: everyone without an active contract (a former
+// renter whose contract was closed may move back in).
+export const listRentersWithoutActiveContract = async () => {
+	const [renters, active] = await Promise.all([
+		supabase.from("renters").select("id, name").order("name"),
+		supabase.from("contracts").select("renter_id").eq("active", true),
+	]);
+	if (renters.error) return { data: null, error: renters.error };
+	if (active.error) return { data: null, error: active.error };
+	const busy = new Set((active.data ?? []).map((row) => row.renter_id as string));
+	return { data: (renters.data ?? []).filter((r) => !busy.has(r.id)), error: null };
+};
 
 export const checkInContract = (input: {
 	p_renter_id: string;

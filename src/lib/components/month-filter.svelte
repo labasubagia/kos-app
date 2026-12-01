@@ -7,11 +7,13 @@
 	// Month filter used by list pages. `value` is a YYYY-MM period, or "" for
 	// "all months" when `allowAll` is enabled. Defaults to the current month.
 	let {
+		id = "",
 		value = $bindable(""),
 		allowAll = true,
 		onchange,
 		class: className = "",
 	}: {
+		id?: string;
 		value: string;
 		allowAll?: boolean;
 		onchange?: (value: string) => void;
@@ -46,6 +48,7 @@
 
 <Popover.Root bind:open>
 	<Popover.Trigger
+		id={id || undefined}
 		data-testid="month-filter"
 		class={cn(
 			"inline-flex h-10 shrink-0 items-center gap-2 border border-input bg-background px-3 text-sm transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-accent",

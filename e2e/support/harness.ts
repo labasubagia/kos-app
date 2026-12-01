@@ -31,14 +31,17 @@ async function typeInto(locator: Locator, value: string): Promise<void> {
 
 /**
  * Resolve the control for a form field: prefer the label's `for` id; when the
- * label has none (e.g. check-in dialog), search the label's nearest container
- * for the input or select trigger.
+ * label has none, search the label's nearest container for the input, select
+ * trigger or combobox trigger.
  */
 async function fieldControl(page: Page, text: string): Promise<Locator> {
 	const label = page.locator("[data-slot=dialog-content] label", { hasText: text }).first();
 	const id = await label.getAttribute("for");
 	if (id) return page.locator(`#${id}`);
-	return label.locator("xpath=ancestor::div[1]").locator('input, [data-slot="select-trigger"]').first();
+	return label
+		.locator("xpath=ancestor::div[1]")
+		.locator('input, [data-slot="select-trigger"], [data-slot="combobox-trigger"]')
+		.first();
 }
 
 /**

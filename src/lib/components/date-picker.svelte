@@ -32,6 +32,7 @@
 
 <Popover.Root>
 	<Popover.Trigger
+		data-slot="date-picker-trigger"
 		class="inline-flex h-9 w-full items-center justify-start gap-2 rounded-md border border-input bg-background px-3 text-sm shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:bg-accent {klass}"
 	>
 		<CalendarDaysIcon class="size-4 opacity-50" />
