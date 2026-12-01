@@ -27,7 +27,7 @@ Transitions happen only via contracts (Occupied) or admin action (Available/Main
 - Bills list shows all billing data, default-filtered to the current month; unpaid bills appear at the top.
 - **Arrears** = total open balance of bills whose due date has passed (`status <> 'paid'` and stage `arrears`). Bills that are not due yet are **current billing**, never arrears.
 - Balances are always `amount − payments`: a partially paid bill counts with its **remaining balance**, never its full amount.
-- A contract summary (the card under the bill/payment pickers) never shows one combined "outstanding" figure. It lists **Arrears**, **Incoming** (inside the warning window), **Current period** and **Upcoming** (billed ahead, not due yet) separately, then a **Total** that is the sum of every open balance. The payment picker offers every contract with a positive total, so a contract billed ahead of time does not disappear from it.
+- A contract summary (the card under the bill/payment pickers) never shows one combined "outstanding" figure. It lists **Arrears**, **Incoming** (inside the warning window) and **Current period** separately, then a **Total** that adds up only those payable amounts. Bills that are not due yet are not shown on the card; they still keep the contract selectable in the payment picker so the rent can be paid in advance.
 - **Late fee**: applies if past `due_date + grace_period`. Configurable formula (e.g., IDR/day or flat per month).
 
 ### Due date

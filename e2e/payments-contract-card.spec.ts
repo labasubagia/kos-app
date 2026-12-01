@@ -54,8 +54,8 @@ test("payment picker splits arrears from current billing and shows the remaining
 	await expect(total.getByText(balance.toLocaleString("id-ID"))).toBeVisible();
 
 	// A bill added ahead of time (Bills → Add bill allows a future period) is not
-	// due yet: it must show as upcoming, never as arrears, and the contract must
-	// stay in the picker instead of vanishing from it.
+	// due yet: the card must not show it, the total must keep adding up only what
+	// is payable, and the contract must stay in the picker so it can still be paid.
 	const { error: genError } = await c.rpc("generate_bills", {
 		p_period: nextMonthPeriod(),
 		p_contract_id: contractId,
@@ -64,11 +64,11 @@ test("payment picker splits arrears from current billing and shows the remaining
 
 	await gotoApp(page, "/payments");
 	await page.getByRole("button", { name: "Record payment" }).click();
+	// Selecting it at all proves the contract with only-ahead billing is offered.
 	await selectOption(page, "Contract", renter);
-	const upcoming = card.locator("[data-slot=outstanding-upcoming]");
-	await expect(upcoming.getByText("Upcoming", { exact: true })).toBeVisible();
-	await expect(upcoming.getByText(Number(rent).toLocaleString("id-ID"))).toBeVisible();
-	await expect(total.getByText((balance + Number(rent)).toLocaleString("id-ID"))).toBeVisible();
+	await expect(card.getByText("Upcoming", { exact: true })).toHaveCount(0);
+	await expect(card.locator("[data-slot=outstanding-upcoming]")).toHaveCount(0);
+	await expect(total.getByText(balance.toLocaleString("id-ID"))).toBeVisible();
 });
 
 /** Next month as YYYY-MM, without relying on Date rollover at year end. */

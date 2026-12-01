@@ -70,6 +70,7 @@ describe("contractOutstanding", () => {
 			current: 1_000_000,
 			currentStage: "upcoming",
 			upcoming: 0,
+			payable: 1_400_000,
 			total: 1_400_000,
 		});
 	});
@@ -93,7 +94,7 @@ describe("contractOutstanding", () => {
 		expect(out.total).toBe(250_000);
 	});
 
-	it("keeps a later-period upcoming bill out of arrears but in the total", () => {
+	it("keeps a later-period upcoming bill out of arrears and out of what is payable", () => {
 		const out = contractOutstanding(
 			[openBill("2026-03", 1_000_000, "upcoming"), openBill("2026-02", 0, "paid"), openBill("2026-01", 0, "arrears")],
 			"2026-02",
@@ -104,17 +105,20 @@ describe("contractOutstanding", () => {
 			current: 0,
 			currentStage: null,
 			upcoming: 1_000_000,
+			payable: 0,
 			total: 1_000_000,
 		});
 	});
 
-	it("counts every open balance, so a contract billed ahead is not dropped", () => {
+	it("counts every open balance in the total, so a contract billed ahead is not dropped", () => {
 		const out = contractOutstanding(
 			[openBill("2026-01", 300_000, "arrears"), openBill("2026-03", 900_000, "upcoming")],
 			"2026-02",
 		);
 		expect(out.arrears).toBe(300_000);
 		expect(out.upcoming).toBe(900_000);
+		// The card only adds up what can be collected now; the picker keeps the rest.
+		expect(out.payable).toBe(300_000);
 		expect(out.total).toBe(1_200_000);
 	});
 
@@ -125,6 +129,7 @@ describe("contractOutstanding", () => {
 			current: 0,
 			currentStage: null,
 			upcoming: 0,
+			payable: 0,
 			total: 0,
 		});
 	});

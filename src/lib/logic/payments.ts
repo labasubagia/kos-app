@@ -33,9 +33,10 @@ export interface ContractBill {
  * - `current`: this period's bill while it is not late yet, so paying it early
  *   is a visible choice rather than part of the arrears figure;
  * - `upcoming`: bills that are not owed yet (a period billed ahead of time and
- *   still outside the window) — listed rather than dropped, so the total is
- *   every open balance and no contract with a debt disappears from the picker;
- * - `total`: every open balance, i.e. all four above.
+ *   still outside the window). The card does not show this; it is only there so
+ *   a contract billed ahead stays selectable in the payment picker.
+ * - `payable`: what the card's Total shows — arrears + incoming + current;
+ * - `total`: every open balance, i.e. all four above (what the picker filters on).
  *
  * The stages come from Postgres, so the boundary rule is not repeated here.
  */
@@ -45,6 +46,7 @@ export interface ContractOutstanding {
 	current: number;
 	currentStage: "incoming" | "upcoming" | null;
 	upcoming: number;
+	payable: number;
 	total: number;
 }
 
@@ -75,6 +77,7 @@ export function contractOutstanding(bills: ContractBill[], currentPeriod: string
 		current,
 		currentStage,
 		upcoming,
+		payable: arrears + incoming + current,
 		total: arrears + incoming + current + upcoming,
 	};
 }
