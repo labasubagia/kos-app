@@ -377,7 +377,7 @@
 		</Card.Root>
 
 		<!-- Arrears -->
-		<Card.Root class="lg:col-span-7">
+		<Card.Root class="lg:col-span-7" data-testid="dashboard-arrears-card">
 			<Card.Header>
 				<Card.Title class="flex items-center gap-2"><AlertTriangle class="h-4 w-4" /> Arrears</Card.Title>
 				<Card.Description>
@@ -450,7 +450,7 @@
 		</Card.Root>
 
 		<!-- Contracts -->
-		<Card.Root class="lg:col-span-5">
+		<Card.Root class="lg:col-span-5" data-testid="dashboard-contracts-card">
 			<Card.Header>
 				<Card.Title class="flex items-center gap-2"><CalendarClock class="h-4 w-4" /> Contracts</Card.Title>
 				<Card.Description>

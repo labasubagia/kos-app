@@ -33,7 +33,7 @@ test("dashboard lists arrears with outstanding balance; occupancy card has no ro
 	await gotoApp(page, "/dashboard");
 
 	// arrears card shows the unpaid renter with outstanding = full bill amount
-	const arrears = page.locator("[data-slot=card]", { hasText: "Arrears" });
+	const arrears = page.locator("[data-testid=dashboard-arrears-card]");
 	const arrearsRow = arrears.locator("li", { hasText: renter }).first();
 	await expect(arrearsRow).toBeVisible();
 	await expect(arrearsRow.getByText(Number(rent).toLocaleString("id-ID"))).toBeVisible();

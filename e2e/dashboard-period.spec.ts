@@ -101,7 +101,7 @@ test("dashboard evaluates occupancy, arrears and contracts as of the selected mo
 
 	// arrears for that month include the bill, with its due date (the card only
 	// lists bills whose due date has passed)
-	const arrears = page.locator("[data-slot=card]", { hasText: "Arrears" });
+	const arrears = page.locator("[data-testid=dashboard-arrears-card]");
 	await expect(arrears.locator("li", { hasText: renter })).toBeVisible();
 	await expect(arrears.locator("li", { hasText: renter })).toContainText(`due ${billPeriod}-10`);
 	await expect(
@@ -115,7 +115,7 @@ test("dashboard evaluates occupancy, arrears and contracts as of the selected mo
 
 	// contracts card counts the contract for its month and marks it ended
 	await pickMonth(start);
-	const contractCard = page.locator("[data-slot=card]", { hasText: "Contracts covering" });
+	const contractCard = page.locator("[data-testid=dashboard-contracts-card]");
 	await expect(contractCard.locator("li", { hasText: renter })).toBeVisible();
 	// the stay ends within 30 days of that month's end
 	await expect(contractCard.locator("li", { hasText: renter }).getByText("30d")).toBeVisible();
