@@ -16,8 +16,10 @@
 		arrearsByContract,
 		contractsForPeriod,
 		DASHBOARD_LIST_ROWS,
+		DASHBOARD_ROW_REM,
 		expiryFlag,
 		occupiedRoomIds,
+		overflowRowCount,
 		periodEndDate,
 		sortContractRows,
 		sortDueRows,
@@ -200,10 +202,14 @@
 	const flagVariant = { 30: "destructive", 60: "secondary", ended: "outline", indefinite: "outline" } as const;
 	const flagLabel = { 30: "30d", 60: "60d", ended: "ended", indefinite: "indefinite" } as const;
 
-	// Both lists cap at DASHBOARD_LIST_ROWS visible rows (5 × h-14 = 17.5rem) and
-	// scroll inside the card; only then is the list a keyboard tab stop.
+	// Both lists cap at DASHBOARD_LIST_ROWS visible rows and scroll inside the
+	// card; only then is the list a keyboard tab stop. The height is computed
+	// from the constant so the CSS cap cannot drift from the row count.
 	const listShell =
-		"soft-scrollbar max-h-[17.5rem] overflow-y-auto [scrollbar-gutter:stable] rounded-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+		"soft-scrollbar overflow-y-auto [scrollbar-gutter:stable] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+	const listCap = `${DASHBOARD_LIST_ROWS * DASHBOARD_ROW_REM}rem`;
+	const hiddenDueCount = $derived(overflowRowCount(dueRows.length));
+	const hiddenContractCount = $derived(overflowRowCount(contractRows.length));
 </script>
 
 <svelte:head><title>Dashboard</title></svelte:head>
@@ -376,12 +382,13 @@
 				<Card.Title class="flex items-center gap-2"><AlertTriangle class="h-4 w-4" /> Arrears</Card.Title>
 				<Card.Description>
 					{month ? `Bills past due on or before ${periodLabel(month)}` : "All bills past due"}
+					· bills not due yet are marked incoming
 				</Card.Description>
 			</Card.Header>
 			<Card.Content>
 				{#if loading}
-					<Skeleton class="h-8 w-1/2" />
-					<Skeleton class="mt-2 h-4 w-2/3" />
+					<Skeleton class="h-8 w-2/3" />
+					<Skeleton class="mt-0.5 h-4 w-1/2" />
 					<div class="mt-4 divide-y">
 						{#each { length: DASHBOARD_LIST_ROWS } as _, i (i)}
 							<div class="flex h-14 items-center justify-between gap-2">
@@ -393,22 +400,28 @@
 							</div>
 						{/each}
 					</div>
+					<Skeleton class="mt-1.5 h-4 w-24" />
 				{:else if dueRows.length === 0}
 					<p class="text-sm text-muted-foreground">No outstanding bills.</p>
 				{:else}
-					<div class="flex items-baseline gap-2">
-						<span class="text-2xl font-bold">{idr(totalArrears)}</span>
-						<span class="text-sm text-muted-foreground">arrears ({arrearsRows.length} {arrearsRows.length === 1 ? "bill" : "bills"})</span>
+					<!-- The incoming line keeps its slot when empty, so the card does
+					     not grow or shrink when the data lands. -->
+					<div class="flex items-baseline gap-2 overflow-hidden">
+						<span class="text-2xl font-bold whitespace-nowrap">{idr(totalArrears)}</span>
+						<span class="min-w-0 truncate text-xs text-muted-foreground"
+							>arrears ({arrearsRows.length} {arrearsRows.length === 1 ? "bill" : "bills"})</span
+						>
 					</div>
-					{#if incomingRows.length > 0}
-						<p class="mt-1 text-sm text-muted-foreground">
-							{idr(totalIncoming)} incoming ({incomingRows.length} not due yet)
-						</p>
-					{/if}
+					<p class="mt-0.5 h-4 truncate text-xs text-muted-foreground">
+						{incomingRows.length > 0
+							? `${idr(totalIncoming)} incoming · ${incomingRows.length} not due yet`
+							: ""}
+					</p>
 					<!-- A scrollable region must be focusable for keyboard scrolling. -->
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<div
 						class="mt-4 {listShell}"
+						style="max-height: {listCap}"
 						role="region"
 						aria-label="Arrears bills"
 						tabindex={dueRows.length > DASHBOARD_LIST_ROWS ? 0 : undefined}
@@ -430,6 +443,9 @@
 							{/each}
 						</ul>
 					</div>
+					<p class="mt-1.5 h-4 text-xs text-muted-foreground">
+						{hiddenDueCount > 0 ? `+${hiddenDueCount} more ${hiddenDueCount === 1 ? "bill" : "bills"} · scroll` : ""}
+					</p>
 				{/if}
 			</Card.Content>
 		</Card.Root>
@@ -456,6 +472,7 @@
 							</div>
 						{/each}
 					</div>
+					<Skeleton class="mt-1.5 h-4 w-24" />
 				{:else if contractRows.length === 0}
 					<p class="text-sm text-muted-foreground">
 						{month ? `No contracts in ${periodLabel(month)}.` : "No active contracts."}
@@ -465,6 +482,7 @@
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<div
 						class="{listShell}"
+						style="max-height: {listCap}"
 						role="region"
 						aria-label="Contracts"
 						tabindex={contractRows.length > DASHBOARD_LIST_ROWS ? 0 : undefined}
@@ -493,6 +511,9 @@
 							{/each}
 						</ul>
 					</div>
+					<p class="mt-1.5 h-4 text-xs text-muted-foreground">
+						{hiddenContractCount > 0 ? `+${hiddenContractCount} more contracts · scroll` : ""}
+					</p>
 				{/if}
 			</Card.Content>
 		</Card.Root>

@@ -111,6 +111,14 @@ export function expiryWeight(flag: ExpiryFlag | null): number {
 /** Dashboard cards show this many rows before the list scrolls inside the card. */
 export const DASHBOARD_LIST_ROWS = 5;
 
+/** Row height used by the dashboard list cards, in rem (h-14); the scroll cap is this × DASHBOARD_LIST_ROWS. */
+export const DASHBOARD_ROW_REM = 3.5;
+
+/** Rows hidden behind the scroll cap; 0 when the whole list fits. */
+export function overflowRowCount(total: number, cap: number = DASHBOARD_LIST_ROWS): number {
+	return Math.max(0, total - cap);
+}
+
 /**
  * Arrears card order: oldest due date first, so the longest overdue debt is at
  * the top, then renter name to keep rows stable.

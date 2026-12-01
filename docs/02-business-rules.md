@@ -75,6 +75,8 @@ Must be ≥ 0; if negative, the renter covers the remainder.
   - rows sort by arrears descending (who owes most first), then by expiry flag (ended, 30d, 60d, indefinite), then by end date;
   - at most 5 rows are visible, further rows scroll inside the card.
 - Both lists are keyboard scrollable: the list becomes a focusable region with a visible focus ring only when it overflows.
+- A hidden-rows hint (`+N more … · scroll`) always sits under each list, so a truncated list is never mistaken for the whole list.
+- List cards reserve their loading geometry (stat line, five rows, hint line), so data landing does not move the rows.
 - List rooms that are empty (`status = available`).
 
 ## Input validation

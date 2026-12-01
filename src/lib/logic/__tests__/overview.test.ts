@@ -6,6 +6,7 @@ import {
 	expiryFlag,
 	expiryWeight,
 	occupiedRoomIds,
+	overflowRowCount,
 	periodEndDate,
 	sortContractRows,
 	sortDueRows,
@@ -128,6 +129,17 @@ const contractRow = (
 	arrears,
 	flag,
 	end_date,
+});
+
+describe("overflowRowCount", () => {
+	it("counts only the rows hidden behind the cap", () => {
+		expect(overflowRowCount(9)).toBe(4);
+		expect(overflowRowCount(6, 5)).toBe(1);
+	});
+	it("is zero when the list fits", () => {
+		expect(overflowRowCount(5)).toBe(0);
+		expect(overflowRowCount(0)).toBe(0);
+	});
 });
 
 describe("sortDueRows", () => {
