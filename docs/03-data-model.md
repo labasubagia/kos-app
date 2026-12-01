@@ -176,6 +176,17 @@ instead (`supabase/migrations/20260101000018_arrears_summary.sql`):
   `due_stage`. One read per opened renter dialog instead of one query per tab,
   and the stage still comes from `bill_stage()`. `stable`, `security invoker`,
   granted to `authenticated`, so the caller's RLS applies.
+- `monthly_cashflow(p_from date, p_to date)`
+  (`20260101000022_monthly_cashflow.sql`) → `(month text, income numeric,
+  expenses numeric)` for the Finance page: payments and expenses grouped by
+  month over an inclusive month range, one row per month that has activity.
+  Months without a payment and an expense are omitted on purpose — the page
+  zero-fills them with `fillMonthlyGaps` (`src/lib/logic/finance.ts`), so the
+  chart keeps an even x-axis — and a reversed range raises an error. `stable`,
+  `security invoker`, granted to `authenticated`, so the caller's RLS applies.
+  The page calls it once over all time (`1900-01-01` → current month) and slices
+  every 6 / 12 / 24 / custom window from that result, so its lifetime tiles and
+  the chart can never disagree.
 
 ## RPCs
 `security definer`, `set search_path = public`, granted to `authenticated`, and
