@@ -25,7 +25,7 @@
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import DatePicker from "$lib/components/date-picker.svelte";
 	import { Badge } from "$lib/components/ui/badge/index.js";
-	import { Pencil, Trash2, Plus, X, Filter } from "@lucide/svelte";
+	import { Pencil, Trash2, Plus, X, Filter, Info } from "@lucide/svelte";
 	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
 	import MonthFilter from "$lib/components/month-filter.svelte";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
@@ -34,6 +34,8 @@
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
 	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
+	import ColumnMenu from "$lib/components/ui/column-menu.svelte";
+	import RecordDetail from "$lib/components/ui/record-detail.svelte";
 
 	type Expense = {
 		id: string;
@@ -219,6 +221,32 @@
 		{ key: "amount", label: "Amount" }
 	];
 
+	// ---- column visibility + detail ----
+	const COLUMNS = [
+		{ key: "category", label: "Category" },
+		{ key: "date", label: "Date", locked: true },
+		{ key: "place", label: "Location / Building" },
+		{ key: "amount", label: "Amount" },
+		{ key: "notes", label: "Notes" }
+	];
+	let visible = $state<Record<string, boolean>>({
+		date: true,
+		category: true,
+		place: true,
+		amount: true,
+		notes: true
+	});
+	let detail = $state<Expense | null>(null);
+	const detailFields = (e: Expense) => [
+		{ label: "Category", value: categoryLabel(e.category) },
+		{ label: "Date", value: e.date },
+		{ label: "Location", value: e.location_name },
+		{ label: "Building", value: e.building_name },
+		{ label: "Amount", value: idr(e.amount) },
+		{ label: "Notes", value: e.notes, full: true },
+		{ label: "Expense ID", value: e.id, mono: true, full: true }
+	];
+
 	function clearFilters() {
 		filterCategory = "";
 		filterLocation = "";
@@ -340,6 +368,7 @@
 			</Popover>
 
 			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
+			<ColumnMenu bind:visible options={COLUMNS} storageKey="kos.columns.expenses" />
 		</div>
 
 		<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add expense</Button>
@@ -380,32 +409,39 @@
 			<Table>
 				<TableHeader>
 					<TableRow>
-						<TableHead>Category</TableHead>
-						<TableHead>Date</TableHead>
-						<TableHead>Location / Building</TableHead>
-						<TableHead class="text-right">Amount</TableHead>
-						<TableHead>Notes</TableHead>
+						{#if visible.category !== false}<TableHead>Category</TableHead>{/if}
+						{#if visible.date !== false}<TableHead>Date</TableHead>{/if}
+						{#if visible.place !== false}<TableHead>Location / Building</TableHead>{/if}
+						{#if visible.amount !== false}<TableHead class="text-right">Amount</TableHead>{/if}
+						{#if visible.notes !== false}<TableHead>Notes</TableHead>{/if}
 						<TableHead class="text-right">Actions</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
 					{#each expenses as e (e.id)}
 						<TableRow>
-							<TableCell>
-								{#if e.category}
-									<Badge variant="secondary">{categoryLabel(e.category)}</Badge>
-								{:else}
-									<span class="text-muted-foreground">—</span>
-								{/if}
-							</TableCell>
-							<TableCell>{e.date}</TableCell>
-							<TableCell class="max-w-xs truncate text-muted-foreground">
-								{e.building_name ? `${e.building_name} (${e.location_name ?? "-"})` : e.location_name ?? "-"}
-							</TableCell>
-							<TableCell class="text-right font-medium">{idr(e.amount)}</TableCell>
-							<TableCell class="text-muted-foreground">{e.notes ?? "-"}</TableCell>
+							{#if visible.category !== false}
+								<TableCell>
+									{#if e.category}
+										<Badge variant="secondary">{categoryLabel(e.category)}</Badge>
+									{:else}
+										<span class="text-muted-foreground">—</span>
+									{/if}
+								</TableCell>
+							{/if}
+							{#if visible.date !== false}<TableCell>{e.date}</TableCell>{/if}
+							{#if visible.place !== false}
+								<TableCell class="max-w-xs truncate text-muted-foreground">
+									{e.building_name ? `${e.building_name} (${e.location_name ?? "-"})` : e.location_name ?? "-"}
+								</TableCell>
+							{/if}
+							{#if visible.amount !== false}<TableCell class="text-right font-medium">{idr(e.amount)}</TableCell>{/if}
+							{#if visible.notes !== false}<TableCell class="text-muted-foreground">{e.notes ?? "-"}</TableCell>{/if}
 							<TableCell class="text-right">
 								<div class="flex justify-end gap-1">
+									<Button variant="ghost" size="sm" onclick={() => (detail = e)} title="Details">
+										<Info class="h-4 w-4" />
+									</Button>
 									<Button variant="ghost" size="sm" onclick={() => openEdit(e)} title="Edit">
 										<Pencil class="h-4 w-4" />
 									</Button>
@@ -424,6 +460,16 @@
 		{/if}
 	</div>
 </div>
+
+<RecordDetail
+	open={detail !== null}
+	onOpenChange={(o) => {
+		if (!o) detail = null;
+	}}
+	title={detail ? `Expense ${detail.date}` : "Expense"}
+	description="Expense details"
+	fields={detail ? detailFields(detail) : []}
+/>
 
 <Dialog bind:open={dialogOpen}>
 	<DialogContent class="sm:max-w-md">

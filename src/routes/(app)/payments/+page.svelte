@@ -8,7 +8,7 @@
 		listRenters,
 		recordPayment
 	} from "$lib/db";
-	import { Printer, Receipt, Filter, X } from "@lucide/svelte";
+	import { Printer, Receipt, Filter, X, Info } from "@lucide/svelte";
 	import { tenant } from "$lib/stores/auth.svelte.ts";
 	import { Separator } from "$lib/components/ui/separator";
 	import DatePicker from "$lib/components/date-picker.svelte";
@@ -35,6 +35,8 @@
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
 	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
+	import ColumnMenu from "$lib/components/ui/column-menu.svelte";
+	import RecordDetail from "$lib/components/ui/record-detail.svelte";
 	import {
 		Popover,
 		PopoverContent,
@@ -138,6 +140,39 @@
 		{ key: "amount", label: "Amount" },
 	];
 	const PAYMENT_METHODS = ["cash", "transfer"] as const;
+
+	// ---- column visibility + detail ----
+	const COLUMNS = [
+		{ key: "date", label: "Date", locked: true },
+		{ key: "renter", label: "Renter" },
+		{ key: "room", label: "Room" },
+		{ key: "period", label: "Period" },
+		{ key: "method", label: "Method" },
+		{ key: "amount", label: "Amount" }
+	];
+	let visible = $state<Record<string, boolean>>({
+		date: true,
+		renter: true,
+		room: true,
+		period: true,
+		method: true,
+		amount: true
+	});
+	let detail = $state<Payment | null>(null);
+	const detailFields = (p: Payment) => [
+		{ label: "Date", value: p.date },
+		{ label: "Renter", value: p.renter_name },
+		{ label: "Location", value: p.location_name },
+		{ label: "Building", value: p.building_name },
+		{ label: "Room", value: p.room_name },
+		{ label: "Bill period", value: p.bill_period, mono: true },
+		{ label: "Method", value: p.method },
+		{ label: "Amount", value: idr(p.amount) },
+		{ label: "Notes", value: p.notes, full: true },
+		{ label: "Receipt #", value: p.id.slice(-6).toUpperCase(), mono: true, full: true }
+	];
+	// Data columns still shown, plus the always-visible actions column.
+	const columnCount = $derived(1 + COLUMNS.filter((c) => visible[c.key] !== false).length);
 
 	// Derived filter options
 	const renterNames = $derived(renterOptions.map((r) => r.name).toSorted());
@@ -408,6 +443,7 @@
 			</Popover>
 
 			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
+			<ColumnMenu bind:visible options={COLUMNS} storageKey="kos.columns.payments" />
 		</div>
 
 		<Button size="sm" onclick={openRecord} disabled={contracts.length === 0}>Record payment</Button>
@@ -434,19 +470,19 @@
 			<Table.Root>
 				<Table.Header>
 					<Table.Row>
-						<Table.Head>Date</Table.Head>
-						<Table.Head>Renter</Table.Head>
-						<Table.Head>Room</Table.Head>
-						<Table.Head>Period</Table.Head>
-						<Table.Head>Method</Table.Head>
-						<Table.Head class="text-right">Amount</Table.Head>
-						<Table.Head class="w-16"></Table.Head>
+						{#if visible.date !== false}<Table.Head>Date</Table.Head>{/if}
+						{#if visible.renter !== false}<Table.Head>Renter</Table.Head>{/if}
+						{#if visible.room !== false}<Table.Head>Room</Table.Head>{/if}
+						{#if visible.period !== false}<Table.Head>Period</Table.Head>{/if}
+						{#if visible.method !== false}<Table.Head>Method</Table.Head>{/if}
+						{#if visible.amount !== false}<Table.Head class="text-right">Amount</Table.Head>{/if}
+						<Table.Head class="w-24"></Table.Head>
 					</Table.Row>
 				</Table.Header>
 					<Table.Body>
 						{#if total === 0 && hasActiveFilters()}
 							<Table.Row>
-								<Table.Cell colspan={7} class="h-24 text-center text-muted-foreground">
+								<Table.Cell colspan={columnCount} class="h-24 text-center text-muted-foreground">
 									<p class="text-sm font-medium text-foreground">No payments match your filters</p>
 									<p class="text-sm">Try adjusting or clearing the filters.</p>
 									<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
@@ -456,7 +492,7 @@
 							</Table.Row>
 						{:else if total === 0}
 							<Table.Row>
-								<Table.Cell colspan={7} class="h-24 text-center text-muted-foreground">
+								<Table.Cell colspan={columnCount} class="h-24 text-center text-muted-foreground">
 									<p class="text-sm font-medium text-foreground">No payments in {periodLabel(month)}</p>
 									<p class="text-sm">
 										{month ? "Pick another month or show all months." : "Record a payment to see it here."}
@@ -466,13 +502,16 @@
 						{:else}
 							{#each payments as pm (pm.id)}
 								<Table.Row>
-									<Table.Cell>{pm.date}</Table.Cell>
-									<Table.Cell>{pm.renter_name}</Table.Cell>
-									<Table.Cell>{pm.room_name}</Table.Cell>
-									<Table.Cell class="font-mono">{pm.bill_period}</Table.Cell>
-									<Table.Cell class="capitalize">{pm.method}</Table.Cell>
-									<Table.Cell class="text-right">{idr(pm.amount)}</Table.Cell>
+									{#if visible.date !== false}<Table.Cell>{pm.date}</Table.Cell>{/if}
+									{#if visible.renter !== false}<Table.Cell>{pm.renter_name}</Table.Cell>{/if}
+									{#if visible.room !== false}<Table.Cell>{pm.room_name}</Table.Cell>{/if}
+									{#if visible.period !== false}<Table.Cell class="font-mono">{pm.bill_period}</Table.Cell>{/if}
+									{#if visible.method !== false}<Table.Cell class="capitalize">{pm.method}</Table.Cell>{/if}
+									{#if visible.amount !== false}<Table.Cell class="text-right">{idr(pm.amount)}</Table.Cell>{/if}
 									<Table.Cell class="text-right">
+										<Button variant="ghost" size="sm" onclick={() => (detail = pm)} title="Details" aria-label={`Details for ${pm.renter_name}`}>
+											<Info class="h-4 w-4" />
+										</Button>
 										<Button variant="ghost" size="sm" onclick={() => openReceipt(pm)} title="Receipt">
 											<Receipt class="h-4 w-4" />
 										</Button>
@@ -487,6 +526,16 @@
 			<TablePagination bind:page bind:pageSize {total} />
 		{/if}
 	</div>
+
+	<RecordDetail
+		open={detail !== null}
+		onOpenChange={(o) => {
+			if (!o) detail = null;
+		}}
+		title={detail ? `Payment — ${detail.renter_name}` : "Payment"}
+		description="Payment details"
+		fields={detail ? detailFields(detail) : []}
+	/>
 
 	<Dialog.Root bind:open={openPay}>
 		<Dialog.Content>

@@ -36,10 +36,12 @@
 		PopoverContent,
 		PopoverTrigger
 	} from "$lib/components/ui/popover/index.js";
-import { Pencil, Trash2, Plus, Filter, X } from "@lucide/svelte";
+import { Pencil, Trash2, Plus, Filter, X, Info } from "@lucide/svelte";
 import { FilterCombobox, FieldCombobox } from "$lib/components/ui/combobox/index.js";
 import { type SortState } from "$lib/sorting";
 import SortMenu from "$lib/components/ui/sort-menu.svelte";
+import ColumnMenu from "$lib/components/ui/column-menu.svelte";
+import RecordDetail from "$lib/components/ui/record-detail.svelte";
 import TablePagination from "$lib/components/ui/table-pagination.svelte";
 import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
 import { debouncedValue } from "$lib/debounced.svelte";
@@ -332,6 +334,37 @@ let sorts = $state<SortState<SortKey>[]>([]);
 		{ key: "type", label: "Type" },
 		{ key: "capacity", label: "Capacity" }
 	];
+
+	// ---- column visibility + detail ----
+	const COLUMNS = [
+		{ key: "name", label: "Name", locked: true },
+		{ key: "building", label: "Building" },
+		{ key: "location", label: "Location" },
+		{ key: "type", label: "Type" },
+		{ key: "capacity", label: "Capacity" },
+		{ key: "rent", label: "Monthly rent" },
+		{ key: "status", label: "Status" }
+	];
+	let visible = $state<Record<string, boolean>>({
+		name: true,
+		building: true,
+		location: true,
+		type: true,
+		capacity: true,
+		rent: true,
+		status: true
+	});
+	let detail = $state<Room | null>(null);
+	const detailFields = (r: Room) => [
+		{ label: "Name", value: r.name },
+		{ label: "Building", value: r.building_name },
+		{ label: "Location", value: r.location_name },
+		{ label: "Type", value: r.type },
+		{ label: "Capacity", value: r.capacity },
+		{ label: "Monthly rent", value: `Rp ${formatIDR(r.monthly_rent)}` },
+		{ label: "Status", value: r.status },
+		{ label: "Room ID", value: r.id, mono: true, full: true }
+	];
 </script>
 
 <svelte:head><title>Rooms</title></svelte:head>
@@ -393,6 +426,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 			</Popover>
 
 			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
+			<ColumnMenu bind:visible options={COLUMNS} storageKey="kos.columns.rooms" />
 		</div>
 
 		<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add room</Button>
@@ -433,30 +467,35 @@ let sorts = $state<SortState<SortKey>[]>([]);
 			<Table>
 				<TableHeader>
 					<TableRow>
-						<TableHead>Name</TableHead>
-						<TableHead>Building</TableHead>
-						<TableHead>Location</TableHead>
-						<TableHead>Type</TableHead>
-						<TableHead>Capacity</TableHead>
-						<TableHead>Monthly rent</TableHead>
-						<TableHead>Status</TableHead>
+						{#if visible.name !== false}<TableHead>Name</TableHead>{/if}
+						{#if visible.building !== false}<TableHead>Building</TableHead>{/if}
+						{#if visible.location !== false}<TableHead>Location</TableHead>{/if}
+						{#if visible.type !== false}<TableHead>Type</TableHead>{/if}
+						{#if visible.capacity !== false}<TableHead>Capacity</TableHead>{/if}
+						{#if visible.rent !== false}<TableHead>Monthly rent</TableHead>{/if}
+						{#if visible.status !== false}<TableHead>Status</TableHead>{/if}
 						<TableHead class="text-right">Actions</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
 					{#each rooms as room (room.id)}
 						<TableRow>
-							<TableCell class="font-medium">{room.name}</TableCell>
-							<TableCell>{room.building_name ?? "—"}</TableCell>
-							<TableCell>{room.location_name ?? "—"}</TableCell>
-							<TableCell><Badge variant="outline">{room.type}</Badge></TableCell>
-							<TableCell>{room.capacity}</TableCell>
-							<TableCell>Rp {formatIDR(room.monthly_rent)}</TableCell>
-							<TableCell>
-								<Badge variant="outline" class={ROOM_STATUS_BADGE[room.status]}>{room.status}</Badge>
-							</TableCell>
+							{#if visible.name !== false}<TableCell class="font-medium">{room.name}</TableCell>{/if}
+							{#if visible.building !== false}<TableCell>{room.building_name ?? "—"}</TableCell>{/if}
+							{#if visible.location !== false}<TableCell>{room.location_name ?? "—"}</TableCell>{/if}
+							{#if visible.type !== false}<TableCell><Badge variant="outline">{room.type}</Badge></TableCell>{/if}
+							{#if visible.capacity !== false}<TableCell>{room.capacity}</TableCell>{/if}
+							{#if visible.rent !== false}<TableCell>Rp {formatIDR(room.monthly_rent)}</TableCell>{/if}
+							{#if visible.status !== false}
+								<TableCell>
+									<Badge variant="outline" class={ROOM_STATUS_BADGE[room.status]}>{room.status}</Badge>
+								</TableCell>
+							{/if}
 							<TableCell class="text-right">
 								<div class="flex justify-end gap-1">
+									<Button variant="ghost" size="icon-sm" onclick={() => (detail = room)} aria-label="Room details">
+										<Info />
+									</Button>
 									<Button variant="ghost" size="icon-sm" onclick={() => openEdit(room)} aria-label="Edit room">
 										<Pencil />
 									</Button>
@@ -481,6 +520,16 @@ let sorts = $state<SortState<SortKey>[]>([]);
 		{/if}
 	</div>
 </div>
+
+<RecordDetail
+	open={detail !== null}
+	onOpenChange={(o) => {
+		if (!o) detail = null;
+	}}
+	title={detail?.name ?? "Room"}
+	description="Room details"
+	fields={detail ? detailFields(detail) : []}
+/>
 
 <Dialog bind:open={dialogOpen}>
 	<DialogContent class="sm:max-w-lg">

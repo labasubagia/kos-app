@@ -23,11 +23,13 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		DialogHeader,
 		DialogTitle
 	} from "$lib/components/ui/dialog/index.js";
-	import { Pencil, Trash2, Plus, Filter, X } from "@lucide/svelte";
+	import { Pencil, Trash2, Plus, Filter, X, Info } from "@lucide/svelte";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
+	import ColumnMenu from "$lib/components/ui/column-menu.svelte";
+	import RecordDetail from "$lib/components/ui/record-detail.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
 	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
 	import { debouncedValue } from "$lib/debounced.svelte";
@@ -52,6 +54,19 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	// ---- filter/sort/paging ----
 	type SortKey = "name";
 	const SORT_OPTIONS: { key: SortKey; label: string }[] = [{ key: "name", label: "Name" }];
+
+	// ---- column visibility + detail ----
+	const COLUMNS = [
+		{ key: "name", label: "Name", locked: true },
+		{ key: "buildings", label: "Buildings" }
+	];
+	let visible = $state<Record<string, boolean>>({ name: true, buildings: true });
+	let detail = $state<Location | null>(null);
+	const detailFields = (l: Location) => [
+		{ label: "Name", value: l.name },
+		{ label: "Buildings", value: l.building_count },
+		{ label: "Location ID", value: l.id, mono: true, full: true }
+	];
 	let searchInput = $state("");
 	const search = debouncedValue(() => searchInput);
 	let sorts = $state<SortState<SortKey>[]>([]);
@@ -227,6 +242,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			</Popover>
 
 			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
+			<ColumnMenu bind:visible options={COLUMNS} storageKey="kos.columns.locations" />
 		</div>
 
 		<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add location</Button>
@@ -262,17 +278,20 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			<Table>
 				<TableHeader>
 					<TableRow>
-						<TableHead>Name</TableHead>
-						<TableHead>Buildings</TableHead>
+						{#if visible.name !== false}<TableHead>Name</TableHead>{/if}
+						{#if visible.buildings !== false}<TableHead>Buildings</TableHead>{/if}
 						<TableHead class="text-right">Actions</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
 					{#each locations as loc (loc.id)}
 						<TableRow>
-							<TableCell class="font-medium">{loc.name}</TableCell>
-							<TableCell>{loc.building_count}</TableCell>
+							{#if visible.name !== false}<TableCell class="font-medium">{loc.name}</TableCell>{/if}
+							{#if visible.buildings !== false}<TableCell>{loc.building_count}</TableCell>{/if}
 							<TableCell class="text-right">
+								<Button variant="ghost" size="sm" onclick={() => (detail = loc)} title="Details" aria-label={`Details for ${loc.name}`}>
+									<Info class="h-4 w-4" />
+								</Button>
 								<Button variant="ghost" size="sm" onclick={() => openEdit(loc)} title="Edit">
 									<Pencil class="h-4 w-4" />
 								</Button>
@@ -296,6 +315,16 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		{/if}
 	</div>
 </div>
+
+<RecordDetail
+	open={detail !== null}
+	onOpenChange={(o) => {
+		if (!o) detail = null;
+	}}
+	title={detail?.name ?? "Location"}
+	description="Location details"
+	fields={detail ? detailFields(detail) : []}
+/>
 
 <Dialog bind:open={dialogOpen}>
 	<DialogContent class="sm:max-w-md">

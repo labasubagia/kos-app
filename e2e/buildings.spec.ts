@@ -12,7 +12,7 @@ test("building CRUD round-trip under a fresh location", async ({ page }) => {
 	await createBuilding(page, location, name);
 
 	const row = page.locator("tbody tr", { hasText: name });
-	await row.locator("button").nth(1).click();
+	await row.locator('button[title="Delete"]').click();
 	// Scope to the table: the success toast also contains the name.
 	await expect(row).toHaveCount(0);
 });
