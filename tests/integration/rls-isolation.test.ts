@@ -113,7 +113,7 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 		if (failures.length) throw new Error(`rls-isolation cleanup: ${failures.join("; ")}`);
 	}, 60_000);
 
-	async function makeUser(prefix: string): Promise<{ email: string }> {
+	async function makeUser(prefix: string): Promise<{ id: string; email: string }> {
 		const email = `${prefix}-${Date.now()}@test.dev`;
 		const { data, error } = await admin.auth.admin.createUser({
 			email,
@@ -122,7 +122,7 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 		});
 		expect(error, `createUser ${email}: ${error?.message}`).toBeNull();
 		createdUserIds.push(data.user.id);
-		return { email };
+		return { id: data.user.id, email };
 	}
 
 	it("A sees its own rows; B sees zero of A's", async () => {
@@ -275,5 +275,59 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 			amount: 100000,
 		});
 		expect(ownErr, "A paying its own bill: " + ownErr?.message).toBeNull();
+	}, 60_000);
+
+	// Issue #139: RLS asks "is the caller an owner?" but not "does an owner remain?",
+	// so the last owner could delete or demote themselves and leave the tenant
+	// permanently without member management or settings. The guard is a trigger,
+	// so it also protects the service role and any future client.
+	it("an owner cannot delete or demote the last owner", async () => {
+		const a = await makeUser("owner-a");
+		const b = await makeUser("owner-b");
+		const clientA = await signIn(a.email);
+		const tenantA = await createTenant(clientA, "Owner Tenant A");
+		createdTenantIds.push(tenantA);
+
+		const { error: demoteErr } = await clientA
+			.from("memberships")
+			.update({ role: "admin" })
+			.eq("tenant_id", tenantA)
+			.eq("user_id", a.id);
+		expect(demoteErr?.message ?? "", "demoting the last owner must be rejected").toContain(
+			"must keep at least one owner",
+		);
+
+		const { error: deleteErr } = await clientA
+			.from("memberships")
+			.delete()
+			.eq("tenant_id", tenantA)
+			.eq("user_id", a.id);
+		expect(deleteErr?.message ?? "", "deleting the last owner must be rejected").toContain(
+			"must keep at least one owner",
+		);
+
+		// The rejected writes left the tenant manageable: one owner, and the
+		// owner-only RPC still works.
+		const { data: members, error: membersErr } = await clientA.rpc("tenant_members", { p_tenant: tenantA });
+		expect(membersErr, `tenant_members after the rejected writes: ${membersErr?.message}`).toBeNull();
+		expect((members ?? []).filter((m) => m.role === "owner").length).toBe(1);
+
+		// With a second owner the same removal is allowed: the rule protects the
+		// last owner, not every owner.
+		const { data: invitedId, error: inviteErr } = await clientA.rpc("invite_member", { p_email: b.email });
+		expect(inviteErr, `invite ${b.email}: ${inviteErr?.message}`).toBeNull();
+		const { error: promoteErr } = await clientA
+			.from("memberships")
+			.update({ role: "owner" })
+			.eq("tenant_id", tenantA)
+			.eq("user_id", invitedId as string);
+		expect(promoteErr, `promote ${b.email}: ${promoteErr?.message}`).toBeNull();
+
+		const { error: removeErr } = await clientA
+			.from("memberships")
+			.delete()
+			.eq("tenant_id", tenantA)
+			.eq("user_id", invitedId as string);
+		expect(removeErr, `removing the second owner: ${removeErr?.message}`).toBeNull();
 	}, 60_000);
 });

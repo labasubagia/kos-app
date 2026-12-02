@@ -20,6 +20,12 @@ PostgreSQL schema (Supabase). **Multi-tenant (SaaS)**: each owner has their own 
 
 - PK `(user_id, tenant_id)`.
 - `owner`: manages members + settings. `admin`: daily operations (rooms, renters, contracts, bills).
+- **A tenant always keeps at least one owner**: the `memberships_guard_last_owner`
+  trigger rejects deleting, demoting or moving the last owner
+  (`20260101000026_memberships_last_owner_guard.sql`). The UI also hides
+  self-removal, but the database is the boundary — RLS only authorizes *who* may
+  write, never what the write leaves behind. Promote or invite another owner
+  first. Deleting the tenant itself (cascade) is still allowed.
 
 ## Business tables
 All data tables carry **`tenant_id`** (fk→tenants): `locations`, `buildings`, `rooms`, `renters`, `contracts`, `bills`, `payments`.
