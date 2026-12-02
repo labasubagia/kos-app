@@ -1,0 +1,81 @@
+// Contracts: the paged list, the check-in/out lifecycle RPCs and the option
+// lists their dialogs need.
+import { supabase } from "$lib/supabase";
+import { optionalFilter, paged, type ListSortColumn, type PageArgs } from "$lib/data/list";
+
+const CONTRACT_SORTS: Record<string, ListSortColumn> = {
+	renter: { column: "renter_name" },
+	location: { column: "location_name" },
+	building: { column: "building_name" },
+	room: { column: "room_name" },
+	start: { column: "start_date" },
+	end: { column: "end_date", nullsFirst: true },
+	rent: { column: "monthly_rent" },
+};
+
+export const listContractsPage = (
+	args: PageArgs & {
+		renter?: string;
+		location?: string;
+		building?: string;
+		room?: string;
+		/** Keep contracts whose stay window overlaps from..to (YYYY-MM-DD). */
+		from?: string;
+		to?: string;
+	} = {},
+) =>
+	paged(
+		"v_contracts_list",
+		{
+			...args,
+			filters: [
+				...optionalFilter("renter_name", "eq", args.renter),
+				...optionalFilter("location_name", "eq", args.location),
+				...optionalFilter("building_name", "eq", args.building),
+				...optionalFilter("room_name", "eq", args.room),
+				...(args.from
+					? [{ column: "end_date", op: "or" as const, value: `end_date.gte.${args.from},end_date.is.null` }]
+					: []),
+				...optionalFilter("start_date", "lte", args.to),
+			],
+		},
+		CONTRACT_SORTS,
+		[{ key: "start", dir: "desc" }],
+	);
+
+// Active contracts with the flat names and rent the bill/payment dialogs show
+// in their info card. Reads the list view so no nested embeds are needed.
+export const listActiveContractDetails = () =>
+	supabase
+		.from("v_contracts_list")
+		.select(
+			"id, renter_name, room_name, building_name, location_name, monthly_rent, deposit, due_day, start_date, end_date",
+		)
+		.eq("active", true)
+		.order("renter_name");
+
+export const listAvailableRooms = () =>
+	supabase
+		.from("rooms")
+		.select("id, name, status, monthly_rent, building_id, buildings(locations(name), name)")
+		.eq("status", "available")
+		.order("name");
+
+// `p_due_day` is gone from the RPC (contracts.due_day is derived from
+// start_date), so it is not part of the payload.
+export const checkInContract = (input: {
+	p_renter_id: string;
+	p_room_id: string;
+	p_start_date: string;
+	p_end_date?: string | null;
+	p_monthly_rent: number;
+	p_deposit: number;
+	p_grace_days: number;
+	p_late_fee_per_period: number;
+}) => supabase.rpc("check_in_contract", input);
+
+export const extendContract = (input: { p_contract_id: string; p_new_end_date: string }) =>
+	supabase.rpc("extend_contract", input);
+
+export const checkOutContract = (input: { p_contract_id: string; p_deductions: number }) =>
+	supabase.rpc("check_out_contract", input);

@@ -19,6 +19,12 @@
 - **Monthly bill generation** → Supabase Edge Function (scheduled) or generate on-demand when a page opens.
 - **Auth** → Supabase Auth (single admin today).
 
+## Data layer (`src/lib/data/`)
+- One module per domain — `auth`, `tenant`, `members`, `locations`, `rooms`, `renters`, `contracts`, `bills`, `payments`, `expenses`, `finance`, `overview` — plus `list.ts` (the shared paged-list helper) and `schema.ts` (Row / Insert / Update types derived from the migrations). `src/lib/db.ts` is a barrel that re-exports them for pages.
+- Write helpers take the derived Insert/Update types instead of `Record<string, unknown>`, so a column rename or a wrong enum value is a compile error (`npm run check`). `supabase gen types typescript --linked` can regenerate `schema.ts`; the reviewed migrations stay the source of truth.
+- Only `auth.ts` and `src/lib/stores/auth.svelte.ts` hold the session client; pages never import `$lib/supabase`.
+- **Page-level validation is a UX guardrail only.** Dialog checks and disabled buttons keep obvious mistakes from reaching the network; the database decides what is accepted. Constraints, partial unique indexes and RLS are the invariant boundary, so a bug (or a hand-made API call) cannot bend the rules.
+
 ## Alternatives
 - **Next.js + Supabase** — valid, but heavier for the same result; SvelteKit is lighter on GitHub Pages.
 - Laravel/backend server **dropped** — not free, not needed.
