@@ -35,7 +35,7 @@ SvelteKit 3 + Svelte 5 runes, Tailwind v4, shadcn-svelte (bits-ui), Supabase JS,
 - **Contracts** (`/contracts`): "Check in" (renter, room, monthly rent, deposit, grace days, late fee, end date optional), "Extend" (new end date), "Check out" (deductions), details.
 
 ### Billing
-- **Bills** (`/bills`): "Generate {selectedMonth}" (Edge Function `generate_bills`), "Add bill" (single bill for one renter/contract), filters by location/building/room/renter/status, details, delete, month filter.
+- **Bills** (`/bills`): "Generate December 2026 bills" with a confirm preview (Edge Function `generate_bills`; prose label + preview added in #190), "Add bill" (single bill for one renter/contract), filters by location/building/room/renter/status, details, delete, month filter.
 - **Payments** (`/payments`): "Record payment" (contract, period or "Oldest first (FIFO)", amount, method cash/transfer, date, notes), receipt dialog with print, filters by location/building/room/renter/period/method.
 
 ### Money overview
@@ -86,7 +86,7 @@ Footer: avatar + email + "Sign out". Mobile: hamburger → drawer with focus tra
 ## Error, Empty and Loading States
 
 - Loading: `<Skeleton>` rows in each `ListCard` skeleton snippet, plus a full-page "Loading…" while `requireAuth` resolves.
-- Empty: per-page `emptyTitle`/`emptyText` (e.g. "No bills for this month" + "Generate bills for this month to get started."), separate filtered-empty copy, "No members yet", finance "Go to Payments"/"Go to Expenses".
+- Empty: per-page `emptyTitle`/`emptyText` (e.g. "No bills for this month" + `Use "Generate December 2026 bills" to create them.` — prose period since #190), separate filtered-empty copy, "No members yet", finance "Go to Payments"/"Go to Expenses".
 - Errors: `toast.error` with a description; `EntityDialog` shows an inline `error` string; delete of a location with buildings maps to a friendly message.
 - Guardrails: disabled primary buttons while `submitting`/`busy` ("Saving…", "Generating…", "Deleting…", "Adding…").
 

@@ -2,6 +2,8 @@
 
 Evidence: `(app)/bills/+page.svelte` (generate action, month filter, empty states), `supabase/migrations`, `e2e/bills.spec.ts`. Findings `code`.
 
+**Status: fixed in #190.** The label is prose, the button opens a confirm preview with the contract count and total, the outcome is stated on the page, and a run that creates nothing explains why. The findings below describe the state at audit time.
+
 ## Friction Scorecard
 
 | Metric | Value |

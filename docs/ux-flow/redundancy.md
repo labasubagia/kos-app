@@ -13,7 +13,7 @@ Cross-cutting pass over the 8 critiques in `journeys/` and the catalog's candida
 | Clear filters | Filter-bar clear action | Filtered-empty state's `onClear` in `ListCard` | — | **Keep both.** One is in context (empty state), one is in the toolbar. Harmless duplication of an idempotent action. |
 | Find a payment | Payments list filter (renter/period) | Receipt dialog from a bill row | — | **Keep both.** Read vs act. |
 | Record a payment | Payments page "Record payment" | Bill row payment action | — | **Mark one canonical.** Two entry points use different wording for the same act and neither is documented as the primary. |
-| Create a bill | "Generate {month}" (bulk) | "Add bill" (single) | — | **Keep both, differentiate.** Today the two buttons sit in the same slot with the same weight and produce indistinguishable rows (STORY-019/024). |
+| Create a bill | Bulk generation (primary, prose label + confirm preview since #190) | "Add bill" (single, outline) | — | **Keep both.** Generation is primary and previewed; the remaining gap is that manual bills carry no category, so rows stay indistinguishable (STORY-019/024). |
 
 ## Duplicate Information
 

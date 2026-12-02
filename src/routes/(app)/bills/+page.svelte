@@ -82,6 +82,12 @@
 	const pageSize = $derived(list.pageSize);
 	const loading = $derived(list.loading);
 	let generating = $state(false);
+	// The preview doubles as the confirmation: one click can create a whole month
+	// of money rows, and a bill cannot be edited afterwards (only deleted).
+	let confirmGenerate = $state(false);
+	// What the last run did, so the outcome lives on the page instead of a toast
+	// that disappears before the owner can read it.
+	let generateResult = $state<{ period: string; created: number; covered: number } | null>(null);
 	let constBill = $state<Bill | null>(null);
 	let contractOptions = $state<ContractOption[]>([]);
 	let deleting = $state(false);
@@ -225,6 +231,24 @@
 	const loadPage = (request: PageRequest) =>
 		listBillsPage({ ...query, page: request.page, pageSize: request.pageSize });
 
+	// What generation would cover, from the contracts already loaded for the Add-bill
+	// picker — no extra query, and the number the owner confirms is the number the
+	// function sees.
+	const coveredContracts = $derived(
+		contractOptions.filter((c) => isWithinStayWindow(selectedMonth, c.start_date, c.end_date)),
+	);
+	const generatePreview = $derived({
+		count: coveredContracts.length,
+		total: coveredContracts.reduce((sum, c) => sum + Number(c.monthly_rent), 0),
+	});
+
+	function generateResultMessage(result: { period: string; created: number; covered: number }) {
+		const label = periodLabel(result.period);
+		if (result.created > 0) return `${result.created} bills generated for ${label}.`;
+		if (result.covered === 0) return `No active contracts cover ${label} — nothing to bill.`;
+		return `${label} is already billed — no new bills created.`;
+	}
+
 	async function loadOptions() {
 		const [{ data: cs }, { data: p }, { data: rn }] = await Promise.all([
 			listActiveContractDetails(),
@@ -317,16 +341,21 @@
 		void loadArrearsSummary(arrearsQuery);
 	});
 
-	async function generate(period: string) {
+	function openGenerate() {
+		if (!selectedMonth) return;
 		// Only pre-check once the contract options have loaded; otherwise a slow
 		// load would wrongly report that nothing covers the month.
-		if (
-			contractOptions.length > 0 &&
-			!contractOptions.some((c) => isWithinStayWindow(period, c.start_date, c.end_date))
-		) {
-			toast.error(`No active contract covers ${period}`);
+		if (contractOptions.length > 0 && generatePreview.count === 0) {
+			toast.error(`No active contract covers ${periodLabel(selectedMonth)}`);
 			return;
 		}
+		confirmGenerate = true;
+	}
+
+	async function runGenerate() {
+		const period = selectedMonth;
+		const covered = generatePreview.count;
+		confirmGenerate = false;
 		generating = true;
 		const { data, error } = await generateBills({ p_period: period, p_tenant_id: $tenant?.tenantId });
 		generating = false;
@@ -334,10 +363,10 @@
 			toast.error(error.message);
 			return;
 		}
-		if (data === 0) {
-			toast.message("No bills created — month outside contract stay or already billed.");
-		} else {
-			toast.success(`Generated ${data} bill${data === 1 ? "" : "s"}`);
+		const created = Number(data ?? 0);
+		generateResult = { period, created, covered };
+		if (created > 0) {
+			toast.success(`Generated ${created} bill${created === 1 ? "" : "s"} for ${periodLabel(period)}`);
 		}
 		// A new bill can be past due already (due date = check-in day), so the
 		// arrears table has to refresh too.
@@ -509,8 +538,8 @@
 		{#snippet actions()}
 			<div class="flex flex-wrap items-center gap-2">
 				<MonthFilter bind:value={selectedMonth} allowAll={false} onchange={() => list.resetPage()} class="h-8" />
-				<Button size="sm" onclick={() => generate(selectedMonth)} disabled={generating || !selectedMonth}>
-					{generating ? "Generating…" : `Generate ${selectedMonth}`}
+				<Button size="sm" onclick={openGenerate} disabled={generating || !selectedMonth}>
+					{generating ? "Generating…" : `Generate ${periodLabel(selectedMonth)} bills`}
 				</Button>
 				<Button size="sm" variant="outline" onclick={openAddBill} disabled={contractOptions.length === 0}>
 					<Plus class="h-4 w-4" /> Add bill
@@ -518,6 +547,22 @@
 			</div>
 		{/snippet}
 	</FilterBar>
+
+	{#if generateResult}
+		<div
+			class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-muted/40 px-4 py-2 text-sm"
+			data-testid="generate-result"
+		>
+			<span>{generateResultMessage(generateResult)}</span>
+			<button
+				type="button"
+				class="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+				onclick={() => (generateResult = null)}
+			>
+				Dismiss
+			</button>
+		</div>
+	{/if}
 
 	<!-- One row renderer for both tables: the arrears table reuses the month
 	     table's columns, detail dialog, delete action and visibility choices.
@@ -657,7 +702,7 @@
 		filteredTitle="No bills match your filters"
 		filteredText="Try adjusting or clearing the filters."
 		emptyTitle="No bills for this month"
-		emptyText="Generate bills for this month to get started."
+		emptyText={`Use "Generate ${periodLabel(selectedMonth)} bills" to create them.`}
 		onClear={clearFilters}
 		bind:page={list.page}
 		bind:pageSize={list.pageSize}
@@ -706,6 +751,35 @@
 		description="Bill details"
 		fields={detail ? detailFields(detail) : []}
 	/>
+
+	<Dialog.Root bind:open={confirmGenerate}>
+		<Dialog.Content class="sm:max-w-md">
+			<Dialog.Header>
+				<Dialog.Title>Generate {periodLabel(selectedMonth)} bills?</Dialog.Title>
+				<Dialog.Description>
+					{#if generatePreview.count === 0}
+						No active contract covers {periodLabel(selectedMonth)}, so nothing would be created.
+					{:else}
+						{generatePreview.count} active contract{generatePreview.count === 1 ? "" : "s"} · total
+						{formatIDR(generatePreview.total)}
+					{/if}
+				</Dialog.Description>
+			</Dialog.Header>
+			<p class="text-xs text-muted-foreground">
+				A bill already created for a contract this month is left alone, so running this twice is safe.
+			</p>
+			<Dialog.Footer>
+				<Button variant="outline" onclick={() => (confirmGenerate = false)}>Cancel</Button>
+				<Button
+					onclick={runGenerate}
+					disabled={generating || generatePreview.count === 0}
+					data-testid="confirm-generate"
+				>
+					{generating ? "Generating…" : "Generate bills"}
+				</Button>
+			</Dialog.Footer>
+		</Dialog.Content>
+	</Dialog.Root>
 
 	<Dialog.Root bind:open={addBillOpen}>
 		<Dialog.Content class="sm:max-w-md">

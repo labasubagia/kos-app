@@ -12,14 +12,14 @@
 
 ### Steps
 1. Sidebar "Bills" — the list defaults to the current month and reads "No bills for this month" with "Generate bills for this month to get started.".
-2. Find the primary action in the toolbar, whose label is `Generate 2026-12` (the raw period string, not "December 2026").
+2. Find the primary action in the toolbar. At audit time its label was `Generate 2026-12` (the raw period string, not "December 2026"); **fixed in #190** — it now reads `Generate December 2026 bills` and opens a preview first.
 3. Press it → button shows "Generating…" → toast `Generated 12 bills`.
 4. The list refreshes with 12 unpaid rows; sort puts unpaid above paid.
 
 ### Variations
 - Re-running generation: duplicates are skipped, but the toast still reports a count, so the number can be 0.
 - Backdated/upfront generation for another period: pick the month filter first, then the button label follows it (`backdated and upfront bill generation for selected period`).
-- No active contracts: the button produces `Generated 0 bills` with no explanation.
+- No active contracts: the button used to produce `Generated 0 bills` with no explanation; **fixed in #190** — the page now states why (`No active contracts cover December 2026 — nothing to bill.`).
 
 ### Edge Cases
 - A contract that started mid-month still gets a full-period bill; the copy does not say so.
