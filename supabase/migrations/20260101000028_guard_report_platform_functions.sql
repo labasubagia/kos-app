@@ -224,13 +224,5 @@ comment on function public.schema_guard_report() is
 revoke all on function public.schema_guard_report() from public, anon, authenticated;
 grant execute on function public.schema_guard_report() to service_role;
 
--- A new function is visible to PostgREST only after a schema-cache reload.
-
-comment on function public.schema_guard_report() is
-	'Compares the applied schema with the reviewed guard inventory (RLS, policies, grants, definer functions, tenant-bound FKs). No rows = no drift.';
-
-revoke all on function public.schema_guard_report() from public, anon, authenticated;
-grant execute on function public.schema_guard_report() to service_role;
-
 -- A replaced function is visible to PostgREST only after a schema-cache reload.
 select pg_notify('pgrst', 'reload schema');
