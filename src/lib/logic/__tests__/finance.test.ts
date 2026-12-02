@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	axisScale,
+	clampDayWindow,
 	dayKey,
 	dayRange,
 	daySpan,
@@ -9,6 +10,7 @@ import {
 	financeTotals,
 	formatCompactIDR,
 	isDay,
+	MAX_BALANCE_DAYS,
 	isEmptyCashflow,
 	monthKey,
 	monthRange,
@@ -323,5 +325,28 @@ describe("signRuns", () => {
 	it("separates a flat zero run from the runs on either side", () => {
 		const runs = signRuns([10, 0, 0, -10]);
 		expect(runs.map((r) => r.tone)).toEqual(["positive", "zero", "negative"]);
+	});
+});
+
+describe("clampDayWindow", () => {
+	it("keeps a window inside the limit and orders it", () => {
+		expect(clampDayWindow("2026-01-01", "2026-01-31")).toEqual({ from: "2026-01-01", to: "2026-01-31" });
+		expect(clampDayWindow("2026-01-31", "2026-01-01")).toEqual({ from: "2026-01-01", to: "2026-01-31" });
+	});
+
+	it("caps a long window at the latest day", () => {
+		const out = clampDayWindow("1900-01-01", "2026-01-31");
+		expect(out.to).toBe("2026-01-31");
+		expect(daySpan(out.from, out.to) + 1).toBe(MAX_BALANCE_DAYS);
+	});
+
+	it("accepts a window exactly at the limit", () => {
+		const from = shiftDay("2026-01-31", -(MAX_BALANCE_DAYS - 1));
+		expect(clampDayWindow(from, "2026-01-31")).toEqual({ from, to: "2026-01-31" });
+	});
+
+	it("leaves malformed input alone", () => {
+		expect(clampDayWindow("", "2026-01-31")).toEqual({ from: "", to: "2026-01-31" });
+		expect(clampDayWindow("2026-02-30x", "2026-01-31")).toEqual({ from: "2026-02-30x", to: "2026-01-31" });
 	});
 });

@@ -86,10 +86,11 @@ the balance moves, and the rows behind it.
   day without money movement keeps the previous balance. It is the only series on
   the chart; income and expenses are read from the history table below it.
   - ranges: last **3 / 6 / 12 / 24 months** (default 3) from one compact menu,
-    or any range picked in the **range calendar**; a menu pick only moves the two
-    dates, and the calendar shows whatever range is active (it reads
-    `Custom range` when the dates match no preset). A reversed pick is charted
-    in calendar order;
+    or any range picked in the **range calendar** (the menu's `Custom range` entry
+    opens it). A menu pick only moves the two dates, and the calendar shows
+    whatever range is active. A reversed pick is charted in calendar order and a
+    window longer than **24 months** is clamped to its last 24 months, so the
+    chart never builds years of daily points;
   - the line is **coloured by the sign of the balance**: green above zero, grey
     at exactly zero and red below it. The series is split into colour runs (a
     segment that crosses zero is cut at the crossing) by the pure `signPieces`

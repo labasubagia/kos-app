@@ -7,9 +7,16 @@
 	// Two-ended date range in one calendar: the first click starts the range, the
 	// second ends it. `from`/`to` are YYYY-MM-DD strings and only change once the
 	// range is complete, so a filter never fires on a half-finished selection.
-	let { from = $bindable(""), to = $bindable(""), class: klass = "" }: {
+	let {
+		from = $bindable(""),
+		to = $bindable(""),
+		open = $bindable(false),
+		class: klass = "",
+	}: {
 		from?: string;
 		to?: string;
+		/** Lets the page open the calendar from another control (the range menu). */
+		open?: boolean;
 		class?: string;
 	} = $props();
 
@@ -55,7 +62,7 @@
 	});
 </script>
 
-<Popover.Root>
+<Popover.Root bind:open>
 	<Popover.Trigger
 		data-slot="date-range-trigger"
 		data-testid="date-range-trigger"
@@ -64,7 +71,7 @@
 		<CalendarDaysIcon class="size-4 opacity-50" />
 		<span class="whitespace-nowrap">{label}</span>
 	</Popover.Trigger>
-	<Popover.Content align="end" class="w-auto p-0">
+	<Popover.Content align="end" class="w-auto max-w-[calc(100vw-2rem)] overflow-x-auto p-0">
 		<RangeCalendar
 			bind:value={picked}
 			numberOfMonths={2}

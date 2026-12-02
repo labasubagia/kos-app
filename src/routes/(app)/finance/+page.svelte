@@ -32,6 +32,7 @@
 	import { toast } from "svelte-sonner";
 	import { formatIDR } from "$lib/logic/bills";
 	import {
+		clampDayWindow,
 		dayKey,
 		fillDailyGaps,
 		financeTotals,
@@ -79,7 +80,17 @@
 	let from = $state(initial.from);
 	let to = $state(initial.to);
 
-	const window = $derived(from <= to ? { from, to } : { from: to, to: from });
+	// Chart window, ordered and capped at 24 months (a longer pick would plot years
+	// of days). `syncedWindow` below also pushes the cap back into the two dates, so
+	// the calendar trigger can never show a window the chart is not drawing.
+	const window = $derived(clampDayWindow(from, to));
+	$effect(() => {
+		if (window.from === from && window.to === to) return;
+		from = window.from;
+		to = window.to;
+	});
+
+	let datePickerOpen = $state(false);
 	const activeRange = $derived(
 		QUICK_RANGES.find(
 			(r) =>
@@ -163,8 +174,12 @@
 	const rangeLabel = $derived(`${longDay(window.from)} – ${longDay(window.to)}`);
 
 	function chooseRange(next: string) {
-		// "custom" is picked in the calendar, not here; choosing it changes nothing.
-		if (next === "custom") return;
+		// "custom" has no preset dates: it opens the calendar, which is where a
+		// custom range is actually picked.
+		if (next === "custom") {
+			datePickerOpen = true;
+			return;
+		}
 		const preset = presetRange(Number(next));
 		from = preset.from;
 		to = preset.to;
@@ -330,7 +345,7 @@
 								{/each}
 							</SelectContent>
 						</Select>
-						<DateRangePicker bind:from bind:to />
+						<DateRangePicker bind:from bind:to bind:open={datePickerOpen} />
 					</div>
 				</div>
 			</Card.Header>
@@ -349,7 +364,7 @@
 					<p class="mt-2 text-xs text-muted-foreground">
 						Every payment adds to the balance and every expense takes away from it; a day without money movement
 						keeps the previous balance. The line is green above zero, grey at zero and red below it. Use the arrow
-						keys to step through days.
+						keys to step through days; the longest range is 24 months.
 					</p>
 				{/if}
 			</Card.Content>

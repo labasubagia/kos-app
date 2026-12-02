@@ -67,6 +67,26 @@ export function dayRange(from: string, to: string): string[] {
 	return days;
 }
 
+/** Longest chart window: 24 months. A longer pick would build a point per day for
+ * years of history, which is slow to draw and impossible to read. */
+export const MAX_BALANCE_DAYS = 731;
+
+/**
+ * Clamp a day window to at most `maxDays` days, keeping its end (the latest day a
+ * user picked). A reversed or malformed window comes back in calendar order
+ * untouched, so the caller never has to pre-validate.
+ */
+export function clampDayWindow(
+	from: string,
+	to: string,
+	maxDays: number = MAX_BALANCE_DAYS,
+): { from: string; to: string } {
+	if (!isDay(from) || !isDay(to)) return { from, to };
+	const [first, last] = from <= to ? [from, to] : [to, from];
+	if (daySpan(first, last) + 1 <= maxDays) return { from: first, to: last };
+	return { from: shiftDay(last, -(Math.max(1, maxDays) - 1)), to: last };
+}
+
 /** Shift a YYYY-MM period by whole months (negative goes back). */
 export function shiftMonth(period: string, delta: number): string {
 	const [year, month] = period.split("-").map(Number);

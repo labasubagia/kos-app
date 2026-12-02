@@ -307,6 +307,20 @@
 					{/if}
 				{/each}
 
+				<!-- a one-day window has no line to draw, so show its single point -->
+				{#if count === 1}
+					{#each series as s (s.key)}
+						<circle
+							cx={xAt(0)}
+							cy={yAt(s.values[0] ?? 0)}
+							r="4"
+							style="fill: {colorAt(s, s.values[0] ?? 0)}"
+							class="stroke-background"
+							stroke-width="1.5"
+						/>
+					{/each}
+				{/if}
+
 				<!-- month labels -->
 				{#each labels as label, i (label + i)}
 					{#if visibleLabel(i)}
