@@ -120,6 +120,8 @@ erDiagram
 ```
 
 ## Security (RLS)
+- **The guards are asserted, not just documented.** `public.schema_guard_report()` (migration `20260101000027`) is the reviewed inventory — RLS flags, the exact policy list and their membership expressions, `WITH CHECK`, `security_invoker` views, `SECURITY DEFINER` functions (pinned `search_path`, membership check), tenant-bound foreign keys, view grants — and `tests/integration/schema-guards.test.ts` fails on any drift. Adding a policy, RPC or foreign key means updating it in the same PR.
+- **RLS is the only data boundary.** The client's `$user` / `$tenant` stores, the auth gate in the app layout and the `?redirect=` parameter are UX state: they decide which screen to show, never which rows are readable. Anyone can call the Supabase API with their own token, so every table, view and RPC re-checks membership in Postgres.
 - **Business tables**: policy `tenant_id IN (SELECT tenant_id FROM memberships WHERE user_id = auth.uid())`.
 - **`memberships`**: members can read their tenant's memberships; only `owner` may insert/delete (manage admins). Role updates owner-only.
 - **`tenants`**: readable by users who are members.

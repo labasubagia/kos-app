@@ -25,3 +25,11 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run build
+      # Advisory data must be fetched online: an offline audit can report zero
+      # advisories from a stale cache and look clean while a known CVE ships.
+      # Only critical findings block a PR; the full report is logged so high and
+      # moderate ones become a follow-up issue instead of an unrelated red build.
+      - name: Audit dependencies (online)
+        run: |
+          npm audit --omit=dev --audit-level=critical
+          npm audit --omit=dev || true
