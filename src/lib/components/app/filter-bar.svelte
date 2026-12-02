@@ -54,7 +54,9 @@
 		{@render leading?.()}
 
 		{#if searchField}
-			<div class="w-full sm:w-56">{@render searchField()}</div>
+			<!-- Dense row: the Filter/Sort/Columns buttons are size="sm" (h-8), so the
+			     search field matches rather than sitting at the default h-10. -->
+			<div class="w-full sm:w-56 [&_input]:h-8">{@render searchField()}</div>
 		{/if}
 
 		{#if fields}

@@ -230,7 +230,7 @@
 			<h1 class="text-3xl font-bold tracking-tight">Dashboard</h1>
 			<p class="text-sm text-muted-foreground">Overview of rooms, income, arrears, and contracts</p>
 		</div>
-		<MonthFilter bind:value={month} onchange={changeMonth} />
+		<MonthFilter bind:value={month} onchange={changeMonth} class="h-8" />
 	</div>
 
 	<!-- Quick stats -->
