@@ -13,14 +13,8 @@
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Input } from "$lib/components/ui/input/index.js";
 	import { Label } from "$lib/components/ui/label/index.js";
-	import {
-		Dialog,
-		DialogContent,
-		DialogDescription,
-		DialogFooter,
-		DialogHeader,
-		DialogTitle
-	} from "$lib/components/ui/dialog/index.js";
+	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
+	import ListCard from "$lib/components/app/list-card.svelte";
 	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table/index.js";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import DatePicker from "$lib/components/date-picker.svelte";
@@ -31,12 +25,11 @@
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { FieldCombobox, FilterCombobox } from "$lib/components/ui/combobox/index.js";
 	import { type SortState } from "$lib/sorting";
-	import SortMenu from "$lib/components/app/sort-menu.svelte";
+	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
 	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
 	import type { ExpenseCategory } from "$lib/db";
-	import ColumnMenu from "$lib/components/app/column-menu.svelte";
-	import RecordDetail from "$lib/components/app/record-detail.svelte";
+		import RecordDetail from "$lib/components/app/record-detail.svelte";
 
 	type Expense = {
 		id: string;
@@ -307,24 +300,18 @@
 		</div>
 	</div>
 
-	<div class="flex flex-wrap items-center justify-between gap-2">
-		<div class="flex flex-wrap items-center gap-2">
-			<Popover>
-				<PopoverTrigger>
-					{#snippet child({ props })}
-						<Button variant="outline" size="sm" {...props} class="gap-2">
-							<Filter class="h-4 w-4" />
-							Filter
-							{#if hasActiveFilters()}
-								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
-									{(month?1:0)+(filterCategory?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)}
-								</Badge>
-							{/if}
-						</Button>
-					{/snippet}
-				</PopoverTrigger>
-				<PopoverContent class="w-80 p-4" side="bottom" align="end">
-					<div class="space-y-4">
+	<FilterBar
+		activeFilters={hasActiveFilters()}
+		activeCount={(month?1:0)+(filterCategory?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)}
+		onClear={clearFilters}
+		bind:sorts={sorts}
+		sortOptions={SORT_OPTIONS}
+		bind:visible={visible}
+		columns={COLUMNS}
+		storageKey="kos.columns.expenses"
+	>
+		{#snippet fields()}
+
 						<div>
 							<Label class="text-sm font-medium">Month</Label>
 							<MonthFilter bind:value={month} onchange={() => list.resetPage()} allowAll={true} class="w-full" />
@@ -341,29 +328,25 @@
 							<Label class="text-sm font-medium">Building</Label>
 							<FilterCombobox bind:value={filterBuilding} items={[{value: "", label: "All buildings"}, ...filteredExpenseBuildings.map(b => ({value: b.id, label: `${b.name} (${b.locations.name})`}))]} placeholder="All buildings" />
 						</div>
-					</div>
-					<div class="mt-4 border-t pt-3">
-						<button
-							type="button"
-							class="text-destructive flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-destructive/10"
-							onclick={clearFilters}
-						>
-							<span>Clear all filters</span>
-							<X class="h-3.5 w-3.5" />
-						</button>
-					</div>
-				</PopoverContent>
-			</Popover>
+		{/snippet}
+		{#snippet actions()}
+<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add expense</Button>
+		{/snippet}
+	</FilterBar>
 
-			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
-			<ColumnMenu bind:visible options={COLUMNS} storageKey="kos.columns.expenses" />
-		</div>
-
-		<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add expense</Button>
-	</div>
-
-		<div class="rounded-2xl border bg-card">
-			{#if loading}
+	<ListCard
+		loading={loading}
+		{total}
+		filtered={hasActiveFilters()}
+		filteredTitle="No expenses match your filters"
+		filteredText="Try adjusting or clearing the filters."
+		emptyTitle={`No expenses in ${periodLabel(month)}`}
+		emptyText={month ? "Pick another month or show all months." : 'Use "Add expense" to record one.'}
+		onClear={clearFilters}
+		bind:page={list.page}
+		bind:pageSize={list.pageSize}
+	>
+		{#snippet skeleton()}
 				<Table>
 					<TableBody>
 						{#each [1, 2, 3] as _}
@@ -378,22 +361,9 @@
 						{/each}
 					</TableBody>
 				</Table>
-			{:else if total === 0 && hasActiveFilters()}
-				<div class="flex flex-col items-center gap-1 p-10 text-center">
-					<p class="text-sm font-medium">No expenses match your filters</p>
-					<p class="text-sm text-muted-foreground">Try adjusting or clearing the filters.</p>
-					<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
-						<X class="h-4 w-4 mr-2" /> Clear filters
-					</Button>
-				</div>
-			{:else if total === 0}
-				<div class="flex flex-col items-center gap-1 p-10 text-center">
-					<p class="text-sm font-medium">No expenses in {periodLabel(month)}</p>
-					<p class="text-sm text-muted-foreground">
-						{month ? "Pick another month or show all months." : "Use \"Add expense\" to record one."}
-					</p>
-				</div>
-		{:else}
+		{/snippet}
+		{#snippet table()}
+
 			<Table>
 				<TableHeader>
 					<TableRow>
@@ -442,11 +412,8 @@
 					{/each}
 				</TableBody>
 			</Table>
-		{/if}
-		{#if !loading && total > 0}
-			<TablePagination bind:page={list.page} bind:pageSize={list.pageSize} {total} />
-		{/if}
-	</div>
+		{/snippet}
+	</ListCard>
 </div>
 
 <RecordDetail
@@ -459,16 +426,20 @@
 	fields={detail ? detailFields(detail) : []}
 />
 
-<Dialog bind:open={dialogOpen}>
-	<DialogContent class="sm:max-w-md">
-		<DialogHeader>
-			<DialogTitle>{form.id ? "Edit expense" : "Add expense"}</DialogTitle>
-			<DialogDescription>
-				{form.id ? "Update the expense details below." : "Record an operating cost (utilities, maintenance, etc.)."}
-			</DialogDescription>
-		</DialogHeader>
-
-		<div class="grid gap-4">
+<EntityDialog
+	bind:open={dialogOpen}
+	title={form.id ? "Edit expense" : "Add expense"}
+	description={form.id ? "Update the expense details below." : "Record an operating cost (utilities, maintenance, etc.)."}
+	error={formError}
+	submitting={submitting}
+	isEdit={!!form.id}
+	size="md"
+	layout="grid"
+	saveLabel="Save"
+	createLabel="Add"
+	onsubmit={submit}
+>
+	{#snippet fields()}
 			<div class="grid gap-2">
 				<Label for="exp-category">Category (optional)</Label>
 				<FieldCombobox
@@ -525,15 +496,5 @@
 				<Label>Notes</Label>
 				<Input bind:value={form.notes} placeholder="Optional (e.g. PLN bill, plumbing repair)" />
 			</div>
-
-			{#if formError}
-				<p class="text-sm text-destructive">{formError}</p>
-			{/if}
-		</div>
-
-		<DialogFooter>
-			<Button variant="outline" onclick={() => (dialogOpen = false)}>Cancel</Button>
-			<Button onclick={submit} disabled={submitting}>{submitting ? "Saving…" : form.id ? "Save" : "Add"}</Button>
-		</DialogFooter>
-	</DialogContent>
-</Dialog>
+	{/snippet}
+</EntityDialog>
