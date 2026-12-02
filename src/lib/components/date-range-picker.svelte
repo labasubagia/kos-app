@@ -72,11 +72,6 @@
 		<span class="whitespace-nowrap">{label}</span>
 	</Popover.Trigger>
 	<Popover.Content align="end" class="w-auto max-w-[calc(100vw-2rem)] overflow-x-auto p-0">
-		<RangeCalendar
-			bind:value={picked}
-			numberOfMonths={2}
-			class="[--cell-size:--spacing(8)]"
-			captionLayout="dropdown"
-		/>
+		<RangeCalendar bind:value={picked} numberOfMonths={2} class="[--cell-size:--spacing(8)]" captionLayout="dropdown" />
 	</Popover.Content>
 </Popover.Root>

@@ -13,22 +13,9 @@
 	import * as Card from "$lib/components/ui/card";
 	import { Badge } from "$lib/components/ui/badge";
 	import { Button } from "$lib/components/ui/button";
-	import {
-		Select,
-		SelectContent,
-		SelectItem,
-		SelectTrigger,
-		SelectValue,
-	} from "$lib/components/ui/select/index.js";
+	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "$lib/components/ui/select/index.js";
 	import { Skeleton } from "$lib/components/ui/skeleton";
-	import {
-		Table,
-		TableBody,
-		TableCell,
-		TableHead,
-		TableHeader,
-		TableRow,
-	} from "$lib/components/ui/table/index.js";
+	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table/index.js";
 	import { CalendarRange, Scale, TrendingDown, TrendingUp, Wallet } from "@lucide/svelte";
 	import { toast } from "svelte-sonner";
 	import { formatIDR } from "$lib/logic/bills";
@@ -93,8 +80,7 @@
 	let datePickerOpen = $state(false);
 	const activeRange = $derived(
 		QUICK_RANGES.find(
-			(r) =>
-				presetRange(Number(r.value)).from === window.from && presetRange(Number(r.value)).to === window.to,
+			(r) => presetRange(Number(r.value)).from === window.from && presetRange(Number(r.value)).to === window.to,
 		)?.value ?? "custom",
 	);
 
@@ -115,10 +101,7 @@
 		const seq = ++chartSeq;
 		chartLoading = true;
 		try {
-			const [daily, before] = await Promise.all([
-				getDailyCashflow(nextFrom, nextTo),
-				getCashflowBeforeDate(nextFrom),
-			]);
+			const [daily, before] = await Promise.all([getDailyCashflow(nextFrom, nextTo), getCashflowBeforeDate(nextFrom)]);
 			if (seq !== chartSeq) return;
 			if (daily.error) {
 				toast.error("Failed to load the balance", { description: daily.error.message });
@@ -130,9 +113,7 @@
 				toast.error("Failed to load the opening balance", { description: before.error.message });
 			}
 			dailyRows = (daily.data ?? []) as DailyCashflowRow[];
-			opening = before.data
-				? Number(before.data.income_before) - Number(before.data.expenses_before)
-				: 0;
+			opening = before.data ? Number(before.data.income_before) - Number(before.data.expenses_before) : 0;
 		} finally {
 			if (seq === chartSeq) chartLoading = false;
 		}
@@ -222,8 +203,7 @@
 	});
 
 	const kindTone = { income: "var(--chart-2)", expense: "var(--chart-4)" } as const;
-	const signed = (entry: CashflowEntry) =>
-		`${entry.kind === "income" ? "+" : "−"}${idr(entry.amount)}`;
+	const signed = (entry: CashflowEntry) => `${entry.kind === "income" ? "+" : "−"}${idr(entry.amount)}`;
 
 	onMount(async () => {
 		try {
@@ -335,12 +315,7 @@
 						<Card.Description data-testid="finance-range">{rangeLabel}</Card.Description>
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
-						<Select
-							type="single"
-							value={activeRange}
-							onValueChange={chooseRange}
-							items={RANGE_ITEMS}
-						>
+						<Select type="single" value={activeRange} onValueChange={chooseRange} items={RANGE_ITEMS}>
 							<SelectTrigger size="sm" class="h-8 w-[9.5rem] bg-background" aria-label="Chart range">
 								<SelectValue />
 							</SelectTrigger>
@@ -367,9 +342,9 @@
 						ariaLabel="Daily balance from {longDay(window.from)} to {longDay(window.to)}"
 					/>
 					<p class="mt-2 text-xs text-muted-foreground">
-						Every payment adds to the balance and every expense takes away from it; a day without money movement
-						keeps the previous balance. The line is green above zero, grey at zero and red below it. Use the arrow
-						keys to step through days; the longest range is 24 months.
+						Every payment adds to the balance and every expense takes away from it; a day without money movement keeps
+						the previous balance. The line is green above zero, grey at zero and red below it. Use the arrow keys to
+						step through days; the longest range is 24 months.
 					</p>
 				{/if}
 			</Card.Content>

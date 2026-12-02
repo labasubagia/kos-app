@@ -41,7 +41,13 @@
 			<Card.Description>Sign up to start managing your boarding house</Card.Description>
 		</Card.Header>
 		<Card.Content>
-			<form onsubmit={(e) => { e.preventDefault(); signup(); }} class="space-y-4">
+			<form
+				onsubmit={(e) => {
+					e.preventDefault();
+					signup();
+				}}
+				class="space-y-4"
+			>
 				<div class="space-y-2">
 					<Label.Root for="email">Email</Label.Root>
 					<Input.Root id="email" type="email" bind:value={email} autocomplete="email" required />
@@ -56,7 +62,9 @@
 			</form>
 		</Card.Content>
 		<Card.Footer class="justify-center">
-			<a href={resolve("login")} class="text-sm text-muted-foreground hover:underline">Already have an account? Sign in</a>
+			<a href={resolve("login")} class="text-sm text-muted-foreground hover:underline"
+				>Already have an account? Sign in</a
+			>
 		</Card.Footer>
 	</Card.Root>
 </div>

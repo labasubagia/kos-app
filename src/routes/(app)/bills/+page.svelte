@@ -1,27 +1,37 @@
 <script lang="ts">
-	import { onMount} from "svelte";
-	import { deleteBill, generateBills, getArrearsSummary, listActiveContractDetails, listArrearsPage, listBilledContractIds, listBillsPage, listPlacementOptions, listRenters} from "$lib/db";
+	import { onMount } from "svelte";
+	import {
+		deleteBill,
+		generateBills,
+		getArrearsSummary,
+		listActiveContractDetails,
+		listArrearsPage,
+		listBilledContractIds,
+		listBillsPage,
+		listPlacementOptions,
+		listRenters,
+	} from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
-	import { Skeleton} from "$lib/components/ui/skeleton";
-	import { Label} from "$lib/components/ui/label/index.js";
-	import { FieldCombobox, FilterCombobox} from "$lib/components/ui/combobox/index.js";
+	import { Skeleton } from "$lib/components/ui/skeleton";
+	import { Label } from "$lib/components/ui/label/index.js";
+	import { FieldCombobox, FilterCombobox } from "$lib/components/ui/combobox/index.js";
 	import ContractInfoCard from "$lib/components/contract-info-card.svelte";
-	import { Button} from "$lib/components/ui/button/index.js";
-	import { Badge} from "$lib/components/ui/badge/index.js";
+	import { Button } from "$lib/components/ui/button/index.js";
+	import { Badge } from "$lib/components/ui/badge/index.js";
 	import * as Dialog from "$lib/components/ui/dialog";
-	import { Plus, Trash2, Info, AlertTriangle} from "@lucide/svelte";
-	import { toast} from "svelte-sonner";
-	import { formatIDR, isWithinStayWindow, periodKey, periodLabel} from "$lib/logic/bills";
-	import { tenant} from "$lib/stores/auth.svelte";
+	import { Plus, Trash2, Info, AlertTriangle } from "@lucide/svelte";
+	import { toast } from "svelte-sonner";
+	import { formatIDR, isWithinStayWindow, periodKey, periodLabel } from "$lib/logic/bills";
+	import { tenant } from "$lib/stores/auth.svelte";
 	import MonthFilter from "$lib/components/month-filter.svelte";
-	import { type SortState} from "$lib/sorting";
+	import { type SortState } from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
-	import { createListPage, type PageRequest} from "$lib/list-page.svelte";
+	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
 
-	import { Filter} from "@lucide/svelte";
+	import { Filter } from "@lucide/svelte";
 
 	type Bill = {
 		id: string;
@@ -64,7 +74,7 @@
 	// The race guard and page clamping live in createListPage; these are the
 	// plain names the markup and query read.
 	const list = createListPage<Bill>({
-		onError: (message) => toast.error("Failed to load bills", { description: message })
+		onError: (message) => toast.error("Failed to load bills", { description: message }),
 	});
 	const bills = $derived(list.rows);
 	const total = $derived(list.total);
@@ -94,11 +104,7 @@
 
 	function hasActiveFilters() {
 		return (
-			filterRenter !== "" ||
-			filterLocation !== "" ||
-			filterBuilding !== "" ||
-			filterRoom !== "" ||
-			filterStatus !== ""
+			filterRenter !== "" || filterLocation !== "" || filterBuilding !== "" || filterRoom !== "" || filterStatus !== ""
 		);
 	}
 
@@ -125,7 +131,7 @@
 		{ key: "amount", label: "Amount" },
 		{ key: "paid", label: "Paid" },
 		{ key: "balance", label: "Balance" },
-		{ key: "status", label: "Status" }
+		{ key: "status", label: "Status" },
 	];
 
 	// ---- column visibility + detail ----
@@ -139,7 +145,7 @@
 		{ key: "amount", label: "Amount" },
 		{ key: "paid", label: "Paid", hint: "wide screens" },
 		{ key: "balance", label: "Balance" },
-		{ key: "status", label: "Status" }
+		{ key: "status", label: "Status" },
 	];
 	let visible = $state<Record<string, boolean>>({
 		period: true,
@@ -151,7 +157,7 @@
 		amount: true,
 		paid: true,
 		balance: true,
-		status: true
+		status: true,
 	});
 	let detail = $state<Bill | null>(null);
 	const detailFields = (b: Bill) => [
@@ -165,7 +171,7 @@
 		{ label: "Paid", value: formatIDR(b.paid) },
 		{ label: "Balance", value: formatIDR(b.balance) },
 		{ label: "Status", value: b.status },
-		{ label: "Bill ID", value: b.id, mono: true, full: true }
+		{ label: "Bill ID", value: b.id, mono: true, full: true },
 	];
 
 	// Derived filter options
@@ -174,11 +180,9 @@
 	const billBuildings = $derived(
 		[
 			...new Set(
-				placements
-					.filter((p) => !filterLocation || p.location_name === filterLocation)
-					.map((p) => p.building_name)
-			)
-		].toSorted()
+				placements.filter((p) => !filterLocation || p.location_name === filterLocation).map((p) => p.building_name),
+			),
+		].toSorted(),
 	);
 	const billRooms = $derived(
 		[
@@ -187,11 +191,11 @@
 					.filter(
 						(p) =>
 							(!filterLocation || p.location_name === filterLocation) &&
-							(!filterBuilding || p.building_name === filterBuilding)
+							(!filterBuilding || p.building_name === filterBuilding),
 					)
-					.map((p) => p.name)
-			)
-		].toSorted()
+					.map((p) => p.name),
+			),
+		].toSorted(),
 	);
 	const billStatuses = ["unpaid", "partial", "paid"] as const;
 
@@ -215,7 +219,7 @@
 		building: filterBuilding,
 		room: filterRoom,
 		status: filterStatus,
-		sorts
+		sorts,
 	});
 
 	const loadPage = (request: PageRequest) =>
@@ -225,7 +229,7 @@
 		const [{ data: cs }, { data: p }, { data: rn }] = await Promise.all([
 			listActiveContractDetails(),
 			listPlacementOptions(),
-			listRenters()
+			listRenters(),
 		]);
 		contractOptions = (cs ?? []) as unknown as ContractOption[];
 		placements = (p ?? []) as unknown as Placement[];
@@ -238,7 +242,7 @@
 
 	// A filter or sort change starts again from the first page.
 	const filterSignature = $derived(
-		JSON.stringify([selectedMonth, filterRenter, filterLocation, filterBuilding, filterRoom, filterStatus, sorts])
+		JSON.stringify([selectedMonth, filterRenter, filterLocation, filterBuilding, filterRoom, filterStatus, sorts]),
 	);
 	let lastSignature = "";
 	$effect(() => {
@@ -257,7 +261,7 @@
 	// header figures come from Postgres so they cover the whole arrears set rather
 	// than the rows on screen.
 	const arrearsList = createListPage<Bill>({
-		onError: (message) => toast.error("Failed to load arrears", { description: message })
+		onError: (message) => toast.error("Failed to load arrears", { description: message }),
 	});
 	const arrears = $derived(arrearsList.rows);
 	const arrearsTotal = $derived(arrearsList.total);
@@ -269,7 +273,7 @@
 		renter: filterRenter,
 		location: filterLocation,
 		building: filterBuilding,
-		room: filterRoom
+		room: filterRoom,
 	});
 
 	// Arrears ignore the month and status filters, so only their own filters start
@@ -303,8 +307,7 @@
 
 	// Refresh both the page and the header figures, e.g. after generating or
 	// deleting a bill.
-	const refreshArrears = () =>
-		Promise.all([arrearsList.load(loadArrearsPage), loadArrearsSummary(arrearsQuery)]);
+	const refreshArrears = () => Promise.all([arrearsList.load(loadArrearsPage), loadArrearsSummary(arrearsQuery)]);
 
 	$effect(() => {
 		void arrearsList.load(loadArrearsPage);
@@ -366,8 +369,8 @@
 		contractOptions.map((c) => ({
 			value: c.id,
 			label: c.renter_name,
-			hint: c.room_name
-		}))
+			hint: c.room_name,
+		})),
 	);
 	const addSelected = $derived(contractOptions.find((c) => c.id === addContract) ?? null);
 
@@ -449,47 +452,70 @@
 	<!-- Toolbar: filters + sort on the left, generation controls on the right -->
 	<FilterBar
 		activeFilters={hasActiveFilters()}
-		activeCount={(filterRenter?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)+(filterRoom?1:0)+(filterStatus?1:0)}
+		activeCount={(filterRenter ? 1 : 0) +
+			(filterLocation ? 1 : 0) +
+			(filterBuilding ? 1 : 0) +
+			(filterRoom ? 1 : 0) +
+			(filterStatus ? 1 : 0)}
 		onClear={clearFilters}
-		bind:sorts={sorts}
+		bind:sorts
 		sortOptions={SORT_OPTIONS}
-		bind:visible={visible}
+		bind:visible
 		columns={COLUMNS}
 		storageKey="kos.columns.bills"
 	>
 		{#snippet fields()}
-
-						<div>
-							<Label class="text-sm font-medium">Renter</Label>
-							<FilterCombobox bind:value={filterRenter} items={[{value: "", label: "All renters"}, ...renterNames.map(n => ({value: n, label: n}))]} placeholder="All renters" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Location</Label>
-							<FilterCombobox bind:value={filterLocation} items={[{value: "", label: "All locations"}, ...billLocations.map(l => ({value: l, label: l}))]} placeholder="All locations" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Building</Label>
-							<FilterCombobox bind:value={filterBuilding} items={[{value: "", label: "All buildings"}, ...billBuildings.map(b => ({value: b, label: b}))]} placeholder="All buildings" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Room</Label>
-							<FilterCombobox bind:value={filterRoom} items={[{value: "", label: "All rooms"}, ...billRooms.map(r => ({value: r, label: r}))]} placeholder="All rooms" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Status</Label>
-							<FilterCombobox bind:value={filterStatus} items={[{value: "", label: "All statuses"}, ...billStatuses.map(s => ({value: s, label: s}))]} placeholder="All statuses" />
-						</div>
+			<div>
+				<Label class="text-sm font-medium">Renter</Label>
+				<FilterCombobox
+					bind:value={filterRenter}
+					items={[{ value: "", label: "All renters" }, ...renterNames.map((n) => ({ value: n, label: n }))]}
+					placeholder="All renters"
+				/>
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Location</Label>
+				<FilterCombobox
+					bind:value={filterLocation}
+					items={[{ value: "", label: "All locations" }, ...billLocations.map((l) => ({ value: l, label: l }))]}
+					placeholder="All locations"
+				/>
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Building</Label>
+				<FilterCombobox
+					bind:value={filterBuilding}
+					items={[{ value: "", label: "All buildings" }, ...billBuildings.map((b) => ({ value: b, label: b }))]}
+					placeholder="All buildings"
+				/>
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Room</Label>
+				<FilterCombobox
+					bind:value={filterRoom}
+					items={[{ value: "", label: "All rooms" }, ...billRooms.map((r) => ({ value: r, label: r }))]}
+					placeholder="All rooms"
+				/>
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Status</Label>
+				<FilterCombobox
+					bind:value={filterStatus}
+					items={[{ value: "", label: "All statuses" }, ...billStatuses.map((s) => ({ value: s, label: s }))]}
+					placeholder="All statuses"
+				/>
+			</div>
 		{/snippet}
 		{#snippet actions()}
-		<div class="flex flex-wrap items-center gap-2">
-			<MonthFilter bind:value={selectedMonth} allowAll={false} onchange={() => list.resetPage()} class="h-8" />
-			<Button size="sm" onclick={() => generate(selectedMonth)} disabled={generating || !selectedMonth}>
-				{generating ? "Generating…" : `Generate ${selectedMonth}`}
-			</Button>
-			<Button size="sm" variant="outline" onclick={openAddBill} disabled={contractOptions.length === 0}>
-				<Plus class="h-4 w-4" /> Add bill
-			</Button>
-		</div>
+			<div class="flex flex-wrap items-center gap-2">
+				<MonthFilter bind:value={selectedMonth} allowAll={false} onchange={() => list.resetPage()} class="h-8" />
+				<Button size="sm" onclick={() => generate(selectedMonth)} disabled={generating || !selectedMonth}>
+					{generating ? "Generating…" : `Generate ${selectedMonth}`}
+				</Button>
+				<Button size="sm" variant="outline" onclick={openAddBill} disabled={contractOptions.length === 0}>
+					<Plus class="h-4 w-4" /> Add bill
+				</Button>
+			</div>
 		{/snippet}
 	</FilterBar>
 
@@ -505,8 +531,11 @@
 		{#if visible.building !== false}<Table.Head class="hidden h-10 w-18 px-1.5 xl:table-cell">Building</Table.Head>{/if}
 		{#if visible.room !== false}<Table.Head class="hidden h-10 w-16 px-1.5 sm:table-cell">Room</Table.Head>{/if}
 		{#if visible.due !== false}<Table.Head class="hidden h-10 w-24 px-1.5 md:table-cell">Due</Table.Head>{/if}
-		{#if visible.amount !== false}<Table.Head class="hidden h-10 w-28 px-1.5 text-right md:table-cell">Amount</Table.Head>{/if}
-		{#if visible.paid !== false}<Table.Head class="hidden h-10 w-28 px-1.5 text-right xl:table-cell">Paid</Table.Head>{/if}
+		{#if visible.amount !== false}<Table.Head class="hidden h-10 w-28 px-1.5 text-right md:table-cell"
+				>Amount</Table.Head
+			>{/if}
+		{#if visible.paid !== false}<Table.Head class="hidden h-10 w-28 px-1.5 text-right xl:table-cell">Paid</Table.Head
+			>{/if}
 		{#if visible.balance !== false}<Table.Head class="h-10 w-24 px-1.5 text-right sm:w-28">Balance</Table.Head>{/if}
 		{#if visible.status !== false}<Table.Head class="hidden h-10 w-20 px-1.5 sm:table-cell">Status</Table.Head>{/if}
 	{/snippet}
@@ -521,13 +550,30 @@
 				</p>
 			</Table.Cell>
 		{/if}
-		{#if visible.location !== false}<Table.Cell class="hidden truncate px-1.5 py-2 xl:table-cell" title={b.location_name || "-"}>{b.location_name || "-"}</Table.Cell>{/if}
-		{#if visible.building !== false}<Table.Cell class="hidden truncate px-1.5 py-2 xl:table-cell" title={b.building_name || "-"}>{b.building_name || "-"}</Table.Cell>{/if}
-		{#if visible.room !== false}<Table.Cell class="hidden truncate px-1.5 py-2 sm:table-cell" title={b.room_name}>{b.room_name}</Table.Cell>{/if}
-		{#if visible.due !== false}<Table.Cell class="hidden px-1.5 py-2 tabular-nums md:table-cell">{b.due_date}</Table.Cell>{/if}
-		{#if visible.amount !== false}<Table.Cell class="hidden px-1.5 py-2 text-right tabular-nums md:table-cell">{formatIDR(b.amount)}</Table.Cell>{/if}
-		{#if visible.paid !== false}<Table.Cell class="hidden px-1.5 py-2 text-right tabular-nums text-muted-foreground xl:table-cell">{formatIDR(b.paid)}</Table.Cell>{/if}
-		{#if visible.balance !== false}<Table.Cell class="px-1.5 py-2 text-right font-medium tabular-nums">{formatIDR(b.balance)}</Table.Cell>{/if}
+		{#if visible.location !== false}<Table.Cell
+				class="hidden truncate px-1.5 py-2 xl:table-cell"
+				title={b.location_name || "-"}>{b.location_name || "-"}</Table.Cell
+			>{/if}
+		{#if visible.building !== false}<Table.Cell
+				class="hidden truncate px-1.5 py-2 xl:table-cell"
+				title={b.building_name || "-"}>{b.building_name || "-"}</Table.Cell
+			>{/if}
+		{#if visible.room !== false}<Table.Cell class="hidden truncate px-1.5 py-2 sm:table-cell" title={b.room_name}
+				>{b.room_name}</Table.Cell
+			>{/if}
+		{#if visible.due !== false}<Table.Cell class="hidden px-1.5 py-2 tabular-nums md:table-cell"
+				>{b.due_date}</Table.Cell
+			>{/if}
+		{#if visible.amount !== false}<Table.Cell class="hidden px-1.5 py-2 text-right tabular-nums md:table-cell"
+				>{formatIDR(b.amount)}</Table.Cell
+			>{/if}
+		{#if visible.paid !== false}<Table.Cell
+				class="hidden px-1.5 py-2 text-right tabular-nums text-muted-foreground xl:table-cell"
+				>{formatIDR(b.paid)}</Table.Cell
+			>{/if}
+		{#if visible.balance !== false}<Table.Cell class="px-1.5 py-2 text-right font-medium tabular-nums"
+				>{formatIDR(b.balance)}</Table.Cell
+			>{/if}
 		{#if visible.status !== false}
 			<Table.Cell class="hidden px-1.5 py-2 sm:table-cell">
 				<Badge variant={statusVariant[b.status]} class="capitalize">{b.status}</Badge>
@@ -555,9 +601,8 @@
 				{:else}
 					<span class="truncate text-sm text-muted-foreground" data-testid="arrears-summary">
 						{arrearsCount}
-						{arrearsCount === 1 ? "bill" : "bills"} · <span
-							class="font-semibold text-destructive tabular-nums">{formatIDR(arrearsBalance)}</span
-						>
+						{arrearsCount === 1 ? "bill" : "bills"} ·
+						<span class="font-semibold text-destructive tabular-nums">{formatIDR(arrearsBalance)}</span>
 					</span>
 				{/if}
 			</div>
@@ -570,7 +615,9 @@
 					{#each [1, 2, 3] as _}
 						<Table.Row>
 							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
-								<Table.Cell class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 py-2 text-right" : "px-1.5 py-2"}>
+								<Table.Cell
+									class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 py-2 text-right" : "px-1.5 py-2"}
+								>
 									<Skeleton class="h-4 w-16" />
 								</Table.Cell>
 							{/each}
@@ -602,7 +649,7 @@
 	</div>
 
 	<ListCard
-		loading={loading}
+		{loading}
 		{total}
 		heading="Bills"
 		note={`${periodLabel(selectedMonth)} · follows the month filter`}
@@ -621,7 +668,9 @@
 					{#each [1, 2, 3] as _}
 						<Table.Row>
 							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
-								<Table.Cell class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 py-2 text-right" : "px-1.5 py-2"}>
+								<Table.Cell
+									class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 py-2 text-right" : "px-1.5 py-2"}
+								>
 									<Skeleton class="h-4 w-16" />
 								</Table.Cell>
 							{/each}
@@ -667,13 +716,7 @@
 			<div class="grid gap-4">
 				<div class="grid gap-2">
 					<Label for="bill-period">Period</Label>
-					<MonthFilter
-						id="bill-period"
-						value={addPeriod}
-						allowAll={false}
-						onchange={changeAddPeriod}
-						class="w-full"
-					/>
+					<MonthFilter id="bill-period" value={addPeriod} allowAll={false} onchange={changeAddPeriod} class="w-full" />
 				</div>
 				<div class="grid gap-2">
 					<Label for="bill-contract">Contract</Label>
@@ -699,7 +742,12 @@
 		</Dialog.Content>
 	</Dialog.Root>
 
-	<Dialog.Root open={constBill !== null} onOpenChange={(o) => { if (!o) constBill = null; }}>
+	<Dialog.Root
+		open={constBill !== null}
+		onOpenChange={(o) => {
+			if (!o) constBill = null;
+		}}
+	>
 		<Dialog.Content class="sm:max-w-sm">
 			<Dialog.Header>
 				<Dialog.Title>Delete bill?</Dialog.Title>

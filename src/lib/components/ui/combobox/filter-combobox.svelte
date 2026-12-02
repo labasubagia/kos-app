@@ -46,7 +46,7 @@
 				aria-expanded={open}
 				class={cn(
 					"flex h-10 w-full items-center justify-between gap-2 border border-input bg-transparent px-3 text-sm transition-colors outline-none hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
-					className
+					className,
 				)}
 			>
 				<span class="truncate">{selectedLabel}</span>
@@ -61,11 +61,7 @@
 				<Command.Empty>No results found.</Command.Empty>
 				<Command.Group>
 					{#each items as item (item.value)}
-						<Command.Item
-							value={item.label}
-							data-checked={value === item.value}
-							onSelect={() => select(item.value)}
-						>
+						<Command.Item value={item.label} data-checked={value === item.value} onSelect={() => select(item.value)}>
 							{item.label}
 						</Command.Item>
 					{/each}

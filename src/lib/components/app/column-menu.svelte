@@ -19,7 +19,7 @@
 	let {
 		visible = $bindable<Record<string, boolean>>({}),
 		options = [],
-		storageKey = ""
+		storageKey = "",
 	}: {
 		visible: Record<string, boolean>;
 		options: ColumnOption[];
@@ -87,9 +87,7 @@
 		{/snippet}
 	</PopoverTrigger>
 	<PopoverContent class="w-64 p-2" side="bottom" align="end">
-		<p class="px-2 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-			Show columns
-		</p>
+		<p class="px-2 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Show columns</p>
 		<div class="space-y-0.5">
 			{#each options as opt (opt.key)}
 				<button

@@ -54,7 +54,10 @@
 			"oxlint --fix",
 			"oxfmt --write --no-error-on-unmatched-pattern"
 		],
-		"*.svelte": "oxvelte lint",
+		"*.svelte": [
+			"oxvelte lint",
+			"oxfmt --write --no-error-on-unmatched-pattern"
+		],
 		"*.{json,md,css,html}": [
 			"oxfmt --write --no-error-on-unmatched-pattern"
 		]

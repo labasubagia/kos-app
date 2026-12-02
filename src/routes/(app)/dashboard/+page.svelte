@@ -84,7 +84,7 @@
 	const thisMonth = periodKey(now);
 	const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 	const incomeLabel = $derived(
-		!month ? "Income (all time)" : month === thisMonth ? "Income this month" : `Income ${periodLabel(month)}`
+		!month ? "Income (all time)" : month === thisMonth ? "Income this month" : `Income ${periodLabel(month)}`,
 	);
 
 	// Cash flow, expenses and arrears are bound to the selected month; occupancy
@@ -106,9 +106,7 @@
 			if (seq !== periodSeq) return;
 			monthIncome = (p.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
 			monthExpense = (e.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
-			previous = cb.data
-				? previousBalance(Number(cb.data.income_before), Number(cb.data.expenses_before))
-				: 0;
+			previous = cb.data ? previousBalance(Number(cb.data.income_before), Number(cb.data.expenses_before)) : 0;
 			bills = (b.data ?? []) as unknown as Bill[];
 		} finally {
 			// The newest load owns the flag, so a superseded response cannot clear it.
@@ -137,12 +135,12 @@
 			status: r.status,
 			location: r.buildings?.locations?.name ?? null,
 			building: r.buildings?.name ?? null,
-		}))
+		})),
 	);
 
 	// A month uses contracts overlapping it; all months uses the live state.
 	const occupiedIds = $derived(
-		month ? occupiedRoomIds(contracts, month) : rooms.filter((r) => r.status === "occupied").map((r) => r.id)
+		month ? occupiedRoomIds(contracts, month) : rooms.filter((r) => r.status === "occupied").map((r) => r.id),
 	);
 	const occupancy = $derived(summarizeOccupancy(overviewRooms, occupiedIds));
 	const totalRooms = $derived(occupancy.total);
@@ -247,7 +245,9 @@
 					{#if loading}
 						<Skeleton class="mt-1 h-5 w-16" />
 					{:else}
-						<p class="truncate text-lg font-bold">{occupiedRooms} <span class="text-sm font-medium text-muted-foreground">/ {totalRooms}</span></p>
+						<p class="truncate text-lg font-bold">
+							{occupiedRooms} <span class="text-sm font-medium text-muted-foreground">/ {totalRooms}</span>
+						</p>
 					{/if}
 				</div>
 			</Card.Content>
@@ -364,7 +364,9 @@
 		<!-- Cash flow -->
 		<Card.Root class="lg:col-span-4">
 			<Card.Header>
-				<Card.Title class="flex items-center gap-2"><Wallet class="h-4 w-4" /> Cash Flow · {periodLabel(month)}</Card.Title>
+				<Card.Title class="flex items-center gap-2"
+					><Wallet class="h-4 w-4" /> Cash Flow · {periodLabel(month)}</Card.Title
+				>
 			</Card.Header>
 			<Card.Content>
 				{#if loading}
@@ -372,17 +374,22 @@
 				{:else}
 					<div class="space-y-3">
 						<div class="flex items-center justify-between">
-							<span class="flex items-center gap-2 text-sm text-muted-foreground"><CircleDollarSign class="h-4 w-4 text-chart-2" /> Income</span>
+							<span class="flex items-center gap-2 text-sm text-muted-foreground"
+								><CircleDollarSign class="h-4 w-4 text-chart-2" /> Income</span
+							>
 							<span class="font-semibold">{idr(monthIncome)}</span>
 						</div>
 						<div class="flex items-center justify-between">
-							<span class="flex items-center gap-2 text-sm text-muted-foreground"><Wallet class="h-4 w-4 text-destructive" /> Expenses</span>
+							<span class="flex items-center gap-2 text-sm text-muted-foreground"
+								><Wallet class="h-4 w-4 text-destructive" /> Expenses</span
+							>
 							<span class="font-semibold">{idr(monthExpense)}</span>
 						</div>
 						<div class="flex items-center justify-between border-t pt-3">
 							<span class="text-sm font-medium">Net</span>
-							<span class="text-2xl font-bold {net < 0 ? 'text-destructive' : 'text-chart-2'}" data-testid="cashflow-net"
-								>{idr(net)}</span
+							<span
+								class="text-2xl font-bold {net < 0 ? 'text-destructive' : 'text-chart-2'}"
+								data-testid="cashflow-net">{idr(net)}</span
 							>
 						</div>
 						<!-- Carried-in and carried-out positions: only a specific month has
@@ -444,7 +451,7 @@
 					<!-- A scrollable region must be focusable for keyboard scrolling. -->
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<div
-						class="{listShell}"
+						class={listShell}
 						style="max-height: {listCap}"
 						role="region"
 						aria-label="Arrears bills"
@@ -454,7 +461,9 @@
 							{#each dueRows as r (r.id)}
 								<li class="flex h-14 items-center justify-between gap-2">
 									<div class="min-w-0">
-										<p class="truncate font-medium {r.stage === 'incoming' ? 'text-muted-foreground' : ''}">{r.renter}</p>
+										<p class="truncate font-medium {r.stage === 'incoming' ? 'text-muted-foreground' : ''}">
+											{r.renter}
+										</p>
 										<p class="truncate text-xs text-muted-foreground">{r.room} · {r.period} · due {r.due_date}</p>
 									</div>
 									<div class="flex shrink-0 items-center gap-2">
@@ -512,7 +521,7 @@
 					<!-- A scrollable region must be focusable for keyboard scrolling. -->
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<div
-						class="{listShell}"
+						class={listShell}
 						style="max-height: {listCap}"
 						role="region"
 						aria-label="Contracts"

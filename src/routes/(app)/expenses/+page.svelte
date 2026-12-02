@@ -1,28 +1,35 @@
 <script lang="ts">
-	import { onMount} from "svelte";
-	import { createExpense, listBuildingOptions, listExpensesPage, listLocationOptions, removeExpense, updateExpense} from "$lib/db";
-	import { toast} from "svelte-sonner";
-	import { tenant} from "$lib/stores/auth.svelte.ts";
-	import { Button} from "$lib/components/ui/button/index.js";
-	import { Input} from "$lib/components/ui/input/index.js";
-	import { Label} from "$lib/components/ui/label/index.js";
+	import { onMount } from "svelte";
+	import {
+		createExpense,
+		listBuildingOptions,
+		listExpensesPage,
+		listLocationOptions,
+		removeExpense,
+		updateExpense,
+	} from "$lib/db";
+	import { toast } from "svelte-sonner";
+	import { tenant } from "$lib/stores/auth.svelte.ts";
+	import { Button } from "$lib/components/ui/button/index.js";
+	import { Input } from "$lib/components/ui/input/index.js";
+	import { Label } from "$lib/components/ui/label/index.js";
 	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
-	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "$lib/components/ui/table/index.js";
-	import { Skeleton} from "$lib/components/ui/skeleton";
+	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table/index.js";
+	import { Skeleton } from "$lib/components/ui/skeleton";
 	import DatePicker from "$lib/components/date-picker.svelte";
-	import { Badge} from "$lib/components/ui/badge/index.js";
-	import { Pencil, Trash2, Plus, Filter, Info} from "@lucide/svelte";
-	import { formatIDR, periodKey, periodLabel} from "$lib/logic/bills";
+	import { Badge } from "$lib/components/ui/badge/index.js";
+	import { Pencil, Trash2, Plus, Filter, Info } from "@lucide/svelte";
+	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
 	import MonthFilter from "$lib/components/month-filter.svelte";
 
-	import { FieldCombobox, FilterCombobox} from "$lib/components/ui/combobox/index.js";
-	import { type SortState} from "$lib/sorting";
+	import { FieldCombobox, FilterCombobox } from "$lib/components/ui/combobox/index.js";
+	import { type SortState } from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
-	import { createListPage, type PageRequest} from "$lib/list-page.svelte";
-	import type { ExpenseCategory} from "$lib/db";
-		import RecordDetail from "$lib/components/app/record-detail.svelte";
+	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
+	import type { ExpenseCategory } from "$lib/db";
+	import RecordDetail from "$lib/components/app/record-detail.svelte";
 
 	type Expense = {
 		id: string;
@@ -44,13 +51,13 @@
 		{ value: "water", label: "Water" },
 		{ value: "electricity", label: "Electricity" },
 		{ value: "maintenance", label: "Maintenance" },
-		{ value: "other", label: "Other" }
+		{ value: "other", label: "Other" },
 	];
 
 	// The race guard and page clamping live in createListPage; these are the
 	// plain names the markup and query read.
 	const list = createListPage<Expense>({
-		onError: (message) => toast.error("Failed to load expenses", { description: message })
+		onError: (message) => toast.error("Failed to load expenses", { description: message }),
 	});
 	const expenses = $derived(list.rows);
 	const total = $derived(list.total);
@@ -69,7 +76,7 @@
 		building_id: "none" as string,
 		amount: "" as string,
 		date: "" as string,
-		notes: "" as string
+		notes: "" as string,
 	});
 	let form = $state(emptyForm());
 	let dialogOpen = $state(false);
@@ -81,9 +88,7 @@
 	const formBuildings = $derived(
 		form.location_id === "none"
 			? buildings
-			: buildings.filter(
-					(b) => locations.find((l) => l.id === form.location_id)?.name === b.locations?.name
-				)
+			: buildings.filter((b) => locations.find((l) => l.id === form.location_id)?.name === b.locations?.name),
 	);
 
 	// Picking a location can hide the current building; clear it instead of
@@ -123,7 +128,7 @@
 			building_id: e.building_id ?? "none",
 			amount: String(e.amount),
 			date: e.date,
-			notes: e.notes ?? ""
+			notes: e.notes ?? "",
 		};
 		formError = "";
 		dialogOpen = true;
@@ -151,15 +156,13 @@
 				building_id: form.building_id === "none" ? null : form.building_id,
 				amount,
 				date: form.date || undefined,
-				notes: form.notes.trim() || null
+				notes: form.notes.trim() || null,
 			};
-			const { error } = form.id
-				? await updateExpense(form.id, payload)
-				: await createExpense(payload);
+			const { error } = form.id ? await updateExpense(form.id, payload) : await createExpense(payload);
 			if (error) {
 				formError = error.message;
 				toast.error(form.id ? "Failed to update expense" : "Failed to add expense", {
-					description: error.message
+					description: error.message,
 				});
 				return;
 			}
@@ -193,12 +196,12 @@
 
 	// Derived: unique locations from buildings
 	const expenseLocations = $derived(
-		Array.from(new Set(buildings.map((b) => b.locations?.name).filter(Boolean))) as string[]
+		Array.from(new Set(buildings.map((b) => b.locations?.name).filter(Boolean))) as string[],
 	);
 
 	// Derived: buildings filtered by selected location
 	const filteredExpenseBuildings = $derived(
-		filterLocation ? buildings.filter((b) => b.locations?.name === filterLocation) : buildings
+		filterLocation ? buildings.filter((b) => b.locations?.name === filterLocation) : buildings,
 	);
 
 	// Changing the location can drop the selected building; clear it so the
@@ -216,7 +219,7 @@
 		{ key: "category", label: "Category" },
 		{ key: "location", label: "Location" },
 		{ key: "building", label: "Building" },
-		{ key: "amount", label: "Amount" }
+		{ key: "amount", label: "Amount" },
 	];
 
 	// ---- column visibility + detail ----
@@ -225,14 +228,14 @@
 		{ key: "date", label: "Date", locked: true },
 		{ key: "place", label: "Location / Building" },
 		{ key: "amount", label: "Amount" },
-		{ key: "notes", label: "Notes" }
+		{ key: "notes", label: "Notes" },
 	];
 	let visible = $state<Record<string, boolean>>({
 		date: true,
 		category: true,
 		place: true,
 		amount: true,
-		notes: true
+		notes: true,
 	});
 	let detail = $state<Expense | null>(null);
 	const detailFields = (e: Expense) => [
@@ -242,7 +245,7 @@
 		{ label: "Building", value: e.building_name },
 		{ label: "Amount", value: idr(e.amount) },
 		{ label: "Notes", value: e.notes, full: true },
-		{ label: "Expense ID", value: e.id, mono: true, full: true }
+		{ label: "Expense ID", value: e.id, mono: true, full: true },
 	];
 
 	function clearFilters() {
@@ -263,7 +266,7 @@
 		category: filterCategory,
 		location: filterLocation,
 		buildingId: filterBuilding,
-		sorts
+		sorts,
 	});
 
 	const loadPage = (request: PageRequest) =>
@@ -295,40 +298,57 @@
 
 	<FilterBar
 		activeFilters={hasActiveFilters()}
-		activeCount={(month?1:0)+(filterCategory?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)}
+		activeCount={(month ? 1 : 0) + (filterCategory ? 1 : 0) + (filterLocation ? 1 : 0) + (filterBuilding ? 1 : 0)}
 		onClear={clearFilters}
-		bind:sorts={sorts}
+		bind:sorts
 		sortOptions={SORT_OPTIONS}
-		bind:visible={visible}
+		bind:visible
 		columns={COLUMNS}
 		storageKey="kos.columns.expenses"
 	>
 		{#snippet fields()}
-
-						<div>
-							<Label class="text-sm font-medium">Month</Label>
-							<MonthFilter bind:value={month} onchange={() => list.resetPage()} allowAll={true} class="w-full" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Category</Label>
-							<FilterCombobox bind:value={filterCategory} items={[{value: "", label: "All categories"}, ...CATEGORIES.map(c => ({value: c.value, label: c.label}))]} placeholder="All categories" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Location</Label>
-							<FilterCombobox bind:value={filterLocation} items={[{value: "", label: "All locations"}, ...expenseLocations.map(l => ({value: l, label: l}))]} placeholder="All locations" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Building</Label>
-							<FilterCombobox bind:value={filterBuilding} items={[{value: "", label: "All buildings"}, ...filteredExpenseBuildings.map(b => ({value: b.id, label: `${b.name} (${b.locations.name})`}))]} placeholder="All buildings" />
-						</div>
+			<div>
+				<Label class="text-sm font-medium">Month</Label>
+				<MonthFilter bind:value={month} onchange={() => list.resetPage()} allowAll={true} class="w-full" />
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Category</Label>
+				<FilterCombobox
+					bind:value={filterCategory}
+					items={[
+						{ value: "", label: "All categories" },
+						...CATEGORIES.map((c) => ({ value: c.value, label: c.label })),
+					]}
+					placeholder="All categories"
+				/>
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Location</Label>
+				<FilterCombobox
+					bind:value={filterLocation}
+					items={[{ value: "", label: "All locations" }, ...expenseLocations.map((l) => ({ value: l, label: l }))]}
+					placeholder="All locations"
+				/>
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Building</Label>
+				<FilterCombobox
+					bind:value={filterBuilding}
+					items={[
+						{ value: "", label: "All buildings" },
+						...filteredExpenseBuildings.map((b) => ({ value: b.id, label: `${b.name} (${b.locations.name})` })),
+					]}
+					placeholder="All buildings"
+				/>
+			</div>
 		{/snippet}
 		{#snippet actions()}
-<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add expense</Button>
+			<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add expense</Button>
 		{/snippet}
 	</FilterBar>
 
 	<ListCard
-		loading={loading}
+		{loading}
 		{total}
 		filtered={hasActiveFilters()}
 		filteredTitle="No expenses match your filters"
@@ -340,23 +360,22 @@
 		bind:pageSize={list.pageSize}
 	>
 		{#snippet skeleton()}
-				<Table>
-					<TableBody>
-						{#each [1, 2, 3] as _}
-							<TableRow>
-								{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
-									<TableCell class={col.key === "amount" ? "text-right" : ""}>
-										<Skeleton class="ml-auto h-4 w-20" />
-									</TableCell>
-								{/each}
-								<TableCell class="text-right"><Skeleton class="ml-auto h-4 w-14" /></TableCell>
-							</TableRow>
-						{/each}
-					</TableBody>
-				</Table>
+			<Table>
+				<TableBody>
+					{#each [1, 2, 3] as _}
+						<TableRow>
+							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
+								<TableCell class={col.key === "amount" ? "text-right" : ""}>
+									<Skeleton class="ml-auto h-4 w-20" />
+								</TableCell>
+							{/each}
+							<TableCell class="text-right"><Skeleton class="ml-auto h-4 w-14" /></TableCell>
+						</TableRow>
+					{/each}
+				</TableBody>
+			</Table>
 		{/snippet}
 		{#snippet table()}
-
 			<Table>
 				<TableHeader>
 					<TableRow>
@@ -383,7 +402,7 @@
 							{#if visible.date !== false}<TableCell>{e.date}</TableCell>{/if}
 							{#if visible.place !== false}
 								<TableCell class="max-w-xs truncate text-muted-foreground">
-									{e.building_name ? `${e.building_name} (${e.location_name ?? "-"})` : e.location_name ?? "-"}
+									{e.building_name ? `${e.building_name} (${e.location_name ?? "-"})` : (e.location_name ?? "-")}
 								</TableCell>
 							{/if}
 							{#if visible.amount !== false}<TableCell class="text-right font-medium">{idr(e.amount)}</TableCell>{/if}
@@ -396,7 +415,13 @@
 									<Button variant="ghost" size="sm" onclick={() => openEdit(e)} title="Edit">
 										<Pencil class="h-4 w-4" />
 									</Button>
-									<Button variant="ghost" size="sm" onclick={() => deleteExpense(e)} disabled={deletingId === e.id} title="Delete">
+									<Button
+										variant="ghost"
+										size="sm"
+										onclick={() => deleteExpense(e)}
+										disabled={deletingId === e.id}
+										title="Delete"
+									>
 										<Trash2 class="h-4 w-4" />
 									</Button>
 								</div>
@@ -422,9 +447,11 @@
 <EntityDialog
 	bind:open={dialogOpen}
 	title={form.id ? "Edit expense" : "Add expense"}
-	description={form.id ? "Update the expense details below." : "Record an operating cost (utilities, maintenance, etc.)."}
+	description={form.id
+		? "Update the expense details below."
+		: "Record an operating cost (utilities, maintenance, etc.)."}
 	error={formError}
-	submitting={submitting}
+	{submitting}
 	isEdit={!!form.id}
 	size="md"
 	layout="grid"
@@ -433,61 +460,58 @@
 	onsubmit={submit}
 >
 	{#snippet fields()}
-			<div class="grid gap-2">
-				<Label for="exp-category">Category (optional)</Label>
-				<FieldCombobox
-					id="exp-category"
-					bind:value={form.category}
-					items={[
-						{ value: "none", label: "No category" },
-						...CATEGORIES.map((c) => ({ value: c.value, label: c.label }))
-					]}
-					placeholder="No category"
-					searchPlaceholder="Search categories..."
-				/>
-			</div>
+		<div class="grid gap-2">
+			<Label for="exp-category">Category (optional)</Label>
+			<FieldCombobox
+				id="exp-category"
+				bind:value={form.category}
+				items={[
+					{ value: "none", label: "No category" },
+					...CATEGORIES.map((c) => ({ value: c.value, label: c.label })),
+				]}
+				placeholder="No category"
+				searchPlaceholder="Search categories..."
+			/>
+		</div>
 
-			<div class="grid gap-2">
-				<Label for="exp-location">Location (optional)</Label>
-				<FieldCombobox
-					id="exp-location"
-					bind:value={form.location_id}
-					items={[
-						{ value: "none", label: "None" },
-						...locations.map((l) => ({ value: l.id, label: l.name }))
-					]}
-					placeholder="None"
-					searchPlaceholder="Search locations..."
-				/>
-			</div>
+		<div class="grid gap-2">
+			<Label for="exp-location">Location (optional)</Label>
+			<FieldCombobox
+				id="exp-location"
+				bind:value={form.location_id}
+				items={[{ value: "none", label: "None" }, ...locations.map((l) => ({ value: l.id, label: l.name }))]}
+				placeholder="None"
+				searchPlaceholder="Search locations..."
+			/>
+		</div>
 
-			<div class="grid gap-2">
-				<Label for="exp-building">Building (optional)</Label>
-				<FieldCombobox
-					id="exp-building"
-					bind:value={form.building_id}
-					items={[
-						{ value: "none", label: "None" },
-						...formBuildings.map((b) => ({ value: b.id, label: b.name, hint: b.locations?.name }))
-					]}
-					placeholder="None"
-					searchPlaceholder="Search buildings..."
-				/>
-			</div>
+		<div class="grid gap-2">
+			<Label for="exp-building">Building (optional)</Label>
+			<FieldCombobox
+				id="exp-building"
+				bind:value={form.building_id}
+				items={[
+					{ value: "none", label: "None" },
+					...formBuildings.map((b) => ({ value: b.id, label: b.name, hint: b.locations?.name })),
+				]}
+				placeholder="None"
+				searchPlaceholder="Search buildings..."
+			/>
+		</div>
 
-			<div class="grid gap-2">
-				<Label>Amount (IDR)</Label>
-				<Input type="number" min="0" step="any" bind:value={form.amount} placeholder="0" />
-			</div>
+		<div class="grid gap-2">
+			<Label>Amount (IDR)</Label>
+			<Input type="number" min="0" step="any" bind:value={form.amount} placeholder="0" />
+		</div>
 
-			<div class="grid gap-2">
-				<Label>Date</Label>
-				<DatePicker bind:value={form.date} />
-			</div>
+		<div class="grid gap-2">
+			<Label>Date</Label>
+			<DatePicker bind:value={form.date} />
+		</div>
 
-			<div class="grid gap-2">
-				<Label>Notes</Label>
-				<Input bind:value={form.notes} placeholder="Optional (e.g. PLN bill, plumbing repair)" />
-			</div>
+		<div class="grid gap-2">
+			<Label>Notes</Label>
+			<Input bind:value={form.notes} placeholder="Optional (e.g. PLN bill, plumbing repair)" />
+		</div>
 	{/snippet}
 </EntityDialog>

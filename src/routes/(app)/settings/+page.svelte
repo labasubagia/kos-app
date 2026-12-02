@@ -119,7 +119,13 @@
 		<Card.Content class="space-y-4">
 			<div class="grid gap-2">
 				<Label.Root for="name">Workspace name</Label.Root>
-				<Input.Root id="name" bind:value={formName} placeholder="Enter workspace name" disabled={saving || !isOwner} maxlength={MAX_NAME_LENGTH} />
+				<Input.Root
+					id="name"
+					bind:value={formName}
+					placeholder="Enter workspace name"
+					disabled={saving || !isOwner}
+					maxlength={MAX_NAME_LENGTH}
+				/>
 			</div>
 
 			<Separator.Root />
@@ -136,8 +142,8 @@
 				/>
 				{#if incomingAvailable}
 					<p class="text-xs text-muted-foreground">
-						A bill shows as <span class="font-medium">incoming</span> this many days before its due date. It becomes an
-						arrear on the due date itself.
+						A bill shows as <span class="font-medium">incoming</span> this many days before its due date. It becomes an arrear
+						on the due date itself.
 					</p>
 				{:else}
 					<p class="text-xs text-muted-foreground">

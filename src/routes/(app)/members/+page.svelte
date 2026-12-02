@@ -1,5 +1,3 @@
-<svelte:head><title>Members</title></svelte:head>
-
 <script lang="ts">
 	import { onMount } from "svelte";
 	import { tenant, user } from "$lib/stores/auth.svelte";
@@ -8,9 +6,9 @@
 	import * as Input from "$lib/components/ui/input";
 	import * as Label from "$lib/components/ui/label";
 	import * as Table from "$lib/components/ui/table";
-import { Skeleton } from "$lib/components/ui/skeleton";
-import { Badge } from "$lib/components/ui/badge";
- import { Button } from "$lib/components/ui/button";
+	import { Skeleton } from "$lib/components/ui/skeleton";
+	import { Badge } from "$lib/components/ui/badge";
+	import { Button } from "$lib/components/ui/button";
 	import { toast } from "svelte-sonner";
 	import { Trash2, UserPlus } from "@lucide/svelte";
 
@@ -80,6 +78,8 @@ import { Badge } from "$lib/components/ui/badge";
 		await loadMembers();
 	}
 </script>
+
+<svelte:head><title>Members</title></svelte:head>
 
 <div class="mx-auto max-w-3xl space-y-6">
 	<Card.Root>

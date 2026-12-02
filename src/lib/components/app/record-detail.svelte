@@ -18,7 +18,7 @@
 		title = "Details",
 		description = "",
 		fields = [],
-		footer
+		footer,
 	}: {
 		open: boolean;
 		onOpenChange?: (open: boolean) => void;

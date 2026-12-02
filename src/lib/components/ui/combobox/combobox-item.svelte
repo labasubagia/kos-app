@@ -19,7 +19,7 @@
 	{disabled}
 	class={cn(
 		"flex relative flex select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[selected]:bg-accent data-[selected]:text-accent-foreground",
-		className
+		className,
 	)}
 	{...restProps}
 >

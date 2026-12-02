@@ -40,7 +40,13 @@
 			<Card.Description>Name your boarding-house business</Card.Description>
 		</Card.Header>
 		<Card.Content>
-			<form onsubmit={(e) => { e.preventDefault(); createTenant(); }} class="space-y-4">
+			<form
+				onsubmit={(e) => {
+					e.preventDefault();
+					createTenant();
+				}}
+				class="space-y-4"
+			>
 				<div class="space-y-2">
 					<Label.Root for="name">Workspace name</Label.Root>
 					<Input.Root id="name" bind:value={name} placeholder="e.g. Pondok Sejahtera" required />

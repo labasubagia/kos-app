@@ -60,7 +60,7 @@
 				data-slot="combobox-trigger"
 				class={cn(
 					"border-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-none border bg-transparent px-3 py-1.5 text-left text-sm transition-[color,box-shadow] outline-none focus-visible:ring-3 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 data-[state=open]:border-ring",
-					className
+					className,
 				)}
 			>
 				{#if selected}
