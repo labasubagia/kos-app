@@ -13,6 +13,10 @@
  * anon key + real sign-in (never the service role), so RLS is exercised.
  *
  *   node supabase/seed-demo.mjs
+ *
+ * LOCAL / STAGING ONLY. The account it signs into has a known demo password and
+ * the script writes business rows into that account's tenant. Never point it at
+ * the production project, and never reuse that password anywhere.
  */
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";

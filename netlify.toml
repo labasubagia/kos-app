@@ -2,7 +2,23 @@
 command = "npm run build"
 publish = "build"
 
+# Both Supabase values are set in the Netlify dashboard (Site configuration →
+# Environment variables) so the repository never pins an environment, and the
+# anon key is never committed. Only the inlined build needs them.
 [build.environment]
 NODE_VERSION = "24"
-PUBLIC_SUPABASE_URL = "https://kezznnslybhygpwqxlhg.supabase.co"
-PUBLIC_SUPABASE_ANON_KEY = "set-in-netlify-dashboard"
+
+# Security headers (defence in depth, not the data boundary — RLS is).
+# GitHub Pages cannot send custom headers, so prod relies on the defaults plus
+# RLS; these apply to the Netlify staging site and PR previews.
+[[headers]]
+for = "/*"
+[headers.values]
+X-Content-Type-Options = "nosniff"
+X-Frame-Options = "DENY"
+Referrer-Policy = "strict-origin-when-cross-origin"
+Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+# `script-src` cannot be locked to 'self': the prerendered SvelteKit pages
+# carry inline hydration scripts, and a nonce needs a server. Frame and
+# form/asset origins are still constrained here.
+Content-Security-Policy = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' data: https://*.supabase.co; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'unsafe-inline'"

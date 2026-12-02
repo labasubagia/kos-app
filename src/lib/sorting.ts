@@ -35,24 +35,3 @@ export function toggleSortDir<T extends string>(sorts: SortState<T>[], key: T): 
 export function clearSorts<T extends string>(): SortState<T>[] {
 	return [];
 }
-
-export function getSortDir<T extends string>(sorts: SortState<T>[], key: T): SortDir | null {
-	return sorts.find((s) => s.key === key)?.dir ?? null;
-}
-
-export function makeComparator<T extends string, TItem>(
-	sorts: SortState<T>[],
-	valueFn: (item: TItem, key: T) => string | number,
-): (a: TItem, b: TItem) => number {
-	return (a, b) => {
-		for (const s of sorts) {
-			const av = valueFn(a, s.key);
-			const bv = valueFn(b, s.key);
-			if (av !== bv) {
-				const cmp = av > bv ? 1 : -1;
-				return s.dir === "asc" ? cmp : -cmp;
-			}
-		}
-		return 0;
-	};
-}
