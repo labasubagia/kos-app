@@ -6,6 +6,7 @@
 	import { X } from "@lucide/svelte";
 	import type { Snippet } from "svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
+	import { DEFAULT_PAGE_SIZE } from "$lib/list-query";
 
 	let {
 		loading = false,
@@ -17,7 +18,10 @@
 		emptyText,
 		onClear,
 		page = $bindable(1),
-		pageSize = $bindable(10),
+		pageSize = $bindable(DEFAULT_PAGE_SIZE),
+		/** Optional heading and note above the table, mirroring the arrears card. */
+		heading = "",
+		note = "",
 		skeleton,
 		table,
 	}: {
@@ -32,12 +36,24 @@
 		onClear?: () => void;
 		page?: number;
 		pageSize?: number;
+		heading?: string;
+		note?: string;
 		skeleton: Snippet;
 		table: Snippet;
 	} = $props();
 </script>
 
 <div class="rounded-2xl border bg-card">
+	{#if heading || note}
+		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b px-2 py-2">
+			{#if heading}
+				<h2 class="text-sm font-semibold">{heading}</h2>
+			{/if}
+			{#if note}
+				<p class="text-xs text-muted-foreground" data-testid="list-note">{note}</p>
+			{/if}
+		</div>
+	{/if}
 	{#if loading}
 		{@render skeleton()}
 	{:else if total === 0 && filtered}

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount} from "svelte";
-	import { deleteBill, generateBills, getArrearsSummary, listActiveContractDetails, listArrears, listBilledContractIds, listBillsPage, listPlacementOptions, listRenters} from "$lib/db";
+	import { deleteBill, generateBills, getArrearsSummary, listActiveContractDetails, listArrearsPage, listBilledContractIds, listBillsPage, listPlacementOptions, listRenters} from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
 	import { Skeleton} from "$lib/components/ui/skeleton";
 	import { Label} from "$lib/components/ui/label/index.js";
@@ -11,7 +11,7 @@
 	import * as Dialog from "$lib/components/ui/dialog";
 	import { Plus, Trash2, Info, AlertTriangle} from "@lucide/svelte";
 	import { toast} from "svelte-sonner";
-	import { formatIDR, isWithinStayWindow, periodKey} from "$lib/logic/bills";
+	import { formatIDR, isWithinStayWindow, periodKey, periodLabel} from "$lib/logic/bills";
 	import { tenant} from "$lib/stores/auth.svelte";
 	import MonthFilter from "$lib/components/month-filter.svelte";
 	import { type SortState} from "$lib/sorting";
@@ -246,6 +246,7 @@
 		lastSignature = filterSignature;
 		// Only the filter/sort inputs are read here, so paging never re-triggers this.
 		list.resetPage();
+		arrearsList.resetPage();
 	});
 
 	onMount(loadOptions);
@@ -253,12 +254,17 @@
 	// ---- arrears ----
 	// Past-due bills across every period. The month filter deliberately does not
 	// apply: an overdue bill from three months ago is exactly what this table is
-	// for, and the selected month would hide it. The list is capped in `db.ts`, so
-	// the header figures come from Postgres instead of the loaded rows.
-	let arrears = $state<Bill[]>([]);
+	// for, and the selected month would hide it. Paged like the month table; the
+	// header figures come from Postgres so they cover the whole arrears set rather
+	// than the rows on screen.
+	const arrearsList = createListPage<Bill>({
+		onError: (message) => toast.error("Failed to load arrears", { description: message })
+	});
+	const arrears = $derived(arrearsList.rows);
+	const arrearsTotal = $derived(arrearsList.total);
+	const arrearsLoading = $derived(arrearsList.loading);
 	let arrearsCount = $state(0);
 	let arrearsBalance = $state(0);
-	let arrearsLoading = $state(true);
 
 	const arrearsQuery = $derived({
 		renter: filterRenter,
@@ -267,36 +273,36 @@
 		room: filterRoom
 	});
 
-	// Only the newest response may touch the arrears table, like the month list.
-	let arrearsSeq = 0;
+	// Only the newest summary response may set the header figures.
+	let summarySeq = 0;
 
-	async function loadArrears(next: typeof arrearsQuery) {
-		const seq = ++arrearsSeq;
-		try {
-			const [arrearsPage, summary] = await Promise.all([listArrears(next), getArrearsSummary(next)]);
-			if (seq !== arrearsSeq) return;
-			if (arrearsPage.error) {
-				toast.error("Failed to load arrears", { description: arrearsPage.error.message });
-				return;
-			}
-			arrears = (arrearsPage.data ?? []) as Bill[];
-			const row = summary.data;
-			// A failing total must not hide the rows that did load: fall back to the
-			// page's own count and balance so the table still shows the debt.
-			if (summary.error) {
-				toast.error("Failed to load the arrears total", { description: summary.error.message });
-			}
-			arrearsCount = Number(row?.bill_count ?? arrearsPage.count ?? arrears.length);
-			arrearsBalance = row
-				? Number(row.total_balance)
-				: arrears.reduce((sum, bill) => sum + Number(bill.balance), 0);
-		} finally {
-			if (seq === arrearsSeq) arrearsLoading = false;
+	async function loadArrearsSummary(next: typeof arrearsQuery) {
+		const seq = ++summarySeq;
+		const { data: row, error } = await getArrearsSummary(next);
+		if (seq !== summarySeq) return;
+		if (error) {
+			// A failing total must not hide the rows that did load.
+			toast.error("Failed to load the arrears total", { description: error.message });
+			return;
 		}
+		arrearsCount = Number(row?.bill_count ?? 0);
+		arrearsBalance = Number(row?.total_balance ?? 0);
 	}
 
+	const loadArrearsPage = (request: PageRequest) =>
+		listArrearsPage({ ...arrearsQuery, page: request.page, pageSize: request.pageSize });
+
+	// Refresh both the page and the header figures, e.g. after generating or
+	// deleting a bill.
+	const refreshArrears = () =>
+		Promise.all([arrearsList.load(loadArrearsPage), loadArrearsSummary(arrearsQuery)]);
+
 	$effect(() => {
-		void loadArrears(arrearsQuery);
+		void arrearsList.load(loadArrearsPage);
+	});
+
+	$effect(() => {
+		void loadArrearsSummary(arrearsQuery);
 	});
 
 	async function generate(period: string) {
@@ -323,7 +329,7 @@
 		}
 		// A new bill can be past due already (due date = check-in day), so the
 		// arrears table has to refresh too.
-		await Promise.all([list.load(loadPage), loadArrears(arrearsQuery)]);
+		await Promise.all([list.load(loadPage), refreshArrears()]);
 	}
 
 	async function removeBill() {
@@ -337,7 +343,7 @@
 		}
 		toast.success(`Deleted bill for ${constBill.period}`);
 		constBill = null;
-		await Promise.all([list.load(loadPage), loadArrears(arrearsQuery)]);
+		await Promise.all([list.load(loadPage), refreshArrears()]);
 	}
 
 	// ---- add single bill dialog ----
@@ -419,7 +425,7 @@
 		}
 		toast.success(`Added bill for ${addPeriod}`);
 		addBillOpen = false;
-		await Promise.all([list.load(loadPage), loadArrears(arrearsQuery)]);
+		await Promise.all([list.load(loadPage), refreshArrears()]);
 	}
 </script>
 
@@ -564,51 +570,33 @@
 					{/each}
 				</Table.Body>
 			</Table.Root>
-		{:else if arrears.length === 0}
+		{:else if arrearsTotal === 0}
 			<div class="flex h-20 items-center justify-center text-sm text-muted-foreground">
 				{hasArrearsFilters() ? "No arrears match your filters" : "No arrears"}
 			</div>
 		{:else}
-			<!-- Bounded height with internal scroll, so the month table below stays
-			     reachable however far behind a tenant is. Focusable for keyboard scroll. -->
-			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-			<!-- The table container `Table.Root` generates is itself a scroll port
-			     (`overflow-x-auto`), which would stop `sticky` from tracking this
-			     vertical scroller. Flatten it into this one so the header can pin. -->
-			<div
-				class="soft-scrollbar max-h-64 overflow-auto focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&>[data-slot=table-container]]:overflow-visible"
-				data-testid="arrears-scroll"
-				role="region"
-				aria-label="Arrears bills"
-				tabindex={arrears.length > 5 ? 0 : undefined}
-			>
-				<Table.Root class="table-fixed" data-testid="arrears-table">
-					<!-- Stays put while the rows scroll under it, so the columns keep
-					     their labels however far down an owner scrolls. -->
-					<Table.Header class="sticky top-0 z-10 bg-card">
-						<Table.Row>
-							{@render billHeadRow()}
-							<Table.Head class="h-10 w-18 px-0.5 text-right">Actions</Table.Head>
-						</Table.Row>
-					</Table.Header>
-					<Table.Body>
-						{#each arrears as b (b.id)}
-							<Table.Row>{@render billRow(b)}</Table.Row>
-						{/each}
-					</Table.Body>
-				</Table.Root>
-			</div>
-			{#if arrearsCount > arrears.length}
-				<p class="border-t px-2 py-1.5 text-xs text-muted-foreground">
-					Showing the {arrears.length} oldest of {arrearsCount} — narrow the filters to see the rest.
-				</p>
-			{/if}
+			<Table.Root class="table-fixed" data-testid="arrears-table">
+				<Table.Header>
+					<Table.Row>
+						{@render billHeadRow()}
+						<Table.Head class="h-10 w-18 px-0.5 text-right">Actions</Table.Head>
+					</Table.Row>
+				</Table.Header>
+				<Table.Body>
+					{#each arrears as b (b.id)}
+						<Table.Row>{@render billRow(b)}</Table.Row>
+					{/each}
+				</Table.Body>
+			</Table.Root>
+			<TablePagination bind:page={arrearsList.page} bind:pageSize={arrearsList.pageSize} total={arrearsTotal} />
 		{/if}
 	</div>
 
 	<ListCard
 		loading={loading}
 		{total}
+		heading="Bills"
+		note={`${periodLabel(selectedMonth)} · follows the month filter`}
 		filtered={hasActiveFilters()}
 		filteredTitle="No bills match your filters"
 		filteredText="Try adjusting or clearing the filters."

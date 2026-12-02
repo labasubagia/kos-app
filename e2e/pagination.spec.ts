@@ -39,9 +39,9 @@ test("a paged list spans pages and a filter change returns to page 1", async ({ 
 	// The search box debounces by 300 ms; let it land before paging so the reset
 	// to page 1 cannot race the click.
 	await page.waitForTimeout(600);
-	await expect(summary).toHaveText(`1–25 of ${RENTERS}`);
-	await expect(pageLabel).toHaveText("Page 1 of 2");
-	await expect(page.locator("tbody tr")).toHaveCount(25);
+	await expect(summary).toHaveText(`1–10 of ${RENTERS}`);
+	await expect(pageLabel).toHaveText("Page 1 of 3");
+	await expect(page.locator("tbody tr")).toHaveCount(10);
 
 	// A larger page size fits the whole set, and switching back resets to page 1.
 	await page.getByLabel("Rows per page").click();
@@ -50,14 +50,14 @@ test("a paged list spans pages and a filter change returns to page 1", async ({ 
 	await expect(page.locator("tbody tr")).toHaveCount(RENTERS);
 
 	await page.getByLabel("Rows per page").click();
-	await page.getByRole("option", { name: "25 per page" }).click();
-	await expect(summary).toHaveText(`1–25 of ${RENTERS}`);
-	await expect(pageLabel).toHaveText("Page 1 of 2");
+	await page.getByRole("option", { name: "10 per page" }).click();
+	await expect(summary).toHaveText(`1–10 of ${RENTERS}`);
+	await expect(pageLabel).toHaveText("Page 1 of 3");
 
 	await page.getByRole("button", { name: "Next page" }).click();
-	await expect(summary).toHaveText(`26–${RENTERS} of ${RENTERS}`);
-	await expect(pageLabel).toHaveText("Page 2 of 2");
-	await expect(page.locator("tbody tr")).toHaveCount(RENTERS - 25);
+	await expect(summary).toHaveText(`11–20 of ${RENTERS}`);
+	await expect(pageLabel).toHaveText("Page 2 of 3");
+	await expect(page.locator("tbody tr")).toHaveCount(10);
 
 	// A narrower filter must drop back to page 1 rather than show an empty page 2.
 	await page.getByRole("button", { name: "Filter" }).click();

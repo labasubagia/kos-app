@@ -51,11 +51,9 @@ export const listBillsPage = (
 		],
 	);
 
-// A capped arrears list for the bills page. Arrears span every period, so the
-// month filter does not apply; the renter/location/building/room filters do. The
-// cap keeps the month table reachable when a tenant is far behind.
-export const ARREARS_LIMIT = 50;
-
+// Arrears span every period, so the month filter does not apply; the
+// renter/location/building/room filters do. Paged like every other list, so the
+// whole arrears set is reachable instead of a capped first page.
 export interface ArrearsArgs {
 	renter?: string;
 	location?: string;
@@ -63,12 +61,11 @@ export interface ArrearsArgs {
 	room?: string;
 }
 
-export const listArrears = (args: ArrearsArgs = {}) =>
+export const listArrearsPage = (args: PageArgs & ArrearsArgs = {}) =>
 	paged(
 		"v_bills_list",
 		{
-			page: 1,
-			pageSize: ARREARS_LIMIT,
+			...args,
 			filters: [
 				{ column: "due_stage", op: "eq", value: "arrears" },
 				...optionalFilter("renter_name", "eq", args.renter),

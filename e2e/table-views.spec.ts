@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { createRenter, gotoApp } from "./support/helpers";
+import { createRenter, gotoApp, setPageSize } from "./support/helpers";
 import { ensureCreds, login, uniqueName } from "./support/harness";
 
 // Coverage for the table view controls: the per-toolbar Columns menu (toggle,
@@ -61,6 +61,7 @@ test("columns toggle, persist per table and restore; details dialog shows the re
 
 	// The preference survives a full reload.
 	await page.reload();
+	await setPageSize(page);
 	await expect(header(page, "Phone")).toHaveCount(0);
 
 	// Show all restores every column and clears the hidden count.

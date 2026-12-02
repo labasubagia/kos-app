@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { createBuilding, createLocation, createRoom, gotoApp } from "./support/helpers";
+import { createBuilding, createLocation, createRoom, gotoApp, setPageSize } from "./support/helpers";
 import { ensureCreds, login, uniqueName } from "./support/harness";
 
 ensureCreds();
@@ -34,10 +34,18 @@ test("hierarchy: one tenant can hold multiple locations; building→room resolve
 	await createRoom(page, { building: bld, name: room, rent: "500000" });
 
 	await gotoApp(page, "/locations");
+	await setPageSize(page);
 	await expect(page.getByText(loc1)).toBeVisible();
 	await expect(page.getByText(loc2)).toBeVisible();
 
+	// Every location row carries its occupancy: a fresh location with one room and
+	// no contract sits at 0%.
+	const locRow = page.locator("tbody tr", { hasText: loc2 });
+	await expect(locRow.getByTestId("occupancy-cell")).toHaveAttribute("data-pct", "0");
+	await expect(locRow.getByTestId("occupancy-cell")).toContainText("0%");
+
 	await gotoApp(page, "/rooms");
+	await setPageSize(page);
 	const row = page.locator("tbody tr", { hasText: room });
 	await expect(row.getByText(bld)).toBeVisible();
 	await expect(row.getByText(loc2)).toBeVisible();
