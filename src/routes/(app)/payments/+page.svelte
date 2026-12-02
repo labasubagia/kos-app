@@ -1,50 +1,30 @@
 <script lang="ts">
-	import { onMount } from "svelte";
-	import {
-		listBillPeriodOptions,
-		listContractsWithOpenBills,
-		listPaymentsPage,
-		listPlacementOptions,
-		listRenters,
-		recordPayment,
-		type ContractBillRow,
-		type PaymentMethod
-	} from "$lib/db";
-	import { Printer, Receipt, Filter, X, Info } from "@lucide/svelte";
-	import { tenant } from "$lib/stores/auth.svelte.ts";
-	import { Separator } from "$lib/components/ui/separator";
+	import { onMount} from "svelte";
+	import { listBillPeriodOptions, listContractsWithOpenBills, listPaymentsPage, listPlacementOptions, listRenters, recordPayment, type ContractBillRow, type PaymentMethod} from "$lib/db";
+	import { Printer, Receipt, Filter, X, Info} from "@lucide/svelte";
+	import { tenant} from "$lib/stores/auth.svelte.ts";
+	import { Separator} from "$lib/components/ui/separator";
 	import DatePicker from "$lib/components/date-picker.svelte";
 	import * as Table from "$lib/components/ui/table";
-	import { Skeleton } from "$lib/components/ui/skeleton";
+	import { Skeleton} from "$lib/components/ui/skeleton";
 	import * as Dialog from "$lib/components/ui/dialog";
 	import * as Input from "$lib/components/ui/input";
-	import { Label } from "$lib/components/ui/label/index.js";
-	import { FieldCombobox, FilterCombobox } from "$lib/components/ui/combobox/index.js";
+	import { Label} from "$lib/components/ui/label/index.js";
+	import { FieldCombobox, FilterCombobox} from "$lib/components/ui/combobox/index.js";
 	import ContractInfoCard from "$lib/components/contract-info-card.svelte";
 	import MonthFilter from "$lib/components/month-filter.svelte";
-	import {
-		Select,
-		SelectContent,
-		SelectItem,
-		SelectTrigger,
-		SelectValue
-	} from "$lib/components/ui/select/index.js";
-	import { Button } from "$lib/components/ui/button/index.js";
-	import { Badge } from "$lib/components/ui/badge/index.js";
-	import { toast } from "svelte-sonner";
-	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
-	import { contractOutstanding, payableBills, type ContractOutstanding } from "$lib/logic/payments";
-	import { type SortState } from "$lib/sorting";
-	import SortMenu from "$lib/components/app/sort-menu.svelte";
+	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "$lib/components/ui/select/index.js";
+	import { Button} from "$lib/components/ui/button/index.js";
+
+	import { toast} from "svelte-sonner";
+	import { formatIDR, periodKey, periodLabel} from "$lib/logic/bills";
+	import { contractOutstanding, payableBills, type ContractOutstanding} from "$lib/logic/payments";
+	import { type SortState} from "$lib/sorting";
+	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
-	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
-	import ColumnMenu from "$lib/components/app/column-menu.svelte";
+	import { createListPage, type PageRequest} from "$lib/list-page.svelte";
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
-	import {
-		Popover,
-		PopoverContent,
-		PopoverTrigger
-	} from "$lib/components/ui/popover/index.js";
+
 
 	type Payment = {
 		id: string;
@@ -400,24 +380,18 @@
 		</div>
 	</div>
 
-	<div class="flex flex-wrap items-center justify-between gap-2">
-		<div class="flex flex-wrap items-center gap-2">
-			<Popover>
-				<PopoverTrigger>
-					{#snippet child({ props })}
-						<Button variant="outline" size="sm" {...props} class="gap-2">
-							<Filter class="h-4 w-4" />
-							Filter
-							{#if hasActiveFilters()}
-								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
-									{(month?1:0)+(filterRenter?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)+(filterRoom?1:0)+(filterPeriod?1:0)+(filterMethod?1:0)}
-								</Badge>
-							{/if}
-						</Button>
-					{/snippet}
-				</PopoverTrigger>
-				<PopoverContent class="w-80 p-4" side="bottom" align="end">
-					<div class="space-y-4">
+	<FilterBar
+		activeFilters={hasActiveFilters()}
+		activeCount={(month?1:0)+(filterRenter?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)+(filterRoom?1:0)+(filterPeriod?1:0)+(filterMethod?1:0)}
+		onClear={clearFilters}
+		bind:sorts={sorts}
+		sortOptions={SORT_OPTIONS}
+		bind:visible={visible}
+		columns={COLUMNS}
+		storageKey="kos.columns.payments"
+	>
+		{#snippet fields()}
+
 						<div>
 							<Label class="text-sm font-medium">Month</Label>
 							<MonthFilter bind:value={month} onchange={() => list.resetPage()} class="w-full" />
@@ -446,26 +420,11 @@
 							<Label class="text-sm font-medium">Method</Label>
 							<FilterCombobox bind:value={filterMethod} items={[{value: "", label: "All methods"}, ...paymentMethods.map(m => ({value: m, label: m === "cash" ? "Cash" : "Transfer"}))]} placeholder="All methods" />
 						</div>
-					</div>
-					<div class="mt-4 border-t pt-3">
-						<button
-							type="button"
-							class="text-destructive flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-destructive/10"
-							onclick={clearFilters}
-						>
-							<span>Clear all filters</span>
-							<X class="h-3.5 w-3.5" />
-						</button>
-					</div>
-				</PopoverContent>
-			</Popover>
-
-			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
-			<ColumnMenu bind:visible options={COLUMNS} storageKey="kos.columns.payments" />
-		</div>
-
+		{/snippet}
+		{#snippet actions()}
 		<Button size="sm" onclick={openRecord} disabled={contracts.length === 0}>Record payment</Button>
-	</div>
+		{/snippet}
+	</FilterBar>
 
 	<div class="rounded-2xl border bg-card">
 		{#if loading}

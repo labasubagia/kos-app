@@ -1,28 +1,28 @@
 <svelte:head><title>Renters</title></svelte:head>
 
 <script lang="ts">
-	import { onMount } from "svelte";
-	import { Plus, Pencil, Trash2, Filter, X, Info } from "@lucide/svelte";
-	import { tenant } from "$lib/stores/auth.svelte";
-	import { createRenter, listRenterFilterOptions, listRentersPage, removeRenter, updateRenter } from "$lib/db";
+	import { onMount} from "svelte";
+	import { Plus, Pencil, Trash2, X, Info} from "@lucide/svelte";
+	import { tenant} from "$lib/stores/auth.svelte";
+	import { createRenter, listRenterFilterOptions, listRentersPage, removeRenter, updateRenter} from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
+	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
 	import * as Dialog from "$lib/components/ui/dialog";
 	import * as Input from "$lib/components/ui/input";
 	import * as Label from "$lib/components/ui/label";
-	import { Button } from "$lib/components/ui/button";
-	import { toast } from "svelte-sonner";
-	import { Skeleton } from "$lib/components/ui/skeleton";
-	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
-	import { Badge } from "$lib/components/ui/badge/index.js";
-	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
-	import { type SortState } from "$lib/sorting";
-	import SortMenu from "$lib/components/app/sort-menu.svelte";
-	import ColumnMenu from "$lib/components/app/column-menu.svelte";
+	import { Button} from "$lib/components/ui/button";
+	import { toast} from "svelte-sonner";
+	import { Skeleton} from "$lib/components/ui/skeleton";
+
+	import { Badge} from "$lib/components/ui/badge/index.js";
+	import { FilterCombobox} from "$lib/components/ui/combobox/index.js";
+	import { type SortState} from "$lib/sorting";
+	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import RenterDetailDialog from "$lib/components/renter-detail-dialog.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
-	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
-	import { formatIDR } from "$lib/logic/bills";
-	import { debouncedValue } from "$lib/debounced.svelte";
+	import { createListPage, type PageRequest} from "$lib/list-page.svelte";
+	import { formatIDR} from "$lib/logic/bills";
+	import { debouncedValue} from "$lib/debounced.svelte";
 
 	// A row of v_renters_list: the renter plus its arrears figures, aggregated in
 	// Postgres (docs/03-data-model.md).
@@ -267,29 +267,18 @@
 		</div>
 	</div>
 
-	<!-- Toolbar: Filter + Sort -->
-	<div class="flex flex-wrap items-center justify-between gap-2">
-		<div class="flex flex-wrap items-center gap-2">
-			<Popover>
-				<PopoverTrigger>
-					{#snippet child({ props })}
-						<Button variant="outline" size="sm" {...props} class="gap-2">
-							<Filter class="h-4 w-4" />
-							Filter
-							{#if hasActiveFilters()}
-								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
-									{ (searchName() ? 1 : 0) +
-									(filterEmail ? 1 : 0) +
-									(filterNik ? 1 : 0) +
-									(searchNotes() ? 1 : 0) +
-									(filterArrears ? 1 : 0) }
-								</Badge>
-							{/if}
-						</Button>
-					{/snippet}
-				</PopoverTrigger>
-				<PopoverContent class="w-80 p-4" side="bottom" align="end">
-					<div class="space-y-4">
+	<FilterBar
+		activeFilters={hasActiveFilters()}
+		activeCount={(searchName() ? 1 : 0) + (filterEmail ? 1 : 0) + (filterNik ? 1 : 0) + (searchNotes() ? 1 : 0) + (filterArrears ? 1 : 0)}
+		onClear={clearFilters}
+		bind:sorts={sorts}
+		sortOptions={SORT_OPTIONS}
+		bind:visible={visible}
+		columns={COLUMNS}
+		storageKey="kos.columns.renters"
+	>
+		{#snippet fields()}
+
 						<div>
 							<Label.Root for="filter-name" class="text-sm font-medium">Name</Label.Root>
 							<Input.Root id="filter-name" bind:value={nameInput} placeholder="Search renters..." />
@@ -326,26 +315,11 @@
 								placeholder="All renters"
 							/>
 						</div>
-					</div>
-					<div class="mt-4 border-t pt-3">
-						<button
-							type="button"
-							class="text-destructive flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-destructive/10"
-							onclick={clearFilters}
-						>
-							<span>Clear all filters</span>
-							<X class="h-3.5 w-3.5" />
-						</button>
-					</div>
-				</PopoverContent>
-			</Popover>
-
-			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
-			<ColumnMenu bind:visible options={COLUMNS} storageKey="kos.columns.renters" />
-		</div>
-
-		<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add renter</Button>
-	</div>
+		{/snippet}
+		{#snippet actions()}
+<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add renter</Button>
+		{/snippet}
+	</FilterBar>
 
 	<div class="rounded-2xl border bg-card">
 		<Table.Root>
@@ -452,13 +426,19 @@
 	}}
 />
 
-<Dialog.Root bind:open={formOpen}>
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>{editingId ? "Edit renter" : "Add renter"}</Dialog.Title>
-			<Dialog.Description>{editingId ? "Update renter details." : "Add a new renter to your workspace."}</Dialog.Description>
-		</Dialog.Header>
-		<form onsubmit={(e) => { e.preventDefault(); void save(); }} class="space-y-4">
+<EntityDialog
+	bind:open={formOpen}
+	title={editingId ? "Edit renter" : "Add renter"}
+	description={editingId ? "Update renter details." : "Add a new renter to your workspace."}
+	error={formError}
+	submitting={saving}
+	isEdit={!!editingId}
+	layout="form"
+	saveLabel="Save changes"
+	createLabel="Create renter"
+	onsubmit={save}
+>
+	{#snippet fields()}
 			<div class="space-y-2">
 				<Label.Root for="renter-name">Name</Label.Root>
 				<Input.Root id="renter-name" bind:value={name} placeholder="e.g. Budi Santoso" />
@@ -485,22 +465,8 @@
 					class="w-full rounded-none border border-input bg-transparent px-3 py-2 text-base outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 disabled:opacity-50 md:text-sm"
 				></textarea>
 			</div>
-			{#if formError}
-				<p class="text-sm text-destructive">{formError}</p>
-			{/if}
-			<Dialog.Footer>
-				<Dialog.Close>
-					{#snippet child({ props })}
-						<Button variant="outline" type="button" {...props}>Cancel</Button>
-					{/snippet}
-				</Dialog.Close>
-				<Button type="submit" disabled={saving}>
-					{saving ? "Saving…" : editingId ? "Save changes" : "Create renter"}
-				</Button>
-			</Dialog.Footer>
-		</form>
-	</Dialog.Content>
-</Dialog.Root>
+	{/snippet}
+</EntityDialog>
 
 <Dialog.Root open={deleting !== null} onOpenChange={(o) => { if (!o) deleting = null; }}>
 	<Dialog.Content class="sm:max-w-sm">

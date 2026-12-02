@@ -1,31 +1,27 @@
 <script lang="ts">
-	import { onMount, type ComponentProps } from "svelte";
-	import { checkInContract, checkOutContract, extendContract, listAvailableRooms, listContractsPage, listPlacementOptions, listRentersWithoutActiveContract } from "$lib/db";
+	import { onMount, type ComponentProps} from "svelte";
+	import { checkInContract, checkOutContract, extendContract, listAvailableRooms, listContractsPage, listPlacementOptions, listRentersWithoutActiveContract} from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
-	import { Skeleton } from "$lib/components/ui/skeleton";
+	import { Skeleton} from "$lib/components/ui/skeleton";
 	import * as Dialog from "$lib/components/ui/dialog";
 	import * as Input from "$lib/components/ui/input";
-	import { Label } from "$lib/components/ui/label/index.js";
-	import { FilterCombobox, FieldCombobox } from "$lib/components/ui/combobox/index.js";
-	import { RangeCalendar } from "$lib/components/ui/range-calendar/index.js";
-	import { Button } from "$lib/components/ui/button/index.js";
-	import { Badge } from "$lib/components/ui/badge/index.js";
+	import { Label} from "$lib/components/ui/label/index.js";
+	import { FilterCombobox, FieldCombobox} from "$lib/components/ui/combobox/index.js";
+	import { RangeCalendar} from "$lib/components/ui/range-calendar/index.js";
+	import { Button} from "$lib/components/ui/button/index.js";
+	import { Badge} from "$lib/components/ui/badge/index.js";
 	import DatePicker from "$lib/components/date-picker.svelte";
-	import { toast } from "svelte-sonner";
-	import { depositRefund, isValidContractDates } from "$lib/logic/contracts";
-	import { formatIDR } from "$lib/logic/bills";
-	import {
-		Popover,
-		PopoverContent,
-		PopoverTrigger
-	} from "$lib/components/ui/popover/index.js";
-	import { type SortState } from "$lib/sorting";
-	import SortMenu from "$lib/components/app/sort-menu.svelte";
+	import { toast} from "svelte-sonner";
+	import { depositRefund, isValidContractDates} from "$lib/logic/contracts";
+	import { formatIDR} from "$lib/logic/bills";
+	import { Popover, PopoverContent, PopoverTrigger} from "$lib/components/ui/popover/index.js";
+	import { type SortState} from "$lib/sorting";
+	import FilterBar from "$lib/components/app/filter-bar.svelte";
+	import ListCard from "$lib/components/app/list-card.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
-	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
-	import ColumnMenu from "$lib/components/app/column-menu.svelte";
+	import { createListPage, type PageRequest} from "$lib/list-page.svelte";
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
-	import { Filter, X, CalendarRange, Info } from "@lucide/svelte";
+	import { CalendarRange, Info} from "@lucide/svelte";
 
 	type Building = { name: string; locations: { name: string } };
 	type Room = {
@@ -411,24 +407,18 @@
 		</div>
 	</div>
 
-	<div class="flex flex-wrap items-center justify-between gap-2">
-		<div class="flex flex-wrap items-center gap-2">
-			<Popover>
-				<PopoverTrigger>
-					{#snippet child({ props })}
-						<Button variant="outline" size="sm" {...props} class="gap-2">
-							<Filter class="h-4 w-4" />
-							Filter
-							{#if hasActiveFilters()}
-								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
-									{(filterRenter?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)+(filterRoom?1:0)+(dateRange?1:0)}
-								</Badge>
-							{/if}
-						</Button>
-					{/snippet}
-				</PopoverTrigger>
-				<PopoverContent class="w-80 p-4" side="bottom" align="end">
-					<div class="space-y-4">
+	<FilterBar
+		activeFilters={hasActiveFilters()}
+		activeCount={(filterRenter?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)+(filterRoom?1:0)+(dateRange?1:0)}
+		onClear={clearFilters}
+		bind:sorts={sorts}
+		sortOptions={SORT_OPTIONS}
+		bind:visible={visible}
+		columns={COLUMNS}
+		storageKey="kos.columns.contracts"
+	>
+		{#snippet fields()}
+
 						<div>
 							<Label class="text-sm font-medium">Renter</Label>
 							<FilterCombobox bind:value={filterRenter} items={[{value: "", label: "All renters"}, ...renterNames.map(n => ({value: n, label: n}))]} placeholder="All renters" />
@@ -482,29 +472,25 @@
 								</PopoverContent>
 							</Popover>
 						</div>
-					</div>
-					<div class="mt-4 border-t pt-3">
-						<button
-							type="button"
-							class="text-destructive flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-destructive/10"
-							onclick={clearFilters}
-						>
-							<span>Clear all filters</span>
-							<X class="h-3.5 w-3.5" />
-						</button>
-					</div>
-				</PopoverContent>
-			</Popover>
-
-			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
-			<ColumnMenu bind:visible options={COLUMNS} storageKey="kos.columns.contracts" />
-		</div>
-
+		{/snippet}
+		{#snippet actions()}
 		<Button size="sm" onclick={() => { resetCheckIn(); openCheckIn = true; }}>Check-in</Button>
-	</div>
+		{/snippet}
+	</FilterBar>
 
-	<div class="rounded-2xl border bg-card">
-		{#if loading}
+	<ListCard
+		loading={loading}
+		{total}
+		filtered={hasActiveFilters()}
+		filteredTitle="No contracts match your filters"
+		filteredText="Try adjusting or clearing the filters."
+		emptyTitle="No contracts yet"
+		emptyText="Create your first contract to get started."
+		onClear={clearFilters}
+		bind:page={list.page}
+		bind:pageSize={list.pageSize}
+	>
+		{#snippet skeleton()}
 			<Table.Root>
 				<Table.Body>
 					{#each [1, 2, 3] as _}
@@ -519,20 +505,8 @@
 					{/each}
 				</Table.Body>
 			</Table.Root>
-		{:else if total === 0 && hasActiveFilters()}
-			<div class="flex flex-col items-center gap-1 p-10 text-center">
-				<p class="text-sm font-medium">No contracts match your filters</p>
-				<p class="text-sm text-muted-foreground">Try adjusting or clearing the filters.</p>
-				<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
-					<X class="h-4 w-4 mr-2" /> Clear filters
-				</Button>
-			</div>
-		{:else if total === 0}
-			<div class="flex flex-col items-center gap-1 p-10 text-center">
-				<p class="text-sm font-medium">No contracts yet</p>
-				<p class="text-sm text-muted-foreground">Create your first contract to get started.</p>
-			</div>
-		{:else}
+		{/snippet}
+		{#snippet table()}
 			<Table.Root>
 				<Table.Header>
 					<Table.Row>
@@ -577,11 +551,8 @@
 					{/each}
 				</Table.Body>
 			</Table.Root>
-		{/if}
-		{#if !loading && total > 0}
-			<TablePagination bind:page={list.page} bind:pageSize={list.pageSize} {total} />
-		{/if}
-	</div>
+		{/snippet}
+	</ListCard>
 
 	<!-- Detail dialog -->
 	<RecordDetail

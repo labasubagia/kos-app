@@ -1,41 +1,27 @@
 <script lang="ts">
-	import { onMount } from "svelte";
-	import {
-		deleteBill,
-		generateBills,
-		getArrearsSummary,
-		listActiveContractDetails,
-		listArrears,
-		listBilledContractIds,
-		listBillsPage,
-		listPlacementOptions,
-		listRenters
-	} from "$lib/db";
+	import { onMount} from "svelte";
+	import { deleteBill, generateBills, getArrearsSummary, listActiveContractDetails, listArrears, listBilledContractIds, listBillsPage, listPlacementOptions, listRenters} from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
-	import { Skeleton } from "$lib/components/ui/skeleton";
-	import { Label } from "$lib/components/ui/label/index.js";
-	import { FieldCombobox, FilterCombobox } from "$lib/components/ui/combobox/index.js";
+	import { Skeleton} from "$lib/components/ui/skeleton";
+	import { Label} from "$lib/components/ui/label/index.js";
+	import { FieldCombobox, FilterCombobox} from "$lib/components/ui/combobox/index.js";
 	import ContractInfoCard from "$lib/components/contract-info-card.svelte";
-	import { Button } from "$lib/components/ui/button/index.js";
-	import { Badge } from "$lib/components/ui/badge/index.js";
+	import { Button} from "$lib/components/ui/button/index.js";
+	import { Badge} from "$lib/components/ui/badge/index.js";
 	import * as Dialog from "$lib/components/ui/dialog";
-	import { Plus, Trash2, Info, AlertTriangle, CalendarDays } from "@lucide/svelte";
-	import { toast } from "svelte-sonner";
-	import { formatIDR, isWithinStayWindow, periodKey, periodLabel } from "$lib/logic/bills";
-	import { tenant } from "$lib/stores/auth.svelte";
+	import { Plus, Trash2, Info, AlertTriangle} from "@lucide/svelte";
+	import { toast} from "svelte-sonner";
+	import { formatIDR, isWithinStayWindow, periodKey} from "$lib/logic/bills";
+	import { tenant} from "$lib/stores/auth.svelte";
 	import MonthFilter from "$lib/components/month-filter.svelte";
-	import { type SortState } from "$lib/sorting";
-	import SortMenu from "$lib/components/app/sort-menu.svelte";
+	import { type SortState} from "$lib/sorting";
+	import FilterBar from "$lib/components/app/filter-bar.svelte";
+	import ListCard from "$lib/components/app/list-card.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
-	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
-	import ColumnMenu from "$lib/components/app/column-menu.svelte";
+	import { createListPage, type PageRequest} from "$lib/list-page.svelte";
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
-	import {
-		Popover,
-		PopoverContent,
-		PopoverTrigger
-	} from "$lib/components/ui/popover/index.js";
-	import { Filter, X } from "@lucide/svelte";
+
+	import { Filter} from "@lucide/svelte";
 
 	type Bill = {
 		id: string;
@@ -446,24 +432,18 @@
 	</div>
 
 	<!-- Toolbar: filters + sort on the left, generation controls on the right -->
-	<div class="flex flex-wrap items-center justify-between gap-2">
-		<div class="flex flex-wrap items-center gap-2">
-			<Popover>
-				<PopoverTrigger>
-					{#snippet child({ props })}
-						<Button variant="outline" size="sm" {...props} class="gap-2">
-							<Filter class="h-4 w-4" />
-							Filter
-							{#if hasActiveFilters()}
-								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
-									{(filterRenter?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)+(filterRoom?1:0)+(filterStatus?1:0)}
-								</Badge>
-							{/if}
-						</Button>
-					{/snippet}
-				</PopoverTrigger>
-				<PopoverContent class="w-80 p-4" side="bottom" align="end">
-					<div class="space-y-4">
+	<FilterBar
+		activeFilters={hasActiveFilters()}
+		activeCount={(filterRenter?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)+(filterRoom?1:0)+(filterStatus?1:0)}
+		onClear={clearFilters}
+		bind:sorts={sorts}
+		sortOptions={SORT_OPTIONS}
+		bind:visible={visible}
+		columns={COLUMNS}
+		storageKey="kos.columns.bills"
+	>
+		{#snippet fields()}
+
 						<div>
 							<Label class="text-sm font-medium">Renter</Label>
 							<FilterCombobox bind:value={filterRenter} items={[{value: "", label: "All renters"}, ...renterNames.map(n => ({value: n, label: n}))]} placeholder="All renters" />
@@ -484,24 +464,8 @@
 							<Label class="text-sm font-medium">Status</Label>
 							<FilterCombobox bind:value={filterStatus} items={[{value: "", label: "All statuses"}, ...billStatuses.map(s => ({value: s, label: s}))]} placeholder="All statuses" />
 						</div>
-					</div>
-					<div class="mt-4 border-t pt-3">
-						<button
-							type="button"
-							class="text-destructive flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-destructive/10"
-							onclick={clearFilters}
-						>
-							<span>Clear all filters</span>
-							<X class="h-3.5 w-3.5" />
-						</button>
-					</div>
-				</PopoverContent>
-			</Popover>
-
-			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
-			<ColumnMenu bind:visible options={COLUMNS} storageKey="kos.columns.bills" />
-		</div>
-
+		{/snippet}
+		{#snippet actions()}
 		<div class="flex flex-wrap items-center gap-2">
 			<MonthFilter bind:value={selectedMonth} allowAll={false} onchange={() => list.resetPage()} class="h-8" />
 			<Button size="sm" onclick={() => generate(selectedMonth)} disabled={generating || !selectedMonth}>
@@ -511,7 +475,8 @@
 				<Plus class="h-4 w-4" /> Add bill
 			</Button>
 		</div>
-	</div>
+		{/snippet}
+	</FilterBar>
 
 	<!-- One row renderer for both tables: the arrears table reuses the month
 	     table's columns, detail dialog, delete action and visibility choices.
@@ -641,22 +606,19 @@
 		{/if}
 	</div>
 
-	<div class="rounded-2xl border bg-card">
-		<!-- Same frame as the arrears card, so the two tables read as one pair of
-		     sections rather than a titled card above a bare table. -->
-		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b px-2 py-2">
-			<div class="flex min-w-0 items-center gap-2">
-				<CalendarDays class="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-				<h2 class="text-sm font-semibold">Bills</h2>
-				{#if !loading}
-					<span class="truncate text-sm text-muted-foreground">
-						{total}
-						{total === 1 ? "bill" : "bills"} · {periodLabel(selectedMonth)}
-					</span>
-				{/if}
-			</div>
-		</div>
-		{#if loading}
+	<ListCard
+		loading={loading}
+		{total}
+		filtered={hasActiveFilters()}
+		filteredTitle="No bills match your filters"
+		filteredText="Try adjusting or clearing the filters."
+		emptyTitle="No bills for this month"
+		emptyText="Generate bills for this month to get started."
+		onClear={clearFilters}
+		bind:page={list.page}
+		bind:pageSize={list.pageSize}
+	>
+		{#snippet skeleton()}
 			<Table.Root>
 				<Table.Body>
 					{#each [1, 2, 3] as _}
@@ -671,20 +633,8 @@
 					{/each}
 				</Table.Body>
 			</Table.Root>
-		{:else if total === 0 && hasActiveFilters()}
-			<div class="flex flex-col items-center gap-1 p-10 text-center">
-				<p class="text-sm font-medium">No bills match your filters</p>
-				<p class="text-sm text-muted-foreground">Try adjusting or clearing the filters.</p>
-				<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
-					<X class="h-4 w-4 mr-2" /> Clear filters
-				</Button>
-			</div>
-		{:else if total === 0}
-			<div class="flex flex-col items-center gap-1 p-10 text-center">
-				<p class="text-sm font-medium">No bills for this month</p>
-				<p class="text-sm text-muted-foreground">Generate bills for this month to get started.</p>
-			</div>
-		{:else}
+		{/snippet}
+		{#snippet table()}
 			<Table.Root class="table-fixed" data-testid="bills-table">
 				<Table.Header>
 					<Table.Row>
@@ -698,11 +648,8 @@
 					{/each}
 				</Table.Body>
 			</Table.Root>
-		{/if}
-		{#if !loading && total > 0}
-			<TablePagination bind:page={list.page} bind:pageSize={list.pageSize} {total} />
-		{/if}
-	</div>
+		{/snippet}
+	</ListCard>
 
 	<RecordDetail
 		open={detail !== null}
