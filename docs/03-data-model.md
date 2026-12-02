@@ -217,9 +217,9 @@ every write validates membership through `public.is_member(tenant_id)`.
   would otherwise make a named-argument call ambiguous.
 
 ### Bill generation RPCs
-`generate_bills(p_period, p_contract_id)` (`20260101000016`) keeps its signature: with no JWT (cron / service role) it still iterates every active contract, while an authenticated caller is scoped by `20260101000023_scoped_generate_bills.sql` to its own memberships — so older bundles are safe during a rolling deploy. New UI code uses two explicit tenant-scoped entry points, both `security definer`, `set search_path = public`, and checked with `public.is_member` before any INSERT:
+`generate_bills(p_period, p_contract_id)` (`20260101000016`) keeps its signature for the monthly cron: with no JWT (cron / service role) it iterates every active contract. It is **service-role only** since `20260101000029_service_role_only_bills.sql` — `authenticated` lost its EXECUTE grant, because the unscoped branch must not be reachable from a browser, not even for the caller's own tenants (an older cached bundle gets `permission denied`, which is the intended outcome). The UI uses two explicit tenant-scoped entry points, both `security definer`, `set search_path = public`, and checked with `public.is_member` before any INSERT:
 
 - `generate_bills_for_contract(p_period, p_contract_id)` — one contract; derives the tenant from the contract.
 - `generate_bills_for_tenant(p_period, p_tenant_id default null)` — the named tenant when supplied (still checked with `is_member`), otherwise every tenant the caller belongs to. The Bills page passes the active workspace id from `20260101000024_bulk_bill_active_tenant.sql`.
 
-Both delegate to a private `generate_bills_in_scope` helper that holds the due-date and late-fee rules, so the calculation stays single-source. The helper has no EXECUTE grant for `anon`/`authenticated`/`PUBLIC`.
+Both delegate to a private `generate_bills_in_scope` helper that holds the due-date and late-fee rules, so the calculation stays single-source. The helper has no EXECUTE grant for `anon`/`authenticated`/`PUBLIC`, and it refuses an unscoped call while a JWT is present, so the "every tenant" loop is only reachable from the scheduler. `schema_guard_report()` lists `generate_bills` with the internal functions, so a returning grant fails the guard check.
