@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, type ComponentProps} from "svelte";
-	import { checkInContract, checkOutContract, extendContract, listAvailableRooms, listContractsPage, listPlacementOptions, listRentersWithoutActiveContract} from "$lib/db";
+	import { checkInContract, checkOutContract, extendContract, listAvailableRooms, listContractsPage, listPlacementOptions, listRenters, listRentersWithoutActiveContract} from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
 	import { Skeleton} from "$lib/components/ui/skeleton";
 	import * as Dialog from "$lib/components/ui/dialog";
@@ -68,6 +68,7 @@
 	const loading = $derived(list.loading);
 	let rooms = $state<Room[]>([]);
 	let renters = $state<Renter[]>([]);
+	let allRenters = $state<Renter[]>([]);
 	let placements = $state<Placement[]>([]);
 
 	const idr = formatIDR;
@@ -107,7 +108,9 @@
 		sorts
 	});
 
-	const renterNames = $derived([...new Set(renters.map((r) => r.name))].toSorted());
+	// The filter lists every renter of the tenant; the check-in dialog needs the
+	// without-active-contract subset, which must not feed the filter menu.
+	const renterNames = $derived(allRenters.map((r) => r.name).toSorted());
 	const contractLocations = $derived([...new Set(placements.map((p) => p.location_name))].toSorted());
 	const contractBuildings = $derived(
 		[
@@ -136,13 +139,15 @@
 		listContractsPage({ ...query, page: request.page, pageSize: request.pageSize });
 
 	async function loadOptions() {
-		const [r, rn, p] = await Promise.all([
+		const [r, rn, p, ar] = await Promise.all([
 			listAvailableRooms(),
 			listRentersWithoutActiveContract(),
-			listPlacementOptions()
+			listPlacementOptions(),
+			listRenters()
 		]);
 		rooms = (r.data ?? []) as unknown as Room[];
 		renters = (rn.data ?? []) as Renter[];
+		allRenters = (ar.data ?? []) as Renter[];
 		placements = (p.data ?? []) as unknown as Placement[];
 	}
 

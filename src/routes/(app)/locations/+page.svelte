@@ -44,8 +44,12 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	let deletingId = $state<string | null>(null);
 
 	// ---- filter/sort/paging ----
-	type SortKey = "name";
-	const SORT_OPTIONS: { key: SortKey; label: string }[] = [{ key: "name", label: "Name" }];
+	type SortKey = "name" | "buildings" | "occupancy";
+	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+		{ key: "name", label: "Name" },
+		{ key: "buildings", label: "Buildings" },
+		{ key: "occupancy", label: "Occupancy" }
+	];
 
 	// ---- column visibility + detail ----
 	const COLUMNS = [

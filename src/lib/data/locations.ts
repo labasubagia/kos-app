@@ -3,11 +3,18 @@ import { supabase } from "$lib/supabase";
 import { optionalFilter, paged, type ListSortColumn, type PageArgs } from "$lib/data/list";
 import type { BuildingInsert, BuildingUpdate, LocationInsert, LocationUpdate } from "$lib/data/schema";
 
-const LOCATION_SORTS: Record<string, ListSortColumn> = { name: { column: "name" } };
+const LOCATION_SORTS: Record<string, ListSortColumn> = {
+	name: { column: "name" },
+	buildings: { column: "building_count" },
+	// The occupied/total ratio the page shows, computed in the view.
+	occupancy: { column: "occupancy_rate" },
+};
 
 const BUILDING_SORTS: Record<string, ListSortColumn> = {
 	location: { column: "location_name" },
 	name: { column: "name" },
+	rooms: { column: "room_count" },
+	occupancy: { column: "occupancy_rate" },
 };
 
 // ---- locations ----
