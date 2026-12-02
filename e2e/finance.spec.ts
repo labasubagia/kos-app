@@ -126,6 +126,19 @@ test("finance page shows lifetime tiles, the balance chart and the history", asy
 	await expect(chart).toBeVisible();
 	await expect(rangeTrigger).not.toHaveText(before ?? "");
 
+	// The axis labels are laid out, not just thinned: a 24-month window carries the
+	// year on each label (two `01 Jan` would be ambiguous), the labels are spread
+	// over distinct days, and on a desktop width a window this long is drawn
+	// diagonally instead of overlapping its neighbours.
+	const xLabels = chart.locator("text:not([dominant-baseline])");
+	expect(await xLabels.count()).toBeGreaterThan(1);
+	const lastLabel = (await xLabels.last().textContent())?.trim() ?? "";
+	expect(lastLabel).toMatch(/^\d{2} [A-Z][a-z]{2,4} \d{2}$/);
+	const anchors = await xLabels.evaluateAll((els) => els.map((el) => Number(el.getAttribute("x"))));
+	for (let i = 1; i < anchors.length; i++) expect(anchors[i]).toBeGreaterThan(anchors[i - 1]);
+	const rotated = await xLabels.evaluateAll((els) => els.filter((el) => el.getAttribute("transform")).length);
+	expect(rotated).toBeGreaterThan(0);
+
 	// The quick ranges live in a compact menu (3 / 6 / 12 / 24 months + custom).
 	await rangeSelect.click();
 	for (const label of ["3 months", "6 months", "12 months", "24 months", "Custom range"]) {
