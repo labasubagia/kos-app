@@ -1,46 +1,22 @@
 <script lang="ts">
-	import { onMount } from "svelte";
-	import { createRoom, listBuildingsWithLocations, listRoomsPage, removeRoom, updateRoom } from "$lib/db";
-	import { toast } from "svelte-sonner";
-	import { tenant } from "$lib/stores/auth.svelte";
-	import { Button } from "$lib/components/ui/button/index.js";
-	import { Input } from "$lib/components/ui/input/index.js";
-	import { Label } from "$lib/components/ui/label/index.js";
-	import { Badge } from "$lib/components/ui/badge/index.js";
-	import {
-		Table,
-		TableBody,
-		TableCell,
-		TableHead,
-		TableHeader,
-		TableRow
-	} from "$lib/components/ui/table/index.js";
-	import { Skeleton } from "$lib/components/ui/skeleton";
-	import {
-		Dialog,
-		DialogContent,
-		DialogDescription,
-		DialogFooter,
-		DialogHeader,
-		DialogTitle
-	} from "$lib/components/ui/dialog/index.js";
-	import {
-		Select,
-		SelectContent,
-		SelectItem,
-		SelectTrigger,
-		SelectValue
-	} from "$lib/components/ui/select/index.js";
-	import {
-		Popover,
-		PopoverContent,
-		PopoverTrigger
-	} from "$lib/components/ui/popover/index.js";
+	import { onMount} from "svelte";
+	import { createRoom, listBuildingsWithLocations, listRoomsPage, removeRoom, updateRoom} from "$lib/db";
+	import { toast} from "svelte-sonner";
+	import { tenant} from "$lib/stores/auth.svelte";
+	import { Button} from "$lib/components/ui/button/index.js";
+	import { Input} from "$lib/components/ui/input/index.js";
+	import { Label} from "$lib/components/ui/label/index.js";
+	import { Badge} from "$lib/components/ui/badge/index.js";
+	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "$lib/components/ui/table/index.js";
+	import { Skeleton} from "$lib/components/ui/skeleton";
+	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
+	import ListCard from "$lib/components/app/list-card.svelte";
+	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "$lib/components/ui/select/index.js";
+
 import { Pencil, Trash2, Plus, Filter, X, Info } from "@lucide/svelte";
 import { FilterCombobox, FieldCombobox } from "$lib/components/ui/combobox/index.js";
 import { type SortState } from "$lib/sorting";
-import SortMenu from "$lib/components/app/sort-menu.svelte";
-import ColumnMenu from "$lib/components/app/column-menu.svelte";
+import FilterBar from "$lib/components/app/filter-bar.svelte";
 import RecordDetail from "$lib/components/app/record-detail.svelte";
 import TablePagination from "$lib/components/app/table-pagination.svelte";
 import { createListPage, type PageRequest } from "$lib/list-page.svelte";
@@ -357,25 +333,18 @@ let sorts = $state<SortState<SortKey>[]>([]);
 		</div>
 	</div>
 
-	<!-- Toolbar: Filter + Sort -->
-	<div class="flex flex-wrap items-center justify-between gap-2">
-		<div class="flex flex-wrap items-center gap-2">
-			<Popover>
-				<PopoverTrigger>
-					{#snippet child({ props })}
-						<Button variant="outline" size="sm" {...props} class="gap-2">
-							<Filter class="h-4 w-4" />
-							Filter
-							{#if hasActiveFilters()}
-								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
-									{ (searchQuery() ? 1 : 0) + (filterLocation ? 1 : 0) + (filterBuilding ? 1 : 0) }
-								</Badge>
-							{/if}
-						</Button>
-					{/snippet}
-				</PopoverTrigger>
-				<PopoverContent class="w-80 p-4" side="bottom" align="end">
-					<div class="space-y-4">
+	<FilterBar
+		activeFilters={hasActiveFilters()}
+		activeCount={(searchQuery() ? 1 : 0) + (filterLocation ? 1 : 0) + (filterBuilding ? 1 : 0)}
+		onClear={clearFilters}
+		bind:sorts={sorts}
+		sortOptions={SORT_OPTIONS}
+		bind:visible={visible}
+		columns={COLUMNS}
+		storageKey="kos.columns.rooms"
+	>
+		{#snippet fields()}
+
 						<div>
 							<Label for="filter-name" class="text-sm font-medium">Name</Label>
 							<Input
@@ -392,29 +361,26 @@ let sorts = $state<SortState<SortKey>[]>([]);
 							<Label class="text-sm font-medium">Building</Label>
 							<FilterCombobox bind:value={filterBuilding} items={[{value: "", label: "All buildings"}, ...filteredBuildings.map(b => ({value: b.id, label: b.name}))]} placeholder="All buildings" />
 						</div>
-					</div>
-					<div class="mt-4 border-t pt-3">
-						<button
-							type="button"
-							class="text-destructive flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-destructive/10"
-							onclick={clearFilters}
-						>
-							<span>Clear all filters</span>
-							<X class="h-3.5 w-3.5" />
-						</button>
-					</div>
-				</PopoverContent>
-			</Popover>
+		{/snippet}
+		{#snippet actions()}
+<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add room</Button>
+		{/snippet}
+	</FilterBar>
 
-			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
-			<ColumnMenu bind:visible options={COLUMNS} storageKey="kos.columns.rooms" />
-		</div>
+	<ListCard
+		loading={loading}
+		{total}
+		filtered={hasActiveFilters()}
+		filteredTitle="No rooms match your filters"
+		filteredText="Try adjusting or clearing the filters."
+		emptyTitle="No rooms yet"
+		emptyText={'Use "Add room" to create one.'}
+		onClear={clearFilters}
+		bind:page={list.page}
+		bind:pageSize={list.pageSize}
+	>
+		{#snippet skeleton()}
 
-		<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add room</Button>
-	</div>
-
-	<div class="rounded-2xl border bg-card">
-		{#if loading}
 				<Table>
 					<TableBody>
 						{#each [1, 2, 3] as _}
@@ -427,20 +393,10 @@ let sorts = $state<SortState<SortKey>[]>([]);
 						{/each}
 					</TableBody>
 				</Table>
-			{:else if total === 0 && hasActiveFilters()}
-			<div class="flex flex-col items-center gap-1 p-10 text-center">
-				<p class="text-sm font-medium">No rooms match your filters</p>
-				<p class="text-sm text-muted-foreground">Try adjusting or clearing the filters.</p>
-				<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
-					<X class="h-4 w-4 mr-2" /> Clear filters
-				</Button>
-			</div>
-		{:else if total === 0}
-			<div class="flex flex-col items-center gap-1 p-10 text-center">
-				<p class="text-sm font-medium">No rooms yet</p>
-				<p class="text-sm text-muted-foreground">Use "Add room" to create one.</p>
-			</div>
-		{:else}
+		{/snippet}
+		{#snippet table()}
+
+
 			<Table>
 				<TableHeader>
 					<TableRow>
@@ -491,11 +447,9 @@ let sorts = $state<SortState<SortKey>[]>([]);
 					{/each}
 				</TableBody>
 			</Table>
-		{/if}
-		{#if !loading && total > 0}
-			<TablePagination bind:page={list.page} bind:pageSize={list.pageSize} {total} />
-		{/if}
-	</div>
+		
+		{/snippet}
+	</ListCard>
 </div>
 
 <RecordDetail
@@ -508,16 +462,20 @@ let sorts = $state<SortState<SortKey>[]>([]);
 	fields={detail ? detailFields(detail) : []}
 />
 
-<Dialog bind:open={dialogOpen}>
-	<DialogContent class="sm:max-w-lg">
-		<DialogHeader>
-			<DialogTitle>{form.id ? "Edit room" : "Add room"}</DialogTitle>
-			<DialogDescription>
-				{form.id ? "Update the room details below." : "Fill in the details to create a new room."}
-			</DialogDescription>
-		</DialogHeader>
-
-		<div class="grid gap-4">
+<EntityDialog
+	bind:open={dialogOpen}
+	title={form.id ? "Edit room" : "Add room"}
+	description={form.id ? "Update the room details below." : "Fill in the details to create a new room."}
+	error={formError}
+	submitting={submitting}
+	isEdit={!!form.id}
+	size="lg"
+	layout="grid"
+	saveLabel="Save changes"
+	createLabel="Create room"
+	onsubmit={submit}
+>
+	{#snippet fields()}
 			<div class="grid gap-2">
 				<Label for="room-location">Location</Label>
 				<FieldCombobox
@@ -588,17 +546,5 @@ let sorts = $state<SortState<SortKey>[]>([]);
 					<Input id="room-rent" type="number" min="0" step="any" bind:value={form.monthly_rent} placeholder="0" />
 				</div>
 			</div>
-
-			{#if formError}
-				<p class="text-sm text-destructive">{formError}</p>
-			{/if}
-		</div>
-
-		<DialogFooter>
-			<Button variant="outline" onclick={() => (dialogOpen = false)} disabled={submitting}>Cancel</Button>
-			<Button onclick={submit} disabled={submitting}>
-				{submitting ? "Saving…" : form.id ? "Save changes" : "Create room"}
-			</Button>
-		</DialogFooter>
-	</DialogContent>
-</Dialog>
+	{/snippet}
+</EntityDialog>
