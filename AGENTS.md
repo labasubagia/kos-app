@@ -20,7 +20,7 @@ SaaS multi-tenant web app for boarding-house management (rooms, tenants, contrac
   - `06-deployment.md` — staging/prod env
 - `src/routes/` — SvelteKit routes (`(app)` pages, login/signup/create-tenant).
 - `src/lib/data/` — data access, one module per domain; `src/lib/db.ts` is the barrel pages import.
-- `src/lib/components/ui/` — generated shadcn-svelte primitives only; `src/lib/components/app/` — project-owned components (column menu, sort menu, table pagination, record detail).
+- `src/lib/components/ui/` — generated shadcn-svelte primitives only; `src/lib/components/app/` — project-owned components (list shells: filter bar, list card, entity dialog, menus, pagination, record detail); `src/lib/components/` — single-purpose feature components (date picker, month filter, contract card, renter detail).
 - `src/lib/list-page.svelte.ts` — shared paged-list state (race guard + page clamp).
 - `supabase/migrations/` — SQL migrations (schema source of truth); `supabase/checks/rls-audit.sql`; `supabase/seed-demo.mjs` — local/staging demo data only.
 - `tests/` — vitest unit + DB-flow tests; `e2e/` — Playwright suites; `scripts/` — CI and reset helpers.

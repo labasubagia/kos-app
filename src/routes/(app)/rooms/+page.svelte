@@ -1,35 +1,18 @@
 <script lang="ts">
-	import { onMount } from "svelte";
-	import { createRoom, listBuildingsWithLocations, listRoomsPage, removeRoom, updateRoom } from "$lib/db";
-	import { toast } from "svelte-sonner";
-	import { tenant } from "$lib/stores/auth.svelte";
-	import { Button } from "$lib/components/ui/button/index.js";
-	import { Input } from "$lib/components/ui/input/index.js";
-	import { Label } from "$lib/components/ui/label/index.js";
-	import { Badge } from "$lib/components/ui/badge/index.js";
-	import {
-		Table,
-		TableBody,
-		TableCell,
-		TableHead,
-		TableHeader,
-		TableRow
-	} from "$lib/components/ui/table/index.js";
-	import { Skeleton } from "$lib/components/ui/skeleton";
+	import { onMount} from "svelte";
+	import { createRoom, listBuildingsWithLocations, listRoomsPage, removeRoom, updateRoom} from "$lib/db";
+	import { toast} from "svelte-sonner";
+	import { tenant} from "$lib/stores/auth.svelte";
+	import { Button} from "$lib/components/ui/button/index.js";
+	import { Input} from "$lib/components/ui/input/index.js";
+	import { Label} from "$lib/components/ui/label/index.js";
+	import { Badge} from "$lib/components/ui/badge/index.js";
+	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "$lib/components/ui/table/index.js";
+	import { Skeleton} from "$lib/components/ui/skeleton";
 	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
-	import {
-		Select,
-		SelectContent,
-		SelectItem,
-		SelectTrigger,
-		SelectValue
-	} from "$lib/components/ui/select/index.js";
-	import {
-		Popover,
-		PopoverContent,
-		PopoverTrigger
-	} from "$lib/components/ui/popover/index.js";
+	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "$lib/components/ui/select/index.js";
+
 import { Pencil, Trash2, Plus, Filter, X, Info } from "@lucide/svelte";
 import { FilterCombobox, FieldCombobox } from "$lib/components/ui/combobox/index.js";
 import { type SortState } from "$lib/sorting";

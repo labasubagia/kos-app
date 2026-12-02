@@ -1,28 +1,28 @@
 <svelte:head><title>Renters</title></svelte:head>
 
 <script lang="ts">
-	import { onMount } from "svelte";
-	import { Plus, Pencil, Trash2, Filter, X, Info } from "@lucide/svelte";
-	import { tenant } from "$lib/stores/auth.svelte";
-	import { createRenter, listRenterFilterOptions, listRentersPage, removeRenter, updateRenter } from "$lib/db";
+	import { onMount} from "svelte";
+	import { Plus, Pencil, Trash2, X, Info} from "@lucide/svelte";
+	import { tenant} from "$lib/stores/auth.svelte";
+	import { createRenter, listRenterFilterOptions, listRentersPage, removeRenter, updateRenter} from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
 	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
 	import * as Dialog from "$lib/components/ui/dialog";
 	import * as Input from "$lib/components/ui/input";
 	import * as Label from "$lib/components/ui/label";
-	import { Button } from "$lib/components/ui/button";
-	import { toast } from "svelte-sonner";
-	import { Skeleton } from "$lib/components/ui/skeleton";
-	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
-	import { Badge } from "$lib/components/ui/badge/index.js";
-	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
-	import { type SortState } from "$lib/sorting";
+	import { Button} from "$lib/components/ui/button";
+	import { toast} from "svelte-sonner";
+	import { Skeleton} from "$lib/components/ui/skeleton";
+
+	import { Badge} from "$lib/components/ui/badge/index.js";
+	import { FilterCombobox} from "$lib/components/ui/combobox/index.js";
+	import { type SortState} from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import RenterDetailDialog from "$lib/components/renter-detail-dialog.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
-	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
-	import { formatIDR } from "$lib/logic/bills";
-	import { debouncedValue } from "$lib/debounced.svelte";
+	import { createListPage, type PageRequest} from "$lib/list-page.svelte";
+	import { formatIDR} from "$lib/logic/bills";
+	import { debouncedValue} from "$lib/debounced.svelte";
 
 	// A row of v_renters_list: the renter plus its arrears figures, aggregated in
 	// Postgres (docs/03-data-model.md).
