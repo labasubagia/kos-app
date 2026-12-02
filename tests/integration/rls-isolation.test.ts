@@ -1,8 +1,8 @@
 // Multi-tenant RLS isolation against a live Supabase (local Docker stack or the
 // hosted test project). Creates two owners/tenants via the service-role key, then
 // asserts each anon client sees only its own rows. Ported from the former
-// supabase/tests/e2e.mjs (its generate_bills smoke-call, which asserted no error,
-// was dropped).
+// supabase/tests/e2e.mjs; its generate_bills smoke-call (which only asserted "no
+// error") became the scoped-call cases below.
 //
 // Runs in CI: `.github/workflows/e2e.yml` exports SERVICE_ROLE_KEY from the local
 // stack. Locally it is skipped unless the same variable is in `.env`.
@@ -469,11 +469,52 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 			"not a member of this tenant",
 		);
 
+		// The legacy entry point (#157/#159): same guard, so an older cached bundle
+		// cannot bill another tenant either.
+		const { error: legacyErr } = await clientA.rpc("generate_bills", {
+			p_period: "2026-01",
+			p_contract_id: graphB.contractId,
+		});
+		expect(
+			legacyErr?.message ?? "",
+			"A generating bills through generate_bills for B's contract must be rejected",
+		).toContain("not a member of this tenant");
+
+		// Called without a contract, it is scoped to the caller's own memberships
+		// rather than to every tenant.
+		const { error: ownErr } = await clientA.rpc("generate_bills", { p_period: "2026-03" });
+		expect(ownErr, `A generating bills for its own tenants: ${ownErr?.message}`).toBeNull();
+
 		// Nothing was written into B by any of the rejected calls.
 		const { count: bBills } = await admin
 			.from("bills")
 			.select("id", { count: "exact", head: true })
 			.eq("tenant_id", tenantB);
 		expect(bBills, "B must still have only its seeded bill").toBe(1);
+	}, 60_000);
+
+	// The monthly cron runs `select public.generate_bills()` with no JWT, so the
+	// caller check must be skipped for the service role instead of made stricter.
+	it("the service role still generates bills without a caller", async () => {
+		const a = await makeUser("cron-a");
+		const b = await makeUser("cron-b");
+		const clientA = await signIn(a.email);
+		const clientB = await signIn(b.email);
+		const tenantA = await createTenant(clientA, "Cron Tenant A");
+		createdTenantIds.push(tenantA);
+		const tenantB = await createTenant(clientB, "Cron Tenant B");
+		createdTenantIds.push(tenantB);
+		await seedGraph(admin, tenantA, "Cron A");
+		const graphB = await seedGraph(admin, tenantB, "Cron B");
+
+		const { data, error } = await admin.rpc("generate_bills", {
+			p_period: "2026-05",
+			p_contract_id: graphB.contractId,
+		});
+		expect(error, `service-role generate_bills: ${error?.message}`).toBeNull();
+		expect(data, "one bill for the targeted contract").toBe(1);
+
+		const { count } = await admin.from("bills").select("id", { count: "exact", head: true }).eq("tenant_id", tenantB);
+		expect(count, "the cron path bills the tenant it targets").toBe(2);
 	}, 60_000);
 });
