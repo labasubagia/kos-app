@@ -3,7 +3,7 @@
 	import { page } from "$app/state";
 	import { createTenant as createTenantWorkspace } from "$lib/data/auth";
 	import { safeRedirect } from "$lib/redirect";
-	const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+	import { resolve } from "$app/paths";
 	import { refresh } from "$lib/stores/auth.svelte";
 	import * as Card from "$lib/components/ui/card";
 	import * as Input from "$lib/components/ui/input";
@@ -29,7 +29,7 @@
 		await refresh();
 		// Same absolute-path rule as the login page: the saved target already
 		// includes the deploy base.
-		await goto(safeRedirect(page.url.searchParams.get("redirect"), base + "/dashboard"));
+		await goto(safeRedirect(page.url.searchParams.get("redirect"), resolve("dashboard")));
 	}
 </script>
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from "svelte";
+	import { resolve } from "$app/paths";
 	import {
 		getCashflowBeforeDate,
 		getDailyCashflow,
@@ -48,7 +49,6 @@
 
 	type QuickRange = "3" | "6" | "12" | "24";
 
-	const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 	const today = new Date();
 	const currentMonth = monthKey(today);
 	const todayIso = dayKey(today);
@@ -272,8 +272,8 @@
 					Record a payment or an expense and the lifetime totals and the balance chart will appear here.
 				</p>
 				<div class="mt-2 flex flex-wrap justify-center gap-2">
-					<Button href={base + "/payments"} size="sm">Go to Payments</Button>
-					<Button href={base + "/expenses"} variant="outline" size="sm">Go to Expenses</Button>
+					<Button href={resolve("payments")} size="sm">Go to Payments</Button>
+					<Button href={resolve("expenses")} variant="outline" size="sm">Go to Expenses</Button>
 				</div>
 			</Card.Content>
 		</Card.Root>

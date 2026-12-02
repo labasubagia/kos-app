@@ -2,13 +2,14 @@
 	import { onMount } from "svelte";
 	import { fade } from "svelte/transition";
 	import { Building2, MapPin, Users, FileText, Receipt, Wallet, LayoutDashboard, CircleDollarSign, Settings, DoorOpen, X, ChartLine } from "@lucide/svelte";
-	const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
 	import { tenant, user, requireAuth, signOut } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { Avatar, AvatarFallback } from "$lib/components/ui/avatar";
 	import * as Separator from "$lib/components/ui/separator";
 	import type { LayoutProps } from "./$types";
+	import type { Path } from "$app/types";
 	import type { LucideIcon } from "@lucide/svelte";
 
 	let { children }: LayoutProps = $props();
@@ -19,26 +20,25 @@
 	onMount(() => {
 		// Send the visitor back to the page they opened (`/bills?period=…`), not to a
 		// fixed one: requireAuth puts this path in `?redirect=` and login navigates
-		// it. The path stays absolute, base included — `BASE_URL` is `"./"` for the
-		// static build, so it is not a prefix that can be stripped from a pathname.
+		// it. The path stays absolute, base included.
 		const target = `${page.url.pathname}${page.url.search}${page.url.hash}`;
 		void requireAuth(target).then((ok) => {
 			if (ok) ready = true;
 		});
 	});
 
-	const nav: { href: string; label: string; icon: LucideIcon; ownerOnly?: boolean }[] = [
-		{ href: base + "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-		{ href: base + "/finance", label: "Finance", icon: ChartLine },
-		{ href: base + "/locations", label: "Locations", icon: MapPin },
-		{ href: base + "/buildings", label: "Buildings", icon: Building2 },
-		{ href: base + "/rooms", label: "Rooms", icon: DoorOpen },
-		{ href: base + "/renters", label: "Renters", icon: Users },
-		{ href: base + "/contracts", label: "Contracts", icon: FileText },
-		{ href: base + "/bills", label: "Bills", icon: Receipt },
-		{ href: base + "/payments", label: "Payments", icon: Wallet },
-		{ href: base + "/expenses", label: "Expenses", icon: CircleDollarSign },
-		{ href: base + "/settings", label: "Settings", icon: Settings, ownerOnly: true },
+	const nav: { route: Path; label: string; icon: LucideIcon; ownerOnly?: boolean }[] = [
+		{ route: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+		{ route: "finance", label: "Finance", icon: ChartLine },
+		{ route: "locations", label: "Locations", icon: MapPin },
+		{ route: "buildings", label: "Buildings", icon: Building2 },
+		{ route: "rooms", label: "Rooms", icon: DoorOpen },
+		{ route: "renters", label: "Renters", icon: Users },
+		{ route: "contracts", label: "Contracts", icon: FileText },
+		{ route: "bills", label: "Bills", icon: Receipt },
+		{ route: "payments", label: "Payments", icon: Wallet },
+		{ route: "expenses", label: "Expenses", icon: CircleDollarSign },
+		{ route: "settings", label: "Settings", icon: Settings, ownerOnly: true },
 	];
 
 	// Tag <html> while the app shell is mounted: app.css then stops the document
@@ -106,7 +106,12 @@
 		};
 	});
 
-	function isActive(href: string) {
+	function isActive(route: Path) {
+		// `resolve` returns the base-prefixed pathname (absolute on the client, e.g.
+		// `/kos-app/dashboard` on GitHub Pages), so it matches `page.url.pathname`
+		// in every deployment — unlike `import.meta.env.BASE_URL`, which is the
+		// relative `"./"` in static builds.
+		const href = resolve(route);
 		return page.url.pathname === href || page.url.pathname.startsWith(href + "/");
 	}
 
@@ -167,14 +172,14 @@
 			{#each nav as item}
 				{#if !item.ownerOnly || $tenant?.role === "owner"}
 					<a
-						href={item.href}
+						href={resolve(item.route)}
 						onclick={closeMobileSidebar}
-						aria-current={isActive(item.href) ? "page" : undefined}
-						class="group flex items-center gap-3 px-3 py-2 text-sm font-medium transition-all duration-150 {isActive(item.href)
+						aria-current={isActive(item.route) ? "page" : undefined}
+						class="group flex items-center gap-3 px-3 py-2 text-sm font-medium transition-all duration-150 {isActive(item.route)
 							? 'bg-primary text-primary-foreground'
 							: 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}"
 					>
-						<item.icon class="h-4 w-4 shrink-0 {isActive(item.href) ? '' : 'opacity-70 group-hover:opacity-100'}" />
+						<item.icon class="h-4 w-4 shrink-0 {isActive(item.route) ? '' : 'opacity-70 group-hover:opacity-100'}" />
 						{item.label}
 					</a>
 				{/if}
