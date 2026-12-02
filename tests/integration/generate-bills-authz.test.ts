@@ -118,20 +118,21 @@ describe.skipIf(SKIP)("generate_bills tenant scoping", () => {
 		return count ?? 0;
 	}
 
-	it("scopes the legacy generate_bills signature to the caller's tenants", async () => {
+	// #161: the legacy signature keeps the cron's unscoped branch, so it is
+	// service-role only. A signed-in caller cannot reach it at all — not even for
+	// its own tenant.
+	it("keeps the unscoped generate_bills signature to the service role", async () => {
 		const a = await makeOwner("legacy-a");
 		const b = await makeOwner("legacy-b");
 		const aContract = await seedContract(a.client, a.tenantId, "legacy-a");
 		const bContract = await seedContract(b.client, b.tenantId, "legacy-b");
 
-		const { data, error } = await a.client.rpc("generate_bills", { p_period: period });
-		expect(error, `legacy generate_bills: ${error?.message}`).toBeNull();
-		expect(data).toBe(1);
-		expect(await billCount(aContract)).toBe(1);
-		expect(await billCount(bContract)).toBe(0);
+		const { error } = await a.client.rpc("generate_bills", { p_period: period });
+		expect(error?.message ?? "", "a signed-in user must not execute generate_bills").toMatch(/permission denied/);
 
 		const foreign = await a.client.rpc("generate_bills", { p_period: period, p_contract_id: bContract });
-		expect(foreign.error, "tenant A must not bill tenant B's contract via the legacy signature").not.toBeNull();
+		expect(foreign.error, "nor with a foreign contract id").not.toBeNull();
+		expect(await billCount(aContract), "no bill was written for anyone").toBe(0);
 		expect(await billCount(bContract)).toBe(0);
 	}, 60_000);
 

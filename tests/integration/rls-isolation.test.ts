@@ -469,20 +469,28 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 			"not a member of this tenant",
 		);
 
-		// The legacy entry point (#157/#159): same guard, so an older cached bundle
-		// cannot bill another tenant either.
+		// The legacy entry point (#157/#159, hardened in #161) keeps an unscoped
+		// branch for the monthly cron, so no signed-in caller may execute it at all.
 		const { error: legacyErr } = await clientA.rpc("generate_bills", {
 			p_period: "2026-01",
 			p_contract_id: graphB.contractId,
 		});
-		expect(
-			legacyErr?.message ?? "",
-			"A generating bills through generate_bills for B's contract must be rejected",
-		).toContain("not a member of this tenant");
+		expect(legacyErr?.message ?? "", "generate_bills must not be executable by a signed-in user").toMatch(
+			/permission denied/,
+		);
 
-		// Called without a contract, it is scoped to the caller's own memberships
-		// rather than to every tenant.
-		const { error: ownErr } = await clientA.rpc("generate_bills", { p_period: "2026-03" });
+		// The internal helper is what actually writes; no HTTP role may reach it.
+		const { error: helperErr } = await clientA.rpc("generate_bills_in_scope", {
+			p_period: "2026-01",
+			p_contract_id: null,
+			p_tenant_ids: [tenantB],
+		});
+		expect(helperErr?.message ?? "", "generate_bills_in_scope must not be executable by a signed-in user").toMatch(
+			/permission denied/,
+		);
+
+		// What a signed-in user *can* do: bill their own memberships.
+		const { error: ownErr } = await clientA.rpc("generate_bills_for_tenant", { p_period: "2026-03" });
 		expect(ownErr, `A generating bills for its own tenants: ${ownErr?.message}`).toBeNull();
 
 		// Nothing was written into B by any of the rejected calls.
@@ -495,6 +503,7 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 
 	// The monthly cron runs `select public.generate_bills()` with no JWT, so the
 	// caller check must be skipped for the service role instead of made stricter.
+	// (#161 revoked the grant from `authenticated`; the service role keeps it.)
 	it("the service role still generates bills without a caller", async () => {
 		const a = await makeUser("cron-a");
 		const b = await makeUser("cron-b");
