@@ -62,7 +62,7 @@
 						>
 							<ChevronDown class="h-3.5 w-3.5" />
 						</Button>
-						<span class="text-sm flex-1">{options.find(o => o.key === s.key)?.label ?? s.key}</span>
+						<span class="text-sm flex-1">{options.find((o) => o.key === s.key)?.label ?? s.key}</span>
 						<!-- Direction toggle button -->
 						<Button
 							variant="outline"
@@ -88,15 +88,13 @@
 					</div>
 				{/each}
 			</div>
-		<hr class="border-border" />
+			<hr class="border-border" />
 		{/if}
 		<!-- Available columns to add -->
 		<div>
-			<p class="px-2 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-				Add sort column
-			</p>
+			<p class="px-2 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Add sort column</p>
 			{#each options as opt (opt.key)}
-				{#if !sorts.some(s => s.key === opt.key)}
+				{#if !sorts.some((s) => s.key === opt.key)}
 					<button
 						type="button"
 						class="flex items-center justify-between gap-2 w-full px-2 py-1.5 text-sm text-left hover:bg-accent rounded"

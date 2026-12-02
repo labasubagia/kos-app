@@ -15,7 +15,7 @@
 <span
 	class={cn(
 		"relative flex rounded-md border border-input shadow-xs has-focus:border-ring has-focus:ring-[3px] has-focus:ring-ring/50",
-		className
+		className,
 	)}
 >
 	<RangeCalendarPrimitive.MonthSelect
@@ -28,9 +28,7 @@
 				{#each monthItems as monthItem (monthItem.value)}
 					<option
 						value={monthItem.value}
-						selected={value !== undefined
-							? monthItem.value === value
-							: monthItem.value === selectedMonthItem?.value}
+						selected={value !== undefined ? monthItem.value === value : monthItem.value === selectedMonthItem?.value}
 					>
 						{monthItem.label}
 					</option>

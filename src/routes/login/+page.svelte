@@ -32,9 +32,7 @@
 		// to the page they asked for is the whole point of that parameter. The value
 		// is an absolute same-site path (base included), so it is not re-prefixed.
 		await goto(
-			$tenant
-				? safeRedirect(page.url.searchParams.get("redirect"), resolve("dashboard"))
-				: resolve("create-tenant")
+			$tenant ? safeRedirect(page.url.searchParams.get("redirect"), resolve("dashboard")) : resolve("create-tenant"),
 		);
 	}
 </script>
@@ -46,7 +44,13 @@
 			<Card.Description>Access your boarding-house workspace</Card.Description>
 		</Card.Header>
 		<Card.Content>
-			<form onsubmit={(e) => { e.preventDefault(); login(); }} class="space-y-4">
+			<form
+				onsubmit={(e) => {
+					e.preventDefault();
+					login();
+				}}
+				class="space-y-4"
+			>
 				<div class="space-y-2">
 					<Label.Root for="email">Email</Label.Root>
 					<Input.Root id="email" type="email" bind:value={email} autocomplete="email" required />

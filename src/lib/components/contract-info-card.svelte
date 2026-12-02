@@ -42,21 +42,18 @@
 	} = $props();
 
 	const place = $derived(
-		[contract.location_name, contract.building_name, contract.room_name].filter(Boolean).join(" – ")
+		[contract.location_name, contract.building_name, contract.room_name].filter(Boolean).join(" – "),
 	);
-	const stay = $derived(
-		[contract.start_date, contract.end_date ?? "ongoing"].filter(Boolean).join(" → ")
-	);
+	const stay = $derived([contract.start_date, contract.end_date ?? "ongoing"].filter(Boolean).join(" → "));
 </script>
 
-<div
-	class="space-y-1.5 rounded-none border bg-muted/40 px-3 py-2.5 text-sm"
-	data-slot="contract-info-card"
->
+<div class="space-y-1.5 rounded-none border bg-muted/40 px-3 py-2.5 text-sm" data-slot="contract-info-card">
 	<div class="flex items-baseline justify-between gap-3">
 		<span class="font-medium">{contract.renter_name}</span>
 		{#if contract.monthly_rent !== undefined}
-			<span class="font-mono text-sm">{formatIDR(contract.monthly_rent)}<span class="text-muted-foreground">/mo</span></span>
+			<span class="font-mono text-sm"
+				>{formatIDR(contract.monthly_rent)}<span class="text-muted-foreground">/mo</span></span
+			>
 		{/if}
 	</div>
 	{#if place}

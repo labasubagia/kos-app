@@ -19,14 +19,7 @@
 
 <script lang="ts">
 	import { formatIDR } from "$lib/logic/bills";
-	import {
-		axisScale,
-		formatCompactIDR,
-		signPieces,
-		signRuns,
-		xAxisLayout,
-		type SignTone,
-	} from "$lib/logic/finance";
+	import { axisScale, formatCompactIDR, signPieces, signRuns, xAxisLayout, type SignTone } from "$lib/logic/finance";
 
 	// Self-contained inline SVG line chart: no charting dependency and no canvas,
 	// so the static adapter build keeps working.
@@ -79,17 +72,13 @@
 	// `1 em` above it, which rotated 45° puts the top of the text `0.71 em` above
 	// the anchor. Without clearing that, the labels cross the bottom grid line.
 	const xLabelGap = $derived(axis.rotated ? Math.ceil(labelSize * Math.SQRT1_2) + 3 : 0);
-	const xLabelSpace = $derived(
-		axis.rotated ? xLabelGap + Math.ceil(labelWidth * Math.SQRT1_2) + 4 : 30,
-	);
+	const xLabelSpace = $derived(axis.rotated ? xLabelGap + Math.ceil(labelWidth * Math.SQRT1_2) + 4 : 30);
 
 	const PAD = $derived({ top: 16, right: 16, bottom: xLabelSpace, left: leftPad });
 	const plotHeight = $derived(chartHeight - PAD.top - PAD.bottom);
 	// Baseline of the day labels: a diagonal label starts just below the axis so
 	// it never touches the bottom grid line, a horizontal one keeps the old offset.
-	const xLabelBaseline = $derived(
-		axis.rotated ? PAD.top + plotHeight + xLabelGap : chartHeight - 10,
-	);
+	const xLabelBaseline = $derived(axis.rotated ? PAD.top + plotHeight + xLabelGap : chartHeight - 10);
 	const ticksX = $derived(new Set(axis.ticks));
 
 	const allValues = $derived(series.flatMap((s) => s.values));
@@ -254,7 +243,10 @@
 </script>
 
 <div class="w-full" bind:clientWidth={containerWidth}>
-	<div class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" data-testid="line-chart-legend">
+	<div
+		class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
+		data-testid="line-chart-legend"
+	>
 		{#each series as s (s.key)}
 			<span class="flex items-center gap-1.5">
 				<span class="h-0.5 w-4 rounded-full" style="background: {legendBackground(s)}"></span>
@@ -395,7 +387,14 @@
 						stroke-width="1"
 					/>
 					{#each series as s (s.key)}
-						<circle cx={xAt(active)} cy={yAt(s.values[active] ?? 0)} r="4" style="fill: {colorAt(s, s.values[active] ?? 0)}" class="stroke-background" stroke-width="1.5" />
+						<circle
+							cx={xAt(active)}
+							cy={yAt(s.values[active] ?? 0)}
+							r="4"
+							style="fill: {colorAt(s, s.values[active] ?? 0)}"
+							class="stroke-background"
+							stroke-width="1.5"
+						/>
 					{/each}
 				{/if}
 			</svg>

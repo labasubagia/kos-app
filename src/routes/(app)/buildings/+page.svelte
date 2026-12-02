@@ -1,26 +1,25 @@
 <script lang="ts">
-	import { onMount} from "svelte";
-	import { createBuilding, listBuildingsPage, listLocationOptions, removeBuilding, updateBuilding} from "$lib/db";
-	import { toast} from "svelte-sonner";
-	import { tenant} from "$lib/stores/auth.svelte";
-	import { Button} from "$lib/components/ui/button/index.js";
-	import { Input} from "$lib/components/ui/input/index.js";
-	import { Label} from "$lib/components/ui/label/index.js";
-	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "$lib/components/ui/table/index.js";
-import { Skeleton } from "$lib/components/ui/skeleton";
+	import { onMount } from "svelte";
+	import { createBuilding, listBuildingsPage, listLocationOptions, removeBuilding, updateBuilding } from "$lib/db";
+	import { toast } from "svelte-sonner";
+	import { tenant } from "$lib/stores/auth.svelte";
+	import { Button } from "$lib/components/ui/button/index.js";
+	import { Input } from "$lib/components/ui/input/index.js";
+	import { Label } from "$lib/components/ui/label/index.js";
+	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table/index.js";
+	import { Skeleton } from "$lib/components/ui/skeleton";
 	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
-	import { Pencil, Trash2, Plus, Info} from "@lucide/svelte";
+	import { Pencil, Trash2, Plus, Info } from "@lucide/svelte";
 
-
-	import { FilterCombobox, FieldCombobox} from "$lib/components/ui/combobox/index.js";
-	import { type SortState} from "$lib/sorting";
+	import { FilterCombobox, FieldCombobox } from "$lib/components/ui/combobox/index.js";
+	import { type SortState } from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
 	import OccupancyCell from "$lib/components/occupancy-cell.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
-	import { createListPage, type PageRequest} from "$lib/list-page.svelte";
-	import { debouncedValue} from "$lib/debounced.svelte";
+	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
+	import { debouncedValue } from "$lib/debounced.svelte";
 
 	type Building = {
 		id: string;
@@ -39,7 +38,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	// The race guard and page clamping live in createListPage; these are the
 	// plain names the markup reads.
 	const list = createListPage<Building>({
-		onError: (message) => toast.error("Failed to load buildings", { description: message })
+		onError: (message) => toast.error("Failed to load buildings", { description: message }),
 	});
 	const buildings = $derived(list.rows);
 	const total = $derived(list.total);
@@ -57,7 +56,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		{ key: "location", label: "Location" },
 		{ key: "name", label: "Name" },
 		{ key: "rooms", label: "Rooms" },
-		{ key: "occupancy", label: "Occupancy" }
+		{ key: "occupancy", label: "Occupancy" },
 	];
 	let searchInput = $state("");
 	const search = debouncedValue(() => searchInput);
@@ -69,7 +68,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		{ key: "name", label: "Name", locked: true },
 		{ key: "location", label: "Location" },
 		{ key: "rooms", label: "Rooms" },
-		{ key: "occupancy", label: "Occupancy" }
+		{ key: "occupancy", label: "Occupancy" },
 	];
 	let visible = $state<Record<string, boolean>>({ name: true, location: true, rooms: false, occupancy: true });
 	let detail = $state<Building | null>(null);
@@ -82,9 +81,9 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			value:
 				b.room_count === 0
 					? "—"
-					: `${Math.round((b.occupied_room_count / b.room_count) * 100)}% (${b.occupied_room_count}/${b.room_count})`
+					: `${Math.round((b.occupied_room_count / b.room_count) * 100)}% (${b.occupied_room_count}/${b.room_count})`,
 		},
-		{ label: "Building ID", value: b.id, mono: true, full: true }
+		{ label: "Building ID", value: b.id, mono: true, full: true },
 	];
 
 	function hasActiveFilters() {
@@ -192,7 +191,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		if (error) {
 			if (error.code === "23503") {
 				toast.error("Cannot delete building", {
-					description: `Building "${b.name}" still has rooms and cannot be removed.`
+					description: `Building "${b.name}" still has rooms and cannot be removed.`,
 				});
 			} else {
 				toast.error("Failed to delete building", { description: error.message });
@@ -219,34 +218,33 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		activeFilters={hasActiveFilters()}
 		activeCount={(search() ? 1 : 0) + (filterLocation ? 1 : 0)}
 		onClear={clearFilters}
-		bind:sorts={sorts}
+		bind:sorts
 		sortOptions={SORT_OPTIONS}
-		bind:visible={visible}
+		bind:visible
 		columns={COLUMNS}
 		storageKey="kos.columns.buildings"
 	>
 		{#snippet fields()}
-
-						<div>
-							<Label for="filter-name" class="text-sm font-medium">Name</Label>
-							<Input id="filter-name" bind:value={searchInput} placeholder="Search buildings..." />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Location</Label>
-							<FilterCombobox
-								bind:value={filterLocation}
-								items={[{ value: "", label: "All locations" }, ...locations.map((l) => ({ value: l.id, label: l.name }))]}
-								placeholder="All locations"
-							/>
-						</div>
+			<div>
+				<Label for="filter-name" class="text-sm font-medium">Name</Label>
+				<Input id="filter-name" bind:value={searchInput} placeholder="Search buildings..." />
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Location</Label>
+				<FilterCombobox
+					bind:value={filterLocation}
+					items={[{ value: "", label: "All locations" }, ...locations.map((l) => ({ value: l.id, label: l.name }))]}
+					placeholder="All locations"
+				/>
+			</div>
 		{/snippet}
 		{#snippet actions()}
-<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add building</Button>
+			<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add building</Button>
 		{/snippet}
 	</FilterBar>
 
 	<ListCard
-		loading={loading}
+		{loading}
 		{total}
 		filtered={hasActiveFilters()}
 		filteredTitle="No buildings match your filters"
@@ -258,7 +256,6 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		bind:pageSize={list.pageSize}
 	>
 		{#snippet skeleton()}
-
 			<Table>
 				<TableBody>
 					{#each [1, 2, 3] as _}
@@ -273,8 +270,6 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			</Table>
 		{/snippet}
 		{#snippet table()}
-
-
 			<Table>
 				<TableHeader>
 					<TableRow>
@@ -301,7 +296,13 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 								</TableCell>
 							{/if}
 							<TableCell class="text-right">
-								<Button variant="ghost" size="sm" onclick={() => (detail = b)} title="Details" aria-label={`Details for ${b.name}`}>
+								<Button
+									variant="ghost"
+									size="sm"
+									onclick={() => (detail = b)}
+									title="Details"
+									aria-label={`Details for ${b.name}`}
+								>
 									<Info class="h-4 w-4" />
 								</Button>
 								<Button variant="ghost" size="sm" onclick={() => openEdit(b)} title="Edit">
@@ -321,7 +322,6 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					{/each}
 				</TableBody>
 			</Table>
-		
 		{/snippet}
 	</ListCard>
 </div>
@@ -341,7 +341,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	title={form.id ? "Edit building" : "Add building"}
 	description={form.id ? "Update the building details." : "Fill in the building details."}
 	error={formError}
-	submitting={submitting}
+	{submitting}
 	isEdit={!!form.id}
 	size="md"
 	layout="grid"
@@ -350,19 +350,19 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	onsubmit={submit}
 >
 	{#snippet fields()}
-			<div class="grid gap-2">
-				<Label for="bld-loc">Location</Label>
-				<FieldCombobox
-					id="bld-loc"
-					bind:value={form.location_id}
-					items={locations.map((l) => ({ value: l.id, label: l.name }))}
-					placeholder="Select location"
-					searchPlaceholder="Search locations..."
-				/>
-			</div>
-			<div class="grid gap-2">
-				<Label for="bld-name">Name</Label>
-				<Input id="bld-name" bind:value={form.name} placeholder="e.g. Building A" maxlength={100} />
-			</div>
+		<div class="grid gap-2">
+			<Label for="bld-loc">Location</Label>
+			<FieldCombobox
+				id="bld-loc"
+				bind:value={form.location_id}
+				items={locations.map((l) => ({ value: l.id, label: l.name }))}
+				placeholder="Select location"
+				searchPlaceholder="Search locations..."
+			/>
+		</div>
+		<div class="grid gap-2">
+			<Label for="bld-name">Name</Label>
+			<Input id="bld-name" bind:value={form.name} placeholder="e.g. Building A" maxlength={100} />
+		</div>
 	{/snippet}
 </EntityDialog>

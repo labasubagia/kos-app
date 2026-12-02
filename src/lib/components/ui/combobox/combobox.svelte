@@ -16,6 +16,16 @@
 	}: ComboboxSingleRootProps = $props();
 </script>
 
-<ComboboxPrimitive.Root {type} bind:value {disabled} {required} {name} bind:open onOpenChange={onOpenChange} {onValueChange} {...rest}>
+<ComboboxPrimitive.Root
+	{type}
+	bind:value
+	{disabled}
+	{required}
+	{name}
+	bind:open
+	{onOpenChange}
+	{onValueChange}
+	{...rest}
+>
 	{@render children?.()}
 </ComboboxPrimitive.Root>

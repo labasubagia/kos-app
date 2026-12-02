@@ -24,7 +24,7 @@
 	let {
 		renter = null,
 		onClose,
-		onEdit
+		onEdit,
 	}: {
 		renter: RenterRow | null;
 		onClose: () => void;
@@ -68,9 +68,9 @@
 	const currentIsLate = $derived(
 		detail
 			? detail.bills.some(
-					(b) => b.period === detail?.current_period && b.due_stage === "arrears" && Number(b.balance) > 0
+					(b) => b.period === detail?.current_period && b.due_stage === "arrears" && Number(b.balance) > 0,
 				)
-			: false
+			: false,
 	);
 
 	const shown = (value: string | number | null | undefined) =>
@@ -84,14 +84,14 @@
 					{ label: "Location", value: detail.location_name },
 					{
 						label: "Monthly rent",
-						value: detail.monthly_rent === null ? null : formatIDR(detail.monthly_rent)
+						value: detail.monthly_rent === null ? null : formatIDR(detail.monthly_rent),
 					},
 					{ label: "Deposit", value: detail.deposit === null ? null : formatIDR(detail.deposit) },
 					{ label: "Due day", value: detail.due_day === null ? null : `Day ${detail.due_day}` },
 					{ label: "Start", value: detail.start_date },
-					{ label: "End", value: detail.end_date ?? "Open-ended" }
+					{ label: "End", value: detail.end_date ?? "Open-ended" },
 				]
-			: []
+			: [],
 	);
 
 	const infoFields = $derived([
@@ -100,7 +100,7 @@
 		{ label: "Email", value: detail?.email ?? renter?.email },
 		{ label: "NIK", value: detail?.nik ?? renter?.nik },
 		{ label: "Notes", value: detail?.notes ?? renter?.notes, full: true },
-		{ label: "Renter ID", value: detail?.id ?? renter?.id, mono: true, full: true }
+		{ label: "Renter ID", value: detail?.id ?? renter?.id, mono: true, full: true },
 	]);
 
 	// A bill's badge: the warning window is the one stage a reader must not miss,
@@ -128,23 +128,17 @@
 			     dialog width at the stock size, and a tab bar that scrolls hides the
 			     last tab. `min-w-0` lets each one shrink to an equal quarter. -->
 			<Tabs.List class="w-full">
-				<Tabs.Trigger value="summary" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm">
-					Summary
-				</Tabs.Trigger>
+				<Tabs.Trigger value="summary" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm">Summary</Tabs.Trigger>
 				<Tabs.Trigger value="info" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm">Info</Tabs.Trigger>
 				<Tabs.Trigger value="arrears" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm">
 					Arrears
 					{#if detail && detail.arrears_count > 0}
-						<Badge
-							variant="destructive"
-							class="h-4 min-w-4 px-1 text-[10px] leading-none tabular-nums"
+						<Badge variant="destructive" class="h-4 min-w-4 px-1 text-[10px] leading-none tabular-nums"
 							>{detail.arrears_count}</Badge
 						>
 					{/if}
 				</Tabs.Trigger>
-				<Tabs.Trigger value="payment" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm">
-					Payment
-				</Tabs.Trigger>
+				<Tabs.Trigger value="payment" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm">Payment</Tabs.Trigger>
 			</Tabs.List>
 
 			<Tabs.Content value="summary" class="pt-2">
@@ -197,19 +191,17 @@
 								<p
 									class="text-base font-semibold tabular-nums"
 									class:text-destructive={detail.arrears_total > 0}
-									data-testid="detail-arrears-total">{formatIDR(detail.arrears_total)}</p
+									data-testid="detail-arrears-total"
 								>
+									{formatIDR(detail.arrears_total)}
+								</p>
 							</div>
 							<div class="px-3 py-2">
-								<p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-									Payment
-								</p>
+								<p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Payment</p>
 								<p class="text-base font-semibold tabular-nums">{formatIDR(detail.current_total)}</p>
 							</div>
 							<div class="px-3 py-2">
-								<p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-									Last payment
-								</p>
+								<p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Last payment</p>
 								<p class="text-base font-semibold tabular-nums">{shown(detail.last_payment_date)}</p>
 							</div>
 						</div>
@@ -255,9 +247,7 @@
 				{:else}
 					<!-- Bounded height with a pinned header: a renter years behind cannot push
 					     the dialog past the viewport, and the columns keep their labels. -->
-					<div
-						class="soft-scrollbar max-h-64 overflow-auto [&>[data-slot=table-container]]:overflow-visible"
-					>
+					<div class="soft-scrollbar max-h-64 overflow-auto [&>[data-slot=table-container]]:overflow-visible">
 						<Table.Root data-testid="detail-arrears-table">
 							<Table.Header class="sticky top-0 z-10 bg-popover">
 								<Table.Row>
@@ -289,7 +279,8 @@
 							<Table.Footer>
 								<Table.Row class="border-t">
 									<Table.Cell colspan={3} class="text-xs text-muted-foreground">
-										{split.arrears.length} {split.arrears.length === 1 ? "bill" : "bills"}
+										{split.arrears.length}
+										{split.arrears.length === 1 ? "bill" : "bills"}
 									</Table.Cell>
 									<Table.Cell class="text-right text-xs font-medium text-muted-foreground">Total</Table.Cell>
 									<Table.Cell class="text-right font-semibold tabular-nums text-destructive"
@@ -359,9 +350,8 @@
 										>{formatIDR(bill.balance)}</Table.Cell
 									>
 									<Table.Cell class="text-right">
-										<Badge
-											variant={bill.due_stage === "incoming" ? "secondary" : "outline"}
-											class="capitalize">{stageBadge(bill)}</Badge
+										<Badge variant={bill.due_stage === "incoming" ? "secondary" : "outline"} class="capitalize"
+											>{stageBadge(bill)}</Badge
 										>
 									</Table.Cell>
 								</Table.Row>

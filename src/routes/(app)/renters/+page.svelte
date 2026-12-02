@@ -1,28 +1,26 @@
-<svelte:head><title>Renters</title></svelte:head>
-
 <script lang="ts">
-	import { onMount} from "svelte";
-	import { Plus, Pencil, Trash2, X, Info} from "@lucide/svelte";
-	import { tenant} from "$lib/stores/auth.svelte";
-	import { createRenter, listRenterFilterOptions, listRentersPage, removeRenter, updateRenter} from "$lib/db";
+	import { onMount } from "svelte";
+	import { Plus, Pencil, Trash2, X, Info } from "@lucide/svelte";
+	import { tenant } from "$lib/stores/auth.svelte";
+	import { createRenter, listRenterFilterOptions, listRentersPage, removeRenter, updateRenter } from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
 	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
 	import * as Dialog from "$lib/components/ui/dialog";
 	import * as Input from "$lib/components/ui/input";
 	import * as Label from "$lib/components/ui/label";
-	import { Button} from "$lib/components/ui/button";
-	import { toast} from "svelte-sonner";
-	import { Skeleton} from "$lib/components/ui/skeleton";
+	import { Button } from "$lib/components/ui/button";
+	import { toast } from "svelte-sonner";
+	import { Skeleton } from "$lib/components/ui/skeleton";
 
-	import { Badge} from "$lib/components/ui/badge/index.js";
-	import { FilterCombobox} from "$lib/components/ui/combobox/index.js";
-	import { type SortState} from "$lib/sorting";
+	import { Badge } from "$lib/components/ui/badge/index.js";
+	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
+	import { type SortState } from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import RenterDetailDialog from "$lib/components/renter-detail-dialog.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
-	import { createListPage, type PageRequest} from "$lib/list-page.svelte";
-	import { formatIDR} from "$lib/logic/bills";
-	import { debouncedValue} from "$lib/debounced.svelte";
+	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
+	import { formatIDR } from "$lib/logic/bills";
+	import { debouncedValue } from "$lib/debounced.svelte";
 
 	// A row of v_renters_list: the renter plus its arrears figures, aggregated in
 	// Postgres (docs/03-data-model.md).
@@ -40,7 +38,7 @@
 	// The race guard and page clamping live in createListPage; these are the
 	// plain names the markup and query read.
 	const list = createListPage<Renter>({
-		onError: (message) => toast.error(message)
+		onError: (message) => toast.error(message),
 	});
 	const renters = $derived(list.rows);
 	const total = $derived(list.total);
@@ -72,7 +70,7 @@
 		{ key: "arrears", label: "Arrears", dir: "desc" },
 		{ key: "phone", label: "Phone" },
 		{ key: "email", label: "Email" },
-		{ key: "nik", label: "NIK" }
+		{ key: "nik", label: "NIK" },
 	];
 
 	// ---- column visibility + detail ----
@@ -82,7 +80,7 @@
 		{ key: "phone", label: "Phone" },
 		{ key: "email", label: "Email" },
 		{ key: "nik", label: "NIK" },
-		{ key: "notes", label: "Notes" }
+		{ key: "notes", label: "Notes" },
 	];
 	let visible = $state<Record<string, boolean>>({
 		name: true,
@@ -90,7 +88,7 @@
 		phone: true,
 		email: true,
 		nik: true,
-		notes: true
+		notes: true,
 	});
 	let detail = $state<Renter | null>(null);
 	// Data columns still shown, plus the always-visible actions column.
@@ -110,19 +108,13 @@
 	const searchNotes = debouncedValue(() => notesInput);
 
 	const emailOptions = $derived(
-		[...new Set(filterOptions.map((r) => r.email).filter((v): v is string => !!v))].toSorted()
+		[...new Set(filterOptions.map((r) => r.email).filter((v): v is string => !!v))].toSorted(),
 	);
-	const nikOptions = $derived(
-		[...new Set(filterOptions.map((r) => r.nik).filter((v): v is string => !!v))].toSorted()
-	);
+	const nikOptions = $derived([...new Set(filterOptions.map((r) => r.nik).filter((v): v is string => !!v))].toSorted());
 
 	function hasActiveFilters() {
 		return (
-			searchName() !== "" ||
-			filterEmail !== "" ||
-			filterNik !== "" ||
-			searchNotes() !== "" ||
-			filterArrears !== ""
+			searchName() !== "" || filterEmail !== "" || filterNik !== "" || searchNotes() !== "" || filterArrears !== ""
 		);
 	}
 
@@ -142,7 +134,7 @@
 		nik: filterNik,
 		notes: searchNotes(),
 		arrears: filterArrears,
-		sorts
+		sorts,
 	});
 
 	// Only the newest response may touch `renters`, so a slow query cannot
@@ -161,7 +153,7 @@
 
 	// A filter or sort change starts again from the first page.
 	const filterSignature = $derived(
-		JSON.stringify([searchName(), filterEmail, filterNik, searchNotes(), filterArrears, sorts])
+		JSON.stringify([searchName(), filterEmail, filterNik, searchNotes(), filterArrears, sorts]),
 	);
 	let lastSignature = "";
 	$effect(() => {
@@ -220,9 +212,7 @@
 		};
 		saving = true;
 		try {
-			const { error } = editingId
-				? await updateRenter(editingId, payload)
-				: await createRenter(payload);
+			const { error } = editingId ? await updateRenter(editingId, payload) : await createRenter(payload);
 			if (error) {
 				formError = error.message;
 				return;
@@ -259,6 +249,8 @@
 	});
 </script>
 
+<svelte:head><title>Renters</title></svelte:head>
+
 <div class="space-y-6">
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
@@ -269,55 +261,58 @@
 
 	<FilterBar
 		activeFilters={hasActiveFilters()}
-		activeCount={(searchName() ? 1 : 0) + (filterEmail ? 1 : 0) + (filterNik ? 1 : 0) + (searchNotes() ? 1 : 0) + (filterArrears ? 1 : 0)}
+		activeCount={(searchName() ? 1 : 0) +
+			(filterEmail ? 1 : 0) +
+			(filterNik ? 1 : 0) +
+			(searchNotes() ? 1 : 0) +
+			(filterArrears ? 1 : 0)}
 		onClear={clearFilters}
-		bind:sorts={sorts}
+		bind:sorts
 		sortOptions={SORT_OPTIONS}
-		bind:visible={visible}
+		bind:visible
 		columns={COLUMNS}
 		storageKey="kos.columns.renters"
 	>
 		{#snippet fields()}
-
-						<div>
-							<Label.Root for="filter-name" class="text-sm font-medium">Name</Label.Root>
-							<Input.Root id="filter-name" bind:value={nameInput} placeholder="Search renters..." />
-						</div>
-						<div>
-							<Label.Root class="text-sm font-medium">Email</Label.Root>
-							<FilterCombobox
-								bind:value={filterEmail}
-								items={[{ value: "", label: "All emails" }, ...emailOptions.map((e) => ({ value: e, label: e }))]}
-								placeholder="All emails"
-							/>
-						</div>
-						<div>
-							<Label.Root class="text-sm font-medium">NIK</Label.Root>
-							<FilterCombobox
-								bind:value={filterNik}
-								items={[{ value: "", label: "All NIK" }, ...nikOptions.map((n) => ({ value: n, label: n }))]}
-								placeholder="All NIK"
-							/>
-						</div>
-						<div>
-							<Label.Root for="filter-notes" class="text-sm font-medium">Notes</Label.Root>
-							<Input.Root id="filter-notes" bind:value={notesInput} placeholder="Search notes..." />
-						</div>
-						<div>
-							<Label.Root class="text-sm font-medium">Arrears</Label.Root>
-							<FilterCombobox
-								bind:value={filterArrears}
-								items={[
-									{ value: "", label: "All renters" },
-									{ value: "arrears", label: "Has arrears" },
-									{ value: "clear", label: "No arrears" }
-								]}
-								placeholder="All renters"
-							/>
-						</div>
+			<div>
+				<Label.Root for="filter-name" class="text-sm font-medium">Name</Label.Root>
+				<Input.Root id="filter-name" bind:value={nameInput} placeholder="Search renters..." />
+			</div>
+			<div>
+				<Label.Root class="text-sm font-medium">Email</Label.Root>
+				<FilterCombobox
+					bind:value={filterEmail}
+					items={[{ value: "", label: "All emails" }, ...emailOptions.map((e) => ({ value: e, label: e }))]}
+					placeholder="All emails"
+				/>
+			</div>
+			<div>
+				<Label.Root class="text-sm font-medium">NIK</Label.Root>
+				<FilterCombobox
+					bind:value={filterNik}
+					items={[{ value: "", label: "All NIK" }, ...nikOptions.map((n) => ({ value: n, label: n }))]}
+					placeholder="All NIK"
+				/>
+			</div>
+			<div>
+				<Label.Root for="filter-notes" class="text-sm font-medium">Notes</Label.Root>
+				<Input.Root id="filter-notes" bind:value={notesInput} placeholder="Search notes..." />
+			</div>
+			<div>
+				<Label.Root class="text-sm font-medium">Arrears</Label.Root>
+				<FilterCombobox
+					bind:value={filterArrears}
+					items={[
+						{ value: "", label: "All renters" },
+						{ value: "arrears", label: "Has arrears" },
+						{ value: "clear", label: "No arrears" },
+					]}
+					placeholder="All renters"
+				/>
+			</div>
 		{/snippet}
 		{#snippet actions()}
-<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add renter</Button>
+			<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add renter</Button>
 		{/snippet}
 	</FilterBar>
 
@@ -401,7 +396,13 @@
 									<Button variant="ghost" size="sm" onclick={() => openEdit(r)} title="Edit">
 										<Pencil class="h-4 w-4" />
 									</Button>
-									<Button variant="ghost" size="sm" onclick={() => (deleting = r)} title="Delete" class="text-destructive hover:text-destructive">
+									<Button
+										variant="ghost"
+										size="sm"
+										onclick={() => (deleting = r)}
+										title="Delete"
+										class="text-destructive hover:text-destructive"
+									>
 										<Trash2 class="h-4 w-4" />
 									</Button>
 								</div>
@@ -439,36 +440,41 @@
 	onsubmit={save}
 >
 	{#snippet fields()}
-			<div class="space-y-2">
-				<Label.Root for="renter-name">Name</Label.Root>
-				<Input.Root id="renter-name" bind:value={name} placeholder="e.g. Budi Santoso" />
-			</div>
-			<div class="space-y-2">
-				<Label.Root for="renter-phone">Phone</Label.Root>
-				<Input.Root id="renter-phone" bind:value={phone} maxlength={20} placeholder="e.g. 081234567890" />
-			</div>
-			<div class="space-y-2">
-				<Label.Root for="renter-email">Email <span class="text-muted-foreground">(optional)</span></Label.Root>
-				<Input.Root id="renter-email" type="email" bind:value={email} placeholder="e.g. budi@example.com" />
-			</div>
-			<div class="space-y-2">
-				<Label.Root for="renter-nik">NIK <span class="text-muted-foreground">(optional)</span></Label.Root>
-				<Input.Root id="renter-nik" bind:value={nik} placeholder="National ID number" />
-			</div>
-			<div class="space-y-2">
-				<Label.Root for="renter-notes">Notes <span class="text-muted-foreground">(optional)</span></Label.Root>
-				<textarea
-					id="renter-notes"
-					bind:value={notes}
-					rows={3}
-					placeholder="Anything worth remembering"
-					class="w-full rounded-none border border-input bg-transparent px-3 py-2 text-base outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 disabled:opacity-50 md:text-sm"
-				></textarea>
-			</div>
+		<div class="space-y-2">
+			<Label.Root for="renter-name">Name</Label.Root>
+			<Input.Root id="renter-name" bind:value={name} placeholder="e.g. Budi Santoso" />
+		</div>
+		<div class="space-y-2">
+			<Label.Root for="renter-phone">Phone</Label.Root>
+			<Input.Root id="renter-phone" bind:value={phone} maxlength={20} placeholder="e.g. 081234567890" />
+		</div>
+		<div class="space-y-2">
+			<Label.Root for="renter-email">Email <span class="text-muted-foreground">(optional)</span></Label.Root>
+			<Input.Root id="renter-email" type="email" bind:value={email} placeholder="e.g. budi@example.com" />
+		</div>
+		<div class="space-y-2">
+			<Label.Root for="renter-nik">NIK <span class="text-muted-foreground">(optional)</span></Label.Root>
+			<Input.Root id="renter-nik" bind:value={nik} placeholder="National ID number" />
+		</div>
+		<div class="space-y-2">
+			<Label.Root for="renter-notes">Notes <span class="text-muted-foreground">(optional)</span></Label.Root>
+			<textarea
+				id="renter-notes"
+				bind:value={notes}
+				rows={3}
+				placeholder="Anything worth remembering"
+				class="w-full rounded-none border border-input bg-transparent px-3 py-2 text-base outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 disabled:opacity-50 md:text-sm"
+			></textarea>
+		</div>
 	{/snippet}
 </EntityDialog>
 
-<Dialog.Root open={deleting !== null} onOpenChange={(o) => { if (!o) deleting = null; }}>
+<Dialog.Root
+	open={deleting !== null}
+	onOpenChange={(o) => {
+		if (!o) deleting = null;
+	}}
+>
 	<Dialog.Content class="sm:max-w-sm">
 		<Dialog.Header>
 			<Dialog.Title>Delete renter</Dialog.Title>

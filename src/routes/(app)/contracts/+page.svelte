@@ -1,27 +1,36 @@
 <script lang="ts">
-	import { onMount, type ComponentProps} from "svelte";
-	import { checkInContract, checkOutContract, extendContract, listAvailableRooms, listContractsPage, listPlacementOptions, listRenters, listRentersWithoutActiveContract} from "$lib/db";
+	import { onMount, type ComponentProps } from "svelte";
+	import {
+		checkInContract,
+		checkOutContract,
+		extendContract,
+		listAvailableRooms,
+		listContractsPage,
+		listPlacementOptions,
+		listRenters,
+		listRentersWithoutActiveContract,
+	} from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
-	import { Skeleton} from "$lib/components/ui/skeleton";
+	import { Skeleton } from "$lib/components/ui/skeleton";
 	import * as Dialog from "$lib/components/ui/dialog";
 	import * as Input from "$lib/components/ui/input";
-	import { Label} from "$lib/components/ui/label/index.js";
-	import { FilterCombobox, FieldCombobox} from "$lib/components/ui/combobox/index.js";
-	import { RangeCalendar} from "$lib/components/ui/range-calendar/index.js";
-	import { Button} from "$lib/components/ui/button/index.js";
-	import { Badge} from "$lib/components/ui/badge/index.js";
+	import { Label } from "$lib/components/ui/label/index.js";
+	import { FilterCombobox, FieldCombobox } from "$lib/components/ui/combobox/index.js";
+	import { RangeCalendar } from "$lib/components/ui/range-calendar/index.js";
+	import { Button } from "$lib/components/ui/button/index.js";
+	import { Badge } from "$lib/components/ui/badge/index.js";
 	import DatePicker from "$lib/components/date-picker.svelte";
-	import { toast} from "svelte-sonner";
-	import { depositRefund, isValidContractDates} from "$lib/logic/contracts";
-	import { formatIDR} from "$lib/logic/bills";
-	import { Popover, PopoverContent, PopoverTrigger} from "$lib/components/ui/popover/index.js";
-	import { type SortState} from "$lib/sorting";
+	import { toast } from "svelte-sonner";
+	import { depositRefund, isValidContractDates } from "$lib/logic/contracts";
+	import { formatIDR } from "$lib/logic/bills";
+	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
+	import { type SortState } from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
-	import { createListPage, type PageRequest} from "$lib/list-page.svelte";
+	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
-	import { CalendarRange, Info} from "@lucide/svelte";
+	import { CalendarRange, Info } from "@lucide/svelte";
 
 	type Building = { name: string; locations: { name: string } };
 	type Room = {
@@ -59,7 +68,7 @@
 	// The race guard and page clamping live in createListPage; these are the
 	// plain names the markup and query read.
 	const list = createListPage<Contract>({
-		onError: (message) => toast.error("Failed to load contracts", { description: message })
+		onError: (message) => toast.error("Failed to load contracts", { description: message }),
 	});
 	const contracts = $derived(list.rows);
 	const total = $derived(list.total);
@@ -72,8 +81,7 @@
 	let placements = $state<Placement[]>([]);
 
 	const idr = formatIDR;
-	const contractPlace = (c: Contract) =>
-		[c.location_name, c.building_name, c.room_name].filter(Boolean).join(" – ");
+	const contractPlace = (c: Contract) => [c.location_name, c.building_name, c.room_name].filter(Boolean).join(" – ");
 
 	type SortKey = "renter" | "location" | "building" | "room" | "start" | "end" | "rent";
 	// ---- filter/sort ----
@@ -105,7 +113,7 @@
 		room: filterRoom,
 		from: rangeFrom,
 		to: rangeTo,
-		sorts
+		sorts,
 	});
 
 	// The filter lists every renter of the tenant; the check-in dialog needs the
@@ -115,11 +123,9 @@
 	const contractBuildings = $derived(
 		[
 			...new Set(
-				placements
-					.filter((p) => !filterLocation || p.location_name === filterLocation)
-					.map((p) => p.building_name)
-			)
-		].toSorted()
+				placements.filter((p) => !filterLocation || p.location_name === filterLocation).map((p) => p.building_name),
+			),
+		].toSorted(),
 	);
 	const contractRooms = $derived(
 		[
@@ -128,11 +134,11 @@
 					.filter(
 						(p) =>
 							(!filterLocation || p.location_name === filterLocation) &&
-							(!filterBuilding || p.building_name === filterBuilding)
+							(!filterBuilding || p.building_name === filterBuilding),
 					)
-					.map((p) => p.name)
-			)
-		].toSorted()
+					.map((p) => p.name),
+			),
+		].toSorted(),
 	);
 
 	const loadPage = (request: PageRequest) =>
@@ -143,7 +149,7 @@
 			listAvailableRooms(),
 			listRentersWithoutActiveContract(),
 			listPlacementOptions(),
-			listRenters()
+			listRenters(),
 		]);
 		rooms = (r.data ?? []) as unknown as Room[];
 		renters = (rn.data ?? []) as Renter[];
@@ -157,7 +163,7 @@
 
 	// A filter or sort change starts again from the first page.
 	const filterSignature = $derived(
-		JSON.stringify([filterRenter, filterLocation, filterBuilding, filterRoom, rangeFrom, rangeTo, sorts])
+		JSON.stringify([filterRenter, filterLocation, filterBuilding, filterRoom, rangeFrom, rangeTo, sorts]),
 	);
 	let lastSignature = "";
 	$effect(() => {
@@ -187,7 +193,7 @@
 		{ key: "room", label: "Room" },
 		{ key: "start", label: "Start date" },
 		{ key: "end", label: "End date" },
-		{ key: "rent", label: "Rent" }
+		{ key: "rent", label: "Rent" },
 	];
 
 	// ---- column visibility + detail ----
@@ -198,7 +204,7 @@
 		{ key: "end", label: "End" },
 		{ key: "rent", label: "Rent" },
 		{ key: "deposit", label: "Deposit" },
-		{ key: "status", label: "Status" }
+		{ key: "status", label: "Status" },
 	];
 	let visible = $state<Record<string, boolean>>({
 		renter: true,
@@ -207,7 +213,7 @@
 		end: true,
 		rent: true,
 		deposit: true,
-		status: true
+		status: true,
 	});
 	let detail = $state<Contract | null>(null);
 	const detailFields = (c: Contract) => [
@@ -223,7 +229,7 @@
 		{ label: "Grace days", value: c.grace_days },
 		{ label: "Late fee per period", value: idr(c.late_fee_per_period) },
 		{ label: "Status", value: c.active ? "Active" : "Closed" },
-		{ label: "Contract ID", value: c.id, mono: true, full: true }
+		{ label: "Contract ID", value: c.id, mono: true, full: true },
 	];
 
 	function clearFilters() {
@@ -262,7 +268,7 @@
 	// Placement pickers narrow top-down: location -> building -> room. Leaving a
 	// level empty keeps every option of the level below it.
 	const ciLocations = $derived(
-		Array.from(new Set(rooms.map((r) => r.buildings?.locations?.name).filter(Boolean))) as string[]
+		Array.from(new Set(rooms.map((r) => r.buildings?.locations?.name).filter(Boolean))) as string[],
 	);
 	// Keyed by id: two buildings in different locations may share a name.
 	const ciBuildings = $derived(
@@ -272,17 +278,16 @@
 					.filter((r) => r.buildings && (!ciLocation || r.buildings.locations?.name === ciLocation))
 					.map((r) => [
 						r.building_id,
-						{ id: r.building_id, name: r.buildings!.name, location: r.buildings!.locations?.name ?? "" }
-					])
-			).values()
-		).toSorted((a, b) => a.name.localeCompare(b.name))
+						{ id: r.building_id, name: r.buildings!.name, location: r.buildings!.locations?.name ?? "" },
+					]),
+			).values(),
+		).toSorted((a, b) => a.name.localeCompare(b.name)),
 	);
 	const ciRooms = $derived(
 		rooms.filter(
 			(r) =>
-				(!ciLocation || r.buildings?.locations?.name === ciLocation) &&
-				(!ciBuilding || r.building_id === ciBuilding)
-		)
+				(!ciLocation || r.buildings?.locations?.name === ciLocation) && (!ciBuilding || r.building_id === ciBuilding),
+		),
 	);
 
 	// A parent choice can hide the current child; drop it so the trigger never
@@ -414,77 +419,93 @@
 
 	<FilterBar
 		activeFilters={hasActiveFilters()}
-		activeCount={(filterRenter?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)+(filterRoom?1:0)+(dateRange?1:0)}
+		activeCount={(filterRenter ? 1 : 0) +
+			(filterLocation ? 1 : 0) +
+			(filterBuilding ? 1 : 0) +
+			(filterRoom ? 1 : 0) +
+			(dateRange ? 1 : 0)}
 		onClear={clearFilters}
-		bind:sorts={sorts}
+		bind:sorts
 		sortOptions={SORT_OPTIONS}
-		bind:visible={visible}
+		bind:visible
 		columns={COLUMNS}
 		storageKey="kos.columns.contracts"
 	>
 		{#snippet fields()}
-
-						<div>
-							<Label class="text-sm font-medium">Renter</Label>
-							<FilterCombobox bind:value={filterRenter} items={[{value: "", label: "All renters"}, ...renterNames.map(n => ({value: n, label: n}))]} placeholder="All renters" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Location</Label>
-							<FilterCombobox bind:value={filterLocation} items={[{value: "", label: "All locations"}, ...contractLocations.map(l => ({value: l, label: l}))]} placeholder="All locations" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Building</Label>
-							<FilterCombobox bind:value={filterBuilding} items={[{value: "", label: "All buildings"}, ...contractBuildings.map(b => ({value: b, label: b}))]} placeholder="All buildings" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Room</Label>
-							<FilterCombobox bind:value={filterRoom} items={[{value: "", label: "All rooms"}, ...contractRooms.map(r => ({value: r, label: r}))]} placeholder="All rooms" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Start date range</Label>
-							<Popover bind:open={rangeOpen}>
-								<PopoverTrigger>
-									{#snippet child({ props })}
-										<Button
-											variant="outline"
-											{...props}
-											class="h-10 w-full justify-start gap-2 font-normal"
-										>
-											<CalendarRange class="h-4 w-4 shrink-0 opacity-60" />
-											<span class="truncate">{dateRangeLabel}</span>
-										</Button>
-									{/snippet}
-								</PopoverTrigger>
-								<PopoverContent class="w-auto p-0" side="bottom" align="start">
-									<RangeCalendar
-										bind:value={dateRange}
-										onValueChange={(next) => {
-											if (next?.start && next?.end) rangeOpen = false;
-										}}
-									/>
-									{#if dateRange}
-										<div class="border-t p-2">
-											<Button
-												variant="ghost"
-												size="sm"
-												class="w-full"
-												onclick={() => (dateRange = undefined)}
-											>
-												Clear dates
-											</Button>
-										</div>
-									{/if}
-								</PopoverContent>
-							</Popover>
-						</div>
+			<div>
+				<Label class="text-sm font-medium">Renter</Label>
+				<FilterCombobox
+					bind:value={filterRenter}
+					items={[{ value: "", label: "All renters" }, ...renterNames.map((n) => ({ value: n, label: n }))]}
+					placeholder="All renters"
+				/>
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Location</Label>
+				<FilterCombobox
+					bind:value={filterLocation}
+					items={[{ value: "", label: "All locations" }, ...contractLocations.map((l) => ({ value: l, label: l }))]}
+					placeholder="All locations"
+				/>
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Building</Label>
+				<FilterCombobox
+					bind:value={filterBuilding}
+					items={[{ value: "", label: "All buildings" }, ...contractBuildings.map((b) => ({ value: b, label: b }))]}
+					placeholder="All buildings"
+				/>
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Room</Label>
+				<FilterCombobox
+					bind:value={filterRoom}
+					items={[{ value: "", label: "All rooms" }, ...contractRooms.map((r) => ({ value: r, label: r }))]}
+					placeholder="All rooms"
+				/>
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Start date range</Label>
+				<Popover bind:open={rangeOpen}>
+					<PopoverTrigger>
+						{#snippet child({ props })}
+							<Button variant="outline" {...props} class="h-10 w-full justify-start gap-2 font-normal">
+								<CalendarRange class="h-4 w-4 shrink-0 opacity-60" />
+								<span class="truncate">{dateRangeLabel}</span>
+							</Button>
+						{/snippet}
+					</PopoverTrigger>
+					<PopoverContent class="w-auto p-0" side="bottom" align="start">
+						<RangeCalendar
+							bind:value={dateRange}
+							onValueChange={(next) => {
+								if (next?.start && next?.end) rangeOpen = false;
+							}}
+						/>
+						{#if dateRange}
+							<div class="border-t p-2">
+								<Button variant="ghost" size="sm" class="w-full" onclick={() => (dateRange = undefined)}>
+									Clear dates
+								</Button>
+							</div>
+						{/if}
+					</PopoverContent>
+				</Popover>
+			</div>
 		{/snippet}
 		{#snippet actions()}
-		<Button size="sm" onclick={() => { resetCheckIn(); openCheckIn = true; }}>Check-in</Button>
+			<Button
+				size="sm"
+				onclick={() => {
+					resetCheckIn();
+					openCheckIn = true;
+				}}>Check-in</Button
+			>
 		{/snippet}
 	</FilterBar>
 
 	<ListCard
-		loading={loading}
+		{loading}
 		{total}
 		filtered={hasActiveFilters()}
 		filteredTitle="No contracts match your filters"
@@ -544,7 +565,13 @@
 								</Table.Cell>
 							{/if}
 							<Table.Cell class="text-right">
-								<Button variant="ghost" size="sm" onclick={() => (detail = c)} title="Details" aria-label={`Details for ${c.renter_name}`}>
+								<Button
+									variant="ghost"
+									size="sm"
+									onclick={() => (detail = c)}
+									title="Details"
+									aria-label={`Details for ${c.renter_name}`}
+								>
 									<Info class="h-4 w-4" />
 								</Button>
 								{#if c.active}
@@ -598,7 +625,7 @@
 							bind:value={ciLocation}
 							items={[
 								{ value: "", label: "All locations" },
-								...ciLocations.map((name) => ({ value: name, label: name }))
+								...ciLocations.map((name) => ({ value: name, label: name })),
 							]}
 							placeholder="All locations"
 							searchPlaceholder="Search locations..."
@@ -611,7 +638,7 @@
 							bind:value={ciBuilding}
 							items={[
 								{ value: "", label: "All buildings" },
-								...ciBuildings.map((b) => ({ value: b.id, label: b.name, hint: b.location }))
+								...ciBuildings.map((b) => ({ value: b.id, label: b.name, hint: b.location })),
 							]}
 							placeholder="All buildings"
 							searchPlaceholder="Search buildings..."
@@ -626,7 +653,7 @@
 						items={ciRooms.map((r) => ({
 							value: r.id,
 							label: r.name,
-							hint: [r.buildings?.name, r.buildings?.locations?.name].filter(Boolean).join(" · ")
+							hint: [r.buildings?.name, r.buildings?.locations?.name].filter(Boolean).join(" · "),
 						}))}
 						placeholder="Select available room"
 						searchPlaceholder="Search rooms..."
@@ -681,10 +708,16 @@
 			</Dialog.Header>
 			<div class="grid gap-2 py-4">
 				<Label>New end date</Label>
-			<DatePicker bind:value={extEnd} placeholder="Select new end date" />
+				<DatePicker bind:value={extEnd} placeholder="Select new end date" />
 			</div>
 			<Dialog.Footer>
-				<Button variant="outline" onclick={() => { openExtend = false; extendTarget = null; }}>Cancel</Button>
+				<Button
+					variant="outline"
+					onclick={() => {
+						openExtend = false;
+						extendTarget = null;
+					}}>Cancel</Button
+				>
 				<Button onclick={submitExtend} disabled={extBusy}>{extBusy ? "Saving…" : "Extend"}</Button>
 			</Dialog.Footer>
 		</Dialog.Content>
@@ -699,8 +732,14 @@
 			</Dialog.Header>
 			{#if checkoutTarget}
 				<div class="space-y-2 py-4 text-sm">
-					<div class="flex justify-between"><span class="text-muted-foreground">Deposit</span><span>{idr(checkoutTarget.deposit)}</span></div>
-					<div class="flex justify-between"><span class="text-muted-foreground">Est. refund (no arrears/deductions)</span><span>{idr(depositRefund(checkoutTarget.deposit, 0, 0))}</span></div>
+					<div class="flex justify-between">
+						<span class="text-muted-foreground">Deposit</span><span>{idr(checkoutTarget.deposit)}</span>
+					</div>
+					<div class="flex justify-between">
+						<span class="text-muted-foreground">Est. refund (no arrears/deductions)</span><span
+							>{idr(depositRefund(checkoutTarget.deposit, 0, 0))}</span
+						>
+					</div>
 					<div class="grid gap-2 pt-2">
 						<Label>Deductions (IDR)</Label>
 						<Input.Root type="number" min="0" bind:value={coDeductions} placeholder="0" />
@@ -708,8 +747,16 @@
 				</div>
 			{/if}
 			<Dialog.Footer>
-				<Button variant="outline" onclick={() => { openCheckout = false; checkoutTarget = null; }}>Cancel</Button>
-				<Button variant="destructive" onclick={submitCheckout} disabled={coBusy}>{coBusy ? "Saving…" : "Check out"}</Button>
+				<Button
+					variant="outline"
+					onclick={() => {
+						openCheckout = false;
+						checkoutTarget = null;
+					}}>Cancel</Button
+				>
+				<Button variant="destructive" onclick={submitCheckout} disabled={coBusy}
+					>{coBusy ? "Saving…" : "Check out"}</Button
+				>
 			</Dialog.Footer>
 		</Dialog.Content>
 	</Dialog.Root>

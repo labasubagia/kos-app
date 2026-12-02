@@ -1,26 +1,26 @@
 <script lang="ts">
-	import { onMount} from "svelte";
-	import { createRoom, listBuildingsWithLocations, listRoomsPage, removeRoom, updateRoom} from "$lib/db";
-	import { toast} from "svelte-sonner";
-	import { tenant} from "$lib/stores/auth.svelte";
-	import { Button} from "$lib/components/ui/button/index.js";
-	import { Input} from "$lib/components/ui/input/index.js";
-	import { Label} from "$lib/components/ui/label/index.js";
-	import { Badge} from "$lib/components/ui/badge/index.js";
-	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "$lib/components/ui/table/index.js";
-	import { Skeleton} from "$lib/components/ui/skeleton";
+	import { onMount } from "svelte";
+	import { createRoom, listBuildingsWithLocations, listRoomsPage, removeRoom, updateRoom } from "$lib/db";
+	import { toast } from "svelte-sonner";
+	import { tenant } from "$lib/stores/auth.svelte";
+	import { Button } from "$lib/components/ui/button/index.js";
+	import { Input } from "$lib/components/ui/input/index.js";
+	import { Label } from "$lib/components/ui/label/index.js";
+	import { Badge } from "$lib/components/ui/badge/index.js";
+	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table/index.js";
+	import { Skeleton } from "$lib/components/ui/skeleton";
 	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
-	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "$lib/components/ui/select/index.js";
+	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "$lib/components/ui/select/index.js";
 
-import { Pencil, Trash2, Plus, Filter, X, Info } from "@lucide/svelte";
-import { FilterCombobox, FieldCombobox } from "$lib/components/ui/combobox/index.js";
-import { type SortState } from "$lib/sorting";
-import FilterBar from "$lib/components/app/filter-bar.svelte";
-import RecordDetail from "$lib/components/app/record-detail.svelte";
-import TablePagination from "$lib/components/app/table-pagination.svelte";
-import { createListPage, type PageRequest } from "$lib/list-page.svelte";
-import { debouncedValue } from "$lib/debounced.svelte";
+	import { Pencil, Trash2, Plus, Filter, X, Info } from "@lucide/svelte";
+	import { FilterCombobox, FieldCombobox } from "$lib/components/ui/combobox/index.js";
+	import { type SortState } from "$lib/sorting";
+	import FilterBar from "$lib/components/app/filter-bar.svelte";
+	import RecordDetail from "$lib/components/app/record-detail.svelte";
+	import TablePagination from "$lib/components/app/table-pagination.svelte";
+	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
+	import { debouncedValue } from "$lib/debounced.svelte";
 
 	type Room = {
 		id: string;
@@ -42,20 +42,20 @@ import { debouncedValue } from "$lib/debounced.svelte";
 
 	const ROOM_TYPES = [
 		{ value: "regular", label: "Regular" },
-		{ value: "vip", label: "VIP" }
+		{ value: "vip", label: "VIP" },
 	] as const;
 
 	const ROOM_STATUSES = [
 		{ value: "available", label: "Available" },
 		{ value: "reserved", label: "Reserved" },
 		{ value: "occupied", label: "Occupied" },
-		{ value: "maintenance", label: "Maintenance" }
+		{ value: "maintenance", label: "Maintenance" },
 	] as const;
 
 	// The race guard and page clamping live in createListPage; these are the
 	// plain names the markup reads.
 	const list = createListPage<Room>({
-		onError: (message) => toast.error("Failed to load rooms", { description: message })
+		onError: (message) => toast.error("Failed to load rooms", { description: message }),
 	});
 	const rooms = $derived(list.rows);
 	const total = $derived(list.total);
@@ -68,8 +68,8 @@ import { debouncedValue } from "$lib/debounced.svelte";
 	let filterLocation = $state("");
 	let filterBuilding = $state("");
 
-type SortKey = "location" | "building" | "name" | "rent" | "status" | "type" | "capacity";
-let sorts = $state<SortState<SortKey>[]>([]);
+	type SortKey = "location" | "building" | "name" | "rent" | "status" | "type" | "capacity";
+	let sorts = $state<SortState<SortKey>[]>([]);
 
 	const emptyForm = () => ({
 		id: "" as string,
@@ -79,7 +79,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 		type: "regular" as "regular" | "vip",
 		capacity: "" as string,
 		monthly_rent: "" as string,
-		status: "available" as "available" | "reserved" | "occupied" | "maintenance"
+		status: "available" as "available" | "reserved" | "occupied" | "maintenance",
 	});
 	let form = $state(emptyForm());
 	let dialogOpen = $state(false);
@@ -95,7 +95,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 			buildingId: filterBuilding,
 			sorts,
 			page: request.page,
-			pageSize: request.pageSize
+			pageSize: request.pageSize,
 		});
 
 	let buildingsSeq = 0;
@@ -142,7 +142,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 			type: room.type,
 			capacity: String(room.capacity),
 			monthly_rent: String(room.monthly_rent),
-			status: room.status
+			status: room.status,
 		};
 		formError = "";
 		dialogOpen = true;
@@ -187,15 +187,13 @@ let sorts = $state<SortState<SortKey>[]>([]);
 				type: form.type,
 				capacity: Number(form.capacity),
 				monthly_rent: Number(form.monthly_rent),
-				status: form.status
+				status: form.status,
 			};
-			const { error } = form.id
-				? await updateRoom(form.id, payload)
-				: await createRoom(payload);
+			const { error } = form.id ? await updateRoom(form.id, payload) : await createRoom(payload);
 			if (error) {
 				formError = error.message;
 				toast.error(form.id ? "Failed to update room" : "Failed to create room", {
-					description: error.message
+					description: error.message,
 				});
 				return;
 			}
@@ -214,7 +212,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 		if (error) {
 			if (error.code === "23503") {
 				toast.error("Cannot delete room", {
-					description: `Room "${room.name}" is referenced by other data (e.g. contracts or bills) and cannot be removed.`
+					description: `Room "${room.name}" is referenced by other data (e.g. contracts or bills) and cannot be removed.`,
 				});
 			} else {
 				toast.error("Failed to delete room", { description: error.message });
@@ -230,15 +228,11 @@ let sorts = $state<SortState<SortKey>[]>([]);
 	}
 
 	// Derived: unique locations from buildings
-	const locations = $derived(
-		Array.from(new Set(buildings.map((b) => b.locations?.name).filter(Boolean))) as string[]
-	);
+	const locations = $derived(Array.from(new Set(buildings.map((b) => b.locations?.name).filter(Boolean))) as string[]);
 
 	// Derived: buildings filtered by selected location
 	const filteredBuildings = $derived(
-		filterLocation
-			? buildings.filter((b) => b.locations?.name === filterLocation)
-			: buildings
+		filterLocation ? buildings.filter((b) => b.locations?.name === filterLocation) : buildings,
 	);
 
 	$effect(() => {
@@ -248,10 +242,10 @@ let sorts = $state<SortState<SortKey>[]>([]);
 	// The location field only narrows the building list; the building decides
 	// the room's real placement.
 	const formLocations = $derived(
-		Array.from(new Set(buildings.map((b) => b.locations?.name).filter(Boolean))) as string[]
+		Array.from(new Set(buildings.map((b) => b.locations?.name).filter(Boolean))) as string[],
 	);
 	const formBuildings = $derived(
-		form.location_id ? buildings.filter((b) => b.locations?.name === form.location_id) : buildings
+		form.location_id ? buildings.filter((b) => b.locations?.name === form.location_id) : buildings,
 	);
 
 	// A location change can hide the chosen building, so drop it rather than
@@ -266,10 +260,12 @@ let sorts = $state<SortState<SortKey>[]>([]);
 	}
 
 	const ROOM_STATUS_BADGE: Record<Room["status"], string> = {
-		available: "border-emerald-300 bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-		reserved: "border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300",
+		available:
+			"border-emerald-300 bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+		reserved:
+			"border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300",
 		occupied: "border-sky-300 bg-sky-100 text-sky-800 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300",
-		maintenance: "border-border bg-muted text-muted-foreground"
+		maintenance: "border-border bg-muted text-muted-foreground",
 	};
 
 	function clearFilters() {
@@ -289,7 +285,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 		{ key: "rent", label: "Monthly rent" },
 		{ key: "status", label: "Status" },
 		{ key: "type", label: "Type" },
-		{ key: "capacity", label: "Capacity" }
+		{ key: "capacity", label: "Capacity" },
 	];
 
 	// ---- column visibility + detail ----
@@ -300,7 +296,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 		{ key: "type", label: "Type" },
 		{ key: "capacity", label: "Capacity" },
 		{ key: "rent", label: "Monthly rent" },
-		{ key: "status", label: "Status" }
+		{ key: "status", label: "Status" },
 	];
 	let visible = $state<Record<string, boolean>>({
 		name: true,
@@ -309,7 +305,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 		type: true,
 		capacity: true,
 		rent: true,
-		status: true
+		status: true,
 	});
 	let detail = $state<Room | null>(null);
 	const detailFields = (r: Room) => [
@@ -320,7 +316,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 		{ label: "Capacity", value: r.capacity },
 		{ label: "Monthly rent", value: `Rp ${formatIDR(r.monthly_rent)}` },
 		{ label: "Status", value: r.status },
-		{ label: "Room ID", value: r.id, mono: true, full: true }
+		{ label: "Room ID", value: r.id, mono: true, full: true },
 	];
 </script>
 
@@ -337,38 +333,44 @@ let sorts = $state<SortState<SortKey>[]>([]);
 		activeFilters={hasActiveFilters()}
 		activeCount={(searchQuery() ? 1 : 0) + (filterLocation ? 1 : 0) + (filterBuilding ? 1 : 0)}
 		onClear={clearFilters}
-		bind:sorts={sorts}
+		bind:sorts
 		sortOptions={SORT_OPTIONS}
-		bind:visible={visible}
+		bind:visible
 		columns={COLUMNS}
 		storageKey="kos.columns.rooms"
 	>
 		{#snippet fields()}
-
-						<div>
-							<Label for="filter-name" class="text-sm font-medium">Name</Label>
-							<Input
-								id="filter-name"
-								bind:value={filterQuery}
-								placeholder="Search rooms..."
-							/>
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Location</Label>
-							<FilterCombobox bind:value={filterLocation} items={[{value: "", label: "All locations"}, ...locations.map(l => ({value: l, label: l}))]} placeholder="All locations" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Building</Label>
-							<FilterCombobox bind:value={filterBuilding} items={[{value: "", label: "All buildings"}, ...filteredBuildings.map(b => ({value: b.id, label: b.name}))]} placeholder="All buildings" />
-						</div>
+			<div>
+				<Label for="filter-name" class="text-sm font-medium">Name</Label>
+				<Input id="filter-name" bind:value={filterQuery} placeholder="Search rooms..." />
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Location</Label>
+				<FilterCombobox
+					bind:value={filterLocation}
+					items={[{ value: "", label: "All locations" }, ...locations.map((l) => ({ value: l, label: l }))]}
+					placeholder="All locations"
+				/>
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Building</Label>
+				<FilterCombobox
+					bind:value={filterBuilding}
+					items={[
+						{ value: "", label: "All buildings" },
+						...filteredBuildings.map((b) => ({ value: b.id, label: b.name })),
+					]}
+					placeholder="All buildings"
+				/>
+			</div>
 		{/snippet}
 		{#snippet actions()}
-<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add room</Button>
+			<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add room</Button>
 		{/snippet}
 	</FilterBar>
 
 	<ListCard
-		loading={loading}
+		{loading}
 		{total}
 		filtered={hasActiveFilters()}
 		filteredTitle="No rooms match your filters"
@@ -380,23 +382,20 @@ let sorts = $state<SortState<SortKey>[]>([]);
 		bind:pageSize={list.pageSize}
 	>
 		{#snippet skeleton()}
-
-				<Table>
-					<TableBody>
-						{#each [1, 2, 3] as _}
-							<TableRow>
-								{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
-									<TableCell><Skeleton class="h-4 w-20" /></TableCell>
-								{/each}
-								<TableCell class="text-right"><Skeleton class="ml-auto h-4 w-16" /></TableCell>
-							</TableRow>
-						{/each}
-					</TableBody>
-				</Table>
+			<Table>
+				<TableBody>
+					{#each [1, 2, 3] as _}
+						<TableRow>
+							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
+								<TableCell><Skeleton class="h-4 w-20" /></TableCell>
+							{/each}
+							<TableCell class="text-right"><Skeleton class="ml-auto h-4 w-16" /></TableCell>
+						</TableRow>
+					{/each}
+				</TableBody>
+			</Table>
 		{/snippet}
 		{#snippet table()}
-
-
 			<Table>
 				<TableHeader>
 					<TableRow>
@@ -447,7 +446,6 @@ let sorts = $state<SortState<SortKey>[]>([]);
 					{/each}
 				</TableBody>
 			</Table>
-		
 		{/snippet}
 	</ListCard>
 </div>
@@ -467,7 +465,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 	title={form.id ? "Edit room" : "Add room"}
 	description={form.id ? "Update the room details below." : "Fill in the details to create a new room."}
 	error={formError}
-	submitting={submitting}
+	{submitting}
 	isEdit={!!form.id}
 	size="lg"
 	layout="grid"
@@ -476,75 +474,72 @@ let sorts = $state<SortState<SortKey>[]>([]);
 	onsubmit={submit}
 >
 	{#snippet fields()}
+		<div class="grid gap-2">
+			<Label for="room-location">Location</Label>
+			<FieldCombobox
+				id="room-location"
+				bind:value={form.location_id}
+				items={[{ value: "", label: "All locations" }, ...formLocations.map((name) => ({ value: name, label: name }))]}
+				placeholder="All locations"
+				searchPlaceholder="Search locations..."
+			/>
+		</div>
+
+		<div class="grid gap-2">
+			<Label for="room-building">Building *</Label>
+			<FieldCombobox
+				id="room-building"
+				value={form.building_id}
+				items={formBuildings.map((b) => ({ value: b.id, label: b.name, hint: b.locations?.name }))}
+				placeholder="Select building"
+				searchPlaceholder="Search buildings..."
+				onchange={selectBuilding}
+			/>
+		</div>
+
+		<div class="grid gap-2">
+			<Label for="room-name">Name *</Label>
+			<Input id="room-name" bind:value={form.name} placeholder="e.g. A-101" />
+		</div>
+
+		<div class="grid grid-cols-2 gap-4">
 			<div class="grid gap-2">
-				<Label for="room-location">Location</Label>
-				<FieldCombobox
-					id="room-location"
-					bind:value={form.location_id}
-					items={[
-						{ value: "", label: "All locations" },
-						...formLocations.map((name) => ({ value: name, label: name }))
-					]}
-					placeholder="All locations"
-					searchPlaceholder="Search locations..."
-				/>
+				<Label for="room-type">Type *</Label>
+				<Select type="single" bind:value={form.type} items={[...ROOM_TYPES]}>
+					<SelectTrigger id="room-type" class="w-full">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						{#each ROOM_TYPES as t (t.value)}
+							<SelectItem value={t.value} label={t.label}>{t.label}</SelectItem>
+						{/each}
+					</SelectContent>
+				</Select>
 			</div>
-
 			<div class="grid gap-2">
-				<Label for="room-building">Building *</Label>
-				<FieldCombobox
-					id="room-building"
-					value={form.building_id}
-					items={formBuildings.map((b) => ({ value: b.id, label: b.name, hint: b.locations?.name }))}
-					placeholder="Select building"
-					searchPlaceholder="Search buildings..."
-					onchange={selectBuilding}
-				/>
+				<Label for="room-status">Status *</Label>
+				<Select type="single" bind:value={form.status} items={[...ROOM_STATUSES]}>
+					<SelectTrigger id="room-status" class="w-full">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						{#each ROOM_STATUSES as s (s.value)}
+							<SelectItem value={s.value} label={s.label}>{s.label}</SelectItem>
+						{/each}
+					</SelectContent>
+				</Select>
 			</div>
+		</div>
 
+		<div class="grid grid-cols-2 gap-4">
 			<div class="grid gap-2">
-				<Label for="room-name">Name *</Label>
-				<Input id="room-name" bind:value={form.name} placeholder="e.g. A-101" />
+				<Label for="room-capacity">Capacity *</Label>
+				<Input id="room-capacity" type="number" min="1" bind:value={form.capacity} placeholder="0" />
 			</div>
-
-			<div class="grid grid-cols-2 gap-4">
-				<div class="grid gap-2">
-					<Label for="room-type">Type *</Label>
-					<Select type="single" bind:value={form.type} items={[...ROOM_TYPES]}>
-						<SelectTrigger id="room-type" class="w-full">
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							{#each ROOM_TYPES as t (t.value)}
-								<SelectItem value={t.value} label={t.label}>{t.label}</SelectItem>
-							{/each}
-						</SelectContent>
-					</Select>
-				</div>
-				<div class="grid gap-2">
-					<Label for="room-status">Status *</Label>
-					<Select type="single" bind:value={form.status} items={[...ROOM_STATUSES]}>
-						<SelectTrigger id="room-status" class="w-full">
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							{#each ROOM_STATUSES as s (s.value)}
-								<SelectItem value={s.value} label={s.label}>{s.label}</SelectItem>
-							{/each}
-						</SelectContent>
-					</Select>
-				</div>
+			<div class="grid gap-2">
+				<Label for="room-rent">Monthly rent (IDR)</Label>
+				<Input id="room-rent" type="number" min="0" step="any" bind:value={form.monthly_rent} placeholder="0" />
 			</div>
-
-			<div class="grid grid-cols-2 gap-4">
-				<div class="grid gap-2">
-					<Label for="room-capacity">Capacity *</Label>
-					<Input id="room-capacity" type="number" min="1" bind:value={form.capacity} placeholder="0" />
-				</div>
-				<div class="grid gap-2">
-					<Label for="room-rent">Monthly rent (IDR)</Label>
-					<Input id="room-rent" type="number" min="0" step="any" bind:value={form.monthly_rent} placeholder="0" />
-				</div>
-			</div>
+		</div>
 	{/snippet}
 </EntityDialog>

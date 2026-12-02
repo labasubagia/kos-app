@@ -1,7 +1,20 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	import { fade } from "svelte/transition";
-	import { Building2, MapPin, Users, FileText, Receipt, Wallet, LayoutDashboard, CircleDollarSign, Settings, DoorOpen, X, ChartLine } from "@lucide/svelte";
+	import {
+		Building2,
+		MapPin,
+		Users,
+		FileText,
+		Receipt,
+		Wallet,
+		LayoutDashboard,
+		CircleDollarSign,
+		Settings,
+		DoorOpen,
+		X,
+		ChartLine,
+	} from "@lucide/svelte";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
 	import { tenant, user, requireAuth, signOut } from "$lib/stores/auth.svelte";
@@ -64,7 +77,7 @@
 			(e) => {
 				if (e.matches) mobileSidebarOpen = false;
 			},
-			{ signal: ac.signal }
+			{ signal: ac.signal },
 		);
 		return () => ac.abort();
 	});
@@ -83,9 +96,7 @@
 	$effect(() => {
 		if (!mobileSidebarOpen || !sidebarEl) return;
 		const trigger = document.activeElement as HTMLElement | null;
-		const focusable = Array.from(
-			sidebarEl.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')
-		);
+		const focusable = Array.from(sidebarEl.querySelectorAll<HTMLElement>("a[href], button:not([disabled])"));
 		const first = focusable[0];
 		const last = focusable[focusable.length - 1];
 		first?.focus();
@@ -151,7 +162,9 @@
 			: 'invisible -translate-x-full pointer-events-none lg:visible lg:flex lg:translate-x-0 lg:pointer-events-auto'}"
 	>
 		<div class="flex items-center gap-3 px-4 py-5">
-			<div class="flex h-10 w-10 shrink-0 items-center justify-center bg-primary text-sm font-bold text-primary-foreground">
+			<div
+				class="flex h-10 w-10 shrink-0 items-center justify-center bg-primary text-sm font-bold text-primary-foreground"
+			>
 				K
 			</div>
 			<div class="min-w-0 flex-1">
@@ -175,7 +188,9 @@
 						href={resolve(item.route)}
 						onclick={closeMobileSidebar}
 						aria-current={isActive(item.route) ? "page" : undefined}
-						class="group flex items-center gap-3 px-3 py-2 text-sm font-medium transition-all duration-150 {isActive(item.route)
+						class="group flex items-center gap-3 px-3 py-2 text-sm font-medium transition-all duration-150 {isActive(
+							item.route,
+						)
 							? 'bg-primary text-primary-foreground'
 							: 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}"
 					>
@@ -206,7 +221,9 @@
 				class="-ml-2 p-2"
 				onclick={toggleMobileSidebar}
 			>
-				<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
+				<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+					><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg
+				>
 			</button>
 			<p class="min-w-0 truncate font-semibold">{$tenant?.tenantName ?? "Kos App"}</p>
 		</header>
@@ -219,7 +236,10 @@
 				onclick={closeMobileSidebar}
 			></button>
 		{/if}
-		<main class="soft-scrollbar flex-1 overflow-y-auto p-4 [scrollbar-gutter:stable] lg:p-8" transition:fade={{ duration: 120 }}>
+		<main
+			class="soft-scrollbar flex-1 overflow-y-auto p-4 [scrollbar-gutter:stable] lg:p-8"
+			transition:fade={{ duration: 120 }}
+		>
 			{#if ready}
 				<div data-testid="app-ready">{@render children()}</div>
 			{:else}

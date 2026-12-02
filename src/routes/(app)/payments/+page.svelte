@@ -1,30 +1,38 @@
 <script lang="ts">
-	import { onMount} from "svelte";
-	import { listBillPeriodOptions, listContractsWithOpenBills, listPaymentsPage, listPlacementOptions, listRenters, recordPayment, type ContractBillRow, type PaymentMethod} from "$lib/db";
-	import { Printer, Receipt, Filter, X, Info} from "@lucide/svelte";
-	import { tenant} from "$lib/stores/auth.svelte.ts";
-	import { Separator} from "$lib/components/ui/separator";
+	import { onMount } from "svelte";
+	import {
+		listBillPeriodOptions,
+		listContractsWithOpenBills,
+		listPaymentsPage,
+		listPlacementOptions,
+		listRenters,
+		recordPayment,
+		type ContractBillRow,
+		type PaymentMethod,
+	} from "$lib/db";
+	import { Printer, Receipt, Filter, X, Info } from "@lucide/svelte";
+	import { tenant } from "$lib/stores/auth.svelte.ts";
+	import { Separator } from "$lib/components/ui/separator";
 	import DatePicker from "$lib/components/date-picker.svelte";
 	import * as Table from "$lib/components/ui/table";
-	import { Skeleton} from "$lib/components/ui/skeleton";
+	import { Skeleton } from "$lib/components/ui/skeleton";
 	import * as Dialog from "$lib/components/ui/dialog";
 	import * as Input from "$lib/components/ui/input";
-	import { Label} from "$lib/components/ui/label/index.js";
-	import { FieldCombobox, FilterCombobox} from "$lib/components/ui/combobox/index.js";
+	import { Label } from "$lib/components/ui/label/index.js";
+	import { FieldCombobox, FilterCombobox } from "$lib/components/ui/combobox/index.js";
 	import ContractInfoCard from "$lib/components/contract-info-card.svelte";
 	import MonthFilter from "$lib/components/month-filter.svelte";
-	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "$lib/components/ui/select/index.js";
-	import { Button} from "$lib/components/ui/button/index.js";
+	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "$lib/components/ui/select/index.js";
+	import { Button } from "$lib/components/ui/button/index.js";
 
-	import { toast} from "svelte-sonner";
-	import { formatIDR, periodKey, periodLabel} from "$lib/logic/bills";
-	import { contractOutstanding, payableBills, type ContractOutstanding} from "$lib/logic/payments";
-	import { type SortState} from "$lib/sorting";
+	import { toast } from "svelte-sonner";
+	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
+	import { contractOutstanding, payableBills, type ContractOutstanding } from "$lib/logic/payments";
+	import { type SortState } from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
-	import { createListPage, type PageRequest} from "$lib/list-page.svelte";
+	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
-
 
 	type Payment = {
 		id: string;
@@ -69,7 +77,7 @@
 	// The race guard and page clamping live in createListPage; these are the
 	// plain names the markup and query read.
 	const list = createListPage<Payment>({
-		onError: (message) => toast.error("Failed to load payments", { description: message })
+		onError: (message) => toast.error("Failed to load payments", { description: message }),
 	});
 	const payments = $derived(list.rows);
 	const total = $derived(list.total);
@@ -138,7 +146,7 @@
 		{ key: "room", label: "Room" },
 		{ key: "period", label: "Period" },
 		{ key: "method", label: "Method" },
-		{ key: "amount", label: "Amount" }
+		{ key: "amount", label: "Amount" },
 	];
 	let visible = $state<Record<string, boolean>>({
 		date: true,
@@ -146,7 +154,7 @@
 		room: true,
 		period: true,
 		method: true,
-		amount: true
+		amount: true,
 	});
 	let detail = $state<Payment | null>(null);
 	const detailFields = (p: Payment) => [
@@ -159,7 +167,7 @@
 		{ label: "Method", value: p.method },
 		{ label: "Amount", value: idr(p.amount) },
 		{ label: "Notes", value: p.notes, full: true },
-		{ label: "Receipt #", value: p.id.slice(-6).toUpperCase(), mono: true, full: true }
+		{ label: "Receipt #", value: p.id.slice(-6).toUpperCase(), mono: true, full: true },
 	];
 	// Data columns still shown, plus the always-visible actions column.
 	const columnCount = $derived(1 + COLUMNS.filter((c) => visible[c.key] !== false).length);
@@ -170,11 +178,9 @@
 	const paymentBuildings = $derived(
 		[
 			...new Set(
-				placements
-					.filter((p) => !filterLocation || p.location_name === filterLocation)
-					.map((p) => p.building_name)
-			)
-		].toSorted()
+				placements.filter((p) => !filterLocation || p.location_name === filterLocation).map((p) => p.building_name),
+			),
+		].toSorted(),
 	);
 	const paymentRooms = $derived(
 		[
@@ -183,11 +189,11 @@
 					.filter(
 						(p) =>
 							(!filterLocation || p.location_name === filterLocation) &&
-							(!filterBuilding || p.building_name === filterBuilding)
+							(!filterBuilding || p.building_name === filterBuilding),
 					)
-					.map((p) => p.name)
-			)
-		].toSorted()
+					.map((p) => p.name),
+			),
+		].toSorted(),
 	);
 	const paymentPeriods = $derived(periodOptions);
 	const paymentMethods = $derived([...PAYMENT_METHODS]);
@@ -213,7 +219,7 @@
 		room: filterRoom,
 		period: filterPeriod,
 		method: filterMethod,
-		sorts
+		sorts,
 	});
 
 	const loadPage = (request: PageRequest) =>
@@ -224,7 +230,7 @@
 			listContractsWithOpenBills(),
 			listPlacementOptions(),
 			listRenters(),
-			listBillPeriodOptions()
+			listBillPeriodOptions(),
 		]);
 		const rows = (c.data ?? []) as unknown as {
 			id: string;
@@ -264,7 +270,16 @@
 
 	// A filter or sort change starts again from the first page.
 	const filterSignature = $derived(
-		JSON.stringify([month, filterRenter, filterLocation, filterBuilding, filterRoom, filterPeriod, filterMethod, sorts])
+		JSON.stringify([
+			month,
+			filterRenter,
+			filterLocation,
+			filterBuilding,
+			filterRoom,
+			filterPeriod,
+			filterMethod,
+			sorts,
+		]),
 	);
 	let lastSignature = "";
 	$effect(() => {
@@ -297,10 +312,15 @@
 		{ value: FIFO, label: "Oldest first (FIFO)" },
 		...payBills.map((b) => ({
 			value: b.id,
-			label: [b.period, b.due_date ? `due ${b.due_date}` : "", idr(b.balance), b.due_stage === "incoming" ? "incoming" : ""]
+			label: [
+				b.period,
+				b.due_date ? `due ${b.due_date}` : "",
+				idr(b.balance),
+				b.due_stage === "incoming" ? "incoming" : "",
+			]
 				.filter(Boolean)
-				.join(" · ")
-		}))
+				.join(" · "),
+		})),
 	]);
 
 	// A payment above the chosen period's balance is explained before the RPC is
@@ -310,9 +330,7 @@
 		if (!payBill) return "";
 		const amount = Number(payAmount ?? 0);
 		if (!(amount > 0)) return "";
-		return amount > payBill.balance
-			? `Amount exceeds the ${idr(payBill.balance)} balance of ${payBill.period}.`
-			: "";
+		return amount > payBill.balance ? `Amount exceeds the ${idr(payBill.balance)} balance of ${payBill.period}.` : "";
 	});
 
 	// Changing the contract invalidates the period choice; changing the period
@@ -382,47 +400,79 @@
 
 	<FilterBar
 		activeFilters={hasActiveFilters()}
-		activeCount={(month?1:0)+(filterRenter?1:0)+(filterLocation?1:0)+(filterBuilding?1:0)+(filterRoom?1:0)+(filterPeriod?1:0)+(filterMethod?1:0)}
+		activeCount={(month ? 1 : 0) +
+			(filterRenter ? 1 : 0) +
+			(filterLocation ? 1 : 0) +
+			(filterBuilding ? 1 : 0) +
+			(filterRoom ? 1 : 0) +
+			(filterPeriod ? 1 : 0) +
+			(filterMethod ? 1 : 0)}
 		onClear={clearFilters}
-		bind:sorts={sorts}
+		bind:sorts
 		sortOptions={SORT_OPTIONS}
-		bind:visible={visible}
+		bind:visible
 		columns={COLUMNS}
 		storageKey="kos.columns.payments"
 	>
 		{#snippet fields()}
-
-						<div>
-							<Label class="text-sm font-medium">Month</Label>
-							<MonthFilter bind:value={month} onchange={() => list.resetPage()} class="w-full" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Renter</Label>
-							<FilterCombobox bind:value={filterRenter} items={[{value: "", label: "All renters"}, ...renterNames.map(n => ({value: n, label: n}))]} placeholder="All renters" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Location</Label>
-							<FilterCombobox bind:value={filterLocation} items={[{value: "", label: "All locations"}, ...paymentLocations.map(l => ({value: l, label: l}))]} placeholder="All locations" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Building</Label>
-							<FilterCombobox bind:value={filterBuilding} items={[{value: "", label: "All buildings"}, ...paymentBuildings.map(b => ({value: b, label: b}))]} placeholder="All buildings" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Room</Label>
-							<FilterCombobox bind:value={filterRoom} items={[{value: "", label: "All rooms"}, ...paymentRooms.map(r => ({value: r, label: r}))]} placeholder="All rooms" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Period</Label>
-							<FilterCombobox bind:value={filterPeriod} items={[{value: "", label: "All periods"}, ...paymentPeriods.map(p => ({value: p, label: p}))]} placeholder="All periods" />
-						</div>
-						<div>
-							<Label class="text-sm font-medium">Method</Label>
-							<FilterCombobox bind:value={filterMethod} items={[{value: "", label: "All methods"}, ...paymentMethods.map(m => ({value: m, label: m === "cash" ? "Cash" : "Transfer"}))]} placeholder="All methods" />
-						</div>
+			<div>
+				<Label class="text-sm font-medium">Month</Label>
+				<MonthFilter bind:value={month} onchange={() => list.resetPage()} class="w-full" />
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Renter</Label>
+				<FilterCombobox
+					bind:value={filterRenter}
+					items={[{ value: "", label: "All renters" }, ...renterNames.map((n) => ({ value: n, label: n }))]}
+					placeholder="All renters"
+				/>
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Location</Label>
+				<FilterCombobox
+					bind:value={filterLocation}
+					items={[{ value: "", label: "All locations" }, ...paymentLocations.map((l) => ({ value: l, label: l }))]}
+					placeholder="All locations"
+				/>
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Building</Label>
+				<FilterCombobox
+					bind:value={filterBuilding}
+					items={[{ value: "", label: "All buildings" }, ...paymentBuildings.map((b) => ({ value: b, label: b }))]}
+					placeholder="All buildings"
+				/>
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Room</Label>
+				<FilterCombobox
+					bind:value={filterRoom}
+					items={[{ value: "", label: "All rooms" }, ...paymentRooms.map((r) => ({ value: r, label: r }))]}
+					placeholder="All rooms"
+				/>
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Period</Label>
+				<FilterCombobox
+					bind:value={filterPeriod}
+					items={[{ value: "", label: "All periods" }, ...paymentPeriods.map((p) => ({ value: p, label: p }))]}
+					placeholder="All periods"
+				/>
+			</div>
+			<div>
+				<Label class="text-sm font-medium">Method</Label>
+				<FilterCombobox
+					bind:value={filterMethod}
+					items={[
+						{ value: "", label: "All methods" },
+						...paymentMethods.map((m) => ({ value: m, label: m === "cash" ? "Cash" : "Transfer" })),
+					]}
+					placeholder="All methods"
+				/>
+			</div>
 		{/snippet}
 		{#snippet actions()}
-		<Button size="sm" onclick={openRecord} disabled={contracts.length === 0}>Record payment</Button>
+			<Button size="sm" onclick={openRecord} disabled={contracts.length === 0}>Record payment</Button>
 		{/snippet}
 	</FilterBar>
 
@@ -455,49 +505,55 @@
 						<Table.Head class="w-24 text-right">Actions</Table.Head>
 					</Table.Row>
 				</Table.Header>
-					<Table.Body>
-						{#if total === 0 && hasActiveFilters()}
+				<Table.Body>
+					{#if total === 0 && hasActiveFilters()}
+						<Table.Row>
+							<Table.Cell colspan={columnCount} class="h-24 text-center text-muted-foreground">
+								<p class="text-sm font-medium text-foreground">No payments match your filters</p>
+								<p class="text-sm">Try adjusting or clearing the filters.</p>
+								<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
+									<X class="h-4 w-4 mr-2" /> Clear filters
+								</Button>
+							</Table.Cell>
+						</Table.Row>
+					{:else if total === 0}
+						<Table.Row>
+							<Table.Cell colspan={columnCount} class="h-24 text-center text-muted-foreground">
+								<p class="text-sm font-medium text-foreground">No payments in {periodLabel(month)}</p>
+								<p class="text-sm">
+									{month ? "Pick another month or show all months." : "Record a payment to see it here."}
+								</p>
+							</Table.Cell>
+						</Table.Row>
+					{:else}
+						{#each payments as pm (pm.id)}
 							<Table.Row>
-								<Table.Cell colspan={columnCount} class="h-24 text-center text-muted-foreground">
-									<p class="text-sm font-medium text-foreground">No payments match your filters</p>
-									<p class="text-sm">Try adjusting or clearing the filters.</p>
-									<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
-										<X class="h-4 w-4 mr-2" /> Clear filters
+								{#if visible.date !== false}<Table.Cell>{pm.date}</Table.Cell>{/if}
+								{#if visible.renter !== false}<Table.Cell>{pm.renter_name}</Table.Cell>{/if}
+								{#if visible.room !== false}<Table.Cell>{pm.room_name}</Table.Cell>{/if}
+								{#if visible.period !== false}<Table.Cell class="font-mono">{pm.bill_period}</Table.Cell>{/if}
+								{#if visible.method !== false}<Table.Cell class="capitalize">{pm.method}</Table.Cell>{/if}
+								{#if visible.amount !== false}<Table.Cell class="text-right">{idr(pm.amount)}</Table.Cell>{/if}
+								<Table.Cell class="text-right">
+									<Button
+										variant="ghost"
+										size="sm"
+										onclick={() => (detail = pm)}
+										title="Details"
+										aria-label={`Details for ${pm.renter_name}`}
+									>
+										<Info class="h-4 w-4" />
+									</Button>
+									<Button variant="ghost" size="sm" onclick={() => openReceipt(pm)} title="Receipt">
+										<Receipt class="h-4 w-4" />
 									</Button>
 								</Table.Cell>
 							</Table.Row>
-						{:else if total === 0}
-							<Table.Row>
-								<Table.Cell colspan={columnCount} class="h-24 text-center text-muted-foreground">
-									<p class="text-sm font-medium text-foreground">No payments in {periodLabel(month)}</p>
-									<p class="text-sm">
-										{month ? "Pick another month or show all months." : "Record a payment to see it here."}
-									</p>
-								</Table.Cell>
-							</Table.Row>
-						{:else}
-							{#each payments as pm (pm.id)}
-								<Table.Row>
-									{#if visible.date !== false}<Table.Cell>{pm.date}</Table.Cell>{/if}
-									{#if visible.renter !== false}<Table.Cell>{pm.renter_name}</Table.Cell>{/if}
-									{#if visible.room !== false}<Table.Cell>{pm.room_name}</Table.Cell>{/if}
-									{#if visible.period !== false}<Table.Cell class="font-mono">{pm.bill_period}</Table.Cell>{/if}
-									{#if visible.method !== false}<Table.Cell class="capitalize">{pm.method}</Table.Cell>{/if}
-									{#if visible.amount !== false}<Table.Cell class="text-right">{idr(pm.amount)}</Table.Cell>{/if}
-									<Table.Cell class="text-right">
-										<Button variant="ghost" size="sm" onclick={() => (detail = pm)} title="Details" aria-label={`Details for ${pm.renter_name}`}>
-											<Info class="h-4 w-4" />
-										</Button>
-										<Button variant="ghost" size="sm" onclick={() => openReceipt(pm)} title="Receipt">
-											<Receipt class="h-4 w-4" />
-										</Button>
-									</Table.Cell>
-								</Table.Row>
-							{/each}
-						{/if}
-					</Table.Body>
-				</Table.Root>
-			{/if}
+						{/each}
+					{/if}
+				</Table.Body>
+			</Table.Root>
+		{/if}
 		{#if !loading && total > 0}
 			<TablePagination bind:page={list.page} bind:pageSize={list.pageSize} {total} />
 		{/if}
@@ -539,7 +595,7 @@
 										period: payBill.period,
 										balance: payBill.balance,
 										due_date: payBill.due_date,
-										due_stage: payBill.due_stage
+										due_stage: payBill.due_stage,
 									}
 								: null}
 						/>
@@ -576,7 +632,7 @@
 							bind:value={payMethod}
 							items={[
 								{ value: "cash", label: "Cash" },
-								{ value: "transfer", label: "Transfer" }
+								{ value: "transfer", label: "Transfer" },
 							]}
 						>
 							<SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
@@ -609,7 +665,12 @@
 			</Dialog.Footer>
 		</Dialog.Content>
 	</Dialog.Root>
-	<Dialog.Root open={receiptPayment !== null} onOpenChange={(o) => { if (!o) receiptPayment = null; }}>
+	<Dialog.Root
+		open={receiptPayment !== null}
+		onOpenChange={(o) => {
+			if (!o) receiptPayment = null;
+		}}
+	>
 		<Dialog.Content class="sm:max-w-sm">
 			<Dialog.Header>
 				<Dialog.Title>Receipt</Dialog.Title>
@@ -621,13 +682,29 @@
 						<div class="text-muted-foreground">Payment receipt</div>
 					</div>
 					<Separator />
-					<div class="flex justify-between"><span class="text-muted-foreground">Receipt #</span><span class="font-mono">{receiptPayment.id.slice(-6).toUpperCase()}</span></div>
-					<div class="flex justify-between"><span class="text-muted-foreground">Renter</span><span>{receiptPayment.renter_name}</span></div>
-					<div class="flex justify-between"><span class="text-muted-foreground">Room</span><span>{receiptPayment.room_name}</span></div>
-					<div class="flex justify-between"><span class="text-muted-foreground">Period</span><span class="font-mono">{receiptPayment.bill_period}</span></div>
-					<div class="flex justify-between"><span class="text-muted-foreground">Date</span><span>{receiptPayment.date}</span></div>
-					<div class="flex justify-between"><span class="text-muted-foreground">Method</span><span class="capitalize">{receiptPayment.method}</span></div>
-					<div class="flex justify-between border-t pt-2 text-base font-semibold"><span>Amount</span><span>{idr(receiptPayment.amount)}</span></div>
+					<div class="flex justify-between">
+						<span class="text-muted-foreground">Receipt #</span><span class="font-mono"
+							>{receiptPayment.id.slice(-6).toUpperCase()}</span
+						>
+					</div>
+					<div class="flex justify-between">
+						<span class="text-muted-foreground">Renter</span><span>{receiptPayment.renter_name}</span>
+					</div>
+					<div class="flex justify-between">
+						<span class="text-muted-foreground">Room</span><span>{receiptPayment.room_name}</span>
+					</div>
+					<div class="flex justify-between">
+						<span class="text-muted-foreground">Period</span><span class="font-mono">{receiptPayment.bill_period}</span>
+					</div>
+					<div class="flex justify-between">
+						<span class="text-muted-foreground">Date</span><span>{receiptPayment.date}</span>
+					</div>
+					<div class="flex justify-between">
+						<span class="text-muted-foreground">Method</span><span class="capitalize">{receiptPayment.method}</span>
+					</div>
+					<div class="flex justify-between border-t pt-2 text-base font-semibold">
+						<span>Amount</span><span>{idr(receiptPayment.amount)}</span>
+					</div>
 				</div>
 			{/if}
 			<Dialog.Footer>

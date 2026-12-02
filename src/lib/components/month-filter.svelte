@@ -52,7 +52,7 @@
 		data-testid="month-filter"
 		class={cn(
 			"inline-flex h-10 shrink-0 items-center gap-2 border border-input bg-background px-3 text-sm transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-accent",
-			className
+			className,
 		)}
 	>
 		{periodLabel(value)}

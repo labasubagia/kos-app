@@ -10,8 +10,4 @@
 	}: WithoutChild<ComponentProps<typeof ComboboxPrimitive.Separator>> = $props();
 </script>
 
-<ComboboxPrimitive.Separator
-	bind:ref
-	class={cn("-mx-1 h-px bg-border", className)}
-	{...restProps}
-/>
+<ComboboxPrimitive.Separator bind:ref class={cn("-mx-1 h-px bg-border", className)} {...restProps} />

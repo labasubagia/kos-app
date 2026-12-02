@@ -1,25 +1,23 @@
 <script lang="ts">
-
-	import { createLocation, listLocationsPage, removeLocation, updateLocation} from "$lib/db";
-	import { toast} from "svelte-sonner";
-	import { tenant} from "$lib/stores/auth.svelte";
-	import { Button} from "$lib/components/ui/button/index.js";
-	import { Input} from "$lib/components/ui/input/index.js";
-	import { Label} from "$lib/components/ui/label/index.js";
-	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "$lib/components/ui/table/index.js";
-import { Skeleton } from "$lib/components/ui/skeleton";
+	import { createLocation, listLocationsPage, removeLocation, updateLocation } from "$lib/db";
+	import { toast } from "svelte-sonner";
+	import { tenant } from "$lib/stores/auth.svelte";
+	import { Button } from "$lib/components/ui/button/index.js";
+	import { Input } from "$lib/components/ui/input/index.js";
+	import { Label } from "$lib/components/ui/label/index.js";
+	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table/index.js";
+	import { Skeleton } from "$lib/components/ui/skeleton";
 	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
-	import { Pencil, Trash2, Plus, Info} from "@lucide/svelte";
+	import { Pencil, Trash2, Plus, Info } from "@lucide/svelte";
 
-
-	import { type SortState} from "$lib/sorting";
+	import { type SortState } from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
 	import OccupancyCell from "$lib/components/occupancy-cell.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
-	import { createListPage, type PageRequest} from "$lib/list-page.svelte";
-	import { debouncedValue} from "$lib/debounced.svelte";
+	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
+	import { debouncedValue } from "$lib/debounced.svelte";
 
 	type Location = {
 		id: string;
@@ -32,7 +30,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	// The race guard and page clamping live in createListPage; these are the
 	// plain names the markup reads.
 	const list = createListPage<Location>({
-		onError: (message) => toast.error("Failed to load locations", { description: message })
+		onError: (message) => toast.error("Failed to load locations", { description: message }),
 	});
 	const locations = $derived(list.rows);
 	const total = $derived(list.total);
@@ -48,14 +46,14 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
 		{ key: "name", label: "Name" },
 		{ key: "buildings", label: "Buildings" },
-		{ key: "occupancy", label: "Occupancy" }
+		{ key: "occupancy", label: "Occupancy" },
 	];
 
 	// ---- column visibility + detail ----
 	const COLUMNS = [
 		{ key: "name", label: "Name", locked: true },
 		{ key: "buildings", label: "Buildings" },
-		{ key: "occupancy", label: "Occupancy" }
+		{ key: "occupancy", label: "Occupancy" },
 	];
 	let visible = $state<Record<string, boolean>>({ name: true, buildings: true, occupancy: true });
 	let detail = $state<Location | null>(null);
@@ -68,9 +66,9 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			value:
 				l.room_count === 0
 					? "—"
-					: `${Math.round((l.occupied_room_count / l.room_count) * 100)}% (${l.occupied_room_count}/${l.room_count})`
+					: `${Math.round((l.occupied_room_count / l.room_count) * 100)}% (${l.occupied_room_count}/${l.room_count})`,
 		},
-		{ label: "Location ID", value: l.id, mono: true, full: true }
+		{ label: "Location ID", value: l.id, mono: true, full: true },
 	];
 	let searchInput = $state("");
 	const search = debouncedValue(() => searchInput);
@@ -167,7 +165,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		if (error) {
 			if (error.code === "23503") {
 				toast.error("Cannot delete location", {
-					description: `Location "${loc.name}" still has buildings and cannot be removed.`
+					description: `Location "${loc.name}" still has buildings and cannot be removed.`,
 				});
 			} else {
 				toast.error("Failed to delete location", { description: error.message });
@@ -194,26 +192,25 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		activeFilters={hasActiveFilters()}
 		activeCount={search() ? 1 : 0}
 		onClear={clearFilters}
-		bind:sorts={sorts}
+		bind:sorts
 		sortOptions={SORT_OPTIONS}
-		bind:visible={visible}
+		bind:visible
 		columns={COLUMNS}
 		storageKey="kos.columns.locations"
 	>
 		{#snippet fields()}
-
-						<div>
-							<Label for="filter-name" class="text-sm font-medium">Name</Label>
-							<Input id="filter-name" bind:value={searchInput} placeholder="Search locations..." />
-						</div>
+			<div>
+				<Label for="filter-name" class="text-sm font-medium">Name</Label>
+				<Input id="filter-name" bind:value={searchInput} placeholder="Search locations..." />
+			</div>
 		{/snippet}
 		{#snippet actions()}
-<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add location</Button>
+			<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add location</Button>
 		{/snippet}
 	</FilterBar>
 
 	<ListCard
-		loading={loading}
+		{loading}
 		{total}
 		filtered={hasActiveFilters()}
 		filteredTitle="No locations match your filters"
@@ -225,23 +222,20 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		bind:pageSize={list.pageSize}
 	>
 		{#snippet skeleton()}
-
-				<Table>
-					<TableBody>
-						{#each [1, 2, 3] as _}
-							<TableRow>
-								{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
-									<TableCell><Skeleton class="h-4 w-24" /></TableCell>
-								{/each}
-								<TableCell class="text-right"><Skeleton class="ml-auto h-4 w-16" /></TableCell>
-							</TableRow>
-						{/each}
-					</TableBody>
-				</Table>
+			<Table>
+				<TableBody>
+					{#each [1, 2, 3] as _}
+						<TableRow>
+							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
+								<TableCell><Skeleton class="h-4 w-24" /></TableCell>
+							{/each}
+							<TableCell class="text-right"><Skeleton class="ml-auto h-4 w-16" /></TableCell>
+						</TableRow>
+					{/each}
+				</TableBody>
+			</Table>
 		{/snippet}
 		{#snippet table()}
-
-
 			<Table>
 				<TableHeader>
 					<TableRow>
@@ -266,7 +260,13 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 								</TableCell>
 							{/if}
 							<TableCell class="text-right">
-								<Button variant="ghost" size="sm" onclick={() => (detail = loc)} title="Details" aria-label={`Details for ${loc.name}`}>
+								<Button
+									variant="ghost"
+									size="sm"
+									onclick={() => (detail = loc)}
+									title="Details"
+									aria-label={`Details for ${loc.name}`}
+								>
 									<Info class="h-4 w-4" />
 								</Button>
 								<Button variant="ghost" size="sm" onclick={() => openEdit(loc)} title="Edit">
@@ -286,7 +286,6 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					{/each}
 				</TableBody>
 			</Table>
-		
 		{/snippet}
 	</ListCard>
 </div>
@@ -306,7 +305,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	title={form.id ? "Edit location" : "Add location"}
 	description={form.id ? "Update the location name." : "Fill in the location name."}
 	error={formError}
-	submitting={submitting}
+	{submitting}
 	isEdit={!!form.id}
 	onsubmit={submit}
 >

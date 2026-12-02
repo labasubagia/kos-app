@@ -14,7 +14,7 @@
 <span
 	class={cn(
 		"relative flex rounded-md border border-input shadow-xs has-focus:border-ring has-focus:ring-[3px] has-focus:ring-ring/50",
-		className
+		className,
 	)}
 >
 	<RangeCalendarPrimitive.YearSelect
@@ -27,9 +27,7 @@
 				{#each yearItems as yearItem (yearItem.value)}
 					<option
 						value={yearItem.value}
-						selected={value !== undefined
-							? yearItem.value === value
-							: yearItem.value === selectedYearItem?.value}
+						selected={value !== undefined ? yearItem.value === value : yearItem.value === selectedYearItem?.value}
 					>
 						{yearItem.label}
 					</option>

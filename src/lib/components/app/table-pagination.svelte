@@ -1,13 +1,7 @@
 <script lang="ts">
 	import { ChevronLeft, ChevronRight } from "@lucide/svelte";
 	import { Button } from "$lib/components/ui/button/index.js";
-	import {
-		Select,
-		SelectContent,
-		SelectItem,
-		SelectTrigger,
-		SelectValue,
-	} from "$lib/components/ui/select/index.js";
+	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "$lib/components/ui/select/index.js";
 	import { DEFAULT_PAGE_SIZE, PAGE_SIZES, pageSummary, totalPages } from "$lib/list-query";
 
 	/**
