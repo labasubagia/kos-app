@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
-	const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+	import { resolve } from "$app/paths";
 	import { signIn } from "$lib/data/auth";
 	import { safeRedirect } from "$lib/redirect";
 	import { refresh, tenant } from "$lib/stores/auth.svelte";
@@ -33,8 +33,8 @@
 		// is an absolute same-site path (base included), so it is not re-prefixed.
 		await goto(
 			$tenant
-				? safeRedirect(page.url.searchParams.get("redirect"), base + "/dashboard")
-				: base + "/create-tenant"
+				? safeRedirect(page.url.searchParams.get("redirect"), resolve("dashboard"))
+				: resolve("create-tenant")
 		);
 	}
 </script>
@@ -61,7 +61,7 @@
 			</form>
 		</Card.Content>
 		<Card.Footer class="justify-center">
-			<a href={base + "/signup"} class="text-sm text-muted-foreground hover:underline">No account? Sign up</a>
+			<a href={resolve("signup")} class="text-sm text-muted-foreground hover:underline">No account? Sign up</a>
 		</Card.Footer>
 	</Card.Root>
 </div>
