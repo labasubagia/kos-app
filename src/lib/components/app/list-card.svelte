@@ -54,6 +54,19 @@
 			{/if}
 		</div>
 	{/if}
+	{#if filtered && !loading && total > 0}
+		<div class="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5 text-xs text-muted-foreground">
+			<span data-testid="filtered-note">
+				{total}
+				{total === 1 ? "row matches" : "rows match"} the current filters
+			</span>
+			{#if onClear}
+				<button type="button" class="underline underline-offset-2 hover:text-foreground" onclick={onClear}>
+					Clear filters
+				</button>
+			{/if}
+		</div>
+	{/if}
 	{#if loading}
 		{@render skeleton()}
 	{:else if total === 0 && filtered}

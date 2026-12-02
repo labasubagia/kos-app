@@ -17,7 +17,7 @@ Picked for centrality and for coverage of every major feature area: the money pa
 | 5 | STORY-020 | Owner records a payment that clears three months | medium | end of the money path |
 | 6 | STORY-026 | Owner reconciles income against expenses | medium | only read-only cross-check of the money path |
 | 7 | STORY-031 | Owner invites her daughter as an admin | short | suspected broken path, cheap to verify |
-| 8 | STORY-037 | Owner searches for one room among twelve | short | stands for list tools used on all 7 list pages |
+| 8 | STORY-037 | Owner searches for one room among twelve | short | stands for list tools used on all 8 list pages (4 with text search) |
 
 Deferred (covered by the catalog only): contracts extend/check-out, receipts, expenses, dashboard cards, settings, pagination/sort/columns/detail.
 

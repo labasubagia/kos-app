@@ -198,11 +198,13 @@
 		columns={COLUMNS}
 		storageKey="kos.columns.locations"
 	>
-		{#snippet fields()}
-			<div>
-				<Label for="filter-name" class="text-sm font-medium">Name</Label>
-				<Input id="filter-name" bind:value={searchInput} placeholder="Search locations..." />
-			</div>
+		{#snippet searchField()}
+			<Input
+				id="filter-name"
+				bind:value={searchInput}
+				placeholder="Search locations..."
+				aria-label="Search locations"
+			/>
 		{/snippet}
 		{#snippet actions()}
 			<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add location</Button>

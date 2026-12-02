@@ -14,6 +14,7 @@
 		DoorOpen,
 		X,
 		ChartLine,
+		UserCog,
 	} from "@lucide/svelte";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
@@ -51,6 +52,7 @@
 		{ route: "bills", label: "Bills", icon: Receipt },
 		{ route: "payments", label: "Payments", icon: Wallet },
 		{ route: "expenses", label: "Expenses", icon: CircleDollarSign },
+		{ route: "members", label: "Members", icon: UserCog, ownerOnly: true },
 		{ route: "settings", label: "Settings", icon: Settings, ownerOnly: true },
 	];
 

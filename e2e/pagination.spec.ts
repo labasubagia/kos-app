@@ -29,10 +29,9 @@ test("a paged list spans pages and a filter change returns to page 1", async ({ 
 	await login(page);
 	await gotoApp(page, "/renters");
 
-	// Narrow to the seeded rows so the total is exact.
-	await page.getByRole("button", { name: "Filter" }).click();
+	// Narrow to the seeded rows so the total is exact. Search sits in the toolbar,
+	// outside the filter popover, so it is reachable without opening anything.
 	await page.locator("#filter-name").pressSequentially(prefix);
-	await page.keyboard.press("Escape");
 
 	const summary = page.getByTestId("pagination-summary");
 	const pageLabel = page.getByTestId("pagination-page");
@@ -60,9 +59,7 @@ test("a paged list spans pages and a filter change returns to page 1", async ({ 
 	await expect(page.locator("tbody tr")).toHaveCount(10);
 
 	// A narrower filter must drop back to page 1 rather than show an empty page 2.
-	await page.getByRole("button", { name: "Filter" }).click();
 	await page.locator("#filter-name").pressSequentially(" 0");
-	await page.keyboard.press("Escape");
 	await page.waitForTimeout(600);
 
 	const narrower = rows.filter((r) => r.name.includes(" 0")).length;

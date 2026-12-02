@@ -224,11 +224,15 @@
 		columns={COLUMNS}
 		storageKey="kos.columns.buildings"
 	>
+		{#snippet searchField()}
+			<Input
+				id="filter-name"
+				bind:value={searchInput}
+				placeholder="Search buildings..."
+				aria-label="Search buildings"
+			/>
+		{/snippet}
 		{#snippet fields()}
-			<div>
-				<Label for="filter-name" class="text-sm font-medium">Name</Label>
-				<Input id="filter-name" bind:value={searchInput} placeholder="Search buildings..." />
-			</div>
 			<div>
 				<Label class="text-sm font-medium">Location</Label>
 				<FilterCombobox

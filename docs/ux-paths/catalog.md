@@ -166,7 +166,7 @@ Cross-cutting: STORY-037–042 (list tools) apply to every list above.
 
 ### Overlapping features/tools
 
-- `FilterBar` + `ListCard` + `TablePagination` on every one of the seven list pages: consistent, but there is no shared "list page" abstraction at the route level, so seven copies of the same wiring exist (see `src/lib/list-page.svelte.ts` for what *is* shared).
+- `FilterBar` + `ListCard` + `TablePagination` on all eight list pages (locations, buildings, rooms, renters, contracts, bills, payments, expenses): consistent, but there is no shared "list page" abstraction at the route level, so eight copies of the same wiring exist (see `src/lib/list-page.svelte.ts` for what *is* shared). Only four of the eight offer a free-text search: rooms, buildings, locations and renters.
 - Bills "Generate" and Bills "Add bill" both create bills; the manual path has no category/note, so the two produce indistinguishable rows (019, 024).
 - Members management (`/members`) vs Settings: Settings already owns workspace-level, owner-only concerns and shows a "coming soon" placeholder where member management would live (031, 034).
 
