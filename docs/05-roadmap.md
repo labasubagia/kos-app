@@ -19,11 +19,11 @@
 
 ## Phase 4 — Dashboard & reports
 - [x] Dashboard widgets: occupancy, monthly income, arrears, expiring contracts.
-- [x] CSV export + printable receipt view.
+- [x] Printable receipt view (the unused CSV helper was removed in #142).
 
 ## Phase 5 — Hardening & release
 - [x] Client-side input validation + RLS on the DB side.
-- [ ] End-to-end test of check-in → bill → pay → check-out (vitest harness at `tests/integration/billing-flow.test.ts` / `tests/integration/rls-isolation.test.ts`; run when a Supabase project is linked).
+- [x] End-to-end test of check-in → bill → pay → check-out: `e2e/user-paid-billing-full.spec.ts` / `user-paid-billing-partial.spec.ts` (Playwright, local Supabase in CI) plus the vitest DB flows in `tests/integration/`.
 
 ## After release
 - P2 (optional): reminders, then multi-property.

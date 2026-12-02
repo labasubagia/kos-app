@@ -1,7 +1,7 @@
 # Repository Guidelines
 
 ## Project Overview
-SaaS multi-tenant web app for boarding-house management (rooms, tenants, contracts, monthly bills, payments). Each owner (tenant) gets an isolated data area and can add admins (e.g., spouse/children). **Status: scaffolded** — SvelteKit + Tailwind + shadcn-svelte + Supabase client live (PR #6); feature work follows. **Language: the entire development process is in English** — docs, issues, PRs, commits, code, comments, and discussions. Only end-user-facing UI strings/data are Indonesian.
+SaaS multi-tenant web app for boarding-house management (rooms, tenants, contracts, monthly bills, payments). Each owner (tenant) gets an isolated data area and can add admins (e.g., spouse/children). **Status: implemented** — locations/buildings/rooms, renters, contracts (check-in/out, extend), bills (due-date driven, late fees, arrears), payments (FIFO or per-period), expenses, dashboard, finance, members and settings are live, with vitest DB flows and Playwright e2e suites in CI. **Language: the entire development process is in English** — docs, issues, PRs, commits, code, comments, and discussions. Only end-user-facing UI strings/data are Indonesian.
 
 ## Architecture & Data Flow
 - **Frontend**: SvelteKit + `adapter-static` → static artifacts on GitHub Pages (prod) / Netlify (staging). No app server.
@@ -18,7 +18,12 @@ SaaS multi-tenant web app for boarding-house management (rooms, tenants, contrac
   - `04-tech-stack.md` — free stack
   - `05-roadmap.md` — implementation phases
   - `06-deployment.md` — staging/prod env
-- (Planned) `src/` — SvelteKit; `supabase/` — SQL migrations + Edge Functions; `src/lib/components/ui/` — shadcn-svelte.
+- `src/routes/` — SvelteKit routes (`(app)` pages, login/signup/create-tenant).
+- `src/lib/data/` — data access, one module per domain; `src/lib/db.ts` is the barrel pages import.
+- `src/lib/components/ui/` — generated shadcn-svelte primitives only; `src/lib/components/app/` — project-owned components (column menu, sort menu, table pagination, record detail).
+- `src/lib/list-page.svelte.ts` — shared paged-list state (race guard + page clamp).
+- `supabase/migrations/` — SQL migrations (schema source of truth); `supabase/checks/rls-audit.sql`; `supabase/seed-demo.mjs` — local/staging demo data only.
+- `tests/` — vitest unit + DB-flow tests; `e2e/` — Playwright suites; `scripts/` — CI and reset helpers.
 
 ## Development Commands
 ```bash

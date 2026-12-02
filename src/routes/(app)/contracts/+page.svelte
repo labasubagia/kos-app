@@ -20,11 +20,11 @@
 		PopoverTrigger
 	} from "$lib/components/ui/popover/index.js";
 	import { type SortState } from "$lib/sorting";
-	import SortMenu from "$lib/components/ui/sort-menu.svelte";
-	import TablePagination from "$lib/components/ui/table-pagination.svelte";
+	import SortMenu from "$lib/components/app/sort-menu.svelte";
+	import TablePagination from "$lib/components/app/table-pagination.svelte";
 	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
-	import ColumnMenu from "$lib/components/ui/column-menu.svelte";
-	import RecordDetail from "$lib/components/ui/record-detail.svelte";
+	import ColumnMenu from "$lib/components/app/column-menu.svelte";
+	import RecordDetail from "$lib/components/app/record-detail.svelte";
 	import { Filter, X, CalendarRange, Info } from "@lucide/svelte";
 
 	type Building = { name: string; locations: { name: string } };

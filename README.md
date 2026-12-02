@@ -17,7 +17,7 @@ cp .env.example .env   # fill with real Supabase values
 npm run dev
 ```
 
-Env vars are declared in `src/env.ts` via `defineEnvVars`. Public (`PUBLIC_*`) vars are inlined from `.env`; private vars go to `$app/env/private`.
+Env vars are declared in `src/env.ts` via `defineEnvVars`. This app has only public (`PUBLIC_*`) variables — they are inlined at build time and are safe to ship, because authorization is RLS, not a secret. Never put the Supabase service-role key in this file: it is a full-access credential and is only read by local scripts/tests from the ignored `.env`.
 
 ## Scripts
 

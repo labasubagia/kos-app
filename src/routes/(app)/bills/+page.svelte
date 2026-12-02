@@ -25,11 +25,11 @@
 	import { tenant } from "$lib/stores/auth.svelte";
 	import MonthFilter from "$lib/components/month-filter.svelte";
 	import { type SortState } from "$lib/sorting";
-	import SortMenu from "$lib/components/ui/sort-menu.svelte";
-	import TablePagination from "$lib/components/ui/table-pagination.svelte";
+	import SortMenu from "$lib/components/app/sort-menu.svelte";
+	import TablePagination from "$lib/components/app/table-pagination.svelte";
 	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
-	import ColumnMenu from "$lib/components/ui/column-menu.svelte";
-	import RecordDetail from "$lib/components/ui/record-detail.svelte";
+	import ColumnMenu from "$lib/components/app/column-menu.svelte";
+	import RecordDetail from "$lib/components/app/record-detail.svelte";
 	import {
 		Popover,
 		PopoverContent,

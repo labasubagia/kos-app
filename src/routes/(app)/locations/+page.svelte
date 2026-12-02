@@ -27,10 +27,10 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { type SortState } from "$lib/sorting";
-	import SortMenu from "$lib/components/ui/sort-menu.svelte";
-	import ColumnMenu from "$lib/components/ui/column-menu.svelte";
-	import RecordDetail from "$lib/components/ui/record-detail.svelte";
-	import TablePagination from "$lib/components/ui/table-pagination.svelte";
+	import SortMenu from "$lib/components/app/sort-menu.svelte";
+	import ColumnMenu from "$lib/components/app/column-menu.svelte";
+	import RecordDetail from "$lib/components/app/record-detail.svelte";
+	import TablePagination from "$lib/components/app/table-pagination.svelte";
 	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
 	import { debouncedValue } from "$lib/debounced.svelte";
 
