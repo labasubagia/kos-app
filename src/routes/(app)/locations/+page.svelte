@@ -189,8 +189,6 @@
 	</div>
 
 	<FilterBar
-		activeFilters={hasActiveFilters()}
-		activeCount={search() ? 1 : 0}
 		onClear={clearFilters}
 		bind:sorts
 		sortOptions={SORT_OPTIONS}
