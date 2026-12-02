@@ -537,7 +537,17 @@
 		{/snippet}
 		{#snippet actions()}
 			<div class="flex flex-wrap items-center gap-2">
-				<MonthFilter bind:value={selectedMonth} allowAll={false} onchange={() => list.resetPage()} class="h-8" />
+				<MonthFilter
+					bind:value={selectedMonth}
+					allowAll={false}
+					onchange={() => {
+						// The outcome belongs to the month it was run for; switching months
+						// must not leave it sitting above a table scoped to another month.
+						generateResult = null;
+						list.resetPage();
+					}}
+					class="h-8"
+				/>
 				<Button size="sm" onclick={openGenerate} disabled={generating || !selectedMonth}>
 					{generating ? "Generating…" : `Generate ${periodLabel(selectedMonth)} bills`}
 				</Button>
@@ -553,7 +563,7 @@
 			class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-muted/40 px-4 py-2 text-sm"
 			data-testid="generate-result"
 		>
-			<span>{generateResultMessage(generateResult)}</span>
+			<span role="status">{generateResultMessage(generateResult)}</span>
 			<button
 				type="button"
 				class="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
@@ -770,11 +780,7 @@
 			</p>
 			<Dialog.Footer>
 				<Button variant="outline" onclick={() => (confirmGenerate = false)}>Cancel</Button>
-				<Button
-					onclick={runGenerate}
-					disabled={generating || generatePreview.count === 0}
-					data-testid="confirm-generate"
-				>
+				<Button onclick={runGenerate} disabled={generating || generatePreview.count === 0}>
 					{generating ? "Generating…" : "Generate bills"}
 				</Button>
 			</Dialog.Footer>
