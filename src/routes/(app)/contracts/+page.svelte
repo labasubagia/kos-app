@@ -110,7 +110,7 @@
 
 	// The filter lists every renter of the tenant; the check-in dialog needs the
 	// without-active-contract subset, which must not feed the filter menu.
-	const renterNames = $derived(allRenters.map((r) => r.name).toSorted());
+	const renterNames = $derived([...new Set(allRenters.map((r) => r.name))].toSorted());
 	const contractLocations = $derived([...new Set(placements.map((p) => p.location_name))].toSorted());
 	const contractBuildings = $derived(
 		[
