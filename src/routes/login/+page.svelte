@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { goto } from "$app/navigation";
+	import { page } from "$app/state";
 	const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 	import { signIn } from "$lib/data/auth";
+	import { safeRedirect } from "$lib/redirect";
 	import { refresh, tenant } from "$lib/stores/auth.svelte";
 	import * as Card from "$lib/components/ui/card";
 	import * as Input from "$lib/components/ui/input";
@@ -26,7 +28,14 @@
 			return;
 		}
 		await refresh();
-		await goto($tenant ? base + "/dashboard" : base + "/create-tenant");
+		// `requireAuth` sends unauthenticated visitors here with ?redirect=; returning
+		// to the page they asked for is the whole point of that parameter. The value
+		// is an absolute same-site path (base included), so it is not re-prefixed.
+		await goto(
+			$tenant
+				? safeRedirect(page.url.searchParams.get("redirect"), base + "/dashboard")
+				: base + "/create-tenant"
+		);
 	}
 </script>
 
