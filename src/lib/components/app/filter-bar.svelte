@@ -23,6 +23,7 @@
 		columns,
 		storageKey,
 		leading,
+		searchField,
 		fields,
 		actions,
 	}: {
@@ -38,8 +39,11 @@
 		storageKey: string;
 		/** Extra controls before the filter button, e.g. a month picker. */
 		leading?: Snippet;
-		/** The filter popover's fields. */
-		fields: Snippet;
+		/** Free-text search field, kept outside the filter popover so it is always visible. */
+		searchField?: Snippet;
+		/** The filter popover's fields. Omit it when search is the only filter, so the
+		 * Filter button does not open an empty popover. */
+		fields?: Snippet;
 		/** Right-hand side controls, e.g. the "Add …" button. */
 		actions: Snippet;
 	} = $props();
@@ -49,34 +53,40 @@
 	<div class="flex flex-wrap items-center gap-2">
 		{@render leading?.()}
 
-		<Popover>
-			<PopoverTrigger>
-				{#snippet child({ props })}
-					<Button variant="outline" size="sm" {...props} class="gap-2">
-						<Filter class="h-4 w-4" />
-						Filter
-						{#if activeFilters}
-							<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">{activeCount}</Badge>
-						{/if}
-					</Button>
-				{/snippet}
-			</PopoverTrigger>
-			<PopoverContent class="w-80 p-4" side="bottom" align="end">
-				<div class="space-y-4">
-					{@render fields()}
-				</div>
-				<div class="mt-4 border-t pt-3">
-					<button
-						type="button"
-						class="text-destructive flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-destructive/10"
-						onclick={onClear}
-					>
-						<span>Clear all filters</span>
-						<X class="h-3.5 w-3.5" />
-					</button>
-				</div>
-			</PopoverContent>
-		</Popover>
+		{#if searchField}
+			<div class="w-full sm:w-56">{@render searchField()}</div>
+		{/if}
+
+		{#if fields}
+			<Popover>
+				<PopoverTrigger>
+					{#snippet child({ props })}
+						<Button variant="outline" size="sm" {...props} class="gap-2">
+							<Filter class="h-4 w-4" />
+							Filter
+							{#if activeFilters}
+								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">{activeCount}</Badge>
+							{/if}
+						</Button>
+					{/snippet}
+				</PopoverTrigger>
+				<PopoverContent class="w-80 p-4" side="bottom" align="end">
+					<div class="space-y-4">
+						{@render fields()}
+					</div>
+					<div class="mt-4 border-t pt-3">
+						<button
+							type="button"
+							class="text-destructive flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-destructive/10"
+							onclick={onClear}
+						>
+							<span>Clear all filters</span>
+							<X class="h-3.5 w-3.5" />
+						</button>
+					</div>
+				</PopoverContent>
+			</Popover>
+		{/if}
 
 		<SortMenu bind:sorts options={sortOptions} />
 		<ColumnMenu bind:visible options={columns} {storageKey} />

@@ -30,7 +30,7 @@ Cross-cutting pass over the 8 critiques in `journeys/` and the catalog's candida
 
 1. **`/members` vs Settings.** Settings is the owner-only workspace surface and shows a "Danger zone" card whose body says `Additional workspace management options coming soon.` — while the workspace management page (`/members`) exists, works, and is linked from nowhere. This is not overlap, it is a split feature with its navigation missing and its placeholder lying. **Merge: put Members in the sidebar, delete the placeholder card.**
 2. **Generate vs Add bill.** Both create bills; only generation is period-aware, only manual creation is per-contract. **Differentiate:** generation primary, add-bill secondary, and give manual bills a category so rows are not identical.
-3. **Seven list pages with identical shells.** `FilterBar` + `ListCard` + `TablePagination` + `createListPage` are shared, so this is good reuse rather than duplication — but the *route* wiring is copied seven times, which is why one discoverability fix (search outside the collapsed bar) has to be made once and lands on all seven (STORY-037).
+3. **Eight list pages with identical shells.** `FilterBar` + `ListCard` + `TablePagination` + `createListPage` are shared, so this is good reuse rather than duplication — but the *route* wiring is copied eight times, and only four of the eight offer a free-text search, which is why one fix (search outside the Filter popover) has to be made per page (STORY-037).
 
 ## Hierarchy & IA
 

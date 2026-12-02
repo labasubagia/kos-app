@@ -7,6 +7,7 @@
 	import * as Separator from "$lib/components/ui/separator";
 	import { Button } from "$lib/components/ui/button";
 	import { toast } from "svelte-sonner";
+	import { resolve } from "$app/paths";
 	import { Save, Loader2 } from "@lucide/svelte";
 
 	const MAX_NAME_LENGTH = 255;
@@ -171,11 +172,13 @@
 	{#if isOwner}
 		<Card.Root>
 			<Card.Header>
-				<Card.Title>Danger zone</Card.Title>
-				<Card.Description>Irreversible actions</Card.Description>
+				<Card.Title>Members</Card.Title>
+				<Card.Description>Invite or remove the admins who share this workspace</Card.Description>
 			</Card.Header>
 			<Card.Content>
-				<p class="text-sm text-muted-foreground">Additional workspace management options coming soon.</p>
+				<a href={resolve("members")} class="text-sm font-medium text-primary underline-offset-4 hover:underline"
+					>Manage members</a
+				>
 			</Card.Content>
 		</Card.Root>
 	{/if}

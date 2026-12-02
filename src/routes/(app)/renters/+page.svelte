@@ -273,11 +273,10 @@
 		columns={COLUMNS}
 		storageKey="kos.columns.renters"
 	>
+		{#snippet searchField()}
+			<Input.Root id="filter-name" bind:value={nameInput} placeholder="Search renters..." aria-label="Search renters" />
+		{/snippet}
 		{#snippet fields()}
-			<div>
-				<Label.Root for="filter-name" class="text-sm font-medium">Name</Label.Root>
-				<Input.Root id="filter-name" bind:value={nameInput} placeholder="Search renters..." />
-			</div>
 			<div>
 				<Label.Root class="text-sm font-medium">Email</Label.Root>
 				<FilterCombobox
@@ -295,8 +294,8 @@
 				/>
 			</div>
 			<div>
-				<Label.Root for="filter-notes" class="text-sm font-medium">Notes</Label.Root>
-				<Input.Root id="filter-notes" bind:value={notesInput} placeholder="Search notes..." />
+				<Label.Root for="filter-notes" class="text-sm font-medium">Notes contain</Label.Root>
+				<Input.Root id="filter-notes" bind:value={notesInput} placeholder="Notes contain..." />
 			</div>
 			<div>
 				<Label.Root class="text-sm font-medium">Arrears</Label.Root>

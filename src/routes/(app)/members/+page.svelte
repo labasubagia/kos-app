@@ -82,6 +82,11 @@
 <svelte:head><title>Members</title></svelte:head>
 
 <div class="mx-auto max-w-3xl space-y-6">
+	<div>
+		<h1 class="text-3xl font-bold tracking-tight">Members</h1>
+		<p class="text-sm text-muted-foreground">Who can sign in to this workspace</p>
+	</div>
+
 	<Card.Root>
 		<Card.Header>
 			<Card.Title>Members</Card.Title>
@@ -105,6 +110,9 @@
 							placeholder="admin@example.com"
 							required
 						/>
+						<p class="text-xs text-muted-foreground">
+							The address must already have an account. They sign in with it to join this workspace.
+						</p>
 					</div>
 					<Button type="submit" disabled={inviting}>
 						{#if inviting}

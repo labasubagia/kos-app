@@ -37,7 +37,7 @@ Because there were no screenshots, every finding is tagged `code` (verifiable by
 | Finance / Cash Flow / Balance — three names, one concept | Naming drift | Pick one |
 | "Workspace" in sidebar, Settings, create-tenant, and six error strings | Naming drift | "Boarding house" in user copy |
 | Expiring-contracts card does not link to the contracts it counts | Duplicate information + dead end | Link the card |
-| Search hidden behind the collapsed filter bar on all 7 list pages | Discoverability (not redundancy) | Promote search out of the disclosure |
+| Search sits inside the Filter popover on the 4 pages that have one (rooms, buildings, locations, renters) | Discoverability (not redundancy) | Promote search out of the popover |
 
 ## Simplification Proposals (ranked)
 
@@ -84,9 +84,9 @@ Because there were no screenshots, every finding is tagged `code` (verifiable by
 - **Evidence**: `journeys/STORY-001.md`.
 
 ### 7. Promote search out of the collapsed filter bar
-- **Now**: the search field lives inside the filter bar's disclosure on all seven list pages, so the most common action on a short list costs an extra click every time.
-- **Proposed**: always-visible search in the toolbar, filter dropdowns stay collapsed, and `ListCard` shows "filtered N of M".
-- **Saves**: 1 step on every search across 7 pages; removes the "where did my rows go" ambiguity of a bare total.
+- **Now**: where a page has a text search (rooms, buildings, locations, renters), the field lives inside the Filter popover, so the most common action on a short list costs an extra click every time. The other four list pages (contracts, bills, payments, expenses) have no text search at all.
+- **Proposed**: always-visible search in the toolbar, filter dropdowns stay in the popover, and `ListCard` states how many rows match.
+- **Saves**: 1 step on every search across the 4 pages that have one; removes the "where did my rows go" ambiguity of a bare total.
 - **Effort**: S
 - **Evidence**: `journeys/STORY-037.md`.
 

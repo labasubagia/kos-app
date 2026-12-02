@@ -69,10 +69,9 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 	await login(page);
 	await gotoApp(page, "/renters");
 
-	// Narrow to the three seeded renters (the search box debounces).
-	await page.getByRole("button", { name: /^Filter/ }).click();
+	// Narrow to the three seeded renters (the search box debounces). Search sits in
+	// the toolbar, outside the filter popover.
 	await page.locator("#filter-name").fill(base);
-	await page.keyboard.press("Escape");
 	const rows = page.locator("tbody tr");
 	await expect(rows).toHaveCount(3);
 
