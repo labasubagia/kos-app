@@ -99,28 +99,35 @@
 						e.preventDefault();
 						invite();
 					}}
-					class="flex flex-col gap-2 sm:flex-row sm:items-end"
+					class="space-y-2"
 				>
-					<div class="flex-1 space-y-2">
-						<Label.Root for="invite-email">Invite admin by email</Label.Root>
-						<Input.Root
-							id="invite-email"
-							type="email"
-							bind:value={inviteEmail}
-							placeholder="admin@example.com"
-							required
-						/>
-						<p class="text-xs text-muted-foreground">
-							The address must already have an account. They sign in with it to join this workspace.
-						</p>
+					<!-- The helper sits outside this row: sm:items-end would otherwise align
+					     the button to the paragraph instead of the field's bottom edge. -->
+					<div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+						<div class="flex-1 space-y-2">
+							<Label.Root for="invite-email">Invite admin by email</Label.Root>
+							<Input.Root
+								id="invite-email"
+								type="email"
+								bind:value={inviteEmail}
+								placeholder="admin@example.com"
+								aria-describedby="invite-email-help"
+								required
+							/>
+						</div>
+						<Button type="submit" disabled={inviting}>
+							{#if inviting}
+								Inviting…
+							{:else}
+								<UserPlus class="size-4" /> Invite
+							{/if}
+						</Button>
 					</div>
-					<Button type="submit" disabled={inviting}>
-						{#if inviting}
-							Inviting…
-						{:else}
-							<UserPlus class="size-4" /> Invite
-						{/if}
-					</Button>
+					<!-- Lives outside the row: sm:items-end would otherwise align the button
+					     to this paragraph instead of the field's bottom edge. -->
+					<p id="invite-email-help" class="text-xs text-muted-foreground">
+						The address must already have an account. They sign in with it to join this workspace.
+					</p>
 				</form>
 			{/if}
 
