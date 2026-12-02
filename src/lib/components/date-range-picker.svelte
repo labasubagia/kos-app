@@ -66,7 +66,7 @@
 	<Popover.Trigger
 		data-slot="date-range-trigger"
 		data-testid="date-range-trigger"
-		class="inline-flex h-8 items-center justify-start gap-2 rounded-md border border-input bg-background px-3 text-sm shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:bg-accent {klass}"
+		class="inline-flex h-8 shrink-0 items-center justify-start gap-2 rounded-none border border-input bg-background px-3 text-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-accent {klass}"
 	>
 		<CalendarDaysIcon class="size-4 opacity-50" />
 		<span class="whitespace-nowrap">{label}</span>

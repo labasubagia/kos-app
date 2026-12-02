@@ -336,7 +336,7 @@
 							onValueChange={chooseRange}
 							items={RANGE_ITEMS}
 						>
-							<SelectTrigger class="h-8 w-[9.5rem]" aria-label="Chart range">
+							<SelectTrigger size="sm" class="h-8 w-[9.5rem] bg-background" aria-label="Chart range">
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>

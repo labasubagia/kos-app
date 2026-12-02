@@ -77,6 +77,12 @@ test("finance page shows lifetime tiles, the balance chart and the history", asy
 	// Default window is the last 3 months and the chart draws day labels.
 	const rangeSelect = page.getByLabel("Chart range");
 	await expect(rangeSelect).toHaveText("3 months");
+	// The range menu and the range calendar share the row, so they must match.
+	const menuBox = await rangeSelect.boundingBox();
+	const dateBox = await page.getByTestId("date-range-trigger").boundingBox();
+	expect(menuBox).not.toBeNull();
+	expect(dateBox).not.toBeNull();
+	expect(Math.abs((menuBox?.height ?? 0) - (dateBox?.height ?? 0))).toBeLessThanOrEqual(1);
 	const chart = page.getByTestId("line-chart");
 	await expect(chart).toBeVisible();
 	expect(await chart.locator("text").count()).toBeGreaterThan(0);
