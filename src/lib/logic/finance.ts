@@ -351,3 +351,78 @@ export function axisScale(values: readonly number[], tickCount = 4): AxisScale {
 	for (let v = min; v <= max + step / 2; v += step) ticks.push(Math.round(v * 100) / 100);
 	return { min, max, ticks };
 }
+
+// ---- chart x-axis ----
+//
+// The balance chart plots one point per day, so a long window has hundreds of
+// candidate labels. Two numbers decide the axis: how many labels fit and where
+// they go. Both live here so the layout is unit tested without a browser.
+
+/** Horizontal px one date label needs: a `dd MMM` label is ~31 px, plus a gap. */
+export const HORIZONTAL_LABEL_SPACE = 46;
+/**
+ * Diagonal px between two labels. Rotated 45°, neighbouring labels interleave
+ * instead of queueing, so they only have to clear the text height
+ * (10 px / sin 45° ≈ 14 px) instead of the full label width.
+ */
+export const DIAGONAL_LABEL_SPACE = 20;
+/** Days between two labels before they stop meaning anything: one week. */
+export const MAX_LABEL_DAYS = 7;
+
+export interface XAxisLayout {
+	/** Point indices that get a label, ascending; always includes the first and last. */
+	ticks: number[];
+	/** Draw the labels diagonally instead of horizontally. */
+	rotated: boolean;
+}
+
+/**
+ * Choose where the x labels of a day series go so that no two of them overlap.
+ *
+ * Labels stay horizontal while the axis can still label roughly every week. A
+ * longer window switches to the diagonal layout, where far more labels fit and
+ * each one is still separable.
+ *
+ * Ticks are spread evenly over the whole window with the first and the last
+ * point always included. Even spreading is what stops a forced last label from
+ * landing a few pixels from its neighbour: the old rule (`index % step`, plus
+ * "always show the last") could put two labels in the same spot, while here
+ * every gap is at least `plotWidth / (ticks - 1)`.
+ *
+ * `count` is the number of points and `plotWidth` the drawing width in px.
+ */
+export function xAxisLayout(
+	count: number,
+	plotWidth: number,
+	spaces: { horizontal?: number; diagonal?: number; maxDays?: number } = {},
+): XAxisLayout {
+	const horizontalSpace = spaces.horizontal ?? HORIZONTAL_LABEL_SPACE;
+	const diagonalSpace = spaces.diagonal ?? DIAGONAL_LABEL_SPACE;
+	const maxDays = Math.max(1, spaces.maxDays ?? MAX_LABEL_DAYS);
+
+	if (count <= 0) return { ticks: [], rotated: false };
+	if (count === 1) return { ticks: [0], rotated: false };
+	if (plotWidth <= 0) return { ticks: [0, count - 1], rotated: true };
+
+	// How many points must one gap skip for the labels to be `space` px apart.
+	// Working in whole points keeps the guarantee below independent of rounding.
+	const dayWidth = plotWidth / (count - 1);
+	const fits = (space: number) => {
+		const minGap = Math.max(1, Math.ceil(space / dayWidth));
+		return Math.min(count, Math.max(2, Math.floor((count - 1) / minGap) + 1));
+	};
+	const horizontalTicks = fits(horizontalSpace);
+	// Days between labels if the axis stayed horizontal.
+	const horizontalStep = (count - 1) / (horizontalTicks - 1);
+	const rotated = horizontalStep > maxDays;
+
+	const want = fits(rotated ? diagonalSpace : horizontalSpace);
+	const step = (count - 1) / (want - 1);
+	const ticks: number[] = [];
+	for (let i = 0; i < want; i++) {
+		// Rounding a step of at least one point keeps the ticks strictly increasing
+		// and every gap at least `floor(step)` points, i.e. never under `space` px.
+		ticks.push(Math.round(i * step));
+	}
+	return { ticks, rotated };
+}
