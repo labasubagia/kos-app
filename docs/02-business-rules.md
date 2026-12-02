@@ -24,8 +24,8 @@ Transitions happen only via contracts (Occupied) or admin action (Available/Main
 - Payments **can be partial**. Bill status: `Unpaid` / `Partial` / `Paid`.
 - By default payments are applied to the **oldest unpaid bill first** (FIFO). The Record payment dialog has a **Period** field that defaults to `Oldest first (FIFO)`; picking one of the contract's open bills (newest period first, labelled with its due date and remaining balance, with an `incoming` hint inside the warning window) allocates the **whole payment to that bill only** (`record_payment(p_bill_id)`). A renter who pays this month while an older month is still open therefore no longer has the money pulled into the old bill. The chosen period's balance is shown on the contract card, and an amount above it is blocked in the dialog before the RPC is called. Changing the contract resets the period; changing the period keeps the typed amount.
 - No single payment exceeds the bill amount, and the sum of payments against a bill never exceeds it (overpayment rejected by `record_payment`). The guard applies to the chosen bill's balance for a period payment and to the contract's total outstanding balance for FIFO, and it is atomic: a rejected payment writes nothing.
-- Bills list shows all billing data, default-filtered to the current month; unpaid bills appear at the top.
-- **Arrears table** (bills page, above the month table) lists every past-due bill across **all periods**, oldest due date first, then renter. It ignores the month filter on purpose — an overdue bill from an earlier month is exactly what it exists for — but it follows the renter / location / building / room filters. The header reports the exact count and outstanding total of the whole arrears set (`arrears_summary`), even when only the oldest rows are loaded; the list itself is capped so the month table stays reachable, and the cap is stated when it applies. Empty state is `No arrears`, never a missing table.
+- Bills list shows all billing data, default-filtered to the current month; unpaid bills appear at the top. Its card carries the same header shape as the arrears card — the heading `Bills` and the note `<Month Year> · follows the month filter` — so the two tables state which period they follow instead of leaving it to the month picker above.
+- **Arrears table** (bills page, above the month table) lists every past-due bill across **all periods**, oldest due date first, then renter. It ignores the month filter on purpose — an overdue bill from an earlier month is exactly what it exists for — but it follows the renter / location / building / room filters. It is a normal paged table (same columns, detail dialog and delete action as the month table, own pagination footer with the shared 5 / 10 / 20 / 50 / 100 page sizes), and the header keeps reporting the exact count and outstanding total of the whole arrears set (`arrears_summary`), even while a page of it is on screen. Empty state is `No arrears`, never a missing table.
 - **Arrears** = total open balance of bills whose due date has passed (`status <> 'paid'` and stage `arrears`). Bills that are not due yet are **current billing**, never arrears. A bill of the selected month can appear in both tables — the month table is the period view, the arrears table is the debt view — so the arrears header states that the month filter does not apply.
 - **Renters list**: the same arrears definition, aggregated per renter over every contract they have had (`v_renters_list.arrears_total`, `arrears_count`, `last_due_date` = the latest due date they missed). The **Arrears** column shows that balance and a badge with the number of past-due bills; no badge at zero. It is sortable (largest debt first) and filterable (`Has arrears` / `No arrears`), and both happen in Postgres. `current_total` is this month's open balance that is **not** already in the arrears figure. Because arrears wins, a bill is never counted twice and the two totals add up to what the renter owes now.
 - **Renter detail** (dialog from the renters list) splits the money into: *Arrears* — every past-due bill, oldest due date first, with a total row; and *Payment* — this month's bills (paid ones included) with paid/balance and an `incoming` badge inside the warning window. The tab is called *Payment* rather than "current period" so it reads as this month's rent, not as the period selector elsewhere in the app. A late bill of this month is listed under Arrears, and the Payment tab says so instead of looking empty.
@@ -62,37 +62,53 @@ Refund = Deposit − (Σ arrears) − damage deductions
 Must be ≥ 0; if negative, the renter covers the remainder.
 
 ## Reports
-- **Occupancy** = occupied rooms ÷ total rooms.
+- **Occupancy** = occupied rooms ÷ total rooms. The Locations and Buildings lists
+  show their own occupancy percentage (with the `occupied/total` room counts)
+  from the live room status; the dashboard shows the tenant-wide figure for the
+  selected month.
 - **Monthly income** = Σ payments in that month.
 - **Monthly expenses** = Σ expenses in that month.
 - **Monthly net cash flow** = monthly income − monthly expenses; negative is a loss.
 - **Contract alerts** = active contracts ending within 30/60 days (or with no end date).
 
 ### Finance page
-One page answers "how is the business doing financially?": lifetime totals plus
-the monthly trend.
+One page answers "how is the business doing financially?": lifetime totals, how
+the balance moves, and the rows behind it.
 
-- **Lifetime tiles** are all-time and never month-filtered: **Total income**
+- **Lifetime tiles** are all-time and never range-filtered: **Total income**
   (Σ every payment), **Total expenses** (Σ every expense), **Net** (income −
   expenses, shown in the destructive colour when negative) and **Months with
   data** (months that have at least one payment or expense).
-- **Monthly cash flow chart** — net cash flow per month, with income and
-  expenses as two further lines and the same three values in the legend and the
-  hover/keyboard tooltip:
-  - ranges: last **6 / 12 / 24 months** (default 12) or a **custom** from-to
-    month pair; the custom pair is charted in calendar order even when the picks
-    are reversed;
-  - a month with no payment and no expense is **zero**, never a gap: months come
-    from `monthly_cashflow`, and the page zero-fills the window in the pure
-    `fillMonthlyGaps` helper (`src/lib/logic/finance.ts`);
-  - the y-axis always contains zero, so a loss is visible below the baseline;
+- **Balance chart** — the running cash position over a **date range**, one point
+  per day: `opening balance + Σ net so far`, where the opening balance is every
+  payment minus every expense booked **before** the first day of the range
+  (`cashflow_before_date`). A payment lifts the line, an expense drops it, and a
+  day without money movement keeps the previous balance. It is the only series on
+  the chart; income and expenses are read from the history table below it.
+  - ranges: last **3 / 6 / 12 / 24 months** (default 3) from one compact menu,
+    or any range picked in the **range calendar**; a menu pick only moves the two
+    dates, and the calendar shows whatever range is active (it reads
+    `Custom range` when the dates match no preset). A reversed pick is charted
+    in calendar order;
+  - the line is **coloured by the sign of the balance**: green above zero, grey
+    at exactly zero and red below it. The series is split into colour runs (a
+    segment that crosses zero is cut at the crossing) by the pure `signPieces`
+    helper, so a flat zero stretch is grey instead of green; the hover marker
+    follows the same rule;
+  - days come from `daily_cashflow` and are zero-filled by the pure
+    `fillDailyGaps` / `runningBalance` helpers (`src/lib/logic/finance.ts`), so
+    the line is continuous instead of skipping days;
+  - the y-axis always contains zero, so a negative balance is visible below the
+    baseline;
   - the chart is inline SVG (no charting dependency, no canvas) and its draw
     animation is disabled under `prefers-reduced-motion`;
-  - arrow keys, Home and End step through months once the chart has focus.
+  - arrow keys, Home and End step through days once the chart has focus.
+- **Cash flow history** — the income and expense rows of the same date range, in
+  one ledger table (date, type badge, description with its bill period or
+  location, signed amount), newest first, paged in PostgREST with the shared
+  page sizes. A new range starts it again on page 1.
 - **Empty state** — with no payment and no expense yet the page shows a single
   note linking to Payments and Expenses instead of an empty chart.
-- Totals and every range come from **one** `monthly_cashflow` call; switching
-  ranges never queries again.
 
 ## Dashboard
 - Every widget is evaluated "as of" the selected month; `All months` shows the live state.

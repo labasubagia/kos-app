@@ -146,7 +146,12 @@ locations` (see `supabase/migrations/20260101000015_list_views.sql` and
 `docs/07-list-filter-sort-server-side.md`):
 
 - `v_locations_list`, `v_buildings_list`, `v_rooms_list` — hierarchy names and
-  child counts.
+  child counts. `v_locations_list` carries `building_count`, `room_count` and
+  `occupied_room_count`; `v_buildings_list` carries `room_count` and
+  `occupied_room_count` (`20260101000030_occupancy_counts.sql`). Occupancy is the
+  live room status (`rooms.status = 'occupied'`), the same rule the dashboard
+  uses for `All months`, because these lists have no month filter to anchor a
+  period on.
 - `v_contracts_list`, `v_bills_list`, `v_payments_list`, `v_expenses_list` — flat
   renter/room/building/location names; `v_bills_list` also carries `paid`,
   `balance` and `status_weight` (unpaid-first ordering), plus `due_stage`
@@ -167,6 +172,12 @@ locations` (see `supabase/migrations/20260101000015_list_views.sql` and
   Aggregates cover every contract of the renter, so a former renter keeps the
   bills they left behind. One row per renter: the active contract is joined
   through a `lateral … limit 1`.
+- `v_cashflow_entries` (`20260101000031_cashflow_daily_ledger.sql`) — the Finance
+  page's ledger: one row per payment (`kind = 'income'`) and per expense
+  (`kind = 'expense'`) with `date`, `amount`, `description` (renter name for a
+  payment; the note, the category or `Expense` for an expense) and `detail` (bill
+  period for a payment, location name for an expense). Flat so the ledger filters
+  by date range and pages in PostgREST like every other list.
 
 All of them are `security_invoker = on`, so the RLS of the underlying tables still
 applies, and each is granted to `authenticated`. Enums are cast to text to keep
@@ -195,9 +206,18 @@ instead (`supabase/migrations/20260101000018_arrears_summary.sql`):
   zero-fills them with `fillMonthlyGaps` (`src/lib/logic/finance.ts`), so the
   chart keeps an even x-axis — and a reversed range raises an error. `stable`,
   `security invoker`, granted to `authenticated`, so the caller's RLS applies.
-  The page calls it once over all time (`1900-01-01` → current month) and slices
-  every 6 / 12 / 24 / custom window from that result, so its lifetime tiles and
-  the chart can never disagree.
+  The page calls it once over all time (`1900-01-01` → current month) for its
+  lifetime tiles, so the tiles can never disagree with each other.
+- `daily_cashflow(p_from date, p_to date)`
+  (`20260101000031_cashflow_daily_ledger.sql`) → `(day date, income numeric,
+  expenses numeric)`, the same grouping per day for the Finance balance chart.
+  Days without activity are omitted and zero-filled by `fillDailyGaps`; a
+  reversed range raises an error. `stable`, `security invoker`, granted to
+  `authenticated`.
+- `cashflow_before_date(p_date date)` → `(income_before numeric, expenses_before
+  numeric)`: every payment and expense booked strictly before the day. Their
+  difference is the balance the running-balance chart starts from. `stable`,
+  `security invoker`, granted to `authenticated`.
 
 ## RPCs
 `security definer`, `set search_path = public`, granted to `authenticated`, and
