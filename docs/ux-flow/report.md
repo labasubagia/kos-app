@@ -9,7 +9,7 @@ Run: 2026-12-02
 | Journeys critiqued | 8 |
 | Evidence source | code (`docs/ux-paths/catalog.md` + source + `e2e/*.spec.ts`); no live pass — Docker daemon down, so local Supabase and the demo seed could not start and no deployed-instance credentials were available |
 | Verdicts | 0 minimal, 4 acceptable, 4 convoluted |
-| Redundancy findings | 8 duplicate paths, 6 duplicate information, 3 overlapping features, 4 IA issues |
+| Redundancy findings | 8 duplicate paths, 6 duplicate information, 3 overlapping features, 5 IA issues |
 
 Because there were no screenshots, every finding is tagged `code` (verifiable by reading the named file — e.g. a nav entry that does not exist) or `suspected` (visual weight or hierarchy, needs a browser). No finding in this report depends on a screenshot.
 
@@ -18,7 +18,7 @@ Because there were no screenshots, every finding is tagged `code` (verifiable by
 | Journey | Steps (actual/ideal) | Needless decisions | Re-entry | Dead ends | Verdict |
 |---------|----------------------|--------------------|----------|-----------|---------|
 | STORY-001 Create workspace | 6 / 4 | 1 | 1 | 1 | convoluted |
-| STORY-007 Set up property | 15+ / 3 | 12 | 0 | 0 | convoluted |
+| STORY-007 Set up property | 16 / 3 | 12 | 0 | 0 | convoluted |
 | STORY-013 Check in renter | 5–6 / 4 | 3 | 2 | 1 | convoluted |
 | STORY-019 Generate bills | 2 / 2 | 1 | 0 | 1 | acceptable |
 | STORY-020 Record FIFO payment | 5 / 4 | 2 | 1 | 1 | acceptable |

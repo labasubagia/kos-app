@@ -2,7 +2,7 @@
 
 Generated: 2026-12-02
 Total Stories: 42
-Coverage: 34 / 34 features in `discovery.md` (100%)
+Coverage: 15 / 15 feature areas in `discovery.md` (100%)
 Evidence: source code + `e2e/*.spec.ts`. No live pass (Docker daemon down → no local Supabase, no demo seed).
 
 Story detail lives in `docs/ux-paths/topics/{topic}.md`; this catalog is the index plus the cross-cutting view.

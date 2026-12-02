@@ -6,7 +6,7 @@ Evidence: `(app)/locations/+page.svelte`, `(app)/buildings/+page.svelte`, `(app)
 
 | Metric | Value |
 |--------|-------|
-| Steps (actual / ideal) | 15 form submissions + 15 page navigations / 3 |
+| Steps (actual / ideal) | 16 form submissions + 16 page navigations / 3 |
 | Needless decisions | 12 (per room: which building via combobox, when the page could be scoped to that building) |
 | Re-entry | 0 |
 | Needless confirmations | 0 |
@@ -44,4 +44,4 @@ Concrete changes:
 - "Capacity" (room capacity) appears with no unit hint beyond the field name; other numeric fields say "(IDR)".
 - Sidebar order implies Locations → Buildings → Rooms, which is right, but nothing in the page copy connects them.
 
-Verdict: **convoluted** (15+ steps vs 3, decision and step economy both fail; the fix is structural, not cosmetic).
+Verdict: **convoluted** (16 steps vs 3, decision and step economy both fail; the fix is structural, not cosmetic).
