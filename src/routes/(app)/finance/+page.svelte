@@ -49,7 +49,7 @@
 
 	type QuickRange = "3" | "6" | "12" | "24";
 
-		const today = new Date();
+	const today = new Date();
 	const currentMonth = monthKey(today);
 	const todayIso = dayKey(today);
 
