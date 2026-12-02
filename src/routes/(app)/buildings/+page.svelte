@@ -1,32 +1,25 @@
 <script lang="ts">
-	import { onMount } from "svelte";
-	import { createBuilding, listBuildingsPage, listLocationOptions, removeBuilding, updateBuilding } from "$lib/db";
-	import { toast } from "svelte-sonner";
-	import { tenant } from "$lib/stores/auth.svelte";
-	import { Button } from "$lib/components/ui/button/index.js";
-	import { Input } from "$lib/components/ui/input/index.js";
-	import { Label } from "$lib/components/ui/label/index.js";
-	import {
-		Table,
-		TableBody,
-		TableCell,
-		TableHead,
-		TableHeader,
-		TableRow
-	} from "$lib/components/ui/table/index.js";
+	import { onMount} from "svelte";
+	import { createBuilding, listBuildingsPage, listLocationOptions, removeBuilding, updateBuilding} from "$lib/db";
+	import { toast} from "svelte-sonner";
+	import { tenant} from "$lib/stores/auth.svelte";
+	import { Button} from "$lib/components/ui/button/index.js";
+	import { Input} from "$lib/components/ui/input/index.js";
+	import { Label} from "$lib/components/ui/label/index.js";
+	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "$lib/components/ui/table/index.js";
 import { Skeleton } from "$lib/components/ui/skeleton";
 	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
-	import { Pencil, Trash2, Plus, Filter, X, Info } from "@lucide/svelte";
-	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
-	import { Badge } from "$lib/components/ui/badge/index.js";
-	import { FilterCombobox, FieldCombobox } from "$lib/components/ui/combobox/index.js";
-	import { type SortState } from "$lib/sorting";
+	import { Pencil, Trash2, Plus, Info} from "@lucide/svelte";
+
+
+	import { FilterCombobox, FieldCombobox} from "$lib/components/ui/combobox/index.js";
+	import { type SortState} from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
-	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
-	import { debouncedValue } from "$lib/debounced.svelte";
+	import { createListPage, type PageRequest} from "$lib/list-page.svelte";
+	import { debouncedValue} from "$lib/debounced.svelte";
 
 	type Building = {
 		id: string;
