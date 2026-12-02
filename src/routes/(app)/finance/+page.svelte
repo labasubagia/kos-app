@@ -143,7 +143,10 @@
 	});
 
 	const points = $derived(runningBalance(fillDailyGaps(dailyRows, window.from, window.to), opening));
-	const labels = $derived(points.map((p) => shortDay(p.day)));
+	// A window that crosses a year boundary would repeat day + month (``01 Jan``
+	// for two different years), so those labels carry the year.
+	const spansYears = $derived(window.from.slice(0, 4) !== window.to.slice(0, 4));
+	const labels = $derived(points.map((p) => shortDay(p.day, spansYears)));
 	const chartSeries = $derived<ChartSeries[]>([
 		{
 			key: "balance",
@@ -162,9 +165,11 @@
 
 	const fmtDay = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 	const fmtDayShort = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short" });
+	const fmtDayYear = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "2-digit" });
 
-	function shortDay(day: string): string {
-		return fmtDayShort.format(new Date(`${day}T00:00:00`));
+	function shortDay(day: string, withYear = false): string {
+		const date = new Date(`${day}T00:00:00`);
+		return (withYear ? fmtDayYear : fmtDayShort).format(date);
 	}
 
 	function longDay(day: string): string {

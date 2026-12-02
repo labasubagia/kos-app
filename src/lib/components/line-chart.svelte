@@ -19,7 +19,14 @@
 
 <script lang="ts">
 	import { formatIDR } from "$lib/logic/bills";
-	import { axisScale, formatCompactIDR, signPieces, signRuns, type SignTone } from "$lib/logic/finance";
+	import {
+		axisScale,
+		formatCompactIDR,
+		signPieces,
+		signRuns,
+		xAxisLayout,
+		type SignTone,
+	} from "$lib/logic/finance";
 
 	// Self-contained inline SVG line chart: no charting dependency and no canvas,
 	// so the static adapter build keeps working.
@@ -49,12 +56,41 @@
 	// Narrow screens keep the same gutter but a smaller label size, so the y-axis
 	// text ("-Rp 400 rb") fits inside the SVG instead of being clipped.
 	const narrow = $derived(chartWidth < 420);
-	const PAD = $derived({ top: 16, right: 16, bottom: 30, left: narrow ? 58 : 60 });
 	const labelSize = $derived(narrow ? 9 : 10);
 
 	const count = $derived(labels.length);
-	const plotWidth = $derived(chartWidth - PAD.left - PAD.right);
+	// The left gutter holds the y-axis money labels; it never depends on the day
+	// labels, so the layout can be worked out from the plot width alone.
+	const leftPad = $derived(narrow ? 58 : 60);
+	const plotWidth = $derived(chartWidth - leftPad - 16);
+
+	// The longest label decides both the space each label needs on the axis and
+	// the extra height a diagonal axis takes: it drops by `width × sin 45°` below
+	// its anchor. 0.6 em per character is a safe width for Inter at this size.
+	const longestLabel = $derived(labels.reduce((longest, label) => Math.max(longest, label.length), 0));
+	const labelWidth = $derived(Math.ceil(longestLabel * labelSize * 0.6));
+	const axis = $derived(
+		xAxisLayout(count, plotWidth, {
+			horizontal: labelWidth + 14,
+			diagonal: Math.round(labelSize * Math.SQRT2) + 4,
+		}),
+	);
+	// A diagonal label sits on its anchor's baseline and its glyphs rise about
+	// `1 em` above it, which rotated 45° puts the top of the text `0.71 em` above
+	// the anchor. Without clearing that, the labels cross the bottom grid line.
+	const xLabelGap = $derived(axis.rotated ? Math.ceil(labelSize * Math.SQRT1_2) + 3 : 0);
+	const xLabelSpace = $derived(
+		axis.rotated ? xLabelGap + Math.ceil(labelWidth * Math.SQRT1_2) + 4 : 30,
+	);
+
+	const PAD = $derived({ top: 16, right: 16, bottom: xLabelSpace, left: leftPad });
 	const plotHeight = $derived(chartHeight - PAD.top - PAD.bottom);
+	// Baseline of the day labels: a diagonal label starts just below the axis so
+	// it never touches the bottom grid line, a horizontal one keeps the old offset.
+	const xLabelBaseline = $derived(
+		axis.rotated ? PAD.top + plotHeight + xLabelGap : chartHeight - 10,
+	);
+	const ticksX = $derived(new Set(axis.ticks));
 
 	const allValues = $derived(series.flatMap((s) => s.values));
 	const scale = $derived(axisScale(allValues));
@@ -64,6 +100,19 @@
 	function xAt(index: number): number {
 		if (count <= 1) return PAD.left + plotWidth / 2;
 		return PAD.left + index * stepX;
+	}
+
+	/**
+	 * Where a day label is anchored. Diagonal labels are anchored at their end
+	 * point and grow down-left, so they never leave the plot. A horizontal label
+	 * is centred on its point, which would push the widest one past the right
+	 * edge, so it is nudged back inside the chart.
+	 */
+	function xLabelAt(index: number): number {
+		const x = xAt(index);
+		if (axis.rotated) return x;
+		const half = labelWidth / 2;
+		return Math.min(Math.max(x, half), chartWidth - half);
 	}
 
 	function yAt(value: number): number {
@@ -157,11 +206,6 @@
 		if (count === 0) return "";
 		return `${pathFor(values)} L${xAt(count - 1)},${zeroY} L${xAt(0)},${zeroY} Z`;
 	}
-
-	// X labels thin out on a narrow screen (or a long window) so they never
-	// overlap: roughly one label per 46 px of plot.
-	const labelEvery = $derived(Math.max(1, Math.ceil(count / Math.max(1, Math.floor(plotWidth / 46)))));
-	const visibleLabel = (i: number) => i === count - 1 || i % labelEvery === 0;
 
 	// Hover / click / keyboard active month. The tooltip and the guide line react
 	// to it; nothing is drawn for it until the user points at the plot.
@@ -321,13 +365,15 @@
 					{/each}
 				{/if}
 
-				<!-- month labels -->
+				<!-- day labels: one per tick from the layout, horizontal while the
+				     window is short and diagonal once the labels would crowd -->
 				{#each labels as label, i (label + i)}
-					{#if visibleLabel(i)}
+					{#if ticksX.has(i)}
 						<text
-							x={xAt(i)}
-							y={chartHeight - 10}
-							text-anchor="middle"
+							x={xLabelAt(i)}
+							y={xLabelBaseline}
+							text-anchor={axis.rotated ? "end" : "middle"}
+							transform={axis.rotated ? `rotate(-45 ${xAt(i)} ${xLabelBaseline})` : undefined}
 							class="fill-muted-foreground"
 							font-size={labelSize}
 						>
