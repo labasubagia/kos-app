@@ -94,7 +94,9 @@ the balance moves, and the rows behind it.
     at exactly zero and red below it. The series is split into colour runs (a
     segment that crosses zero is cut at the crossing) by the pure `signPieces`
     helper, so a flat zero stretch is grey instead of green; the hover marker
-    follows the same rule;
+    follows the same rule. The area between the line and the zero baseline is
+    filled with the same tone at 8% opacity (green above, red below), so a
+    profitable stretch and a loss stretch read at a glance;
   - days come from `daily_cashflow` and are zero-filled by the pure
     `fillDailyGaps` / `runningBalance` helpers (`src/lib/logic/finance.ts`), so
     the line is continuous instead of skipping days;

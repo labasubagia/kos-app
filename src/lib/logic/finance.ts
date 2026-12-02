@@ -239,6 +239,31 @@ export function signPieces(values: readonly number[]): SignPiece[] {
 	return pieces;
 }
 
+/** A stretch of the series that keeps one tone end to end. */
+export interface SignRun {
+	tone: SignTone;
+	/** The run's points in order: its first piece's start, then every piece's end. */
+	points: SignPoint[];
+}
+
+/**
+ * Group consecutive same-tone pieces into runs, which is what the area fill
+ * needs: above the zero line the area between the line and the baseline is green,
+ * the part below it red. A zero run has no height and is skipped by the caller.
+ */
+export function signRuns(values: readonly number[]): SignRun[] {
+	const runs: SignRun[] = [];
+	for (const piece of signPieces(values)) {
+		const current = runs[runs.length - 1];
+		if (current && current.tone === piece.tone) {
+			current.points.push(piece.b);
+			continue;
+		}
+		runs.push({ tone: piece.tone, points: [piece.a, piece.b] });
+	}
+	return runs;
+}
+
 /** All-time totals over every row the function returned. */
 export function financeTotals(rows: readonly CashflowRow[]): FinanceTotals {
 	let income = 0;

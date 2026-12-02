@@ -19,7 +19,7 @@
 
 <script lang="ts">
 	import { formatIDR } from "$lib/logic/bills";
-	import { axisScale, formatCompactIDR, signPieces, type SignTone } from "$lib/logic/finance";
+	import { axisScale, formatCompactIDR, signPieces, signRuns, type SignTone } from "$lib/logic/finance";
 
 	// Self-contained inline SVG line chart: no charting dependency and no canvas,
 	// so the static adapter build keeps working.
@@ -94,16 +94,8 @@
 	function signSegments(item: ChartSeries): { d: string; color: string }[] {
 		const colors = item.signColors;
 		if (!colors) return [];
-		const toneColor: Record<SignTone, string> = {
-			positive: colors.positive,
-			negative: colors.negative,
-			zero: colors.zero,
-		};
-		const xy = (point: { index: number; t: number }) => {
-			const x = xAt(point.index) + (xAt(point.index + 1) - xAt(point.index)) * point.t;
-			const value = item.values[point.index] * (1 - point.t) + item.values[point.index + 1] * point.t;
-			return { x, y: yAt(value) };
-		};
+		const toneColor = toneColors(item);
+		const xy = signXY(item);
 
 		const runs: { d: string; color: string }[] = [];
 		let current: { d: string; color: string } | null = null;
@@ -119,6 +111,42 @@
 			runs.push(current);
 		}
 		return runs;
+	}
+
+	const toneColors = (item: ChartSeries): Record<SignTone, string> => ({
+		positive: item.signColors?.positive ?? item.color,
+		negative: item.signColors?.negative ?? item.color,
+		zero: item.signColors?.zero ?? item.color,
+	});
+
+	/** Map a point on the series (index + fraction) to its pixel position. */
+	function signXY(item: ChartSeries) {
+		return (point: { index: number; t: number }) => {
+			const x = xAt(point.index) + (xAt(point.index + 1) - xAt(point.index)) * point.t;
+			const value = item.values[point.index] * (1 - point.t) + item.values[point.index + 1] * point.t;
+			return { x, y: yAt(value) };
+		};
+	}
+
+	/**
+	 * Area under a sign-coloured line: one closed shape per same-sign run, between
+	 * the line and the zero baseline, filled with the colour that run's line has
+	 * (green above zero, red below). A zero run has no height, so it gets no shape.
+	 */
+	function signAreas(item: ChartSeries): { d: string; color: string }[] {
+		if (!item.signColors) return [];
+		const toneColor = toneColors(item);
+		const xy = signXY(item);
+		const areas: { d: string; color: string }[] = [];
+		for (const run of signRuns(item.values)) {
+			if (run.tone === "zero" || run.points.length < 2) continue;
+			const points = run.points.map(xy);
+			const first = points[0];
+			const last = points[points.length - 1];
+			const line = points.map((p) => `${p.x},${p.y}`).join(" L");
+			areas.push({ d: `M${first.x},${zeroY} L${line} L${last.x},${zeroY} Z`, color: toneColor[run.tone] });
+		}
+		return areas;
 	}
 
 	function pathFor(values: number[]): string {
@@ -237,16 +265,19 @@
 					</text>
 				{/each}
 
-				<!-- areas first so the lines stay on top -->
+				<!-- areas first so the lines stay on top: a sign-coloured series fills the
+				     space between its line and the zero baseline in the same green / red -->
 				{#each series as s (s.key)}
-					{#if s.emphasize && !s.signColors}
+					{#if s.emphasize && s.signColors}
+						{#each signAreas(s) as area, i (i)}
+							<path d={area.d} style="fill: {area.color}" opacity="0.08" />
+						{/each}
+					{:else if s.emphasize}
 						<path d={areaFor(s.values)} style="fill: {s.color}" opacity="0.08" />
 					{/if}
 				{/each}
 
 				<!-- lines, draw-in animation disabled under prefers-reduced-motion -->
-				{#each series as s (s.key)}
-				<!-- lines coloured by the sign of their value, or one flat colour -->
 				{#each series as s (s.key)}
 					{#if s.signColors}
 						{#each signSegments(s) as segment, i (i)}
@@ -274,7 +305,6 @@
 							stroke-linejoin="round"
 						/>
 					{/if}
-				{/each}
 				{/each}
 
 				<!-- month labels -->

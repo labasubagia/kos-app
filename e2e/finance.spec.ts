@@ -89,6 +89,13 @@ test("finance page shows lifetime tiles, the balance chart and the history", asy
 	expect(strokes.length).toBeGreaterThan(0);
 	expect(strokes.every((stroke) => !stroke.includes("url("))).toBe(true);
 
+	// The area under the line is filled in the same tone at 8% opacity.
+	const areaFills = await chart
+		.locator("path[opacity='0.08']")
+		.evaluateAll((els) => els.map((el) => el.getAttribute("style") ?? ""));
+	expect(areaFills.length).toBeGreaterThan(0);
+	expect(areaFills.every((style) => /chart-2|chart-4/.test(style))).toBe(true);
+
 	// The chart carries the balance alone: no income/expenses/net lines any more.
 	const legend = page.getByTestId("line-chart-legend");
 	await expect(legend).toContainText("Balance");

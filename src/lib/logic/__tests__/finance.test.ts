@@ -15,6 +15,7 @@ import {
 	runningBalance,
 	shiftDay,
 	signPieces,
+	signRuns,
 	signTone,
 	shiftMonth,
 	trailingRange,
@@ -295,5 +296,32 @@ describe("signTone / signPieces", () => {
 
 	it("returns one piece per segment for a flat series", () => {
 		expect(signPieces([50, 50, 50])).toHaveLength(2);
+	});
+});
+
+describe("signRuns", () => {
+	it("groups a same-sign stretch into one run with every point", () => {
+		const runs = signRuns([10, 30, 20]);
+		expect(runs).toHaveLength(1);
+		expect(runs[0].tone).toBe("positive");
+		expect(runs[0].points.map((p) => p.index)).toEqual([0, 0, 1]);
+	});
+
+	it("splits at a zero crossing into a positive and a negative run", () => {
+		const runs = signRuns([100, -100]);
+		expect(runs.map((r) => r.tone)).toEqual(["positive", "negative"]);
+		expect(runs[0].points.at(-1)).toEqual({ index: 0, t: 0.5 });
+		expect(runs[1].points[0]).toEqual({ index: 0, t: 0.5 });
+	});
+
+	it("keeps a flat zero stretch as its own zero run", () => {
+		const runs = signRuns([0, 0, 0]);
+		expect(runs).toHaveLength(1);
+		expect(runs[0].tone).toBe("zero");
+	});
+
+	it("separates a flat zero run from the runs on either side", () => {
+		const runs = signRuns([10, 0, 0, -10]);
+		expect(runs.map((r) => r.tone)).toEqual(["positive", "zero", "negative"]);
 	});
 });
