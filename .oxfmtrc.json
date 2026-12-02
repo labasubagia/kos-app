@@ -4,5 +4,5 @@
 	"tabWidth": 2,
 	"printWidth": 120,
 	"svelte": true,
-	"ignorePatterns": [".github/**", "docs/**", "AGENTS.md"]
+	"ignorePatterns": [".github/**/*.md", "docs/**", "AGENTS.md"]
 }
