@@ -319,7 +319,7 @@
 				return;
 			}
 			arrears = (list.data ?? []) as Bill[];
-			const row = (summary.data ?? [])[0] as { bill_count: number; total_balance: number } | undefined;
+			const row = summary.data;
 			// A failing total must not hide the rows that did load: fall back to the
 			// page's own count and balance so the table still shows the debt.
 			if (summary.error) {

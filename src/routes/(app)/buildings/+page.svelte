@@ -175,6 +175,11 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	async function submit() {
 		formError = "";
 		if (!validate()) return;
+		const tenantId = $tenant?.tenantId;
+		if (!form.id && !tenantId) {
+			formError = "No workspace selected.";
+			return;
+		}
 		submitting = true;
 		try {
 			if (form.id) {
@@ -187,7 +192,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 				toast.success("Building updated");
 			} else {
 				const { error } = await createBuilding({
-					tenant_id: $tenant?.tenantId,
+					tenant_id: tenantId as string,
 					location_id: form.location_id,
 					name: form.name.trim(),
 				});

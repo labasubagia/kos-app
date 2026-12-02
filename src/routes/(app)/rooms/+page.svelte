@@ -223,8 +223,13 @@ let sorts = $state<SortState<SortKey>[]>([]);
 		submitting = true;
 		try {
 			if (!validate()) return;
+			const tenantId = $tenant?.tenantId;
+			if (!tenantId) {
+				formError = "No workspace selected.";
+				return;
+			}
 			const payload = {
-				tenant_id: $tenant?.tenantId,
+				tenant_id: tenantId,
 				building_id: form.building_id,
 				name: form.name.trim(),
 				type: form.type,

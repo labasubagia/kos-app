@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from "$app/navigation";
-	import { supabase } from "$lib/supabase";
+	import { createTenant as createTenantWorkspace } from "$lib/data/auth";
 	const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 	import { refresh } from "$lib/stores/auth.svelte";
 	import * as Card from "$lib/components/ui/card";
@@ -18,7 +18,7 @@
 			return;
 		}
 		loading = true;
-		const { error } = await supabase.rpc("create_tenant_as_owner", { tenant_name: name.trim() });
+		const { error } = await createTenantWorkspace(name.trim());
 		loading = false;
 		if (error) {
 			toast.error(error.message);

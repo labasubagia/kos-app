@@ -36,7 +36,7 @@ import { Badge } from "$lib/components/ui/badge";
 				toast.error(error.message);
 				members = [];
 			} else {
-				members = data ?? [];
+				members = Array.isArray(data) ? data : [];
 			}
 		} finally {
 			// The newest load owns the flag, so a superseded response cannot clear it.
