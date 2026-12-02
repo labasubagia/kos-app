@@ -31,7 +31,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	import ColumnMenu from "$lib/components/ui/column-menu.svelte";
 	import RecordDetail from "$lib/components/ui/record-detail.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
-	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
+	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
 	import { debouncedValue } from "$lib/debounced.svelte";
 
 	type Location = {
@@ -40,11 +40,14 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		building_count: number;
 	};
 
-	let locations = $state<Location[]>([]);
-	let total = $state(0);
-	let page = $state(1);
-	let pageSize = $state(DEFAULT_PAGE_SIZE);
-	let loading = $state(true);
+	// The race guard and page clamping live in createListPage; these are the
+	// plain names the markup reads.
+	const list = createListPage<Location>({
+		onError: (message) => toast.error("Failed to load locations", { description: message })
+	});
+	const locations = $derived(list.rows);
+	const total = $derived(list.total);
+	const loading = $derived(list.loading);
 	let form = $state({ id: "", name: "" });
 	let dialogOpen = $state(false);
 	let submitting = $state(false);
@@ -79,39 +82,13 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		searchInput = "";
 	}
 
-	const query = $derived({ page, pageSize, name: search(), sorts });
-
-	// One page is fetched per filter/sort/page change. Only the newest response
-	// may touch the table, so a slow query cannot overwrite a newer one.
-	let listSeq = 0;
-
-	async function loadList(next: typeof query) {
-		const seq = ++listSeq;
-		try {
-			const { data, count, error } = await listLocationsPage({
-				name: next.name,
-				sorts: next.sorts,
-				page: next.page,
-				pageSize: next.pageSize,
-			});
-			if (seq !== listSeq) return;
-			if (error) {
-				toast.error("Failed to load locations", { description: error.message });
-				return;
-			}
-			locations = (data ?? []) as Location[];
-			total = count ?? 0;
-			// Deleting the last row of the last page leaves that page empty.
-			if (locations.length === 0 && total > 0 && next.page > 1) {
-				page = clampPage(next.page, total, next.pageSize);
-			}
-		} finally {
-			if (seq === listSeq) loading = false;
-		}
-	}
+	// One page is fetched per filter/sort/page change; the helper drops a response
+	// that a newer request has superseded.
+	const loadPage = (request: PageRequest) =>
+		listLocationsPage({ name: search(), sorts, page: request.page, pageSize: request.pageSize });
 
 	$effect(() => {
-		void loadList(query);
+		void list.load(loadPage);
 	});
 
 	// A filter or sort change starts again from the first page.
@@ -121,7 +98,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		if (filterSignature === lastSignature) return;
 		lastSignature = filterSignature;
 		// Only the filter/sort inputs are read here, so paging never re-triggers this.
-		page = 1;
+		list.resetPage();
 	});
 
 	function openCreate() {
@@ -175,7 +152,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 				toast.success("Location created");
 			}
 			dialogOpen = false;
-			await loadList(query);
+			await list.load(loadPage);
 		} finally {
 			submitting = false;
 		}
@@ -196,7 +173,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			return;
 		}
 		toast.success(`Location "${loc.name}" deleted`);
-		await loadList(query);
+		await list.load(loadPage);
 	}
 
 	// The first fetch is driven by the query effect; this only clears the skeleton.
@@ -317,7 +294,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 			</Table>
 		{/if}
 		{#if !loading && total > 0}
-			<TablePagination bind:page bind:pageSize {total} />
+			<TablePagination bind:page={list.page} bind:pageSize={list.pageSize} {total} />
 		{/if}
 	</div>
 </div>

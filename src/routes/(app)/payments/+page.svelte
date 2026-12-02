@@ -37,7 +37,7 @@
 	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
-	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
+	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
 	import ColumnMenu from "$lib/components/ui/column-menu.svelte";
 	import RecordDetail from "$lib/components/ui/record-detail.svelte";
 	import {
@@ -86,12 +86,17 @@
 	// timezone, so one value serves the whole page.
 	const currentPeriod = periodKey(new Date());
 
-	let payments = $state<Payment[]>([]);
+	// The race guard and page clamping live in createListPage; these are the
+	// plain names the markup and query read.
+	const list = createListPage<Payment>({
+		onError: (message) => toast.error("Failed to load payments", { description: message })
+	});
+	const payments = $derived(list.rows);
+	const total = $derived(list.total);
+	const page = $derived(list.page);
+	const pageSize = $derived(list.pageSize);
+	const loading = $derived(list.loading);
 	let contracts = $state<ContractOption[]>([]);
-	let total = $state(0);
-	let page = $state(1);
-	let pageSize = $state(DEFAULT_PAGE_SIZE);
-	let loading = $state(true);
 	// Defaults to the current month; "" means show all months.
 	let month = $state(periodKey(new Date()));
 
@@ -231,39 +236,8 @@
 		sorts
 	});
 
-	// Only the newest response may touch these lists: switching months quickly (or
-	// a slow query) must not overwrite fresher data.
-	let paymentsSeq = 0;
-
-	async function loadList(next: typeof query) {
-		const seq = ++paymentsSeq;
-		try {
-			const p = await listPaymentsPage({
-				month: next.month,
-				renter: next.renter,
-				location: next.location,
-				building: next.building,
-				room: next.room,
-				period: next.period,
-				method: next.method,
-				sorts: next.sorts,
-				page: next.page,
-				pageSize: next.pageSize
-			});
-			if (seq !== paymentsSeq) return;
-			if (p.error) {
-				toast.error("Failed to load payments", { description: p.error.message });
-				return;
-			}
-			payments = (p.data ?? []) as Payment[];
-			total = p.count ?? 0;
-			if (payments.length === 0 && total > 0 && next.page > 1) {
-				page = clampPage(next.page, total, next.pageSize);
-			}
-		} finally {
-			if (seq === paymentsSeq) loading = false;
-		}
-	}
+	const loadPage = (request: PageRequest) =>
+		listPaymentsPage({ ...query, page: request.page, pageSize: request.pageSize });
 
 	async function loadOptions() {
 		const [c, p, rn, pr] = await Promise.all([
@@ -305,7 +279,7 @@
 	}
 
 	$effect(() => {
-		void loadList(query);
+		void list.load(loadPage);
 	});
 
 	// A filter or sort change starts again from the first page.
@@ -317,7 +291,7 @@
 		if (filterSignature === lastSignature) return;
 		lastSignature = filterSignature;
 		// Only the filter/sort inputs are read here, so paging never re-triggers this.
-		page = 1;
+		list.resetPage();
 	});
 
 	onMount(loadOptions);
@@ -409,7 +383,7 @@
 		}
 		toast.success("Payment recorded");
 		openPay = false;
-		await Promise.all([loadList(query), loadOptions()]);
+		await Promise.all([list.load(loadPage), loadOptions()]);
 	}
 	let receiptPayment = $state<Payment | null>(null);
 
@@ -446,7 +420,7 @@
 					<div class="space-y-4">
 						<div>
 							<Label class="text-sm font-medium">Month</Label>
-							<MonthFilter bind:value={month} onchange={() => (page = 1)} class="w-full" />
+							<MonthFilter bind:value={month} onchange={() => list.resetPage()} class="w-full" />
 						</div>
 						<div>
 							<Label class="text-sm font-medium">Renter</Label>
@@ -566,7 +540,7 @@
 				</Table.Root>
 			{/if}
 		{#if !loading && total > 0}
-			<TablePagination bind:page bind:pageSize {total} />
+			<TablePagination bind:page={list.page} bind:pageSize={list.pageSize} {total} />
 		{/if}
 	</div>
 

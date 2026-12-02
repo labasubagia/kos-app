@@ -33,7 +33,7 @@
 	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
-	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
+	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
 	import type { ExpenseCategory } from "$lib/db";
 	import ColumnMenu from "$lib/components/ui/column-menu.svelte";
 	import RecordDetail from "$lib/components/ui/record-detail.svelte";
@@ -61,13 +61,18 @@
 		{ value: "other", label: "Other" }
 	];
 
-	let expenses = $state<Expense[]>([]);
+	// The race guard and page clamping live in createListPage; these are the
+	// plain names the markup and query read.
+	const list = createListPage<Expense>({
+		onError: (message) => toast.error("Failed to load expenses", { description: message })
+	});
+	const expenses = $derived(list.rows);
+	const total = $derived(list.total);
+	const page = $derived(list.page);
+	const pageSize = $derived(list.pageSize);
+	const loading = $derived(list.loading);
 	let locations = $state<Location[]>([]);
 	let buildings = $state<Building[]>([]);
-	let total = $state(0);
-	let page = $state(1);
-	let pageSize = $state(DEFAULT_PAGE_SIZE);
-	let loading = $state(true);
 	// Defaults to the current month; "" means show all months.
 	let month = $state(periodKey(new Date()));
 
@@ -174,7 +179,7 @@
 			}
 			toast.success(form.id ? "Expense updated" : "Expense added");
 			dialogOpen = false;
-			await loadList(query);
+			await list.load(loadPage);
 		} finally {
 			submitting = false;
 		}
@@ -189,7 +194,7 @@
 			return;
 		}
 		toast.success("Expense deleted");
-		await loadList(query);
+		await list.load(loadPage);
 	}
 
 	const categoryLabel = (c: Expense["category"]) => CATEGORIES.find((x) => x.value === c)?.label ?? "";
@@ -275,35 +280,11 @@
 		sorts
 	});
 
-	async function loadList(next: typeof query) {
-		const seq = ++expensesSeq;
-		try {
-			const { data, count, error } = await listExpensesPage({
-				month: next.month,
-				category: next.category,
-				location: next.location,
-				buildingId: next.buildingId,
-				sorts: next.sorts,
-				page: next.page,
-				pageSize: next.pageSize
-			});
-			if (seq !== expensesSeq) return;
-			if (error) {
-				toast.error("Failed to load expenses", { description: error.message });
-				return;
-			}
-			expenses = (data ?? []) as Expense[];
-			total = count ?? 0;
-			if (expenses.length === 0 && total > 0 && next.page > 1) {
-				page = clampPage(next.page, total, next.pageSize);
-			}
-		} finally {
-			if (seq === expensesSeq) loading = false;
-		}
-	}
+	const loadPage = (request: PageRequest) =>
+		listExpensesPage({ ...query, page: request.page, pageSize: request.pageSize });
 
 	$effect(() => {
-		void loadList(query);
+		void list.load(loadPage);
 	});
 
 	// A filter or sort change starts again from the first page.
@@ -313,7 +294,7 @@
 		if (filterSignature === lastSignature) return;
 		lastSignature = filterSignature;
 		// Only the filter/sort inputs are read here, so paging never re-triggers this.
-		page = 1;
+		list.resetPage();
 	});
 </script>
 
@@ -346,7 +327,7 @@
 					<div class="space-y-4">
 						<div>
 							<Label class="text-sm font-medium">Month</Label>
-							<MonthFilter bind:value={month} onchange={() => (page = 1)} allowAll={true} class="w-full" />
+							<MonthFilter bind:value={month} onchange={() => list.resetPage()} allowAll={true} class="w-full" />
 						</div>
 						<div>
 							<Label class="text-sm font-medium">Category</Label>
@@ -463,7 +444,7 @@
 			</Table>
 		{/if}
 		{#if !loading && total > 0}
-			<TablePagination bind:page bind:pageSize {total} />
+			<TablePagination bind:page={list.page} bind:pageSize={list.pageSize} {total} />
 		{/if}
 	</div>
 </div>
