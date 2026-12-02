@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { goto } from "$app/navigation";
+	import { page } from "$app/state";
 	import { createTenant as createTenantWorkspace } from "$lib/data/auth";
+	import { safeRedirect } from "$lib/redirect";
 	const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 	import { refresh } from "$lib/stores/auth.svelte";
 	import * as Card from "$lib/components/ui/card";
@@ -25,7 +27,9 @@
 			return;
 		}
 		await refresh();
-		await goto(base + "/dashboard");
+		// Same absolute-path rule as the login page: the saved target already
+		// includes the deploy base.
+		await goto(safeRedirect(page.url.searchParams.get("redirect"), base + "/dashboard"));
 	}
 </script>
 
