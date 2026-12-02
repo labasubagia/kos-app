@@ -14,6 +14,12 @@ const SKIP = !(SUPABASE_URL && SUPABASE_ANON_KEY && hasServiceCreds());
 const PASSWORD = "test-pass-123";
 const period = new Date().toISOString().slice(0, 7);
 
+/** The first day of the month `offset` months from this one, as `YYYY-MM`. */
+function monthOffset(offset: number): string {
+	const now = new Date();
+	return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1)).toISOString().slice(0, 7);
+}
+
 async function seedContract(c: SupabaseClient, tenantId: string, tag: string): Promise<string> {
 	const suffix = `${tag}_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
 	const loc = await c
@@ -135,6 +141,51 @@ describe.skipIf(SKIP)("generate_bills tenant scoping", () => {
 		expect(await billCount(aContract), "no bill was written for anyone").toBe(0);
 		expect(await billCount(bContract)).toBe(0);
 	}, 60_000);
+
+	// #157 reported "another owner generated next month and bills appeared in my
+	// workspace". The seeded contract starts in 2020, so every one of these months
+	// is inside its window and would gain a bill if the tenant filter were missing.
+	it("leaves another workspace untouched for a past, current and future month", async () => {
+		const a = await makeOwner("iso-a");
+		const b = await makeOwner("iso-b");
+		const aContract = await seedContract(a.client, a.tenantId, "iso-a");
+		const bContract = await seedContract(b.client, b.tenantId, "iso-b");
+
+		const cases = [
+			{ label: "past", month: monthOffset(-2) },
+			{ label: "current", month: monthOffset(0) },
+			{ label: "future", month: monthOffset(1) },
+		];
+
+		let aBills = 0;
+		for (const { label, month } of cases) {
+			const { error } = await a.client.rpc("generate_bills_for_tenant", {
+				p_period: month,
+				p_tenant_id: a.tenantId,
+			});
+			expect(error, `A generating the ${label} month (${month}): ${error?.message}`).toBeNull();
+
+			aBills += 1;
+			expect(await billCount(aContract), `A has its own ${label} bill (${month})`).toBe(aBills);
+			expect(await billCount(bContract), `B has no bill from A's ${label} generation (${month})`).toBe(0);
+		}
+
+		// The legacy signature stays unavailable, so no month can be billed through it.
+		for (const { label, month } of cases) {
+			const legacy = await a.client.rpc("generate_bills", { p_period: month });
+			expect(legacy.error?.message ?? "", `legacy generate_bills (${label}): must be denied`).toMatch(
+				/permission denied/,
+			);
+		}
+		expect(await billCount(bContract), "B still has nothing").toBe(0);
+
+		// And the other direction: B billing its own workspace must leave A alone.
+		const future = monthOffset(1);
+		const bOwn = await b.client.rpc("generate_bills_for_tenant", { p_period: future, p_tenant_id: b.tenantId });
+		expect(bOwn.error, `B generating its own ${future}: ${bOwn.error?.message}`).toBeNull();
+		expect(await billCount(bContract), "B billed only its own contract").toBe(1);
+		expect(await billCount(aContract), "A's bills are unchanged by B's generation").toBe(aBills);
+	}, 120_000);
 
 	it("rejects a foreign contract id on the scoped RPC", async () => {
 		const a = await makeOwner("a");
