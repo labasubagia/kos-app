@@ -246,7 +246,6 @@
 		lastSignature = filterSignature;
 		// Only the filter/sort inputs are read here, so paging never re-triggers this.
 		list.resetPage();
-		arrearsList.resetPage();
 	});
 
 	onMount(loadOptions);
@@ -271,6 +270,16 @@
 		location: filterLocation,
 		building: filterBuilding,
 		room: filterRoom
+	});
+
+	// Arrears ignore the month and status filters, so only their own filters start
+	// the table again from page 1; a month or status change leaves the page alone.
+	const arrearsSignature = $derived(JSON.stringify(arrearsQuery));
+	let lastArrearsSignature = "";
+	$effect(() => {
+		if (arrearsSignature === lastArrearsSignature) return;
+		lastArrearsSignature = arrearsSignature;
+		arrearsList.resetPage();
 	});
 
 	// Only the newest summary response may set the header figures.
