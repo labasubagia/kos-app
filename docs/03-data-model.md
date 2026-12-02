@@ -146,12 +146,15 @@ locations` (see `supabase/migrations/20260101000015_list_views.sql` and
 `docs/07-list-filter-sort-server-side.md`):
 
 - `v_locations_list`, `v_buildings_list`, `v_rooms_list` — hierarchy names and
-  child counts. `v_locations_list` carries `building_count`, `room_count` and
-  `occupied_room_count`; `v_buildings_list` carries `room_count` and
-  `occupied_room_count` (`20260101000030_occupancy_counts.sql`). Occupancy is the
+  child counts. `v_locations_list` carries `building_count`, `room_count`,
+  `occupied_room_count` and `occupancy_rate`; `v_buildings_list` carries
+  `room_count`, `occupied_room_count` and `occupancy_rate`
+  (`20260101000030_occupancy_counts.sql`, `20260101000033_occupancy_rate_sort.sql`).
+  Occupancy is the
   live room status (`rooms.status = 'occupied'`), the same rule the dashboard
   uses for `All months`, because these lists have no month filter to anchor a
-  period on.
+  period on. `occupancy_rate` is the occupied/total ratio the pages display,
+  stored as a column because PostgREST cannot order by an expression.
 - `v_contracts_list`, `v_bills_list`, `v_payments_list`, `v_expenses_list` — flat
   renter/room/building/location names; `v_bills_list` also carries `paid`,
   `balance` and `status_weight` (unpaid-first ordering), plus `due_stage`

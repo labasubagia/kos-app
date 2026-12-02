@@ -52,10 +52,12 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	let deletingId = $state<string | null>(null);
 
 	// ---- filter/sort/paging ----
-	type SortKey = "location" | "name";
+	type SortKey = "location" | "name" | "rooms" | "occupancy";
 	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
 		{ key: "location", label: "Location" },
-		{ key: "name", label: "Name" }
+		{ key: "name", label: "Name" },
+		{ key: "rooms", label: "Rooms" },
+		{ key: "occupancy", label: "Occupancy" }
 	];
 	let searchInput = $state("");
 	const search = debouncedValue(() => searchInput);
