@@ -51,11 +51,13 @@ max_client_conn = 100
 schema_paths = []
 
 [db.seed]
-# If enabled, seeds the database after migrations during a db reset.
-enabled = true
-# Specifies an ordered list of seed files to load during db reset.
-# Supports glob patterns relative to supabase directory: "./seeds/*.sql"
-sql_paths = ["./seed.sql"]
+# No SQL seed is checked in: a reset leaves an empty schema, and the only demo
+# data comes from `supabase/seed-demo.mjs`, which is a local/staging-only script
+# (it creates an account with a known demo password — never run it against a
+# shared project). Enabling this without a seed file makes `db reset` fail.
+enabled = false
+# Ordered list of seed files to load during db reset, relative to supabase/.
+sql_paths = ["./seeds/*.sql"]
 
 [realtime]
 enabled = true
