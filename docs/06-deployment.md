@@ -43,3 +43,28 @@
 - Each env (staging/prod) has its own tenant dataset — staging data never mixes with prod.
 - Within one env: each owner works in their own tenant, isolated by RLS.
 - Test accounts (`owner1`/`admin1`) live in the staging tenant; prod will later have its own `owner1`/`admin1` accounts, recreated.
+
+## Local secrets and headers
+- **No secret is needed at runtime.** The shipped app only reads `PUBLIC_SUPABASE_URL` / `PUBLIC_SUPABASE_ANON_KEY` (inlined at build; authorization is RLS). `SERVICE_ROLE_KEY` in the ignored local `.env` is only for `scripts/ci-supabase-setup.mjs` and `tests/support/service.ts`: it bypasses RLS, so it must never be committed, pasted into a build variable, or added to Netlify/GitHub settings. Rotate it in the dashboard if it was ever shared.
+- `supabase/seed-demo.mjs` signs in with a known demo password and writes into that account's tenant: run it only against a local stack or the staging project, never production.
+- **CI checks the schema, not just the code.** `tests/integration/schema-guards.test.ts` runs `public.schema_guard_report()` (migration `20260101000027`) against the local stack in the E2E job and fails on any drift: RLS off, a policy missing or extra versus the reviewed inventory, a policy whose expression does not check membership, an UPDATE policy without WITH CHECK, a view without `security_invoker`, a SECURITY DEFINER function without `search_path` or a membership check, an id-only foreign key between tenant tables, or an internal function callable by an app role. The inventory is a snapshot in the migration, so adding a policy or an RPC means updating it in the same PR.
+- **`npm audit` runs online in CI** (`ci.yml`, prod dependencies). Critical advisories fail the build; the full report is logged so high/moderate findings can be triaged in an issue.
+- **Headers are defence in depth, never the boundary.** Netlify (`netlify.toml` → `[[headers]]`) sends `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, a referrer policy and a Permissions-Policy. GitHub Pages cannot send custom headers, so production has no CSP/frame policy; RLS is what protects the data, and no raw-HTML sink exists in the app.
+
+## Hosted security settings (project owner checklist)
+These live in the Supabase dashboard, not in this repository, so they cannot be asserted by CI. Review once per environment and record the date/result here:
+
+| Setting | Where | Expected | Staging | Prod |
+|---|---|---|---|---|
+| Email confirmation | Authentication → Providers → Email | Required for new accounts (the app handles the no-session signup branch) | ☐ not yet verified | ☐ not yet verified |
+| Password minimum | Authentication → Providers → Email | ≥ 8 characters (the signup form warns below 6) | ☐ not yet verified | ☐ not yet verified |
+| MFA | Authentication → Multi-factor | Available (owners handle money data) | ☐ not yet verified | ☐ not yet verified |
+| Rate limits | Authentication → Rate limits | Email sign-in and sign-up throttled; defaults are acceptable | ☐ not yet verified | ☐ not yet verified |
+| Redirect URLs | Authentication → URL configuration | Only the GitHub Pages origin and the Netlify staging/preview origins | ☐ not yet verified | ☐ not yet verified |
+| Migration state | `supabase link --project-ref <ref> && supabase migration list` | Remote and local columns match for every checked-in migration | ☐ not yet verified | ☐ not yet verified |
+| Service-role key rotation | Settings → API | Rotated if it was ever pasted into a ticket, chat or shared file | ☐ not yet verified | ☐ not yet verified |
+
+Status at the time of writing: **not verified** — the checks above are reserved
+for the project owner, since they need dashboard access. `supabase migration
+list` for staging/prod must be re-run after every migration PR, because
+`migrate.yml` applies to prod automatically while staging is pushed by hand.

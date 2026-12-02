@@ -330,4 +330,150 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 			.eq("user_id", invitedId as string);
 		expect(removeErr, `removing the second owner: ${removeErr?.message}`).toBeNull();
 	}, 60_000);
+
+	// Issue #143: the same proof for every business table, not just rooms/renters,
+	// and for a member whose membership has been revoked.
+	it("every business table hides tenant B from tenant A", async () => {
+		const a = await makeUser("all-a");
+		const b = await makeUser("all-b");
+		const clientA = await signIn(a.email);
+		const clientB = await signIn(b.email);
+		const tenantA = await createTenant(clientA, "All Tenant A");
+		createdTenantIds.push(tenantA);
+		const tenantB = await createTenant(clientB, "All Tenant B");
+		createdTenantIds.push(tenantB);
+
+		const graphA = await seedGraph(admin, tenantA, "All A");
+		const graphB = await seedGraph(admin, tenantB, "All B");
+
+		// payments/expenses have no rows in the seeded graph yet; give B one of each
+		// so "nothing foreign is visible" is a real assertion, not a count of zero.
+		const { error: paySeedErr } = await admin
+			.from("payments")
+			.insert({ tenant_id: tenantB, bill_id: graphB.billId, amount: 50000, method: "cash" });
+		expect(paySeedErr, `seed B payment: ${paySeedErr?.message}`).toBeNull();
+		const { error: expSeedErr } = await admin
+			.from("expenses")
+			.insert({ tenant_id: tenantB, location_id: graphB.locationId, amount: 10000, category: "water" });
+		expect(expSeedErr, `seed B expense: ${expSeedErr?.message}`).toBeNull();
+
+		const tables = ["locations", "buildings", "rooms", "renters", "contracts", "bills"];
+		for (const table of tables) {
+			const { data: own, error: ownErr } = await clientA.from(table).select("id");
+			expect(ownErr, `A reads ${table}: ${ownErr?.message}`).toBeNull();
+			expect(own?.length, `A must see its own ${table} rows`).toBeGreaterThan(0);
+
+			const { data: foreign, error: foreignErr } = await clientA.from(table).select("tenant_id");
+			expect(foreignErr, `A reads ${table} tenant ids: ${foreignErr?.message}`).toBeNull();
+			const foreignTenants = new Set((foreign ?? []).map((row) => (row as { tenant_id: string }).tenant_id));
+			expect([...foreignTenants], `A must not see ${table} rows of tenant B`).not.toContain(tenantB);
+		}
+
+		for (const table of ["payments", "expenses"]) {
+			const { data: foreign, error: foreignErr } = await clientA.from(table).select("tenant_id");
+			expect(foreignErr, `A reads ${table}: ${foreignErr?.message}`).toBeNull();
+			const foreignTenants = new Set((foreign ?? []).map((row) => (row as { tenant_id: string }).tenant_id));
+			expect([...foreignTenants], `A must not see ${table} rows of tenant B`).not.toContain(tenantB);
+		}
+
+		// A row B knows the id of is still invisible, not just absent from a list.
+		const { data: byId } = await clientA.from("bills").select("id").eq("id", graphB.billId);
+		expect(byId ?? [], "A must not read B's bill by id").toHaveLength(0);
+		// ... and a write naming it is rejected as well.
+		const { error: writeErr } = await clientA.from("bills").delete().eq("id", graphB.billId);
+		expect(writeErr, "A deleting B's bill: " + writeErr?.message).toBeNull();
+		const { count: stillThere } = await admin
+			.from("bills")
+			.select("id", { count: "exact", head: true })
+			.eq("id", graphB.billId);
+		expect(stillThere, "B's bill must survive A's delete").toBe(1);
+
+		// The service-role graph above is visible to its own owner.
+		const { data: ownB } = await clientB.from("contracts").select("id").eq("id", graphB.contractId);
+		expect(ownB ?? [], "B reads its own contract").toHaveLength(1);
+		expect(graphA.contractId).not.toBe(graphB.contractId);
+	}, 60_000);
+
+	// Issue #143: a removed admin keeps a valid JWT but must lose the data with the
+	// membership row — the token is not the authorization.
+	it("a removed member immediately loses access", async () => {
+		const owner = await makeUser("revoke-owner");
+		const guest = await makeUser("revoke-guest");
+		const clientOwner = await signIn(owner.email);
+		const clientGuest = await signIn(guest.email);
+		const tenant = await createTenant(clientOwner, "Revoke Tenant");
+		createdTenantIds.push(tenant);
+
+		await seedGraph(admin, tenant, "Revoke");
+
+		const { error: inviteErr } = await clientOwner.rpc("invite_member", { p_email: guest.email });
+		expect(inviteErr, `invite ${guest.email}: ${inviteErr?.message}`).toBeNull();
+
+		const { data: before } = await clientGuest.from("rooms").select("id");
+		expect(before?.length, "the invited admin sees the tenant's rooms").toBeGreaterThan(0);
+
+		const { error: removeErr } = await clientOwner
+			.from("memberships")
+			.delete()
+			.eq("tenant_id", tenant)
+			.eq("user_id", guest.id);
+		expect(removeErr, `remove ${guest.email}: ${removeErr?.message}`).toBeNull();
+
+		for (const table of ["rooms", "renters", "contracts", "bills", "locations", "buildings", "expenses"]) {
+			const { data } = await clientGuest.from(table).select("id");
+			expect(data ?? [], `a removed member must not read ${table}`).toHaveLength(0);
+		}
+
+		// The removed admin cannot invite anyone back in either.
+		const { error: inviteAgain } = await clientGuest.rpc("invite_member", { p_email: guest.email });
+		expect(inviteAgain, "a removed member must not use the members RPC").not.toBeNull();
+	}, 60_000);
+
+	// Issue #143: a tenant-A caller must not be able to move B's money through the
+	// privileged RPCs, even with B's contract id in hand.
+	it("A cannot generate bills or record payments for tenant B", async () => {
+		const a = await makeUser("money-a");
+		const b = await makeUser("money-b");
+		const clientA = await signIn(a.email);
+		const clientB = await signIn(b.email);
+		const tenantA = await createTenant(clientA, "Money Tenant A");
+		createdTenantIds.push(tenantA);
+		const tenantB = await createTenant(clientB, "Money Tenant B");
+		createdTenantIds.push(tenantB);
+
+		await seedGraph(admin, tenantA, "Money A");
+		const graphB = await seedGraph(admin, tenantB, "Money B");
+
+		const { error: payErr } = await clientA.rpc("record_payment", {
+			p_contract_id: graphB.contractId,
+			p_amount: 100000,
+			p_method: "cash",
+		});
+		expect(payErr?.message ?? "", "A recording a payment on B's contract must be rejected").toContain(
+			"not a member of this tenant",
+		);
+
+		const { error: billErr } = await clientA.rpc("generate_bills_for_contract", {
+			p_period: "2026-01",
+			p_contract_id: graphB.contractId,
+		});
+		expect(billErr?.message ?? "", "A generating bills for B's contract must be rejected").toContain(
+			"not a member of this tenant",
+		);
+
+		const { error: tenantErr } = await clientA.rpc("generate_bills_for_tenant", {
+			p_period: "2026-02",
+			p_tenant_id: tenantB,
+		});
+		expect(tenantErr?.message ?? "", "A generating bills for B's workspace must be rejected").toContain(
+			"not a member of this tenant",
+		);
+
+		// Nothing was written into B by any of the rejected calls.
+		const { count: bBills } = await admin
+			.from("bills")
+			.select("id", { count: "exact", head: true })
+			.eq("tenant_id", tenantB);
+		expect(bBills, "B must still have only its seeded bill").toBe(1);
+	}, 60_000);
 });
