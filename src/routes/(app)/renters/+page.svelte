@@ -20,7 +20,7 @@
 	import ColumnMenu from "$lib/components/ui/column-menu.svelte";
 	import RenterDetailDialog from "$lib/components/renter-detail-dialog.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
-	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
+	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
 	import { formatIDR } from "$lib/logic/bills";
 	import { debouncedValue } from "$lib/debounced.svelte";
 
@@ -37,11 +37,16 @@
 		arrears_count: number;
 	}
 
-	let renters = $state<Renter[]>([]);
-	let total = $state(0);
-	let page = $state(1);
-	let pageSize = $state(DEFAULT_PAGE_SIZE);
-	let loading = $state(true);
+	// The race guard and page clamping live in createListPage; these are the
+	// plain names the markup and query read.
+	const list = createListPage<Renter>({
+		onError: (message) => toast.error(message)
+	});
+	const renters = $derived(list.rows);
+	const total = $derived(list.total);
+	const page = $derived(list.page);
+	const pageSize = $derived(list.pageSize);
+	const loading = $derived(list.loading);
 	// Name/email/NIK values for the filter menus, independent of the current page.
 	let filterOptions = $state<{ name: string; email: string | null; nik: string | null }[]>([]);
 
@@ -142,35 +147,8 @@
 
 	// Only the newest response may touch `renters`, so a slow query cannot
 	// overwrite a newer one.
-	let listSeq = 0;
-
-	async function loadList(next: typeof query) {
-		const seq = ++listSeq;
-		try {
-			const { data, count, error } = await listRentersPage({
-				name: next.name,
-				email: next.email,
-				nik: next.nik,
-				notes: next.notes,
-				arrears: next.arrears,
-				sorts: next.sorts,
-				page: next.page,
-				pageSize: next.pageSize
-			});
-			if (seq !== listSeq) return;
-			if (error) {
-				toast.error(error.message);
-				return;
-			}
-			renters = (data as Renter[]) ?? [];
-			total = count ?? 0;
-			if (renters.length === 0 && total > 0 && next.page > 1) {
-				page = clampPage(next.page, total, next.pageSize);
-			}
-		} finally {
-			if (seq === listSeq) loading = false;
-		}
-	}
+	const loadPage = (request: PageRequest) =>
+		listRentersPage({ ...query, page: request.page, pageSize: request.pageSize });
 
 	async function loadFilterOptions() {
 		const { data } = await listRenterFilterOptions();
@@ -178,7 +156,7 @@
 	}
 
 	$effect(() => {
-		void loadList(query);
+		void list.load(loadPage);
 	});
 
 	// A filter or sort change starts again from the first page.
@@ -190,7 +168,7 @@
 		if (filterSignature === lastSignature) return;
 		lastSignature = filterSignature;
 		// Only the filter/sort inputs are read here, so paging never re-triggers this.
-		page = 1;
+		list.resetPage();
 	});
 
 	function openCreate() {
@@ -251,7 +229,7 @@
 			}
 			formOpen = false;
 			toast.success(editingId ? "Renter updated" : "Renter created");
-			await Promise.all([loadList(query), loadFilterOptions()]);
+			await Promise.all([list.load(loadPage), loadFilterOptions()]);
 		} finally {
 			saving = false;
 		}
@@ -273,7 +251,7 @@
 		}
 		deleting = null;
 		toast.success("Renter deleted");
-		await Promise.all([loadList(query), loadFilterOptions()]);
+		await Promise.all([list.load(loadPage), loadFilterOptions()]);
 	}
 
 	onMount(() => {
@@ -460,7 +438,7 @@
 			</Table.Body>
 		</Table.Root>
 		{#if !loading && total > 0}
-			<TablePagination bind:page bind:pageSize {total} />
+			<TablePagination bind:page={list.page} bind:pageSize={list.pageSize} {total} />
 		{/if}
 	</div>
 </div>

@@ -22,7 +22,7 @@
 	import { type SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/ui/sort-menu.svelte";
 	import TablePagination from "$lib/components/ui/table-pagination.svelte";
-	import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
+	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
 	import ColumnMenu from "$lib/components/ui/column-menu.svelte";
 	import RecordDetail from "$lib/components/ui/record-detail.svelte";
 	import { Filter, X, CalendarRange, Info } from "@lucide/svelte";
@@ -60,14 +60,19 @@
 		location_name: string;
 	};
 
-	let contracts = $state<Contract[]>([]);
+	// The race guard and page clamping live in createListPage; these are the
+	// plain names the markup and query read.
+	const list = createListPage<Contract>({
+		onError: (message) => toast.error("Failed to load contracts", { description: message })
+	});
+	const contracts = $derived(list.rows);
+	const total = $derived(list.total);
+	const page = $derived(list.page);
+	const pageSize = $derived(list.pageSize);
+	const loading = $derived(list.loading);
 	let rooms = $state<Room[]>([]);
 	let renters = $state<Renter[]>([]);
 	let placements = $state<Placement[]>([]);
-	let total = $state(0);
-	let page = $state(1);
-	let pageSize = $state(DEFAULT_PAGE_SIZE);
-	let loading = $state(true);
 
 	const idr = formatIDR;
 	const contractPlace = (c: Contract) =>
@@ -131,38 +136,8 @@
 		].toSorted()
 	);
 
-	// Only the newest response may touch these lists, so a slow query cannot
-	// overwrite rows created after it.
-	let contractsSeq = 0;
-
-	async function loadList(next: typeof query) {
-		const seq = ++contractsSeq;
-		try {
-			const { data, count, error } = await listContractsPage({
-				renter: next.renter,
-				location: next.location,
-				building: next.building,
-				room: next.room,
-				from: next.from,
-				to: next.to,
-				sorts: next.sorts,
-				page: next.page,
-				pageSize: next.pageSize
-			});
-			if (seq !== contractsSeq) return;
-			if (error) {
-				toast.error("Failed to load contracts", { description: error.message });
-				return;
-			}
-			contracts = (data ?? []) as unknown as Contract[];
-			total = count ?? 0;
-			if (contracts.length === 0 && total > 0 && next.page > 1) {
-				page = clampPage(next.page, total, next.pageSize);
-			}
-		} finally {
-			if (seq === contractsSeq) loading = false;
-		}
-	}
+	const loadPage = (request: PageRequest) =>
+		listContractsPage({ ...query, page: request.page, pageSize: request.pageSize });
 
 	async function loadOptions() {
 		const [r, rn, p] = await Promise.all([
@@ -176,7 +151,7 @@
 	}
 
 	$effect(() => {
-		void loadList(query);
+		void list.load(loadPage);
 	});
 
 	// A filter or sort change starts again from the first page.
@@ -188,7 +163,7 @@
 		if (filterSignature === lastSignature) return;
 		lastSignature = filterSignature;
 		// Only the filter/sort inputs are read here, so paging never re-triggers this.
-		page = 1;
+		list.resetPage();
 	});
 
 	onMount(loadOptions);
@@ -357,7 +332,7 @@
 		toast.success("Checked in");
 		openCheckIn = false;
 		resetCheckIn();
-		await Promise.all([loadList(query), loadOptions()]);
+		await Promise.all([list.load(loadPage), loadOptions()]);
 	}
 
 	// ---- extend dialog ----
@@ -391,7 +366,7 @@
 			toast.success("Contract extended");
 			openExtend = false;
 			extendTarget = null;
-			await Promise.all([loadList(query), loadOptions()]);
+			await Promise.all([list.load(loadPage), loadOptions()]);
 		})();
 	}
 
@@ -423,7 +398,7 @@
 			toast.success(`Checked out — deposit refund ${idr(Number(data))}`);
 			openCheckout = false;
 			checkoutTarget = null;
-			await Promise.all([loadList(query), loadOptions()]);
+			await Promise.all([list.load(loadPage), loadOptions()]);
 		})();
 	}
 </script>
@@ -604,7 +579,7 @@
 			</Table.Root>
 		{/if}
 		{#if !loading && total > 0}
-			<TablePagination bind:page bind:pageSize {total} />
+			<TablePagination bind:page={list.page} bind:pageSize={list.pageSize} {total} />
 		{/if}
 	</div>
 

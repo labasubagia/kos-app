@@ -43,7 +43,7 @@ import SortMenu from "$lib/components/ui/sort-menu.svelte";
 import ColumnMenu from "$lib/components/ui/column-menu.svelte";
 import RecordDetail from "$lib/components/ui/record-detail.svelte";
 import TablePagination from "$lib/components/ui/table-pagination.svelte";
-import { DEFAULT_PAGE_SIZE, clampPage } from "$lib/list-query";
+import { createListPage, type PageRequest } from "$lib/list-page.svelte";
 import { debouncedValue } from "$lib/debounced.svelte";
 
 	type Room = {
@@ -76,12 +76,15 @@ import { debouncedValue } from "$lib/debounced.svelte";
 		{ value: "maintenance", label: "Maintenance" }
 	] as const;
 
-	let rooms = $state<Room[]>([]);
+	// The race guard and page clamping live in createListPage; these are the
+	// plain names the markup reads.
+	const list = createListPage<Room>({
+		onError: (message) => toast.error("Failed to load rooms", { description: message })
+	});
+	const rooms = $derived(list.rows);
+	const total = $derived(list.total);
+	const loading = $derived(list.loading);
 	let buildings = $state<Building[]>([]);
-	let total = $state(0);
-	let page = $state(1);
-	let pageSize = $state(DEFAULT_PAGE_SIZE);
-	let loading = $state(true);
 
 	// Filter state
 	let filterQuery = $state("");
@@ -91,15 +94,6 @@ import { debouncedValue } from "$lib/debounced.svelte";
 
 type SortKey = "location" | "building" | "name" | "rent" | "status" | "type" | "capacity";
 let sorts = $state<SortState<SortKey>[]>([]);
-
-	const query = $derived({
-		page,
-		pageSize,
-		name: searchQuery(),
-		location: filterLocation,
-		buildingId: filterBuilding,
-		sorts
-	});
 
 	const emptyForm = () => ({
 		id: "" as string,
@@ -117,36 +111,18 @@ let sorts = $state<SortState<SortKey>[]>([]);
 	let formError = $state("");
 	let deletingId = $state<string | null>(null);
 
-	// Only the newest response may touch its state, so a slow query cannot
-	// overwrite a newer one.
-	let listSeq = 0;
-	let buildingsSeq = 0;
+	// The helper drops a response that a newer request has superseded.
+	const loadPage = (request: PageRequest) =>
+		listRoomsPage({
+			name: searchQuery(),
+			location: filterLocation,
+			buildingId: filterBuilding,
+			sorts,
+			page: request.page,
+			pageSize: request.pageSize
+		});
 
-	async function loadList(next: typeof query) {
-		const seq = ++listSeq;
-		try {
-			const { data, count, error } = await listRoomsPage({
-				name: next.name,
-				location: next.location,
-				buildingId: next.buildingId,
-				sorts: next.sorts,
-				page: next.page,
-				pageSize: next.pageSize
-			});
-			if (seq !== listSeq) return;
-			if (error) {
-				toast.error("Failed to load rooms", { description: error.message });
-				return;
-			}
-			rooms = (data ?? []) as unknown as Room[];
-			total = count ?? 0;
-			if (rooms.length === 0 && total > 0 && next.page > 1) {
-				page = clampPage(next.page, total, next.pageSize);
-			}
-		} finally {
-			if (seq === listSeq) loading = false;
-		}
-	}
+	let buildingsSeq = 0;
 
 	async function loadBuildings() {
 		const seq = ++buildingsSeq;
@@ -162,7 +138,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 	});
 
 	$effect(() => {
-		void loadList(query);
+		void list.load(loadPage);
 	});
 
 	// A filter or sort change starts again from the first page.
@@ -172,7 +148,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 		if (filterSignature === lastSignature) return;
 		lastSignature = filterSignature;
 		// Only the filter/sort inputs are read here, so paging never re-triggers this.
-		page = 1;
+		list.resetPage();
 	});
 
 	function openCreate() {
@@ -249,7 +225,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 			}
 			toast.success(form.id ? "Room updated" : "Room created");
 			dialogOpen = false;
-			await loadList(query);
+			await list.load(loadPage);
 		} finally {
 			submitting = false;
 		}
@@ -270,7 +246,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 			return;
 		}
 		toast.success(`Room "${room.name}" deleted`);
-		await loadList(query);
+		await list.load(loadPage);
 	}
 
 	function formatIDR(n: number) {
@@ -517,7 +493,7 @@ let sorts = $state<SortState<SortKey>[]>([]);
 			</Table>
 		{/if}
 		{#if !loading && total > 0}
-			<TablePagination bind:page bind:pageSize {total} />
+			<TablePagination bind:page={list.page} bind:pageSize={list.pageSize} {total} />
 		{/if}
 	</div>
 </div>
