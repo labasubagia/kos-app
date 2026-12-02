@@ -1,0 +1,64 @@
+<script lang="ts">
+	// The card every list page wraps its table in: skeleton rows while loading,
+	// "nothing matches" and "nothing yet" states, the table itself, and the
+	// pagination footer. Pages supply the skeleton and the table markup.
+	import { Button } from "$lib/components/ui/button/index.js";
+	import { X } from "@lucide/svelte";
+	import type { Snippet } from "svelte";
+	import TablePagination from "$lib/components/app/table-pagination.svelte";
+
+	let {
+		loading = false,
+		total,
+		filtered = false,
+		filteredTitle = "Nothing matches your filters",
+		filteredText = "Try adjusting or clearing the filters.",
+		emptyTitle,
+		emptyText,
+		onClear,
+		page = $bindable(1),
+		pageSize = $bindable(10),
+		skeleton,
+		table,
+	}: {
+		loading?: boolean;
+		total: number;
+		/** Whether filters are active, so an empty list can say why. */
+		filtered?: boolean;
+		filteredTitle?: string;
+		filteredText?: string;
+		emptyTitle: string;
+		emptyText: string;
+		onClear?: () => void;
+		page?: number;
+		pageSize?: number;
+		skeleton: Snippet;
+		table: Snippet;
+	} = $props();
+</script>
+
+<div class="rounded-2xl border bg-card">
+	{#if loading}
+		{@render skeleton()}
+	{:else if total === 0 && filtered}
+		<div class="flex flex-col items-center gap-1 p-10 text-center">
+			<p class="text-sm font-medium">{filteredTitle}</p>
+			<p class="text-sm text-muted-foreground">{filteredText}</p>
+			{#if onClear}
+				<Button variant="outline" size="sm" class="mt-2" onclick={onClear}>
+					<X class="mr-2 h-4 w-4" /> Clear filters
+				</Button>
+			{/if}
+		</div>
+	{:else if total === 0}
+		<div class="flex flex-col items-center gap-1 p-10 text-center">
+			<p class="text-sm font-medium">{emptyTitle}</p>
+			<p class="text-sm text-muted-foreground">{emptyText}</p>
+		</div>
+	{:else}
+		{@render table()}
+	{/if}
+	{#if !loading && total > 0}
+		<TablePagination bind:page bind:pageSize {total} />
+	{/if}
+</div>

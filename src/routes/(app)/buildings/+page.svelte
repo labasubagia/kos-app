@@ -15,21 +15,14 @@
 		TableRow
 	} from "$lib/components/ui/table/index.js";
 import { Skeleton } from "$lib/components/ui/skeleton";
- import {
-		Dialog,
-		DialogContent,
-		DialogDescription,
-		DialogFooter,
-		DialogHeader,
-		DialogTitle
-	} from "$lib/components/ui/dialog/index.js";
+	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
+	import ListCard from "$lib/components/app/list-card.svelte";
 	import { Pencil, Trash2, Plus, Filter, X, Info } from "@lucide/svelte";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { FilterCombobox, FieldCombobox } from "$lib/components/ui/combobox/index.js";
 	import { type SortState } from "$lib/sorting";
-	import SortMenu from "$lib/components/app/sort-menu.svelte";
-	import ColumnMenu from "$lib/components/app/column-menu.svelte";
+	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
 	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
@@ -217,25 +210,18 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		</div>
 	</div>
 
-	<!-- Toolbar: Filter + Sort -->
-	<div class="flex flex-wrap items-center justify-between gap-2">
-		<div class="flex flex-wrap items-center gap-2">
-			<Popover>
-				<PopoverTrigger>
-					{#snippet child({ props })}
-						<Button variant="outline" size="sm" {...props} class="gap-2">
-							<Filter class="h-4 w-4" />
-							Filter
-							{#if hasActiveFilters()}
-								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">
-									{ (search() ? 1 : 0) + (filterLocation ? 1 : 0) }
-								</Badge>
-							{/if}
-						</Button>
-					{/snippet}
-				</PopoverTrigger>
-				<PopoverContent class="w-80 p-4" side="bottom" align="end">
-					<div class="space-y-4">
+	<FilterBar
+		activeFilters={hasActiveFilters()}
+		activeCount={(search() ? 1 : 0) + (filterLocation ? 1 : 0)}
+		onClear={clearFilters}
+		bind:sorts={sorts}
+		sortOptions={SORT_OPTIONS}
+		bind:visible={visible}
+		columns={COLUMNS}
+		storageKey="kos.columns.buildings"
+	>
+		{#snippet fields()}
+
 						<div>
 							<Label for="filter-name" class="text-sm font-medium">Name</Label>
 							<Input id="filter-name" bind:value={searchInput} placeholder="Search buildings..." />
@@ -248,29 +234,26 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 								placeholder="All locations"
 							/>
 						</div>
-					</div>
-					<div class="mt-4 border-t pt-3">
-						<button
-							type="button"
-							class="text-destructive flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-destructive/10"
-							onclick={clearFilters}
-						>
-							<span>Clear all filters</span>
-							<X class="h-3.5 w-3.5" />
-						</button>
-					</div>
-				</PopoverContent>
-			</Popover>
+		{/snippet}
+		{#snippet actions()}
+<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add building</Button>
+		{/snippet}
+	</FilterBar>
 
-			<SortMenu bind:sorts={sorts} options={SORT_OPTIONS} />
-			<ColumnMenu bind:visible options={COLUMNS} storageKey="kos.columns.buildings" />
-		</div>
+	<ListCard
+		loading={loading}
+		{total}
+		filtered={hasActiveFilters()}
+		filteredTitle="No buildings match your filters"
+		filteredText="Try adjusting or clearing the filters."
+		emptyTitle="No buildings yet"
+		emptyText={'Use "Add building" to create one.'}
+		onClear={clearFilters}
+		bind:page={list.page}
+		bind:pageSize={list.pageSize}
+	>
+		{#snippet skeleton()}
 
-		<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add building</Button>
-	</div>
-
-	<div class="rounded-2xl border bg-card">
-		{#if loading}
 			<Table>
 				<TableBody>
 					{#each [1, 2, 3] as _}
@@ -283,20 +266,10 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					{/each}
 				</TableBody>
 			</Table>
-		{:else if total === 0 && hasActiveFilters()}
-			<div class="flex flex-col items-center gap-1 p-10 text-center">
-				<p class="text-sm font-medium">No buildings match your filters</p>
-				<p class="text-sm text-muted-foreground">Try adjusting or clearing the filters.</p>
-				<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
-					<X class="h-4 w-4 mr-2" /> Clear filters
-				</Button>
-			</div>
-		{:else if total === 0}
-			<div class="flex flex-col items-center gap-1 p-10 text-center">
-				<p class="text-sm font-medium">No buildings yet</p>
-				<p class="text-sm text-muted-foreground">Use "Add building" to create one.</p>
-			</div>
-		{:else}
+		{/snippet}
+		{#snippet table()}
+
+
 			<Table>
 				<TableHeader>
 					<TableRow>
@@ -333,11 +306,9 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 					{/each}
 				</TableBody>
 			</Table>
-		{/if}
-		{#if !loading && total > 0}
-			<TablePagination bind:page={list.page} bind:pageSize={list.pageSize} {total} />
-		{/if}
-	</div>
+		
+		{/snippet}
+	</ListCard>
 </div>
 
 <RecordDetail
@@ -350,15 +321,20 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	fields={detail ? detailFields(detail) : []}
 />
 
-<Dialog bind:open={dialogOpen}>
-	<DialogContent class="sm:max-w-md">
-		<DialogHeader>
-			<DialogTitle>{form.id ? "Edit building" : "Add building"}</DialogTitle>
-			<DialogDescription>
-				{form.id ? "Update the building details." : "Fill in the building details."}
-			</DialogDescription>
-		</DialogHeader>
-		<div class="grid gap-4">
+<EntityDialog
+	bind:open={dialogOpen}
+	title={form.id ? "Edit building" : "Add building"}
+	description={form.id ? "Update the building details." : "Fill in the building details."}
+	error={formError}
+	submitting={submitting}
+	isEdit={!!form.id}
+	size="md"
+	layout="grid"
+	saveLabel="Save"
+	createLabel="Create"
+	onsubmit={submit}
+>
+	{#snippet fields()}
 			<div class="grid gap-2">
 				<Label for="bld-loc">Location</Label>
 				<FieldCombobox
@@ -373,13 +349,5 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 				<Label for="bld-name">Name</Label>
 				<Input id="bld-name" bind:value={form.name} placeholder="e.g. Building A" maxlength={100} />
 			</div>
-			{#if formError}
-				<p class="text-sm text-destructive">{formError}</p>
-			{/if}
-		</div>
-		<DialogFooter>
-			<Button variant="outline" onclick={() => (dialogOpen = false)}>Cancel</Button>
-			<Button onclick={submit} disabled={submitting}>{submitting ? "Saving…" : form.id ? "Save" : "Create"}</Button>
-		</DialogFooter>
-	</DialogContent>
-</Dialog>
+	{/snippet}
+</EntityDialog>
