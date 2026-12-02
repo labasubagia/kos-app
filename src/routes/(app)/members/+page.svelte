@@ -111,6 +111,7 @@
 								type="email"
 								bind:value={inviteEmail}
 								placeholder="admin@example.com"
+								aria-describedby="invite-email-help"
 								required
 							/>
 						</div>
@@ -122,7 +123,9 @@
 							{/if}
 						</Button>
 					</div>
-					<p class="text-xs text-muted-foreground">
+					<!-- Lives outside the row: sm:items-end would otherwise align the button
+					     to this paragraph instead of the field's bottom edge. -->
+					<p id="invite-email-help" class="text-xs text-muted-foreground">
 						The address must already have an account. They sign in with it to join this workspace.
 					</p>
 				</form>
