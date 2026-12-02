@@ -17,6 +17,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	import { type SortState} from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
+	import OccupancyCell from "$lib/components/occupancy-cell.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
 	import { createListPage, type PageRequest} from "$lib/list-page.svelte";
 	import { debouncedValue} from "$lib/debounced.svelte";
@@ -27,6 +28,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 		location_id: string;
 		location_name: string;
 		room_count: number;
+		occupied_room_count: number;
 	};
 
 	type Location = {
@@ -64,14 +66,22 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 	const COLUMNS = [
 		{ key: "name", label: "Name", locked: true },
 		{ key: "location", label: "Location" },
-		{ key: "rooms", label: "Rooms" }
+		{ key: "rooms", label: "Rooms" },
+		{ key: "occupancy", label: "Occupancy" }
 	];
-	let visible = $state<Record<string, boolean>>({ name: true, location: true, rooms: false });
+	let visible = $state<Record<string, boolean>>({ name: true, location: true, rooms: false, occupancy: true });
 	let detail = $state<Building | null>(null);
 	const detailFields = (b: Building) => [
 		{ label: "Name", value: b.name },
 		{ label: "Location", value: b.location_name },
 		{ label: "Rooms", value: b.room_count },
+		{
+			label: "Occupancy",
+			value:
+				b.room_count === 0
+					? "—"
+					: `${Math.round((b.occupied_room_count / b.room_count) * 100)}% (${b.occupied_room_count}/${b.room_count})`
+		},
 		{ label: "Building ID", value: b.id, mono: true, full: true }
 	];
 
@@ -269,6 +279,7 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 						{#if visible.name !== false}<TableHead>Name</TableHead>{/if}
 						{#if visible.location !== false}<TableHead>Location</TableHead>{/if}
 						{#if visible.rooms !== false}<TableHead>Rooms</TableHead>{/if}
+						{#if visible.occupancy !== false}<TableHead>Occupancy</TableHead>{/if}
 						<TableHead class="text-right">Actions</TableHead>
 					</TableRow>
 				</TableHeader>
@@ -278,6 +289,15 @@ import { Skeleton } from "$lib/components/ui/skeleton";
 							{#if visible.name !== false}<TableCell class="font-medium">{b.name}</TableCell>{/if}
 							{#if visible.location !== false}<TableCell>{b.location_name ?? "—"}</TableCell>{/if}
 							{#if visible.rooms !== false}<TableCell>{b.room_count}</TableCell>{/if}
+							{#if visible.occupancy !== false}
+								<TableCell>
+									{#if b.room_count === 0}
+										<span class="text-sm text-muted-foreground">No rooms</span>
+									{:else}
+										<OccupancyCell occupied={b.occupied_room_count} total={b.room_count} />
+									{/if}
+								</TableCell>
+							{/if}
 							<TableCell class="text-right">
 								<Button variant="ghost" size="sm" onclick={() => (detail = b)} title="Details" aria-label={`Details for ${b.name}`}>
 									<Info class="h-4 w-4" />

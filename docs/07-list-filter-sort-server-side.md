@@ -7,6 +7,11 @@ Postgres/PostgREST instead of in the browser?*
 > **Status: implemented.** Server-side filtering, sorting and paging landed for
 > all eight list pages together with `supabase/migrations/20260101000015_list_views.sql`,
 > `src/lib/list-query.ts` and `src/lib/components/ui/table-pagination.svelte`.
+> Every paged list (including the bills arrears table and the finance ledger)
+> offers 5 / 10 / 20 / 50 / 100 rows per page and starts at 10. Every scroll
+> container (page shell, sidebar, tables, dialogs, popovers) uses the same thin,
+> square, low-contrast scrollbar from `src/app.css`, so one page never shows the
+> in-app scrollbar next to a native OS one.
 > The section 5 verdict below is kept as the reasoning that led there; the gaps it
 > lists (aggregate sorts, mixed-nest ordering, null ordering) are what the views
 > solve.

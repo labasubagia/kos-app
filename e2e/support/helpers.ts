@@ -28,6 +28,59 @@ const dialog = (page: Page) => page.locator("[data-slot=dialog-content]");
 /** The one open popover; closed portals stay mounted, so filter by state. */
 const openPopover = (page: Page) => page.locator("[data-slot=popover-content][data-state=open]");
 
+/** The current "N per page" text of a footer select ("" once it has been replaced). */
+async function sizeText(select: Locator): Promise<string> {
+	try {
+		return (await select.textContent()) ?? "";
+	} catch {
+		return "";
+	}
+}
+
+/**
+ * Widen every paged table on the page to `size` rows, so a row a test just created
+ * is on the visible page even while other specs add their own rows to the same
+ * tenant in parallel. The default is 10 rows per page, and the bills page holds
+ * two paged tables (arrears and the month list).
+ */
+export async function setPageSize(page: Page, size = 100) {
+	// An empty list has no footer to widen; the first created row is then on page 1.
+	const first = page.getByLabel("Rows per page").first();
+	const appeared = await first
+		.waitFor({ state: "visible", timeout: 20_000 })
+		.then(() => true)
+		.catch(() => false);
+	if (!appeared) return;
+
+	const label = `${size} per page`;
+
+	// A second footer can appear while the first table's rows land, so re-check.
+	for (let pass = 0; pass < 3; pass++) {
+		const selects = page.getByLabel("Rows per page");
+		const count = await selects.count();
+		let changed = false;
+		for (let i = 0; i < count; i++) {
+			const select = selects.nth(i);
+			if (!(await select.isVisible().catch(() => false))) continue;
+			if ((await sizeText(select)).includes(label)) continue;
+			changed = true;
+			// A list reload can close the dropdown mid-click on a busy tenant, so the
+			// open-and-choose step is retried instead of hanging on a stale option.
+			for (let attempt = 0; attempt < 3; attempt++) {
+				if ((await sizeText(select)).includes(label)) break;
+				await select.click();
+				try {
+					await page.getByRole("option", { name: label }).click({ timeout: 2_500 });
+				} catch {
+					await page.keyboard.press("Escape");
+				}
+			}
+		}
+		if (!changed) return;
+		await page.waitForTimeout(300);
+	}
+}
+
 export async function pickDate(page: Page, trigger: Locator, date: Date) {
 	await trigger.click();
 	const cal = openPopover(page);
@@ -39,45 +92,50 @@ export async function pickDate(page: Page, trigger: Locator, date: Date) {
 }
 export async function createLocation(page: Page, name: string) {
 	await gotoApp(page, "/locations");
+	await setPageSize(page);
 	await page.getByRole("button", { name: "Add location" }).click();
 	await dialog(page).locator("input[placeholder]").fill(name);
 	await dialog(page).getByRole("button", { name: "Create" }).click();
-	await expect(page.getByText(name)).toBeVisible();
+	await expect(page.locator("tbody tr", { hasText: name })).toHaveCount(1);
 }
 
 export async function createBuilding(page: Page, locationName: string, name: string) {
 	await gotoApp(page, "/buildings");
+	await setPageSize(page);
 	await page.getByRole("button", { name: "Add building" }).click();
 	await selectOption(page, "Location", locationName);
 	await fillByLabel(page, "Name", name);
 	await dialog(page).getByRole("button", { name: "Create" }).click();
-	await expect(page.getByText(name)).toBeVisible();
+	await expect(page.locator("tbody tr", { hasText: name })).toHaveCount(1);
 }
 
 export async function createRoom(page: Page, opts: { building: string; name: string; rent: string }) {
 	await gotoApp(page, "/rooms");
+	await setPageSize(page);
 	await page.getByRole("button", { name: "Add room" }).click();
 	await selectOption(page, "Building *", opts.building);
 	await fillByLabel(page, "Name", opts.name);
 	await fillByLabel(page, "Capacity", "1");
 	await fillByLabel(page, "Monthly rent", opts.rent);
 	await dialog(page).getByRole("button", { name: "Create room" }).click();
-	await expect(page.getByText(opts.name)).toBeVisible();
+	await expect(page.locator("tbody tr", { hasText: opts.name })).toHaveCount(1);
 }
 
 export async function createRenter(page: Page, name: string) {
 	await gotoApp(page, "/renters");
+	await setPageSize(page);
 	await page.getByRole("button", { name: "Add renter" }).click();
 	await fillByLabel(page, "Name", name);
 	await fillByLabel(page, "Phone", "081200000001");
 	await dialog(page)
 		.getByRole("button", { name: /Create renter/ })
 		.click();
-	await expect(page.getByText(name)).toBeVisible();
+	await expect(page.locator("tbody tr", { hasText: name })).toHaveCount(1);
 }
 
 export async function checkInContract(page: Page, opts: { renter: string; room: string; rent: string }) {
 	await gotoApp(page, "/contracts");
+	await setPageSize(page);
 	await expect(page.getByRole("button", { name: "Check-in" })).toBeVisible({ timeout: 30_000 });
 	await page.getByRole("button", { name: "Check-in" }).click();
 	await selectOption(page, "Renter", opts.renter);
@@ -91,6 +149,7 @@ export async function checkInContract(page: Page, opts: { renter: string; room: 
 
 export async function generateBills(page: Page) {
 	await gotoApp(page, "/bills");
+	await setPageSize(page);
 	// Wait for the generate_bills RPC round-trip, not the ephemeral sonner
 	// toast (its text varies by bill count and is unreliable under retry).
 	// Retry guards against a pre-hydration click that fires no request.
@@ -145,6 +204,7 @@ export async function pickPeriod(page: Page, y: number, m: number, scope?: Locat
 
 export async function expectBillStatus(page: Page, renter: string, status: string) {
 	await gotoApp(page, "/bills");
+	await setPageSize(page);
 	// The page shows an arrears table above the month table; the status under test
 	// belongs to the selected month's rows.
 	const row = page.getByTestId("bills-table").locator("tbody tr", { hasText: renter });

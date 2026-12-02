@@ -41,8 +41,8 @@ export function optionalFilter(column: string, op: ListFilter["op"], value: stri
 	return value ? [{ column, op, value }] : [];
 }
 
-export const PAGE_SIZES = [25, 50, 100] as const;
-export const DEFAULT_PAGE_SIZE = 25;
+export const PAGE_SIZES = [5, 10, 20, 50, 100] as const;
+export const DEFAULT_PAGE_SIZE = 10;
 
 /**
  * Turn a substring filter value into a LIKE pattern. `%` and `_` are escaped so

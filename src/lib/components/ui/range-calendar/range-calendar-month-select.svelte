@@ -18,7 +18,11 @@
 		className
 	)}
 >
-	<RangeCalendarPrimitive.MonthSelect bind:ref class="absolute inset-0 opacity-0" {...restProps}>
+	<RangeCalendarPrimitive.MonthSelect
+		bind:ref
+		class="absolute inset-0 bg-background text-foreground opacity-0 [color-scheme:light] dark:bg-popover dark:text-popover-foreground dark:[color-scheme:dark]"
+		{...restProps}
+	>
 		{#snippet child({ props, monthItems, selectedMonthItem })}
 			<select {...props} {value} {onchange}>
 				{#each monthItems as monthItem (monthItem.value)}

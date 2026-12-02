@@ -214,7 +214,7 @@
 				onclick={closeMobileSidebar}
 			></button>
 		{/if}
-		<main class="soft-scrollbar flex-1 overflow-y-auto p-4 lg:p-8" transition:fade={{ duration: 120 }}>
+		<main class="soft-scrollbar flex-1 overflow-y-auto p-4 [scrollbar-gutter:stable] lg:p-8" transition:fade={{ duration: 120 }}>
 			{#if ready}
 				<div data-testid="app-ready">{@render children()}</div>
 			{:else}

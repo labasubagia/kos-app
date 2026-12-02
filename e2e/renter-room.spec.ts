@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { createBuilding, createLocation, createRenter, createRoom, gotoApp } from "./support/helpers";
+import { createBuilding, createLocation, createRenter, createRoom, gotoApp, setPageSize } from "./support/helpers";
 import { ensureCreds, login, uniqueName } from "./support/harness";
 
 ensureCreds();
@@ -23,6 +23,7 @@ test("renter and room create/delete round-trip", async ({ page }) => {
 
 	// delete renter via UI
 	await gotoApp(page, "/renters");
+	await setPageSize(page);
 	const renterRow = page.locator("tbody tr", { hasText: renter });
 	await renterRow.locator('button[title="Delete"]').click();
 	await page.locator("[data-slot=dialog-content] button", { hasText: /^Delete$/ }).click();

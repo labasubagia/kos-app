@@ -7,6 +7,7 @@ import {
 	generateBillsApi,
 	gotoApp,
 	pickPeriod,
+	setPageSize,
 	recordPayment,
 	seedFixtures,
 } from "./support/helpers";
@@ -74,10 +75,14 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
 
 	// list defaults to the current month
 	await gotoApp(page, "/bills");
+	await setPageSize(page);
 	const now = new Date();
 	await expect(page.locator("[data-testid=month-filter]").first()).toHaveText(
 		`${MONTHS[now.getMonth()]} ${now.getFullYear()}`,
 	);
+	// The month table says which period it shows and that the month filter applies.
+	await expect(page.getByTestId("list-note")).toContainText(`${MONTHS[now.getMonth()]} ${now.getFullYear()}`);
+	await expect(page.getByTestId("list-note")).toContainText("follows the month filter");
 
 	// pay renterA fully → becomes paid; renterB stays unpaid
 	await recordPayment(page, renterA, rent);
@@ -85,6 +90,7 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
 
 	// unpaid (renterB) must render above paid (renterA)
 	await gotoApp(page, "/bills");
+	await setPageSize(page);
 	const rowA = monthRows(page).filter({ hasText: renterA });
 	const rowB = monthRows(page).filter({ hasText: renterB });
 	await expect(rowB.getByText("unpaid")).toBeVisible();
@@ -117,6 +123,7 @@ test("backdated and upfront bill generation for selected period", async ({ page 
 
 	// backdated: generate a past month within the stay window
 	await gotoApp(page, "/bills");
+	await setPageSize(page);
 	await pickPeriod(page, past.getFullYear(), past.getMonth() + 1);
 	await page.getByRole("button", { name: new RegExp(`^Generate ${pastPeriod}`) }).click();
 	const row = monthRows(page).filter({ hasText: renter });
@@ -156,6 +163,7 @@ test("add-bill dialog creates a single bill for the picked renter", async ({ pag
 	const period = `${ahead.getFullYear()}-${String(ahead.getMonth() + 1).padStart(2, "0")}`;
 
 	await gotoApp(page, "/bills");
+	await setPageSize(page);
 	await page.getByRole("button", { name: "Add bill" }).click();
 	const dialog = page.locator("[data-slot=dialog-content]");
 	await selectOption(page, "Contract", renter);
@@ -193,6 +201,7 @@ test("arrears table lists past-due bills across every period", async ({ page }) 
 	const pastPeriod = `${past.getFullYear()}-${String(past.getMonth() + 1).padStart(2, "0")}`;
 
 	await gotoApp(page, "/bills");
+	await setPageSize(page);
 	await pickPeriod(page, past.getFullYear(), past.getMonth() + 1);
 	await page.getByRole("button", { name: new RegExp(`^Generate ${pastPeriod}`) }).click();
 
@@ -200,9 +209,10 @@ test("arrears table lists past-due bills across every period", async ({ page }) 
 	await expect(arrearsRows).toHaveCount(1, { timeout: 30_000 });
 	await expect(arrearsRows).toContainText(pastPeriod);
 
-	// The header reports the whole arrears set (count + outstanding), which the
-	// capped list itself cannot guarantee.
+	// The header reports the whole arrears set (count + outstanding), and the table
+	// pages like every other list instead of capping the rows.
 	await expect(page.getByTestId("arrears-summary")).toContainText(/bills? · Rp/);
+	await expect(page.getByTestId("arrears-card").getByTestId("pagination-summary")).toContainText(/of \d+/);
 
 	// The month filter must not narrow the arrears table: a later month keeps it.
 	await pickPeriod(page, future.getFullYear(), future.getMonth() + 1);

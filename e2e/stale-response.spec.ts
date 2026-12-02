@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { dbClient } from "../tests/support/db";
-import { gotoApp } from "./support/helpers";
+import { gotoApp, setPageSize } from "./support/helpers";
 import { ensureCreds, login, uniqueName } from "./support/harness";
 
 ensureCreds();
@@ -33,6 +33,7 @@ test("a late list response cannot overwrite a row created after it", async ({ pa
 
 	try {
 		await gotoApp(page, "/locations");
+		await setPageSize(page);
 		await page.getByRole("button", { name: "Add location" }).click();
 		await page.locator("[data-slot=dialog-content] input[placeholder]").fill(name);
 		await page.locator("[data-slot=dialog-content] button", { hasText: "Create" }).click();
