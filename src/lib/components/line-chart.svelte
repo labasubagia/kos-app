@@ -111,7 +111,9 @@
 	function xLabelAt(index: number): number {
 		const x = xAt(index);
 		if (axis.rotated) return x;
-		const half = labelWidth / 2;
+		// Half a label, but never more than half the chart: on a card narrower than
+		// the label the clamp range would otherwise invert.
+		const half = Math.min(labelWidth / 2, chartWidth / 2);
 		return Math.min(Math.max(x, half), chartWidth - half);
 	}
 
