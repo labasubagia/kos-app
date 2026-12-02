@@ -124,6 +124,9 @@ erDiagram
 ## Integrity notes
 - `contracts.active` + **partial unique index** on `(room_id, tenant_id) WHERE active` → guarantees the 1-active-contract invariant per tenant.
 - `bills` unique on `(contract_id, period)`.
+- **Every cross-table reference is tenant-bound** (`supabase/migrations/20260101000025_tenant_scoped_foreign_keys.sql`): each parent carries a unique `(id, tenant_id)` key and each child references that pair, so a row of tenant A cannot point at a row of tenant B even when the foreign id is known. Covered: `contracts.renter_id`/`room_id`, `bills.contract_id`, `payments.bill_id`, `buildings.location_id`, `rooms.building_id`, `expenses.location_id`/`building_id` (nullable parents keep `ON DELETE SET NULL` for that column only).
+- The `SECURITY DEFINER` aggregates (`record_payment`, `check_out_contract`, `generate_bills_in_scope`) additionally filter every related row on the contract's `tenant_id`, so a foreign row can never move an outstanding balance, a payment cap or a deposit refund.
+- `check_in_contract` validates that `p_renter_id` and `p_room_id` belong to the same tenant and says so in the error.
 - Room `status` kept in sync via application logic when opening/closing contracts.
 - Hierarchy FK chain enforces `location` > `building` > `room` (unique `(tenant_id,name)` / `(location_id,name)` / `(building_id,name)`); one tenant may hold multiple locations.
 - Payment cap: `record_payment` rejects any payment that would push the sum of payments on a bill above the bill amount (overpayment exception) — enforced both per payment and across the cumulative installments. With `p_bill_id` set, the cap is that bill's remaining balance; without it, the contract's total outstanding balance.

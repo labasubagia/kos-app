@@ -33,6 +33,60 @@ async function createTenant(client: SupabaseClient, name: string): Promise<strin
 	return data as string;
 }
 
+/**
+ * One complete tenant graph (location → building → room, renter, active contract,
+ * one bill) created with the service role, so a test about foreign keys is not
+ * also a test about the owner's own RLS policies.
+ */
+async function seedGraph(
+	admin: SupabaseClient,
+	tenantId: string,
+	label: string,
+): Promise<{
+	locationId: string;
+	buildingId: string;
+	roomId: string;
+	renterId: string;
+	contractId: string;
+	billId: string;
+}> {
+	const insert = async (table: string, row: Record<string, unknown>): Promise<string> => {
+		const { data, error } = await admin.from(table).insert(row).select("id").single();
+		expect(error, `seed ${table} ${label}: ${error?.message}`).toBeNull();
+		return data!.id as string;
+	};
+
+	const locationId = await insert("locations", { tenant_id: tenantId, name: `Location ${label}` });
+	const buildingId = await insert("buildings", {
+		tenant_id: tenantId,
+		location_id: locationId,
+		name: `Building ${label}`,
+	});
+	const roomId = await insert("rooms", {
+		tenant_id: tenantId,
+		building_id: buildingId,
+		name: `Room ${label}`,
+		capacity: 1,
+		monthly_rent: 500000,
+	});
+	const renterId = await insert("renters", { tenant_id: tenantId, name: `Renter ${label}`, phone: "0812" });
+	const contractId = await insert("contracts", {
+		tenant_id: tenantId,
+		renter_id: renterId,
+		room_id: roomId,
+		start_date: "2026-01-10",
+		monthly_rent: 500000,
+	});
+	const billId = await insert("bills", {
+		tenant_id: tenantId,
+		contract_id: contractId,
+		period: "2026-01",
+		amount: 500000,
+		due_date: "2026-01-10",
+	});
+	return { locationId, buildingId, roomId, renterId, contractId, billId };
+}
+
 describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => {
 	const createdUserIds: string[] = [];
 	const createdTenantIds: string[] = [];
@@ -131,5 +185,95 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 			.from("renters")
 			.insert({ tenant_id: tenantA, name: "Sneaky", phone: "0813" });
 		expect(crossErr, "B writing into tenant A must be rejected").not.toBeNull();
+	}, 60_000);
+
+	// Issue #138: RLS checks the row being written, so a foreign key alone used to
+	// decide whether a cross-tenant reference was allowed. Every reference now
+	// carries tenant_id, and Postgres rejects a mismatch before RLS or an RPC can
+	// see it.
+	it("A cannot reference tenant B's rows from its own", async () => {
+		const a = await makeUser("fk-a");
+		const b = await makeUser("fk-b");
+		const clientA = await signIn(a.email);
+		const clientB = await signIn(b.email);
+		const tenantA = await createTenant(clientA, "FK Tenant A");
+		createdTenantIds.push(tenantA);
+		const tenantB = await createTenant(clientB, "FK Tenant B");
+		createdTenantIds.push(tenantB);
+
+		const graphA = await seedGraph(admin, tenantA, "A");
+		const graphB = await seedGraph(admin, tenantB, "B");
+
+		// payments.bill_id → bills: A cannot pay B's bill.
+		const { error: payErr } = await clientA.from("payments").insert({
+			tenant_id: tenantA,
+			bill_id: graphB.billId,
+			amount: 100000,
+		});
+		expect(payErr, "A recording a payment on B's bill must be rejected").not.toBeNull();
+
+		// contracts.renter_id → renters: A cannot contract B's renter in A's room.
+		// A fresh room is used on purpose: graphA.roomId already holds an active
+		// contract, so reusing it would be rejected by contracts_single_active_idx
+		// and would prove nothing about the foreign key.
+		const { data: spareRoom, error: spareErr } = await admin
+			.from("rooms")
+			.insert({ tenant_id: tenantA, building_id: graphA.buildingId, name: "Room A spare", monthly_rent: 500000 })
+			.select("id")
+			.single();
+		expect(spareErr, `seed spare room: ${spareErr?.message}`).toBeNull();
+
+		const { error: renterErr } = await clientA.from("contracts").insert({
+			tenant_id: tenantA,
+			renter_id: graphB.renterId,
+			room_id: spareRoom!.id,
+			start_date: "2026-02-01",
+			monthly_rent: 500000,
+		});
+		expect(renterErr?.code, "A referencing B's renter must be rejected by the tenant-bound FK").toBe("23503");
+
+		// contracts.room_id → rooms: B's room cannot be used by A either.
+		const { error: roomErr } = await clientA.from("contracts").insert({
+			tenant_id: tenantA,
+			renter_id: graphA.renterId,
+			room_id: graphB.roomId,
+			start_date: "2026-02-01",
+			monthly_rent: 500000,
+		});
+		expect(roomErr, "A referencing B's room must be rejected").not.toBeNull();
+
+		// expenses.location_id → locations (nullable parent, still tenant-bound).
+		const { error: expenseErr } = await clientA.from("expenses").insert({
+			tenant_id: tenantA,
+			location_id: graphB.locationId,
+			amount: 50000,
+			category: "other",
+		});
+		expect(expenseErr, "A referencing B's location must be rejected").not.toBeNull();
+
+		// The privileged check-in RPC refuses the same reference with a readable error
+		// instead of creating an unpayable contract (the old bypass).
+		const { error: rpcErr } = await clientA.rpc("check_in_contract", {
+			p_renter_id: graphB.renterId,
+			p_room_id: graphA.roomId,
+			p_start_date: "2026-02-01",
+			p_end_date: null,
+			p_monthly_rent: 500000,
+			p_deposit: 0,
+			p_grace_days: 0,
+			p_late_fee_per_period: 0,
+		});
+		expect(rpcErr?.message ?? "", "check_in with B's renter must be rejected").toContain(
+			"renter belongs to another tenant",
+		);
+
+		// Sanity: A can still reference its own rows, so the constraint is not just
+		// blocking every write.
+		const { error: ownErr } = await clientA.from("payments").insert({
+			tenant_id: tenantA,
+			bill_id: graphA.billId,
+			amount: 100000,
+		});
+		expect(ownErr, "A paying its own bill: " + ownErr?.message).toBeNull();
 	}, 60_000);
 });
