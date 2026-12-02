@@ -218,6 +218,9 @@ instead (`supabase/migrations/20260101000018_arrears_summary.sql`):
   numeric)`: every payment and expense booked strictly before the day. Their
   difference is the balance the running-balance chart starts from. `stable`,
   `security invoker`, granted to `authenticated`.
+- `payments (tenant_id, date)` and `expenses (tenant_id, date)` indexes
+  (`20260101000032_cashflow_date_indexes.sql`) back both RPCs and the ledger's
+  date filter/order, so a range change never scans a tenant's whole history.
 
 ## RPCs
 `security definer`, `set search_path = public`, granted to `authenticated`, and
