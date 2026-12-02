@@ -38,7 +38,7 @@ test("payment picker splits arrears from current billing and shows the remaining
 
 	await gotoApp(page, "/payments");
 	await page.getByRole("button", { name: "Record payment" }).click();
-	await selectOption(page, "Contract", renter);
+	await selectOption(page, "Renter", renter);
 
 	const card = page.locator("[data-slot=contract-info-card]");
 	await expect(card).toBeVisible();
@@ -65,7 +65,7 @@ test("payment picker splits arrears from current billing and shows the remaining
 	await gotoApp(page, "/payments");
 	await page.getByRole("button", { name: "Record payment" }).click();
 	// Selecting it at all proves the contract with only-ahead billing is offered.
-	await selectOption(page, "Contract", renter);
+	await selectOption(page, "Renter", renter);
 	await expect(card.getByText("Upcoming", { exact: true })).toHaveCount(0);
 	await expect(card.locator("[data-slot=outstanding-upcoming]")).toHaveCount(0);
 	await expect(total.getByText(balance.toLocaleString("id-ID"))).toBeVisible();

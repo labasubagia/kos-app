@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	import {
+		latestPaymentForBill,
 		listBillPeriodOptions,
 		listContractsWithOpenBills,
 		listPaymentsPage,
@@ -297,20 +298,48 @@
 	// default option.
 	const FIFO = "fifo";
 	let openPay = $state(false);
+	// Renter first: the owner knows the person, not the contract row (#180).
+	let payRenter = $state("");
 	let payContract = $state("");
-	// FIFO applies the payment to the oldest bills; a bill id pays that period only.
+	// Oldest-first is the default; a bill id pays that period only and is only
+	// reachable behind the allocation disclosure.
 	let payBillId = $state<string>(FIFO);
 	let payAmount = $state<number | null>(null);
 	let payMethod = $state<PaymentMethod>("cash");
 	let payDate = $state("");
 	let payNotes = $state("");
 	let payBusy = $state(false);
-	const paySelected = $derived(contracts.find((c) => c.id === payContract) ?? null);
+	// The per-period choice is behind a disclosure; oldest-first needs no opening.
+	let allocationOpen = $state(false);
+	// What the last run booked, so the outcome (and, when it can be named exactly,
+	// the receipt) outlives the dialog.
+	let payResult = $state<{ renter: string; amount: number; payment: Payment | null } | null>(null);
+
+	// Renters that have something to pay, and their open-bill contracts.
+	const renterChoices = $derived(
+		[...new Set(contracts.map((c) => c.renter_name))].toSorted().map((name) => {
+			const held = contracts.filter((c) => c.renter_name === name).length;
+			return { value: name, label: name, hint: held === 1 ? "1 contract" : `${held} contracts` };
+		}),
+	);
+	const renterContracts = $derived(contracts.filter((c) => c.renter_name === payRenter));
+	const paySelected = $derived(
+		renterContracts.find((c) => c.id === payContract) ?? (renterContracts.length === 1 ? renterContracts[0] : null),
+	);
+	const contractItems = $derived(
+		renterContracts.map((c) => ({
+			value: c.id,
+			label: `${c.room_name} · ${c.start_date} → ${c.end_date ?? "open"}`,
+			hint: idr(c.outstanding.payable),
+		})),
+	);
 	const payBills = $derived(paySelected?.bills ?? []);
 	const payBill = $derived(payBillId === FIFO ? null : (payBills.find((b) => b.id === payBillId) ?? null));
-	const payPeriodItems = $derived([
-		{ value: FIFO, label: "Oldest first (FIFO)" },
-		...payBills.map((b) => ({
+	// What one click should be able to settle: the payable split, never `total`,
+	// because a bill that is not owed yet is not part of what the owner is paying.
+	const payFull = $derived(paySelected?.outstanding.payable ?? 0);
+	const payPeriodItems = $derived(
+		payBills.map((b) => ({
 			value: b.id,
 			label: [
 				b.period,
@@ -321,7 +350,8 @@
 				.filter(Boolean)
 				.join(" · "),
 		})),
-	]);
+	);
+	const payAllocationItems = $derived([{ value: FIFO, label: "Oldest bills first" }, ...payPeriodItems]);
 
 	// A payment above the chosen period's balance is explained before the RPC is
 	// called. Only the chosen period is blocked here: the FIFO default keeps the
@@ -333,28 +363,35 @@
 		return amount > payBill.balance ? `Amount exceeds the ${idr(payBill.balance)} balance of ${payBill.period}.` : "";
 	});
 
-	// Changing the contract invalidates the period choice; changing the period
-	// keeps the typed amount (only its validation follows the chosen bill).
-	let lastPayContract = "";
+	// Changing the renter or the contract invalidates the period choice. The amount
+	// is only prefilled while it is still empty, so a typed figure survives a
+	// contract change and is never silently overwritten.
+	let lastPayKey = "";
 	$effect(() => {
-		if (payContract === lastPayContract) return;
-		lastPayContract = payContract;
+		const key = `${payRenter}|${paySelected?.id ?? ""}`;
+		if (key === lastPayKey) return;
+		lastPayKey = key;
 		payBillId = FIFO;
+		allocationOpen = false;
+		if (payAmount === null) payAmount = payFull > 0 ? payFull : null;
 	});
 
 	function openRecord() {
+		payRenter = "";
 		payContract = "";
 		payBillId = FIFO;
 		payAmount = null;
 		payMethod = "cash";
 		payDate = "";
 		payNotes = "";
+		payResult = null;
+		allocationOpen = false;
 		openPay = true;
 	}
 
 	async function submitPayment() {
-		if (!payContract || !payAmount) {
-			toast.error("Contract and amount are required");
+		if (!paySelected || !payAmount) {
+			toast.error("Renter and amount are required");
 			return;
 		}
 		if (!(Number(payAmount) > 0)) {
@@ -365,25 +402,45 @@
 			toast.error(payBlockedReason);
 			return;
 		}
+		const rentedBy = payRenter;
+		const paid = Number(payAmount);
+		const pinned = payBill;
 		payBusy = true;
 		const { error } = await recordPayment({
-			p_contract_id: payContract,
-			p_amount: Number(payAmount),
+			p_contract_id: paySelected.id,
+			p_amount: paid,
 			p_method: payMethod,
 			p_date: payDate || undefined,
 			p_notes: payNotes || null,
 			p_bill_id: payBill?.id ?? null,
 		});
-		payBusy = false;
 		if (error) {
+			payBusy = false;
 			toast.error(error.message);
 			return;
 		}
+		// A run pinned to one bill books exactly one payment row, so its receipt is
+		// exact. An oldest-first run spreads across bills and cannot be named here.
+		let payment: Payment | null = null;
+		if (pinned) {
+			const { data } = await latestPaymentForBill(pinned.id, paid);
+			payment = (data as unknown as Payment | null) ?? null;
+		}
+		payBusy = false;
+		payResult = { renter: rentedBy, amount: paid, payment };
 		toast.success("Payment recorded");
 		openPay = false;
 		await Promise.all([list.load(loadPage), loadOptions()]);
 	}
 	let receiptPayment = $state<Payment | null>(null);
+
+	// Oldest-first runs cannot name a single receipt, so the outcome offers the
+	// filtered list instead of guessing which row to print.
+	function showResultRenter() {
+		if (!payResult) return;
+		filterRenter = payResult.renter;
+		payResult = null;
+	}
 
 	function openReceipt(p: Payment) {
 		receiptPayment = p;
@@ -394,7 +451,7 @@
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
 			<h1 class="text-3xl font-bold tracking-tight">Payments</h1>
-			<p class="text-sm text-muted-foreground">Record payments — one period directly, or the oldest bills first</p>
+			<p class="text-sm text-muted-foreground">Record payments — oldest bills first, or one period only</p>
 		</div>
 	</div>
 
@@ -475,6 +532,34 @@
 			<Button size="sm" onclick={openRecord} disabled={contracts.length === 0}>Record payment</Button>
 		{/snippet}
 	</FilterBar>
+
+	{#if payResult}
+		<div
+			class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-muted/40 px-4 py-2 text-sm"
+			data-testid="payment-result"
+		>
+			<span role="status">
+				Payment recorded for {payResult.renter} · {idr(payResult.amount)}.{#if !payResult.payment}
+					Receipts are per bill — open a row below to print one.{/if}
+			</span>
+			<div class="flex items-center gap-3">
+				{#if payResult.payment}
+					<Button size="sm" variant="outline" onclick={() => payResult?.payment && openReceipt(payResult.payment)}
+						>Print receipt</Button
+					>
+				{:else}
+					<Button size="sm" variant="outline" onclick={showResultRenter}>View payments</Button>
+				{/if}
+				<button
+					type="button"
+					class="text-muted-foreground text-xs underline underline-offset-2 hover:text-foreground"
+					onclick={() => (payResult = null)}
+				>
+					Dismiss
+				</button>
+			</div>
+		</div>
+	{/if}
 
 	<div class="rounded-2xl border bg-card">
 		{#if loading}
@@ -573,57 +658,92 @@
 		<Dialog.Content>
 			<Dialog.Header>
 				<Dialog.Title>Record payment</Dialog.Title>
-				<Dialog.Description>Oldest unpaid bill first, or choose one period to pay</Dialog.Description>
+				<Dialog.Description>Who is paying, and how the money should be applied</Dialog.Description>
 			</Dialog.Header>
 			<div class="grid gap-4 py-4">
 				<div class="grid gap-2">
-					<Label for="pay-contract">Contract</Label>
+					<Label for="pay-renter">Renter</Label>
 					<FieldCombobox
-						id="pay-contract"
-						bind:value={payContract}
-						items={contracts.map((c) => ({ value: c.id, label: c.renter_name, hint: c.room_name }))}
-						placeholder="Select contract with balance"
+						id="pay-renter"
+						bind:value={payRenter}
+						items={renterChoices}
+						placeholder="Select renter with a balance"
 						searchPlaceholder="Search renters..."
-						emptyText="No contract with an outstanding bill."
+						emptyText="No renter has an outstanding bill."
+						onchange={() => (payContract = "")}
 					/>
-					{#if paySelected}
-						<ContractInfoCard
-							contract={paySelected}
-							outstanding={paySelected.outstanding}
-							selected={payBill
-								? {
-										period: payBill.period,
-										balance: payBill.balance,
-										due_date: payBill.due_date,
-										due_stage: payBill.due_stage,
-									}
-								: null}
+				</div>
+				{#if renterContracts.length > 1}
+					<div class="grid gap-2">
+						<Label for="pay-contract">Contract</Label>
+						<FieldCombobox
+							id="pay-contract"
+							bind:value={payContract}
+							items={contractItems}
+							placeholder="Select which contract"
+							searchPlaceholder="Search rooms..."
+							emptyText="No contract with an outstanding bill."
 						/>
-					{/if}
-				</div>
-				<div class="grid gap-2">
-					<Label for="pay-period">Period</Label>
-					<Select type="single" bind:value={payBillId} items={payPeriodItems} disabled={!paySelected}>
-						<SelectTrigger class="w-full" id="pay-period"><SelectValue /></SelectTrigger>
-						<SelectContent>
-							{#each payPeriodItems as item (item.value)}
-								<SelectItem value={item.value} label={item.label}>{item.label}</SelectItem>
-							{/each}
-						</SelectContent>
-					</Select>
-					<p class="text-muted-foreground text-xs">
-						{#if payBill}
-							Pays {payBill.period} only — {idr(payBill.balance)} outstanding{#if payBill.due_date}, due
-								{payBill.due_date}{/if}.
-						{:else}
-							Applied to the oldest unpaid bills first.
-						{/if}
-					</p>
-				</div>
+						<p class="text-muted-foreground text-xs">
+							This renter holds {renterContracts.length} contracts — pick the one being paid.
+						</p>
+					</div>
+				{/if}
+				{#if paySelected}
+					<ContractInfoCard
+						contract={paySelected}
+						outstanding={paySelected.outstanding}
+						selected={payBill
+							? {
+									period: payBill.period,
+									balance: payBill.balance,
+									due_date: payBill.due_date,
+									due_stage: payBill.due_stage,
+								}
+							: null}
+					/>
+				{/if}
+				<details class="rounded-none border" bind:open={allocationOpen}>
+					<summary class="cursor-pointer px-3 py-2 text-sm font-medium" data-testid="allocation-toggle">
+						Allocation: {payBill ? `${payBill.period} only` : "oldest bills first"}
+					</summary>
+					<div class="grid gap-2 border-t p-3">
+						<Label for="pay-allocation">Apply to</Label>
+						<Select type="single" bind:value={payBillId} items={payAllocationItems} disabled={!paySelected}>
+							<SelectTrigger class="w-full" id="pay-allocation"><SelectValue /></SelectTrigger>
+							<SelectContent>
+								<SelectItem value={FIFO} label="Oldest bills first">Oldest bills first</SelectItem>
+								{#each payPeriodItems as item (item.value)}
+									<SelectItem value={item.value} label={item.label}>{item.label}</SelectItem>
+								{/each}
+							</SelectContent>
+						</Select>
+						<p class="text-muted-foreground text-xs">
+							{#if payBill}
+								Pays {payBill.period} only — {idr(payBill.balance)} outstanding{#if payBill.due_date}, due
+									{payBill.due_date}{/if}.
+							{:else}
+								Applied to the oldest unpaid bills first.
+							{/if}
+						</p>
+					</div>
+				</details>
 				<div class="grid grid-cols-2 gap-4">
 					<div class="grid gap-2">
-						<Label>Amount (IDR)</Label>
-						<Input.Root type="number" min="0" bind:value={payAmount} placeholder="0" />
+						<div class="flex flex-wrap items-baseline justify-between gap-2">
+							<Label for="pay-amount">Amount (IDR)</Label>
+							{#if payFull > 0 && Number(payAmount ?? 0) !== payFull}
+								<button
+									type="button"
+									class="text-muted-foreground text-xs underline underline-offset-2 hover:text-foreground"
+									data-testid="pay-full"
+									onclick={() => (payAmount = payFull)}
+								>
+									Use full {idr(payFull)}
+								</button>
+							{/if}
+						</div>
+						<Input.Root id="pay-amount" type="number" min="0" bind:value={payAmount} placeholder="0" />
 					</div>
 					<div class="grid gap-2">
 						<Label>Method</Label>
