@@ -9,6 +9,10 @@
 @source "./**/*.{svelte,ts}";
 
 :root {
+	/* Native controls (select popups, scrollbars, date fields) follow the app
+	theme instead of the OS one: a dark OS otherwise paints the calendar's
+	month/year select popup black on a light page. */
+	color-scheme: light;
 	--background: oklch(0.985 0 0);
 	--foreground: oklch(0.13 0 0);
 	--card: oklch(1 0 0);
@@ -69,6 +73,7 @@
 }
 
 .dark {
+	color-scheme: dark;
 	--background: oklch(0.1 0 0);
 	--foreground: oklch(0.985 0 0);
 	--card: oklch(0.12 0.01 258);
@@ -195,6 +200,34 @@
 	html.app-shell,
 	html.app-shell body {
 		overflow: hidden;
+	}
+}
+
+/* One scrollbar for every scroll container in the app — the page shell, the
+   sidebar, tables, dialogs and popovers. Only some of them carry the
+   `soft-scrollbar` utility, so without this rule a page could show the thin,
+   square in-app scrollbar next to a native OS one (and a dark OS painted the
+   native ones dark on a light page). Same width, square corners and thumb
+   colours everywhere keeps the pages consistent. */
+@layer base {
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: var(--scrollbar-thumb) transparent;
+	}
+
+	*::-webkit-scrollbar {
+		width: 8px;
+		height: 8px;
+	}
+	*::-webkit-scrollbar-track {
+		background: transparent;
+	}
+	*::-webkit-scrollbar-thumb {
+		background: var(--scrollbar-thumb);
+		border-radius: 0;
+	}
+	*::-webkit-scrollbar-thumb:hover {
+		background: var(--scrollbar-thumb-strong);
 	}
 }
 
