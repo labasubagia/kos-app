@@ -21,6 +21,52 @@ export function monthKey(date: Date): string {
 	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
+// ---- days ----
+// The balance chart works on whole days (YYYY-MM-DD). Day arithmetic runs in
+// UTC so a daylight-saving change can never make a day 23 or 25 hours long and
+// skip or repeat a date in the series.
+
+/** Day key YYYY-MM-DD for a Date (local time). */
+export function dayKey(date: Date): string {
+	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function dayToUtc(day: string): Date {
+	const [year, month, date] = day.split("-").map(Number);
+	return new Date(Date.UTC(year, month - 1, date));
+}
+
+function utcToDay(date: Date): string {
+	return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
+}
+
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** True for a well-formed YYYY-MM-DD string. */
+export function isDay(value: string | null | undefined): value is string {
+	return !!value && DAY_PATTERN.test(value);
+}
+
+/** Shift a YYYY-MM-DD day by whole days (negative goes back). */
+export function shiftDay(day: string, delta: number): string {
+	const date = dayToUtc(day);
+	date.setUTCDate(date.getUTCDate() + delta);
+	return utcToDay(date);
+}
+
+/** Full days between two YYYY-MM-DD days (0 when they are the same day). */
+export function daySpan(from: string, to: string): number {
+	return Math.round((dayToUtc(to).getTime() - dayToUtc(from).getTime()) / 86_400_000);
+}
+
+/** Inclusive list of YYYY-MM-DD days from `from` to `to`; empty when reversed. */
+export function dayRange(from: string, to: string): string[] {
+	if (!isDay(from) || !isDay(to) || from > to) return [];
+	const days: string[] = [];
+	for (let day = from; day <= to; day = shiftDay(day, 1)) days.push(day);
+	return days;
+}
+
 /** Shift a YYYY-MM period by whole months (negative goes back). */
 export function shiftMonth(period: string, delta: number): string {
 	const [year, month] = period.split("-").map(Number);
@@ -79,6 +125,118 @@ export interface FinanceTotals {
 	net: number;
 	/** Months with at least one payment or expense — the span the data covers. */
 	months: number;
+}
+
+/** One row of `daily_cashflow`: a day that had a payment or an expense. */
+export interface DailyCashflowRow {
+	/** YYYY-MM-DD */
+	day: string;
+	income: number;
+	expenses: number;
+}
+
+export interface DailyCashflowPoint extends DailyCashflowRow {
+	net: number;
+}
+
+/**
+ * Zero-filled daily series for [from, to].
+ *
+ * Every day in the window gets a point, in calendar order, so the balance line
+ * is continuous and a day without money movement is a flat step instead of a
+ * gap. Rows outside the window are ignored and duplicate rows for one day are
+ * summed.
+ */
+export function fillDailyGaps(rows: readonly DailyCashflowRow[], from: string, to: string): DailyCashflowPoint[] {
+	const byDay = new Map<string, { income: number; expenses: number }>();
+	for (const row of rows) {
+		const key = String(row.day).slice(0, 10);
+		const entry = byDay.get(key) ?? { income: 0, expenses: 0 };
+		entry.income += Number(row.income) || 0;
+		entry.expenses += Number(row.expenses) || 0;
+		byDay.set(key, entry);
+	}
+	return dayRange(from, to).map((day) => {
+		const entry = byDay.get(day);
+		const income = entry?.income ?? 0;
+		const expenses = entry?.expenses ?? 0;
+		return { day, income, expenses, net: income - expenses };
+	});
+}
+
+export interface BalancePoint extends DailyCashflowPoint {
+	/** Balance at the end of the day: opening balance + every net so far. */
+	balance: number;
+}
+
+/**
+ * Running balance over a zero-filled day series. `opening` is the balance
+ * carried into the first day (every payment minus every expense before it).
+ */
+export function runningBalance(points: readonly DailyCashflowPoint[], opening: number): BalancePoint[] {
+	let balance = Number(opening) || 0;
+	return points.map((point) => {
+		balance += point.net;
+		return { ...point, balance };
+	});
+}
+
+export type SignTone = "positive" | "negative" | "zero";
+
+/** The tone of one value: above zero, below it, or exactly zero. */
+export function signTone(value: number): SignTone {
+	if (value > 0) return "positive";
+	if (value < 0) return "negative";
+	return "zero";
+}
+
+/**
+ * A point along a series: `t` is the fraction from `values[index]` toward
+ * `values[index + 1]`, so a zero crossing can sit between two days.
+ */
+export interface SignPoint {
+	index: number;
+	t: number;
+}
+
+/** One piece of the line that keeps a single tone end to end. */
+export interface SignPiece {
+	a: SignPoint;
+	b: SignPoint;
+	tone: SignTone;
+}
+
+/**
+ * Split a series into pieces that each keep one tone, cutting a segment at zero
+ * so the line can be coloured green above zero, grey at zero and red below it.
+ *
+ * A segment with one end exactly at zero keeps the tone of its non-zero end (a
+ * rising line from zero is positive); a flat zero stretch is grey.
+ */
+export function signPieces(values: readonly number[]): SignPiece[] {
+	const pieces: SignPiece[] = [];
+	for (let i = 1; i < values.length; i++) {
+		const v0 = Number(values[i - 1]) || 0;
+		const v1 = Number(values[i]) || 0;
+		const index = i - 1;
+
+		if (v0 === 0 || v1 === 0) {
+			const tone = signTone(v0 === 0 && v1 === 0 ? 0 : v0 === 0 ? v1 : v0);
+			pieces.push({ a: { index, t: 0 }, b: { index, t: 1 }, tone });
+			continue;
+		}
+
+		if (v0 > 0 === v1 > 0) {
+			pieces.push({ a: { index, t: 0 }, b: { index, t: 1 }, tone: signTone(v0) });
+			continue;
+		}
+
+		// The line crosses zero: cut it there so each side keeps its tone.
+		const t = v0 / (v0 - v1);
+		pieces.push({ a: { index, t: 0 }, b: { index, t }, tone: signTone(v0) });
+		pieces.push({ a: { index, t }, b: { index, t: 1 }, tone: signTone(v1) });
+	}
+	return pieces;
 }
 
 /** All-time totals over every row the function returned. */

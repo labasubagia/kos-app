@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
 	axisScale,
+	dayKey,
+	dayRange,
+	daySpan,
+	fillDailyGaps,
 	fillMonthlyGaps,
 	financeTotals,
 	formatCompactIDR,
+	isDay,
 	isEmptyCashflow,
 	monthKey,
 	monthRange,
+	runningBalance,
+	shiftDay,
+	signPieces,
+	signTone,
 	shiftMonth,
 	trailingRange,
 } from "../finance";
@@ -149,5 +158,142 @@ describe("axisScale", () => {
 		for (let i = 2; i < ticks.length; i++) {
 			expect(ticks[i] - ticks[i - 1]).toBeCloseTo(step, 6);
 		}
+	});
+});
+
+describe("dayKey / shiftDay / dayRange", () => {
+	it("formats a local date as YYYY-MM-DD", () => {
+		expect(dayKey(new Date(2026, 0, 5))).toBe("2026-01-05");
+		expect(dayKey(new Date(2026, 11, 31))).toBe("2026-12-31");
+	});
+
+	it("shifts across month, year and leap-day boundaries both ways", () => {
+		expect(shiftDay("2026-03-01", -1)).toBe("2026-02-28");
+		expect(shiftDay("2024-02-28", 1)).toBe("2024-02-29");
+		expect(shiftDay("2025-12-31", 1)).toBe("2026-01-01");
+		expect(shiftDay("2026-01-01", -1)).toBe("2025-12-31");
+	});
+
+	it("counts whole days between two dates", () => {
+		expect(daySpan("2026-01-01", "2026-01-01")).toBe(0);
+		expect(daySpan("2026-01-01", "2026-03-01")).toBe(59);
+	});
+
+	it("lists an inclusive range, one point per day", () => {
+		expect(dayRange("2026-01-30", "2026-02-02")).toEqual(["2026-01-30", "2026-01-31", "2026-02-01", "2026-02-02"]);
+	});
+
+	it("returns nothing for a reversed or malformed range", () => {
+		expect(dayRange("2026-02-02", "2026-01-30")).toEqual([]);
+		expect(dayRange("", "2026-01-30")).toEqual([]);
+		expect(isDay("2026-1-3")).toBe(false);
+		expect(isDay("2026-01-03")).toBe(true);
+	});
+});
+
+describe("fillDailyGaps", () => {
+	const rows = [
+		{ day: "2026-01-01", income: 1_000_000, expenses: 250_000 },
+		{ day: "2026-01-03", income: 0, expenses: 500_000 },
+	];
+
+	it("returns one point per day in calendar order", () => {
+		const points = fillDailyGaps(rows, "2026-01-01", "2026-01-03");
+		expect(points.map((p) => p.day)).toEqual(["2026-01-01", "2026-01-02", "2026-01-03"]);
+	});
+
+	it("fills a day without a row with zeros", () => {
+		const points = fillDailyGaps(rows, "2026-01-01", "2026-01-03");
+		expect(points[1]).toEqual({ day: "2026-01-02", income: 0, expenses: 0, net: 0 });
+	});
+
+	it("computes net per day and ignores rows outside the window", () => {
+		const points = fillDailyGaps(
+			[...rows, { day: "2025-12-31", income: 9_000_000, expenses: 0 }],
+			"2026-01-01",
+			"2026-01-03",
+		);
+		expect(points).toHaveLength(3);
+		expect(points[0].net).toBe(750_000);
+		expect(points[2].net).toBe(-500_000);
+	});
+
+	it("sums duplicate rows for the same day", () => {
+		const points = fillDailyGaps(
+			[
+				{ day: "2026-01-01", income: 100_000, expenses: 10_000 },
+				{ day: "2026-01-01", income: 50_000, expenses: 5_000 },
+			],
+			"2026-01-01",
+			"2026-01-01",
+		);
+		expect(points[0]).toEqual({ day: "2026-01-01", income: 150_000, expenses: 15_000, net: 135_000 });
+	});
+});
+
+describe("runningBalance", () => {
+	const points = fillDailyGaps(
+		[
+			{ day: "2026-01-01", income: 1_000_000, expenses: 250_000 },
+			{ day: "2026-01-03", income: 0, expenses: 500_000 },
+		],
+		"2026-01-01",
+		"2026-01-03",
+	);
+
+	it("starts from the opening balance and accumulates every day", () => {
+		const series = runningBalance(points, 200_000);
+		expect(series.map((p) => p.balance)).toEqual([950_000, 950_000, 450_000]);
+	});
+
+	it("keeps a flat day at the previous balance", () => {
+		const series = runningBalance(points, 0);
+		expect(series[1].balance).toBe(series[0].balance);
+	});
+
+	it("goes negative when the opening balance cannot cover the expenses", () => {
+		const series = runningBalance(points, -2_000_000);
+		expect(series[0].balance).toBe(-1_250_000);
+	});
+});
+
+describe("signTone / signPieces", () => {
+	it("maps a value to its tone", () => {
+		expect(signTone(150)).toBe("positive");
+		expect(signTone(-1)).toBe("negative");
+		expect(signTone(0)).toBe("zero");
+	});
+
+	it("keeps a segment on one side of zero as one piece", () => {
+		expect(signPieces([100, 250])).toEqual([{ a: { index: 0, t: 0 }, b: { index: 0, t: 1 }, tone: "positive" }]);
+		expect(signPieces([-100, -250])).toEqual([{ a: { index: 0, t: 0 }, b: { index: 0, t: 1 }, tone: "negative" }]);
+	});
+
+	it("cuts a segment that crosses zero at the crossing", () => {
+		const pieces = signPieces([100, -100]);
+		expect(pieces).toEqual([
+			{ a: { index: 0, t: 0 }, b: { index: 0, t: 0.5 }, tone: "positive" },
+			{ a: { index: 0, t: 0.5 }, b: { index: 0, t: 1 }, tone: "negative" },
+		]);
+	});
+
+	it("puts the crossing at the right fraction of an uneven segment", () => {
+		const [, second] = signPieces([300, -100]);
+		expect(second.a.t).toBeCloseTo(0.75, 6);
+	});
+
+	it("keeps a flat zero stretch grey", () => {
+		expect(signPieces([0, 0]).map((p) => p.tone)).toEqual(["zero"]);
+	});
+
+	it("colours a segment leaving zero by the side it moves to", () => {
+		expect(signPieces([0, 100])[0].tone).toBe("positive");
+		expect(signPieces([0, -100])[0].tone).toBe("negative");
+		expect(signPieces([100, 0])[0].tone).toBe("positive");
+		expect(signPieces([-100, 0])[0].tone).toBe("negative");
+	});
+
+	it("returns one piece per segment for a flat series", () => {
+		expect(signPieces([50, 50, 50])).toHaveLength(2);
 	});
 });

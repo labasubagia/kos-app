@@ -8,12 +8,18 @@
 		/** Emphasised series draw last, thicker, with a fill under the line. */
 		emphasize?: boolean;
 		dashed?: boolean;
+		/**
+		 * Colour the line by the sign of its value instead of one flat colour: green
+		 * above zero, grey at zero, red below it. The line is drawn as one path per
+		 * colour run, and a segment that crosses zero is cut at the crossing.
+		 */
+		signColors?: { positive: string; negative: string; zero: string };
 	}
 </script>
 
 <script lang="ts">
 	import { formatIDR } from "$lib/logic/bills";
-	import { axisScale, formatCompactIDR } from "$lib/logic/finance";
+	import { axisScale, formatCompactIDR, signPieces, type SignTone } from "$lib/logic/finance";
 
 	// Self-contained inline SVG line chart: no charting dependency and no canvas,
 	// so the static adapter build keeps working.
@@ -66,6 +72,54 @@
 	}
 
 	const zeroY = $derived(yAt(0));
+
+	const colorAt = (item: ChartSeries, value: number): string => {
+		if (!item.signColors) return item.color;
+		if (value > 0) return item.signColors.positive;
+		if (value < 0) return item.signColors.negative;
+		return item.signColors.zero;
+	};
+	const legendBackground = (item: ChartSeries): string => {
+		if (!item.signColors) return item.color;
+		const { positive, negative, zero } = item.signColors;
+		return `linear-gradient(to right, ${positive} 0%, ${positive} 32%, ${zero} 50%, ${negative} 68%, ${negative} 100%)`;
+	};
+
+	/**
+	 * Split a sign-coloured series into one path per colour run, so each part of the
+	 * line takes the colour of its own value: green above zero, grey at zero, red
+	 * below it. `signPieces` does the cutting, including at a zero crossing;
+	 * consecutive pieces of the same tone share one path.
+	 */
+	function signSegments(item: ChartSeries): { d: string; color: string }[] {
+		const colors = item.signColors;
+		if (!colors) return [];
+		const toneColor: Record<SignTone, string> = {
+			positive: colors.positive,
+			negative: colors.negative,
+			zero: colors.zero,
+		};
+		const xy = (point: { index: number; t: number }) => {
+			const x = xAt(point.index) + (xAt(point.index + 1) - xAt(point.index)) * point.t;
+			const value = item.values[point.index] * (1 - point.t) + item.values[point.index + 1] * point.t;
+			return { x, y: yAt(value) };
+		};
+
+		const runs: { d: string; color: string }[] = [];
+		let current: { d: string; color: string } | null = null;
+		for (const piece of signPieces(item.values)) {
+			const a = xy(piece.a);
+			const b = xy(piece.b);
+			const color = toneColor[piece.tone];
+			if (current && current.color === color) {
+				current.d += ` L${b.x},${b.y}`;
+				continue;
+			}
+			current = { color, d: `M${a.x},${a.y} L${b.x},${b.y}` };
+			runs.push(current);
+		}
+		return runs;
+	}
 
 	function pathFor(values: number[]): string {
 		return values.map((v, i) => `${i === 0 ? "M" : "L"}${xAt(i)},${yAt(v)}`).join(" ");
@@ -126,10 +180,10 @@
 </script>
 
 <div class="w-full" bind:clientWidth={containerWidth}>
-	<div class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+	<div class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" data-testid="line-chart-legend">
 		{#each series as s (s.key)}
 			<span class="flex items-center gap-1.5">
-				<span class="h-0.5 w-4 rounded-full" style="background: {s.color}"></span>
+				<span class="h-0.5 w-4 rounded-full" style="background: {legendBackground(s)}"></span>
 				{s.label}
 			</span>
 		{/each}
@@ -185,24 +239,42 @@
 
 				<!-- areas first so the lines stay on top -->
 				{#each series as s (s.key)}
-					{#if s.emphasize}
+					{#if s.emphasize && !s.signColors}
 						<path d={areaFor(s.values)} style="fill: {s.color}" opacity="0.08" />
 					{/if}
 				{/each}
 
 				<!-- lines, draw-in animation disabled under prefers-reduced-motion -->
 				{#each series as s (s.key)}
-					<path
-						class="chart-line"
-						class:dashed={s.dashed}
-						pathLength="1"
-						d={pathFor(s.values)}
-						fill="none"
-						style="stroke: {s.color}"
-						stroke-width={s.emphasize ? 2.5 : 1.75}
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
+				<!-- lines coloured by the sign of their value, or one flat colour -->
+				{#each series as s (s.key)}
+					{#if s.signColors}
+						{#each signSegments(s) as segment, i (i)}
+							<path
+								class="chart-line"
+								pathLength="1"
+								d={segment.d}
+								fill="none"
+								style="stroke: {segment.color}"
+								stroke-width={s.emphasize ? 2.5 : 1.75}
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							/>
+						{/each}
+					{:else}
+						<path
+							class="chart-line"
+							class:dashed={s.dashed}
+							pathLength="1"
+							d={pathFor(s.values)}
+							fill="none"
+							style="stroke: {s.color}"
+							stroke-width={s.emphasize ? 2.5 : 1.75}
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						/>
+					{/if}
+				{/each}
 				{/each}
 
 				<!-- month labels -->
@@ -231,7 +303,7 @@
 						stroke-width="1"
 					/>
 					{#each series as s (s.key)}
-						<circle cx={xAt(active)} cy={yAt(s.values[active] ?? 0)} r="4" style="fill: {s.color}" class="stroke-background" stroke-width="1.5" />
+						<circle cx={xAt(active)} cy={yAt(s.values[active] ?? 0)} r="4" style="fill: {colorAt(s, s.values[active] ?? 0)}" class="stroke-background" stroke-width="1.5" />
 					{/each}
 				{/if}
 			</svg>
@@ -247,7 +319,7 @@
 					{#each series as s (s.key)}
 						<p class="flex items-center justify-between gap-4">
 							<span class="flex items-center gap-1.5 text-muted-foreground">
-								<span class="h-1.5 w-1.5 rounded-full" style="background: {s.color}"></span>
+								<span class="h-1.5 w-1.5 rounded-full" style="background: {legendBackground(s)}"></span>
 								{s.label}
 							</span>
 							<span class="tabular-nums">{formatValue(s.values[active] ?? 0)}</span>
