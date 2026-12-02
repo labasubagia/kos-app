@@ -147,6 +147,16 @@ export async function checkInContract(page: Page, opts: { renter: string; room: 
 	await expect(row.getByText("Active")).toBeVisible();
 }
 
+/**
+ * Press the toolbar Generate button and confirm the preview dialog.
+ * The toolbar label names the month in prose (`Generate December 2026 bills`),
+ * so it is matched by shape; the dialog's confirm is the plain `Generate bills`.
+ */
+export async function clickGenerate(page: Page) {
+	await page.getByRole("button", { name: /^Generate .+ bills$/ }).click();
+	await dialog(page).getByRole("button", { name: "Generate bills" }).click();
+}
+
 export async function generateBills(page: Page) {
 	await gotoApp(page, "/bills");
 	await setPageSize(page);
@@ -162,8 +172,8 @@ export async function generateBills(page: Page) {
 				r.status() < 300,
 			{ timeout: 15_000 },
 		);
-		await page.getByRole("button", { name: /Generate \d{4}-\d{2}/ }).click();
 		try {
+			await clickGenerate(page);
 			await resp;
 			return;
 		} catch {

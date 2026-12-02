@@ -3,6 +3,7 @@ import { ensureCreds, login, selectOption, uniqueName } from "./support/harness"
 import { dbClient } from "../tests/support/db";
 import {
 	MONTHS,
+	clickGenerate,
 	generateBills,
 	generateBillsApi,
 	gotoApp,
@@ -119,24 +120,27 @@ test("backdated and upfront bill generation for selected period", async ({ page 
 	});
 
 	const pastPeriod = `${past.getFullYear()}-${String(past.getMonth() + 1).padStart(2, "0")}`;
-	const futurePeriod = `${future.getFullYear()}-${String(future.getMonth() + 1).padStart(2, "0")}`;
 
 	// backdated: generate a past month within the stay window
 	await gotoApp(page, "/bills");
 	await setPageSize(page);
 	await pickPeriod(page, past.getFullYear(), past.getMonth() + 1);
-	await page.getByRole("button", { name: new RegExp(`^Generate ${pastPeriod}`) }).click();
+	// #183: the label names the month in prose; the raw YYYY-MM period never shows.
+	const generateButton = page.getByRole("button", { name: /^Generate .+ bills$/ });
+	await expect(generateButton).toContainText(`${MONTHS[past.getMonth()]} ${past.getFullYear()}`);
+	await expect(generateButton).not.toContainText(pastPeriod);
+	await clickGenerate(page);
 	const row = monthRows(page).filter({ hasText: renter });
 	await expect(row).toBeVisible({ timeout: 30_000 });
 	await expect(row.getByText("unpaid")).toBeVisible({ timeout: 30_000 });
 
 	// idempotent regenerate: still exactly one bill
-	await page.getByRole("button", { name: new RegExp(`^Generate ${pastPeriod}`) }).click();
+	await clickGenerate(page);
 	await expect(monthRows(page).filter({ hasText: renter })).toHaveCount(1, { timeout: 30_000 });
 
 	// upfront: generate a future month
 	await pickPeriod(page, future.getFullYear(), future.getMonth() + 1);
-	await page.getByRole("button", { name: new RegExp(`^Generate ${futurePeriod}`) }).click();
+	await clickGenerate(page);
 	await expect(monthRows(page).filter({ hasText: renter })).toHaveCount(1, { timeout: 30_000 });
 	await expect(row.getByText("unpaid")).toBeVisible({ timeout: 30_000 });
 });
@@ -203,7 +207,7 @@ test("arrears table lists past-due bills across every period", async ({ page }) 
 	await gotoApp(page, "/bills");
 	await setPageSize(page);
 	await pickPeriod(page, past.getFullYear(), past.getMonth() + 1);
-	await page.getByRole("button", { name: new RegExp(`^Generate ${pastPeriod}`) }).click();
+	await clickGenerate(page);
 
 	const arrearsRows = page.getByTestId("arrears-table").locator("tbody tr", { hasText: renter });
 	await expect(arrearsRows).toHaveCount(1, { timeout: 30_000 });

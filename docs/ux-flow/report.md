@@ -91,7 +91,7 @@ Because there were no screenshots, every finding is tagged `code` (verifiable by
 - **Evidence**: `journeys/STORY-037.md`.
 
 ### 8. Format periods in prose and preview a bulk generation
-- **Now**: the primary Bills action reads `Generate 2026-12` (ISO leak) and creates up to 12 money-bearing rows on one unguarded click; the toast is the only confirmation.
+- **Now**: at audit time the primary Bills action read `Generate 2026-12` (ISO leak) and created up to 12 money-bearing rows on one unguarded click, with the toast as the only confirmation. **Done in #190**: prose label, confirm preview with count + total, and the outcome stated on the page.
 - **Proposed**: "Generate December 2026 bills" with a one-line preview ("12 contracts · total 10.800.000") before it runs, and a result line above the table instead of a bare toast.
 - **Saves**: 1 decode step, and a class of "wrong month / wrong count" mistakes that currently surface only in arrears.
 - **Effort**: S
