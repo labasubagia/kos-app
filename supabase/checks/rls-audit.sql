@@ -1,21 +1,32 @@
--- RLS audit (run in Supabase SQL editor as postgres/service role).
--- Proves per-tenant isolation across all business tables incl. locations/buildings.
-
--- 1) helper: set a user as current
--- 2) create tenant A + B, owner memberships, then assert anon (member of A)
---    cannot select B rows.
-
--- Two-account check (manual but scriptable):
---   - Run migrations.
---   - In SQL editor: create two tenants/owners (see tests/integration/rls-isolation.test.ts).
---   - As owner A: SELECT on B's rows must return 0 rows.
---   - As owner B: SELECT on A's rows must return 0 rows.
--- Covered tables: rooms, renters, contracts, bills, payments, locations, buildings, memberships.
-
--- The rls-isolation.test.ts vitest harness checks rooms/renters isolation client-side. Extend it
--- for contracts/bills/payments/locations/buildings similarly; RLS policy for
--- all business tables uses the same is_member() guard, so one proof generalizes.
-
--- Quick invariant verification (as authenticated member):
---   select count(*) from rooms where tenant_id = <other-tenant>;  -- must be 0
---   select count(*) from locations where tenant_id = <other-tenant>; -- must be 0
+-- RLS / guard audit (Supabase SQL editor, as the service role).
+--
+-- The executable inventory lives in migration 20260101000027_schema_guard_report.sql
+-- and is asserted by tests/integration/schema-guards.test.ts in CI. It reports
+-- one row per deviation and no rows when the applied schema matches:
+--
+--   select * from public.schema_guard_report();
+--
+-- What it checks, i.e. the guards this project commits to:
+--   - RLS enabled on every table in `public`;
+--   - the reviewed policy inventory (no missing, no unexpected policy);
+--   - every UPDATE policy has an explicit WITH CHECK, so tenant_id cannot be
+--     reassigned to another tenant;
+--   - every view is `security_invoker = on`;
+--   - every SECURITY DEFINER function pins `search_path` and, unless on the
+--     documented allowlist, checks `is_member`/`is_owner`;
+--   - internal functions (`generate_bills_in_scope`,
+--     `memberships_guard_last_owner`, `schema_guard_report`) are not executable
+--     by `anon`/`authenticated`;
+--   - every foreign key between two tenant tables includes `tenant_id` on both
+--     sides (audit finding S2);
+--   - every list view is still granted to `authenticated`.
+--
+-- The cross-account proof is not SQL: tests/integration/rls-isolation.test.ts
+-- creates two owners and asserts per table that tenant A sees none of tenant B's
+-- rows, that a revoked membership loses access immediately, that a tenant-A
+-- caller cannot generate bills or record payments for tenant B, and that an owner
+-- cannot delete or demote the last owner. It runs in CI against the local stack.
+--
+-- Manual spot check (as an authenticated member):
+--   select count(*) from rooms where tenant_id = '<other-tenant>';        -- 0
+--   select count(*) from public.v_bills_list where tenant_id = '<other>'; -- 0
