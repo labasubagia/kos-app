@@ -43,7 +43,7 @@ limits and a cleanup measured in minutes, and it hid bugs that appeared in only
 one of them (UTC vs WIB dates, tenant-wide totals).
 
 ```sh
-cp .env .env.hosted.bak     # keep the hosted block first; e2e only reads .env
+npm run e2e:local:env       # writes gitignored .env.local: JWT secret, keys, DB password
 npm run e2e:up              # compose: db, auth, rest, gateway, migrate, app :5173
 npm run test:e2e            # Playwright reuses the running app
 npm run e2e:reset           # inspect the tenant's row counts
@@ -53,8 +53,10 @@ npm run e2e:down            # stop and delete the volumes
 
 Podman: `podman compose up -d` (no `--wait`). `compose.yaml` avoids swarm keys and
 `container_name` so both implementations read it; `supabase start` is Docker-only,
-which is why CI keeps it and the developer machine does not. The keys in the
-commented block of `.env.example` are the public local demo pair, not credentials.
+which is why CI keeps it and the developer machine does not. No keys are
+committed: `e2e:local:env` mints a fresh JWT secret plus the anon/service tokens
+signed with it, and the tests read `.env.local` over `.env`, so the hosted block
+in `.env` is never edited.
 
 `e2e/auth.setup.ts` wipes that account's owned tenant before the run and the
 `teardown` project wipes it again afterwards, so the suite always starts from an

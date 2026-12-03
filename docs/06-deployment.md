@@ -74,16 +74,20 @@ CI runs `supabase start` (the CLI, Docker). A developer machine runs
 `:5173`). Same migrations and tables on both sides, so a test that passes locally
 behaves the same in CI; pointing e2e at hosted staging is no longer supported.
 
-- `npm run e2e:up` / `npm run e2e:down`. Podman: `podman compose up -d` (no
-  `--wait`); the file uses no swarm keys and no `container_name`, so docker
-  compose and podman compose read the same file either way.
+- `npm run e2e:local:env` / `e2e:up` / `e2e:down`. Podman: `npm run
+  e2e:local:env`, then `podman compose --env-file .env.local up -d` (no `--wait`);
+  the file uses no swarm keys and no `container_name`, so docker compose and
+  podman compose read the same file either way.
 - The gateway omits Kong's key-auth/ACL plugins on purpose: PostgREST still
   verifies the JWT and RLS is the boundary, and a second consumers list next to
   `supabase/config.toml` would only drift.
-- Keys are the public local demo pair, hard-coded in `compose.yaml` with the JWT
-  secret they are signed with — overriding one side would produce 401s that look
-  like RLS bugs. Back up the hosted block (`cp .env .env.hosted.bak`) before
-  pointing `.env` at `127.0.0.1:54321`.
+- Keys are generated per checkout: `scripts/e2e-local-env.mjs` writes a gitignored
+  `.env.local` with a random JWT secret, the anon/service tokens signed with it and
+  a random database password; `compose.yaml` requires them (`${VAR:?…}`) instead of
+  carrying fallbacks. The tests read `.env.local` over `.env`, so the hosted block
+  is never edited — no backup step, and no JWT in the diff for GitGuardian to flag.
+  (Back up anyway if you do edit `.env`: `cp .env .env.hosted.bak`, already
+  gitignored.)
 
 ### Merge queue (the full-suite gate)
 
