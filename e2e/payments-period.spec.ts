@@ -77,6 +77,21 @@ test("a payment pinned to a chosen period leaves the older unpaid bill alone", a
 	await dialog(page).getByRole("button", { name: "Record payment" }).click();
 	await expect(page.getByText("Payment recorded")).toBeVisible();
 
+	// A pinned run books exactly one row, so the receipt is exact and the result line
+	// offers it directly. This is the only coverage of that path: without it, the
+	// affordance could silently degrade to "View payments" - which is what happens
+	// when `latestPaymentForBill` finds nothing.
+	const result = page.getByTestId("payment-result");
+	await expect(result).toContainText(`Payment recorded for ${renter}`);
+	await expect(result).not.toContainText("Receipts are per bill");
+	await result.getByRole("button", { name: "Print receipt" }).click();
+	const receipt = dialog(page);
+	await expect(receipt).toContainText("Receipt");
+	await expect(receipt).toContainText(thisPeriod);
+	await expect(receipt).toContainText(renter);
+	await receipt.getByRole("button", { name: "Close" }).click();
+	await expect(receipt).toHaveCount(0);
+
 	const { data: after } = await c
 		.from("bills")
 		.select("id, period, status")

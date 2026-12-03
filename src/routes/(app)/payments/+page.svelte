@@ -416,8 +416,19 @@
 	}
 
 	async function submitPayment() {
-		if (!paySelected || !payAmount) {
-			toast.error("Renter and amount are required");
+		// Name the one thing that is actually missing. "Renter and amount are required"
+		// blamed the renter when the renter was already chosen and only the contract
+		// untouched - which is the multi-contract case this dialog exists for.
+		if (!payRenter) {
+			toast.error("Select the renter who is paying");
+			return;
+		}
+		if (!paySelected) {
+			toast.error("Choose which contract is being paid");
+			return;
+		}
+		if (!payAmount) {
+			toast.error("Enter the amount received");
 			return;
 		}
 		if (!(Number(payAmount) > 0)) {
