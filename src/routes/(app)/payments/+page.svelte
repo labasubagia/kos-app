@@ -427,8 +427,10 @@
 			payment = (data as unknown as Payment | null) ?? null;
 		}
 		payBusy = false;
+		// The result line is the single surface for the outcome: a toast with the same
+		// sentence would state it twice and make `getByText("Payment recorded")`
+		// ambiguous for the e2e suite.
 		payResult = { renter: rentedBy, amount: paid, payment };
-		toast.success("Payment recorded");
 		openPay = false;
 		await Promise.all([list.load(loadPage), loadOptions()]);
 	}
