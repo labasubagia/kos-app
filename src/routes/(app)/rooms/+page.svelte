@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from "svelte";
+	import { page as currentPage } from "$app/state";
 	import { createRoom, listBuildingsWithLocations, listRoomsPage, removeRoom, updateRoom } from "$lib/db";
 	import { toast } from "svelte-sonner";
 	import { tenant } from "$lib/stores/auth.svelte";
@@ -111,6 +112,12 @@
 
 	onMount(async () => {
 		await loadBuildings();
+		// A building row links here with ?building=<id>&new=1, so "Add room" on the parent
+		// opens this dialog with the building already chosen (#178). An unknown id is
+		// ignored rather than preselected - a stale link should not invent placement.
+		if (currentPage.url.searchParams.get("new") !== "1") return;
+		const buildingId = currentPage.url.searchParams.get("building") ?? "";
+		openCreate(buildings.some((b) => b.id === buildingId) ? buildingId : "");
 	});
 
 	$effect(() => {
@@ -127,9 +134,17 @@
 		list.resetPage();
 	});
 
-	function openCreate() {
+	function openCreate(buildingId = "") {
 		form = emptyForm();
 		formError = "";
+		if (buildingId) {
+			selectBuilding(buildingId);
+			// Rent repeats inside a building, so the previous room's figure is the best
+			// available starting point; nothing is guessed when this building has no room
+			// loaded yet. The field stays editable either way.
+			const sibling = list.rows.find((r) => r.building_id === buildingId);
+			if (sibling) form.monthly_rent = String(sibling.monthly_rent);
+		}
 		dialogOpen = true;
 	}
 
@@ -170,8 +185,11 @@
 		return true;
 	}
 
-	async function submit() {
+	// `addAnother` keeps the dialog open after a create, holding building, type,
+	// capacity, rent and status: twelve rooms should cost one visit, not twelve (#178).
+	async function submit(addAnother = false) {
 		formError = "";
+		const creating = !form.id;
 		submitting = true;
 		try {
 			if (!validate()) return;
@@ -198,12 +216,24 @@
 				return;
 			}
 			toast.success(form.id ? "Room updated" : "Room created");
+			// A batch clears the name only: it is the one field that must differ per room.
+			// The fields are disabled while the request is in flight (see the markup), so a
+			// keystroke cannot arrive between the save landing and this clear and vanish.
+			// Editing keeps closing the dialog, because "add another" is not an edit action.
+			if (addAnother && creating) {
+				form = { ...form, name: "" };
+				await list.load(loadPage);
+				return;
+			}
 			dialogOpen = false;
 			await list.load(loadPage);
 		} finally {
 			submitting = false;
 		}
 	}
+
+	// The secondary footer action: same handler, told to keep the dialog open.
+	const onsecondary = () => submit(true);
 
 	async function deleteRoom(room: Room) {
 		deletingId = room.id;
@@ -226,6 +256,12 @@
 	function formatIDR(n: number) {
 		return n.toLocaleString("id-ID");
 	}
+
+	// When there is nowhere to put a room, the missing prerequisite is the answer:
+	// "use Add room" is advice that cannot be followed yet (#178).
+	const roomsEmptyText = $derived(
+		buildings.length === 0 ? "Create a building first — every room belongs to one." : 'Use "Add room" to create one.',
+	);
 
 	// Derived: unique locations from buildings
 	const locations = $derived(Array.from(new Set(buildings.map((b) => b.locations?.name).filter(Boolean))) as string[]);
@@ -364,7 +400,7 @@
 			</div>
 		{/snippet}
 		{#snippet actions()}
-			<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add room</Button>
+			<Button size="sm" onclick={() => openCreate()}><Plus class="h-4 w-4" /> Add room</Button>
 		{/snippet}
 	</FilterBar>
 
@@ -375,7 +411,7 @@
 		filteredTitle="No rooms match your filters"
 		filteredText="Try adjusting or clearing the filters."
 		emptyTitle="No rooms yet"
-		emptyText={'Use "Add room" to create one.'}
+		emptyText={roomsEmptyText}
 		onClear={clearFilters}
 		bind:page={list.page}
 		bind:pageSize={list.pageSize}
@@ -470,7 +506,9 @@
 	layout="grid"
 	saveLabel="Save changes"
 	createLabel="Create room"
-	onsubmit={submit}
+	secondaryLabel={form.id ? "" : "Save and add another"}
+	{onsecondary}
+	onsubmit={() => submit()}
 >
 	{#snippet fields()}
 		<div class="grid gap-2">
@@ -498,13 +536,13 @@
 
 		<div class="grid gap-2">
 			<Label for="room-name">Name *</Label>
-			<Input id="room-name" bind:value={form.name} placeholder="e.g. A-101" />
+			<Input id="room-name" bind:value={form.name} placeholder="e.g. A-101" disabled={submitting} />
 		</div>
 
 		<div class="grid grid-cols-2 gap-4">
 			<div class="grid gap-2">
 				<Label for="room-type">Type *</Label>
-				<Select type="single" bind:value={form.type} items={[...ROOM_TYPES]}>
+				<Select type="single" bind:value={form.type} items={[...ROOM_TYPES]} disabled={submitting}>
 					<SelectTrigger id="room-type" class="w-full">
 						<SelectValue />
 					</SelectTrigger>
@@ -517,7 +555,7 @@
 			</div>
 			<div class="grid gap-2">
 				<Label for="room-status">Status *</Label>
-				<Select type="single" bind:value={form.status} items={[...ROOM_STATUSES]}>
+				<Select type="single" bind:value={form.status} items={[...ROOM_STATUSES]} disabled={submitting}>
 					<SelectTrigger id="room-status" class="w-full">
 						<SelectValue />
 					</SelectTrigger>
@@ -533,11 +571,26 @@
 		<div class="grid grid-cols-2 gap-4">
 			<div class="grid gap-2">
 				<Label for="room-capacity">Capacity *</Label>
-				<Input id="room-capacity" type="number" min="1" bind:value={form.capacity} placeholder="0" />
+				<Input
+					id="room-capacity"
+					type="number"
+					min="1"
+					bind:value={form.capacity}
+					placeholder="0"
+					disabled={submitting}
+				/>
 			</div>
 			<div class="grid gap-2">
 				<Label for="room-rent">Monthly rent (IDR)</Label>
-				<Input id="room-rent" type="number" min="0" step="any" bind:value={form.monthly_rent} placeholder="0" />
+				<Input
+					id="room-rent"
+					type="number"
+					min="0"
+					step="any"
+					bind:value={form.monthly_rent}
+					placeholder="0"
+					disabled={submitting}
+				/>
 			</div>
 		</div>
 	{/snippet}

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { createLocation, listLocationsPage, removeLocation, updateLocation } from "$lib/db";
+	import { resolve } from "$app/paths";
 	import { toast } from "svelte-sonner";
 	import { tenant } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button/index.js";
@@ -9,7 +10,7 @@
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
-	import { Pencil, Trash2, Plus, Info } from "@lucide/svelte";
+	import { Pencil, Trash2, Plus, Info, Building2 } from "@lucide/svelte";
 
 	import { type SortState } from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
@@ -272,6 +273,16 @@
 								<Button variant="ghost" size="sm" onclick={() => openEdit(loc)} title="Edit">
 									<Pencil class="h-4 w-4" />
 								</Button>
+								<!-- Child action on the parent row: the building dialog opens with this
+								     location already chosen (#178). -->
+								<a
+									href={`${resolve("buildings")}?location=${encodeURIComponent(loc.id)}&new=1`}
+									title="Add building"
+									aria-label={`Add building to ${loc.name}`}
+									class="hover:bg-muted inline-flex h-8 items-center gap-1 px-2 text-sm"
+								>
+									<Building2 class="h-4 w-4" /> Building
+								</a>
 								<Button
 									variant="ghost"
 									size="sm"
