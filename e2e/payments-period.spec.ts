@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { ensureCreds, fillByLabel, login, uniqueName, selectOption } from "./support/harness";
+import { shiftPeriod } from "../tests/support/dates";
 import { dbClient } from "../tests/support/db";
 import { gotoApp, pinPeriod, seedFixtures } from "./support/helpers";
 
@@ -7,17 +8,11 @@ ensureCreds();
 
 const dialog = (page: import("@playwright/test").Page) => page.locator("[data-slot=dialog-content]");
 
-/** Shift a YYYY-MM period by `months` (negative goes back). */
-function monthOffset(period: string, months: number): string {
-	const [y, m] = period.split("-").map(Number);
-	return new Date(Date.UTC(y, m - 1 + months, 1)).toISOString().slice(0, 7);
-}
-
 /** The billing month in the owner's timezone, so periods match generate_bills. */
 async function businessPeriods(c: Awaited<ReturnType<typeof dbClient>>) {
 	const { data } = await c.rpc("business_today");
 	const thisPeriod = String(data).slice(0, 7);
-	return { thisPeriod, prevPeriod: monthOffset(thisPeriod, -1) };
+	return { thisPeriod, prevPeriod: shiftPeriod(thisPeriod, -1) };
 }
 
 test("a payment pinned to a chosen period leaves the older unpaid bill alone", async ({ page }) => {
@@ -75,7 +70,6 @@ test("a payment pinned to a chosen period leaves the older unpaid bill alone", a
 	await fillByLabel(page, "Amount (IDR)", "100000");
 	await expect(blocked).toHaveCount(0);
 	await dialog(page).getByRole("button", { name: "Record payment" }).click();
-	await expect(page.getByText("Payment recorded")).toBeVisible();
 
 	// A pinned run books exactly one row, so the receipt is exact and the result line
 	// offers it directly. This is the only coverage of that path: without it, the

@@ -2,6 +2,7 @@
 // Playwright e2e suites (e2e/). Pure TS — no vitest/playwright imports.
 import { readFileSync } from "node:fs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { isoPeriod } from "./dates";
 
 function loadDotEnv(): Record<string, string> {
 	try {
@@ -47,7 +48,7 @@ export async function dbClient(): Promise<SupabaseClient> {
 
 /** Generate the current month's bills via RPC (idempotent). */
 export async function generateBillsApi(c: SupabaseClient): Promise<void> {
-	const period = new Date().toISOString().slice(0, 7);
+	const period = isoPeriod();
 	const { error } = await c.rpc("generate_bills_for_tenant", { p_period: period });
 	if (error) throw new Error(`generate_bills_for_tenant: ${error.message}`);
 }

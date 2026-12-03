@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { dbClient } from "../tests/support/db";
 import { gotoApp, setPageSize } from "./support/helpers";
-import { ensureCreds, login, uniqueName } from "./support/harness";
+import { ensureCreds, expectStableFor, login, uniqueName } from "./support/harness";
 
 ensureCreds();
 
@@ -41,10 +41,10 @@ test("a late list response cannot overwrite a row created after it", async ({ pa
 		const row = page.locator("tbody tr", { hasText: name });
 		await expect(row).toHaveCount(1);
 
-		// Wait until the stale payload has actually been handed to the page, then
-		// give the client a beat to apply it: the row must still be there.
+		// Wait until the stale payload has actually been handed to the page, then keep
+		// asserting while the client applies it: the row must still be there.
 		await expect.poll(() => staleDelivered, { timeout: 15_000 }).toBe(true);
-		await page.waitForTimeout(1_000);
+		await expectStableFor(row, 1_000);
 		await expect(row).toHaveCount(1);
 	} finally {
 		await db.from("locations").delete().eq("name", name);

@@ -23,8 +23,9 @@ test("payment picker splits arrears from current billing and shows the remaining
 	await generateBillsApi(c);
 
 	// A 90 %-ish partial payment: the card must show the remainder, not the amount.
+	// `recordPayment` waits for the RPC response; the assertions below read the row
+	// state it leaves behind instead of the sonner toast, which auto-dismisses.
 	await recordPayment(page, renter, "400000");
-	await expect(page.getByText("Payment recorded")).toBeVisible();
 
 	const { data: bill, error } = await c
 		.from("v_bills_list")

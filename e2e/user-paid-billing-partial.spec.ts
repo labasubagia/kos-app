@@ -24,7 +24,6 @@ test("partial pay → overpayment rejected (stays partial) → completes with ex
 
 	// positive: partial installment → status `partial`
 	await recordPayment(page, renter, "400000");
-	await expect(page.getByText("Payment recorded")).toBeVisible();
 	await expectBillStatus(page, renter, "partial");
 
 	// negative: trying to exceed the remaining balance (400k + 600k > 850k) is
@@ -35,6 +34,5 @@ test("partial pay → overpayment rejected (stays partial) → completes with ex
 
 	// positive: finish with the exact remainder
 	await recordPayment(page, renter, "450000");
-	await expect(page.getByText("Payment recorded")).toBeVisible();
 	await expectBillStatus(page, renter, "paid");
 });

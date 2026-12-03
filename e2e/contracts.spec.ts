@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { ensureCreds, fillByLabel, login, selectOption, uniqueName } from "./support/harness";
+import { isoDate } from "../tests/support/dates";
 import { createBuilding, createLocation, createRenter, createRoom, gotoApp, pickDate } from "./support/helpers";
 
 ensureCreds();
@@ -70,8 +71,7 @@ test("check-in uses a calendar date picker fed end-to-end", async ({ page }) => 
 
 	const row = page.locator("tbody tr", { hasText: renter });
 	await expect(row.getByText("Active")).toBeVisible();
-	const iso = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
-	await expect(row).toContainText(iso);
+	await expect(row).toContainText(isoDate(start));
 });
 
 test("check-in narrows the room list by the chosen building", async ({ page }) => {

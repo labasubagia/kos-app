@@ -35,9 +35,8 @@ test("a paged list spans pages and a filter change returns to page 1", async ({ 
 
 	const summary = page.getByTestId("pagination-summary");
 	const pageLabel = page.getByTestId("pagination-page");
-	// The search box debounces by 300 ms; let it land before paging so the reset
-	// to page 1 cannot race the click.
-	await page.waitForTimeout(600);
+	// The search box debounces by 300 ms, but `expect` polls: the first assertion
+	// below waits for the filtered total, so no fixed settle is needed here.
 	await expect(summary).toHaveText(`1–10 of ${RENTERS}`);
 	await expect(pageLabel).toHaveText("Page 1 of 3");
 	await expect(page.locator("tbody tr")).toHaveCount(10);
@@ -62,7 +61,6 @@ test("a paged list spans pages and a filter change returns to page 1", async ({ 
 	// `fill` sets the whole term: the search box now lives outside the popover, so
 	// appending keystrokes would land wherever the caret happens to be.
 	await page.locator("#filter-name").fill(`${prefix} 0`);
-	await page.waitForTimeout(600);
 
 	const narrower = rows.filter((r) => r.name.includes(" 0")).length;
 	await expect(summary).toHaveText(`1–${narrower} of ${narrower}`);

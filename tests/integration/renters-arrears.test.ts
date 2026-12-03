@@ -8,27 +8,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { dbClient, hasCreds, requireCreds } from "../support/db";
+import { isoDate, isoPeriod, periodEnd, shiftPeriod } from "../support/dates";
 
 requireCreds();
 
 /** Unique suffix per fixture: fixtures must not collide tenant-wide. */
 const corr = () => `${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
 
-/** Shift a YYYY-MM period by `months` (negative goes back). */
-function monthOffset(months: number): string {
-	const d = new Date();
-	const shifted = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + months, 1));
-	return shifted.toISOString().slice(0, 7);
-}
+/** Shift a YYYY-MM period by `months` (negative goes back), in the business zone. */
+const monthOffset = (months: number) => shiftPeriod(isoPeriod(), months);
 
-const today = () => new Date().toISOString().slice(0, 10);
-
-/** Last calendar day of a YYYY-MM period. */
-function monthEnd(period: string): string {
-	const [y, m] = period.split("-").map(Number);
-	const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
-	return `${period}-${String(lastDay).padStart(2, "0")}`;
-}
+const today = () => isoDate();
 
 /** Due date of a period per docs/02-business-rules.md: due day, clamped. */
 function expectedDueDate(period: string, dueDay: number): string {
@@ -137,7 +127,7 @@ describe.skipIf(!hasCreds)("renter arrears aggregation", () => {
 		// generate_bills for the current month across every active contract, and a
 		// contract outside its window is skipped, so these figures stay exact while
 		// the test files run in parallel.
-		const endDate = monthEnd(overdue);
+		const endDate = periodEnd(overdue);
 
 		const { data: contractId, error: checkInError } = await c.rpc("check_in_contract", {
 			p_renter_id: renterId,

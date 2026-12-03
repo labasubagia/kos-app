@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { dbClient } from "../tests/support/db";
 import { ensureCreds, login, uniqueName } from "./support/harness";
+import { isoDate } from "../tests/support/dates";
 import { gotoApp, seedFixtures } from "./support/helpers";
 
 ensureCreds();
@@ -18,7 +19,7 @@ async function seedMoney(): Promise<void> {
 	const { data: member, error: me } = await c.from("memberships").select("tenant_id").limit(1).single();
 	if (me || !member) throw new Error(`finance seed: ${me?.message ?? "no membership"}`);
 	const tenantId = member.tenant_id as string;
-	const today = new Date().toISOString().slice(0, 10);
+	const today = isoDate();
 	const month = today.slice(0, 7);
 
 	const { contractId } = await seedFixtures(c, {

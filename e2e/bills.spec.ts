@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { ensureCreds, login, selectOption, uniqueName } from "./support/harness";
+import { isoDate, isoPeriod, monthDate } from "../tests/support/dates";
 import { dbClient } from "../tests/support/db";
 import {
 	MONTHS,
@@ -86,8 +87,9 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
 	await expect(page.getByTestId("list-note")).toContainText("follows the month filter");
 
 	// pay renterA fully → becomes paid; renterB stays unpaid
+	// No toast assertion: `recordPayment` already waits for the RPC response, and the
+	// paid badge below is the durable state the toast only announces.
 	await recordPayment(page, renterA, rent);
-	await expect(page.getByText("Payment recorded")).toBeVisible();
 
 	// unpaid (renterB) must render above paid (renterA)
 	await gotoApp(page, "/bills");
@@ -105,9 +107,8 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
 
 test("backdated and upfront bill generation for selected period", async ({ page }) => {
 	test.setTimeout(180_000);
-	const now = new Date();
-	const past = new Date(now.getFullYear(), now.getMonth() - 3, 1);
-	const future = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+	const past = monthDate(-3);
+	const future = monthDate(1);
 
 	const room = uniqueName("Rm");
 	const renter = uniqueName("Rnt");
@@ -120,10 +121,10 @@ test("backdated and upfront bill generation for selected period", async ({ page 
 		room,
 		renter,
 		rent,
-		startDate: past.toISOString().slice(0, 10),
+		startDate: isoDate(past),
 	});
 
-	const pastPeriod = `${past.getFullYear()}-${String(past.getMonth() + 1).padStart(2, "0")}`;
+	const pastPeriod = isoPeriod(past);
 
 	// backdated: generate a past month within the stay window
 	await gotoApp(page, "/bills");
@@ -165,10 +166,8 @@ test("add-bill dialog creates a single bill for the picked renter", async ({ pag
 
 	// A period no other spec generates for, so "already billed" cannot block
 	// this dialog while the suite runs in parallel.
-	const ahead = new Date();
-	ahead.setDate(1);
-	ahead.setMonth(ahead.getMonth() + 3);
-	const period = `${ahead.getFullYear()}-${String(ahead.getMonth() + 1).padStart(2, "0")}`;
+	const ahead = monthDate(3);
+	const period = isoPeriod(ahead);
 
 	await gotoApp(page, "/bills");
 	await setPageSize(page);
@@ -189,9 +188,8 @@ test("add-bill dialog creates a single bill for the picked renter", async ({ pag
 
 test("arrears table lists past-due bills across every period", async ({ page }) => {
 	test.setTimeout(180_000);
-	const now = new Date();
-	const past = new Date(now.getFullYear(), now.getMonth() - 3, 1);
-	const future = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+	const past = monthDate(-3);
+	const future = monthDate(1);
 
 	const room = uniqueName("Rm");
 	const renter = uniqueName("Rnt");
@@ -204,9 +202,9 @@ test("arrears table lists past-due bills across every period", async ({ page }) 
 		renter,
 		rent: "900000",
 		// Checked in three months ago, so the generated bill is already due.
-		startDate: past.toISOString().slice(0, 10),
+		startDate: isoDate(past),
 	});
-	const pastPeriod = `${past.getFullYear()}-${String(past.getMonth() + 1).padStart(2, "0")}`;
+	const pastPeriod = isoPeriod(past);
 
 	await gotoApp(page, "/bills");
 	await setPageSize(page);

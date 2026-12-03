@@ -1,12 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { dbClient } from "../tests/support/db";
+import { isoDate, isoPeriod, monthDate, periodEnd } from "../tests/support/dates";
 import { ensureCreds, login, uniqueName } from "./support/harness";
 import { MONTHS, gotoApp, pickPeriod, seedFixtures } from "./support/helpers";
 
 ensureCreds();
-
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-const period = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 
 // The cash-flow card carries the running position into a selected month: an
 // expense booked before the month must land in `Previous Balance`, and the
@@ -17,10 +15,9 @@ test("cash flow carries the previous balance into the selected month", async ({ 
 	const { data: member } = await c.from("memberships").select("tenant_id").limit(1).single();
 	const tenantId = member!.tenant_id as string;
 
-	const now = new Date();
-	const start = new Date(now.getFullYear(), now.getMonth() - 2, 1);
-	const month = period(start);
-	const monthBefore = new Date(now.getFullYear(), now.getMonth() - 3, 15);
+	const start = monthDate(-2);
+	const month = isoPeriod(start);
+	const monthBefore = monthDate(-3, 15);
 	const expenseBefore = 300_000;
 	const income = 200_000;
 
@@ -32,13 +29,13 @@ test("cash flow carries the previous balance into the selected month", async ({ 
 		room: uniqueName("RmC"),
 		renter: uniqueName("RntC"),
 		rent: "500000",
-		startDate: iso(start),
-		endDate: iso(new Date(start.getFullYear(), start.getMonth() + 1, 0)),
+		startDate: isoDate(start),
+		endDate: periodEnd(isoPeriod(start)),
 	});
 
 	const expense = await c
 		.from("expenses")
-		.insert({ tenant_id: tenantId, amount: expenseBefore, date: iso(monthBefore), notes: "cashflow e2e" })
+		.insert({ tenant_id: tenantId, amount: expenseBefore, date: isoDate(monthBefore), notes: "cashflow e2e" })
 		.select("id")
 		.single();
 	expect(expense.error).toBeNull();
