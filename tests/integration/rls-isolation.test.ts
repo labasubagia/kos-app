@@ -18,6 +18,22 @@ import { wipeTenant } from "../support/tenant-reset";
 const BASE_OK = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 const SKIP = !(BASE_OK && hasServiceCreds());
 
+/**
+ * Run `run` over `items` with at most `limit` in flight.
+ *
+ * Cleanup deletes every tenant and account this file created. Unlimited
+ * concurrency makes a remote endpoint drop requests ("fetch failed"), which is a
+ * worse failure than being slow; sequential costs two minutes against a remote
+ * database and trips the hook timeout after every test has already passed.
+ */
+async function pool<T>(items: T[], limit: number, run: (item: T) => Promise<void>): Promise<void> {
+	const queue = [...items];
+	const workers = Array.from({ length: Math.min(limit, queue.length) }, async () => {
+		for (let next = queue.shift(); next !== undefined; next = queue.shift()) await run(next);
+	});
+	await Promise.all(workers);
+}
+
 async function signIn(email: string): Promise<SupabaseClient> {
 	const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 	const { error } = await client.auth.signInWithPassword({ email, password: "test-pass-123" });
@@ -101,17 +117,25 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 	// are collected so one bad table cannot strand the accounts.
 	afterAll(async () => {
 		const failures: string[] = [];
-		for (const tenantId of createdTenantIds) {
+		// Per tenant the deletes have to keep FK order, but tenants are independent of
+		// each other. Cleaning them one after another cost eight sequential requests
+		// per tenant - harmless against a local Supabase, two minutes against a remote
+		// one, which is long enough to trip the hook timeout after every test passed.
+		await pool(createdTenantIds, 3, async (tenantId) => {
 			await wipeTenant(admin, tenantId).catch((e: Error) => failures.push(`wipe ${tenantId}: ${e.message}`));
 			const { error } = await admin.from("tenants").delete().eq("id", tenantId);
 			if (error) failures.push(`delete tenant ${tenantId}: ${error.message}`);
-		}
-		for (const id of createdUserIds) {
+		});
+		await pool(createdUserIds, 3, async (id) => {
 			const { error } = await admin.auth.admin.deleteUser(id);
 			if (error) failures.push(`delete user ${id}: ${error.message}`);
-		}
+		});
 		if (failures.length) throw new Error(`rls-isolation cleanup: ${failures.join("; ")}`);
-	}, 60_000);
+		// Cleanup is not part of any assertion, and it deletes every tenant and account
+		// this file made - sequentially, one request each. Against a remote database
+		// (a local run pointed at staging) 60s is not enough and the whole suite goes
+		// red with a hook timeout after every test has already passed.
+	}, 120_000);
 
 	async function makeUser(prefix: string): Promise<{ id: string; email: string }> {
 		const email = `${prefix}-${Date.now()}@test.dev`;
@@ -523,7 +547,21 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 		expect(error, `service-role generate_bills: ${error?.message}`).toBeNull();
 		expect(data, "one bill for the targeted contract").toBe(1);
 
-		const { count } = await admin.from("bills").select("id", { count: "exact", head: true }).eq("tenant_id", tenantB);
-		expect(count, "the cron path bills the tenant it targets").toBe(2);
+		// Count the targeted period, not the tenant. The unscoped cron branch this test
+		// exercises is global by design, so a second cron test running at the same
+		// moment bills this tenant for its own month: a tenant-wide count then reads 3
+		// and the failure points at scoping it has nothing to do with (#194).
+		const countIn = async (tenantId: string, period: string): Promise<number> => {
+			const { count } = await admin
+				.from("bills")
+				.select("id", { count: "exact", head: true })
+				.eq("tenant_id", tenantId)
+				.eq("period", period);
+			return count ?? 0;
+		};
+
+		expect(await countIn(tenantB, "2026-05"), "the cron path billed the targeted contract's period").toBe(1);
+		expect(await countIn(tenantB, "2026-01"), "the seeded bill is untouched").toBe(1);
+		expect(await countIn(tenantA, "2026-05"), "the cron path bills only the contract it was given").toBe(0);
 	}, 60_000);
 });
