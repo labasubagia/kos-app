@@ -74,8 +74,11 @@
   non-empty list, so a green nightly cannot hide a flake.
 - **Deferred on purpose**: sharding (see above), and `--fail-on-flaky-tests` on
   PRs — that needs a quarantine list, otherwise the first known flake blocks
-  every unrelated PR. Record the smoke-vs-full wall clock here once two real PRs
-  have run through it.
+  every unrelated PR.
+- **Measured** (job wall clock, `ubuntu-latest`, cached Supabase images and
+  browsers): full suite 3 m 34 s on #204 (37 tests, 69 s of tests) vs `@smoke`
+  2 m 31 s on #206 (5 tests). About a minute per intermediate push; the rest of
+  the job is the stack, which is why sharding was not worth it.
 
 ## Hosted security settings (project owner checklist)
 These live in the Supabase dashboard, not in this repository, so they cannot be asserted by CI. Review once per environment and record the date/result here:
