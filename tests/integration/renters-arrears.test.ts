@@ -209,7 +209,7 @@ describe.skipIf(!hasCreds)("renter arrears aggregation", () => {
 			p_renter_id: renterId,
 			p_room_id: roomId,
 			p_start_date: `${period}-01`,
-			p_end_date: monthEnd(period),
+			p_end_date: periodEnd(period),
 			p_monthly_rent: rent,
 			p_deposit: 0,
 			p_grace_days: 0,
