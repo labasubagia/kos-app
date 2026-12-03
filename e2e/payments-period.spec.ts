@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { ensureCreds, fillByLabel, login, uniqueName, selectOption } from "./support/harness";
 import { dbClient } from "../tests/support/db";
-import { gotoApp, seedFixtures } from "./support/helpers";
+import { gotoApp, pinPeriod, seedFixtures } from "./support/helpers";
 
 ensureCreds();
 
