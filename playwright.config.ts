@@ -3,7 +3,8 @@ import { storageStatePath } from "./e2e/support/harness";
 
 const isCI = !!process.env.CI;
 // CI overrides so the nightly and the smoke gate differ without a second config:
-// the nightly runs with E2E_RETRIES=0, the smoke gate gets a shorter wall clock.
+// the nightly adds `--fail` on the flake report, the smoke gate gets a shorter
+// wall clock.
 const envInt = (name: string, fallback: number): number => {
 	const value = Number(process.env[name]);
 	return Number.isFinite(value) && value >= 0 ? value : fallback;
@@ -32,8 +33,9 @@ export default defineConfig({
 	// A single retry keeps an occasional infrastructure hiccup (slow hosted
 	// Supabase, cold browser) from costing a whole 3-minute CI rerun; Playwright
 	// still reports such tests as "flaky", and `scripts/e2e-flaky-report.mjs`
-	// turns that into an artifact. The nightly sets E2E_RETRIES=0 so a green run
-	// there cannot hide a flake behind a retry.
+	// turns that into an artifact. Keep the retry on the nightly too: with retries
+	// off a flaky test just fails sometimes, indistinguishable from a broken one.
+	// There `--fail` on a non-empty report is what makes the flake red.
 	retries: isCI ? envInt("E2E_RETRIES", 1) : 0,
 	fullyParallel: true,
 	workers: 4,
