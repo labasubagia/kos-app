@@ -117,9 +117,8 @@ test("changing the contract resets the period, changing the period keeps the amo
 	await gotoApp(page, "/payments");
 	await page.getByRole("button", { name: "Record payment" }).click();
 	const periodTrigger = page.locator("#pay-allocation");
-	// The dialog labels are not tied to their control by id, so address the
-	// amount input directly (the same input `fillByLabel` drives).
-	const amount = dialog(page).locator("input[type=number]");
+	// The amount field carries an id since #194, so address it directly.
+	const amount = page.locator("#pay-amount");
 
 	await selectOption(page, "Renter", renters[0]);
 	await pinPeriod(page, thisPeriod);
