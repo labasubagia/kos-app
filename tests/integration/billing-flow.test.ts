@@ -5,9 +5,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { dbClient, generateBillsApi, hasCreds, requireCreds } from "../support/db";
+import { isoDate, shiftPeriod } from "../support/dates";
 requireCreds();
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => isoDate();
 /** Unique suffix per fixture: two tests must not collide on a tenant-wide name. */
 const corr = () => `${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
 
@@ -17,13 +18,6 @@ function expectedDueDate(period: string, startDate: string): string {
 	const lastDay = new Date(y, m, 0).getDate();
 	const day = Math.min(Number(startDate.slice(8, 10)), lastDay);
 	return `${period}-${String(day).padStart(2, "0")}`;
-}
-
-/** Shift a YYYY-MM period by `months` (negative goes back). */
-function monthOffset(period: string, months: number): string {
-	const [y, m] = period.split("-").map(Number);
-	const d = new Date(Date.UTC(y, m - 1 + months, 1));
-	return d.toISOString().slice(0, 7);
 }
 
 type Kind = "bills" | "contracts" | "rooms" | "renters" | "buildings" | "locations";
@@ -96,7 +90,7 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 
 	it("check-in → bill → exact pay marks paid; overpayment rejected atomically; check-out frees room", async () => {
 		const { renterId, roomId } = await seedRenterRoom(850000);
-		const startDate = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+		const startDate = isoDate(new Date(Date.now() - 30 * 864e5));
 
 		const { data: contract, error: ci } = await c.rpc("check_in_contract", {
 			p_renter_id: renterId,
@@ -184,7 +178,7 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 		// bill_stage see (the runner's clock may still be in the previous month).
 		const { data: businessToday } = await c.rpc("business_today");
 		const thisPeriod = String(businessToday).slice(0, 7);
-		const prevPeriod = monthOffset(thisPeriod, -1);
+		const prevPeriod = shiftPeriod(thisPeriod, -1);
 
 		const { data: contract, error: ci } = await c.rpc("check_in_contract", {
 			p_renter_id: renterId,

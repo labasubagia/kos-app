@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { expectAppShell, fillByLabel, selectOption } from "./harness";
 import { type SupabaseClient } from "@supabase/supabase-js";
+import { isoDate } from "../../tests/support/dates";
 
 /** Navigate and wait for the authenticated shell before touching the page. */
 export async function gotoApp(page: Page, path: string) {
@@ -35,6 +36,18 @@ async function sizeText(select: Locator): Promise<string> {
 	} catch {
 		return "";
 	}
+}
+
+/** True when every visible footer already shows `label`. */
+async function allSizes(page: Page, label: string): Promise<boolean> {
+	const selects = page.getByLabel("Rows per page");
+	const count = await selects.count();
+	for (let i = 0; i < count; i++) {
+		const select = selects.nth(i);
+		if (!(await select.isVisible().catch(() => false))) continue;
+		if (!(await sizeText(select)).includes(label)) return false;
+	}
+	return true;
 }
 
 /**
@@ -77,7 +90,10 @@ export async function setPageSize(page: Page, size = 100) {
 			}
 		}
 		if (!changed) return;
-		await page.waitForTimeout(300);
+		// `expect.poll` replaces a fixed 300 ms settle: it re-reads the footer until
+		// every visible table reports the new size, so a slow rerender cannot spend the
+		// wait and then fail on a stale label.
+		await expect.poll(() => allSizes(page, label), { timeout: 10_000 }).toBe(true);
 	}
 }
 
@@ -194,7 +210,15 @@ export async function recordPayment(page: Page, renter: string, amount: string) 
 	await page.getByRole("button", { name: "Record payment" }).click();
 	await selectOption(page, "Renter", renter);
 	await fillByLabel(page, "Amount (IDR)", amount);
+	// Wait for the RPC, not the sonner toast: the toast auto-dismisses in ~4 s and a
+	// slow runner can miss it, while the response is what makes the payment durable.
+	// A rejected payment (overpayment) also answers, so the negative case is covered.
+	const response = page.waitForResponse(
+		(r) => r.url().includes("/rpc/record_payment") && r.request().method() === "POST",
+		{ timeout: 20_000 },
+	);
 	await dialog(page).getByRole("button", { name: "Record payment" }).click();
+	await response;
 }
 
 /**
@@ -289,7 +313,7 @@ export async function seedFixtures(
 			tenant_id: tid,
 			renter_id: rnt.id,
 			room_id: rm.id,
-			start_date: opts.startDate ?? new Date().toISOString().slice(0, 10),
+			start_date: opts.startDate ?? isoDate(),
 			end_date: opts.endDate ?? null,
 			monthly_rent: Number(opts.rent),
 		})

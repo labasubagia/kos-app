@@ -27,7 +27,6 @@ test("positive: paying exactly the bill amount → paid", { tag: "@smoke" }, asy
 	const { renter } = await setupBilledTenant(page);
 
 	await recordPayment(page, renter, "850000");
-	await expect(page.getByText("Payment recorded")).toBeVisible();
 	await expectBillStatus(page, renter, "paid");
 });
 

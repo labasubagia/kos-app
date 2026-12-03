@@ -7,6 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../support/db";
+import { isoPeriod, shiftPeriod } from "../support/dates";
 import { hasServiceCreds, serviceClient } from "../support/service";
 import { wipeTenant } from "../support/tenant-reset";
 
@@ -33,13 +34,10 @@ async function cronGenerate(
 	if (first.error?.code !== "23503") return first;
 	return await call();
 }
-const period = new Date().toISOString().slice(0, 7);
+const period = isoPeriod();
 
-/** The first day of the month `offset` months from this one, as `YYYY-MM`. */
-function monthOffset(offset: number): string {
-	const now = new Date();
-	return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1)).toISOString().slice(0, 7);
-}
+/** The period `offset` months from this one, in the business timezone. */
+const monthOffset = (offset: number) => shiftPeriod(isoPeriod(), offset);
 
 async function seedContract(c: SupabaseClient, tenantId: string, tag: string): Promise<string> {
 	const suffix = `${tag}_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;

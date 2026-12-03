@@ -10,15 +10,12 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { dbClient, hasCreds, requireCreds } from "../support/db";
+import { isoPeriod, shiftPeriod } from "../support/dates";
 
 requireCreds();
 
-/** Shift a YYYY-MM period by `months` (negative goes back). */
-function monthOffset(months: number): string {
-	const d = new Date();
-	const shifted = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + months, 1));
-	return shifted.toISOString().slice(0, 7);
-}
+/** Shift a YYYY-MM period by `months` (negative goes back), in the business zone. */
+const monthOffset = (months: number) => shiftPeriod(isoPeriod(), months);
 
 /** Group rows by YYYY-MM-DD and sum a numeric column. */
 function byDay(rows: { date: string; amount: number }[] | null): Map<string, number> {

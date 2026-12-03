@@ -1,12 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { dbClient } from "../tests/support/db";
+import { isoDate, isoPeriod, monthDate } from "../tests/support/dates";
 import { ensureCreds, login, uniqueName } from "./support/harness";
 import { MONTHS, gotoApp } from "./support/helpers";
 
 ensureCreds();
-
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-const period = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 
 test("dashboard evaluates occupancy, arrears and contracts as of the selected month", async ({ page }) => {
 	test.setTimeout(180_000);
@@ -18,10 +16,9 @@ test("dashboard evaluates occupancy, arrears and contracts as of the selected mo
 	const bld = uniqueName("BldP");
 	const room = uniqueName("RmP");
 	const renter = uniqueName("RntP");
-	const now = new Date();
-	const start = new Date(now.getFullYear(), now.getMonth() - 2, 5);
-	const end = new Date(now.getFullYear(), now.getMonth() - 1, 20);
-	const billPeriod = period(start);
+	const start = monthDate(-2, 5);
+	const end = monthDate(-1, 20);
+	const billPeriod = isoPeriod(start);
 
 	const { data: location } = await c.from("locations").insert({ tenant_id: tenantId, name: loc }).select("id").single();
 	const { data: building } = await c
@@ -52,8 +49,8 @@ test("dashboard evaluates occupancy, arrears and contracts as of the selected mo
 			tenant_id: tenantId,
 			renter_id: renterRow!.id,
 			room_id: roomRow!.id,
-			start_date: iso(start),
-			end_date: iso(end),
+			start_date: isoDate(start),
+			end_date: isoDate(end),
 			monthly_rent: 500000,
 			deposit: 0,
 			grace_days: 0,
@@ -109,7 +106,7 @@ test("dashboard evaluates occupancy, arrears and contracts as of the selected mo
 	).toBeVisible();
 
 	// the month before it: no occupancy, no arrears
-	await pickMonth(new Date(now.getFullYear(), now.getMonth() - 3, 1));
+	await pickMonth(monthDate(-3));
 	await expect(occ.locator("li", { hasText: loc })).toContainText("0/1");
 	await expect(arrears.locator("li", { hasText: renter })).toHaveCount(0);
 

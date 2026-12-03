@@ -45,6 +45,23 @@ async function fieldControl(page: Page, text: string): Promise<Locator> {
 }
 
 /**
+ * Assert `locator` keeps matching for `ms` — the negative-race helper.
+ *
+ * Playwright has no "stays true" assertion, and a bare `waitForTimeout` before
+ * `toHaveCount(1)` only checks the state *after* the wait: a row that disappears
+ * and comes back would pass. Polling the assertion every tick fails at the moment
+ * the stale payload lands. `stale-response.spec.ts` is the only caller: a held
+ * pre-insert snapshot must not overwrite the freshly created row.
+ */
+export async function expectStableFor(locator: Locator, ms: number): Promise<void> {
+	const until = Date.now() + ms;
+	while (Date.now() < until) {
+		await expect(locator).toHaveCount(1, { timeout: 1_000 });
+		await new Promise((resolve) => setTimeout(resolve, 50));
+	}
+}
+
+/**
  * Assert the app is past the loading gate, so a test cannot act on (or assert
  * against) the layout's `Loading…` state after a full page load.
  */

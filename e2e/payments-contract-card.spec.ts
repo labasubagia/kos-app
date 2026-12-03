@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { ensureCreds, login, uniqueName, selectOption } from "./support/harness";
 import { dbClient } from "../tests/support/db";
+import { isoPeriod, shiftPeriod } from "../tests/support/dates";
 import { generateBillsApi, gotoApp, recordPayment, seedFixtures } from "./support/helpers";
 
 ensureCreds();
@@ -23,8 +24,9 @@ test("payment picker splits arrears from current billing and shows the remaining
 	await generateBillsApi(c);
 
 	// A 90 %-ish partial payment: the card must show the remainder, not the amount.
+	// `recordPayment` waits for the RPC response; the assertions below read the row
+	// state it leaves behind instead of the sonner toast, which auto-dismisses.
 	await recordPayment(page, renter, "400000");
-	await expect(page.getByText("Payment recorded")).toBeVisible();
 
 	const { data: bill, error } = await c
 		.from("v_bills_list")
@@ -71,10 +73,5 @@ test("payment picker splits arrears from current billing and shows the remaining
 	await expect(total.getByText(balance.toLocaleString("id-ID"))).toBeVisible();
 });
 
-/** Next month as YYYY-MM, without relying on Date rollover at year end. */
-function nextMonthPeriod(): string {
-	const now = new Date();
-	const year = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
-	const month = String(((now.getMonth() + 1) % 12) + 1).padStart(2, "0");
-	return `${year}-${month}`;
-}
+/** Next period, relative to the business month (handles the year rollover). */
+const nextMonthPeriod = () => shiftPeriod(isoPeriod(), 1);

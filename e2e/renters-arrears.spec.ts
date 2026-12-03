@@ -7,27 +7,14 @@ import { test, expect } from "@playwright/test";
 import { dbClient } from "../tests/support/db";
 import { gotoApp, seedFixtures } from "./support/helpers";
 import { ensureCreds, login, uniqueName } from "./support/harness";
+import { isoDate, isoPeriod, periodEnd, shiftPeriod } from "../tests/support/dates";
 
 ensureCreds();
 
-/** Last calendar day of a YYYY-MM period. */
-function monthEnd(period: string): string {
-	const [y, m] = period.split("-").map(Number);
-	const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
-	return `${period}-${String(lastDay).padStart(2, "0")}`;
-}
-
-/** A YYYY-MM period a couple of months back, so its due date has passed. */
-function monthsAgo(n: number): string {
-	const d = new Date();
-	d.setUTCDate(1);
-	d.setUTCMonth(d.getUTCMonth() - n);
-	return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
 test("the renters list shows, sorts and filters arrears; the dialog splits them", async ({ page }) => {
 	const client = await dbClient();
-	const period = monthsAgo(2);
+	// A couple of months back, so the due date has passed.
+	const period = shiftPeriod(isoPeriod(), -2);
 	const base = uniqueName("Arr");
 	const bigOwed = `${base} B`;
 	const smallOwed = `${base} A`;
@@ -49,7 +36,7 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 			// The stay window ends with the billed month: another spec generates the
 			// current month's bills for every active contract, and an out-of-window
 			// contract is skipped, so the arrears figures stay exact.
-			endDate: monthEnd(period),
+			endDate: periodEnd(period),
 		});
 		if (renter === bigOwed) bigContractId = fixtures.contractId;
 		const { error } = await client.rpc("generate_bills_for_contract", {
@@ -135,7 +122,7 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 		contract_id: bigContractId,
 		period: String(today).slice(0, 7),
 		amount: 800_000,
-		due_date: dueDate.toISOString().slice(0, 10),
+		due_date: isoDate(dueDate),
 	});
 	expect(billError).toBeNull();
 
