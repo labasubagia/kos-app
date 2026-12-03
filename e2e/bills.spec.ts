@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { ensureCreds, login, selectOption, uniqueName } from "./support/harness";
-import { isoDate, isoPeriod, monthDate } from "../tests/support/dates";
+import { businessFields, isoDate, isoPeriod, monthDate } from "../tests/support/dates";
 import { dbClient } from "../tests/support/db";
 import {
 	MONTHS,
@@ -78,12 +78,11 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
 	// list defaults to the current month
 	await gotoApp(page, "/bills");
 	await setPageSize(page);
-	const now = new Date();
-	await expect(page.locator("[data-testid=month-filter]").first()).toHaveText(
-		`${MONTHS[now.getMonth()]} ${now.getFullYear()}`,
-	);
+	const today = businessFields();
+	const currentMonth = `${MONTHS[today.month - 1]} ${today.year}`;
+	await expect(page.locator("[data-testid=month-filter]").first()).toHaveText(currentMonth);
 	// The month table says which period it shows and that the month filter applies.
-	await expect(page.getByTestId("list-note")).toContainText(`${MONTHS[now.getMonth()]} ${now.getFullYear()}`);
+	await expect(page.getByTestId("list-note")).toContainText(currentMonth);
 	await expect(page.getByTestId("list-note")).toContainText("follows the month filter");
 
 	// pay renterA fully → becomes paid; renterB stays unpaid

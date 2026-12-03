@@ -5,7 +5,7 @@
 // `business_today()` names today; on the 1st of a month the UTC slice asks for
 // the previous period. A UTC CI runner never sees it.
 import { describe, expect, it } from "vitest";
-import { civilDate, isoDate, isoPeriod, periodEnd, shiftPeriod } from "../support/dates";
+import { civilDate, businessFields, isoDate, isoPeriod, periodEnd, shiftPeriod } from "../support/dates";
 
 describe("business dates", () => {
 	it("names the Jakarta day, not the UTC day, at 03:00 WIB", () => {
@@ -21,6 +21,11 @@ describe("business dates", () => {
 		const justAfterMidnight = new Date("2026-05-31T17:30:00Z");
 		expect(isoDate(justAfterMidnight)).toBe("2026-06-01");
 		expect(isoPeriod(justAfterMidnight)).toBe("2026-06");
+	});
+
+	it("names the Jakarta month for a displayed label at 03:00 WIB", () => {
+		// 2026-05-01 03:00 Asia/Jakarta: a UTC runner's getMonth() is still April.
+		expect(businessFields(new Date("2026-04-30T20:00:00Z"))).toEqual({ year: 2026, month: 5 });
 	});
 
 	it("keeps the calendar fields of a period shift in every machine timezone", () => {

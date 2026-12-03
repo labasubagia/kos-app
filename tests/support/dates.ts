@@ -34,6 +34,18 @@ export function isoPeriod(d: Date = new Date()): string {
 }
 
 /**
+ * Year and 1-based month of `d` (default: now) in the business timezone.
+ *
+ * For assertions on a displayed month label (`"January 2026"`), where
+ * `d.getMonth()` on a UTC runner names the previous month for the last seven
+ * hours of every month — the same off-by-one the formatter fixed.
+ */
+export function businessFields(d: Date = new Date()): { year: number; month: number } {
+	const { year, month } = fields(d);
+	return { year: Number(year), month: Number(month) };
+}
+
+/**
  * A local-noon anchor for a calendar date.
  *
  * Noon keeps the calendar fields the same in every machine timezone: a local
