@@ -19,8 +19,14 @@
 	// they were trying to reach. Read in `onMount`: the app is prerendered, where
 	// `url.searchParams` is not available.
 	let redirectTarget = $state<string | null>(null);
+	// `true` once Svelte runs in the browser. Until then the submit button is
+	// disabled: before hydration the `onsubmit` handler does not exist, so the click
+	// is a native form GET to `/login?` — a page reload that can never sign in, and
+	// one e2e run used to fall into it and time out "neither dashboard nor toast".
+	let hydrated = $state(false);
 	onMount(() => {
 		redirectTarget = page.url.searchParams.get("redirect");
+		hydrated = true;
 	});
 
 	async function login() {
@@ -53,6 +59,7 @@
 		</Card.Header>
 		<Card.Content>
 			<form
+				data-hydrated={hydrated}
 				onsubmit={(e) => {
 					e.preventDefault();
 					login();
@@ -67,7 +74,7 @@
 					<Label.Root for="password">Password</Label.Root>
 					<Input.Root id="password" type="password" bind:value={password} autocomplete="current-password" required />
 				</div>
-				<Button type="submit" class="w-full" disabled={loading}>
+				<Button type="submit" class="w-full" disabled={loading || !hydrated}>
 					{loading ? "Signing in…" : "Sign in"}
 				</Button>
 			</form>

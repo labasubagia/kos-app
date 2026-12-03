@@ -74,20 +74,65 @@ CI runs `supabase start` (the CLI, Docker). A developer machine runs
 `:5173`). Same migrations and tables on both sides, so a test that passes locally
 behaves the same in CI; pointing e2e at hosted staging is no longer supported.
 
-- `npm run e2e:local:env` / `e2e:up` / `e2e:down`. Podman: `npm run
-  e2e:local:env`, then `podman compose --env-file .env.local up -d` (no `--wait`);
-  the file uses no swarm keys and no `container_name`, so docker compose and
-  podman compose read the same file either way.
+- `npm run e2e:up` / `e2e:down` — no env file. Podman: `podman compose up -d`
+  (no `--wait`); the file uses no swarm keys and no `container_name`, so docker
+  compose and podman compose read the same file either way.
 - The gateway omits Kong's key-auth/ACL plugins on purpose: PostgREST still
   verifies the JWT and RLS is the boundary, and a second consumers list next to
   `supabase/config.toml` would only drift.
-- Keys are generated per checkout: `scripts/e2e-local-env.mjs` writes a gitignored
-  `.env.local` with a random JWT secret, the anon/service tokens signed with it and
-  a random database password; `compose.yaml` requires them (`${VAR:?…}`) instead of
-  carrying fallbacks. The tests read `.env.local` over `.env`, so the hosted block
-  is never edited — no backup step, and no JWT in the diff for GitGuardian to flag.
-  (Back up anyway if you do edit `.env`: `cp .env .env.hosted.bak`, already
-  gitignored.)
+- Verified with `podman compose up -d` (Podman 5.7, podman-compose 1.5). Three
+  things that are easy to get wrong and are now explicit in the file:
+  - **Images are fully qualified**, and the supabase ones use the same
+    `public.ecr.aws/supabase/*` mirror the CLI pulls from: podman-compose does not
+    resolve short names on a machine without `unqualified-search-registries`, and
+    Docker Hub's `supabase/kong:2.8.1` denies access.
+  - **`db-init` sets role passwords.** The image creates `authenticator`,
+    `supabase_auth_admin` and `supabase_storage_admin` with no password while
+    `pg_hba`'s catch-all rule is `scram-sha-256`, so GoTrue and PostgREST die with
+    `failed SASL auth`. It connects as `supabase_admin` (the image's superuser;
+    `postgres` is not one until `db-init` promotes it) and is idempotent.
+  - **`migrate` records what it applied** in `_local_migrations`, so `up` on an
+    existing volume skips instead of replaying `create type role_type` and dying —
+    the CLI keeps the same state in `supabase_migrations.schema_migrations`.
+  - **No service is two one-shots deep.** podman-compose follows one
+    `service_completed_successfully` hop and leaves the next dependent `Created`
+    (verified with a 4-service repro: `a → b` ran, `c → b` never started). So
+    `migrate` and `seed` hang off `db: service_healthy` and order themselves by
+    polling (`auth.users`, then the last row of `_local_migrations`), and `app`
+    depends on `gateway` only, gating itself with
+    `scripts/wait-for-e2e-stack.mjs` on a successful sign-in.
+- `app` publishes 5173: stop a host `npm run dev` first, or bring up only the
+  services (`podman compose up -d db db-init auth rest gateway migrate seed`) and
+  run the app from the host — but then export `PUBLIC_SUPABASE_URL=http://127.0.0.1:54321`
+  and `PUBLIC_SUPABASE_ANON_KEY` (the demo anon key in `compose.yaml`), because a
+  host dev server reads `.env`, whose URL is the hosted project. Tests do not read
+  `.env` and need neither. The first request is slow
+  (Vite dependency optimization); later ones answer in ~150 ms.
+- **SSR needs its own URL.** Inside the `app` container `127.0.0.1:54321` is the
+  container, so `PUBLIC_SUPABASE_INTERNAL_URL=http://gateway:8000` is set for the
+  server while the browser keeps the published port; `src/lib/supabase.ts` picks
+  per side, and it is unset on a host dev server (unit-tested).
+- **The gateway's CORS list must carry what supabase-js sends.** `accept-profile`
+  and `content-profile` are on every PostgREST call; without them the preflight
+  fails (`request header field accept-profile is not allowed`) and the app looks
+  broken in the browser while curl works.
+- **The account must exist in the stack.** The account in `.env` does not exist
+  locally; sign-in failed with `invalid_credentials` until `seed` provisioned
+  one. CI keeps provisioning through `scripts/ci-supabase-setup.mjs`.
+- Keys are the **published Supabase local demo pair**, hard-coded in
+  `compose.yaml` and mirrored in `tests/support/local-env.ts`. They are not
+  credentials — they sign nothing outside the container — and each line carries
+  `# ggignore` because GitGuardian flags the values and the `*PASSWORD:` key names
+  otherwise. A generator plus `--env-file` was the previous shape: two commands
+  and a file to keep in sync for values that are public anyway.
+- **`supabase/local/seed.sql`** creates the suite's account
+  (`e2e-local@test.dev`) and its owner tenant as part of `up`, idempotently. Two
+  details GoTrue needs: `confirmation_token`/`recovery_token`/`email_change*` must
+  be `''` and not NULL (it scans them into strings; NULL is a 500), and the
+  `auth.identities` row must point at the user for a password login.
+- **Tests ignore `.env`.** `process.env` wins (CI derives real values from
+  `supabase status`), otherwise the local defaults apply, so a checkout with a
+  hosted `.env` cannot silently run e2e against staging.
 
 ### Merge queue (the full-suite gate)
 

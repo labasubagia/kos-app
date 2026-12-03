@@ -21,6 +21,13 @@ plugins:
         - x-client-info
         - prefer
         - range
+        # supabase-js sends these on every PostgREST call; without them the
+        # preflight fails with "request header field accept-profile is not
+        # allowed" and the whole app looks broken in the browser, while curl
+        # (no preflight) works fine.
+        - accept-profile
+        - content-profile
+        - x-upsert
         - x-supabase-api-version
       methods: [GET, POST, PATCH, PUT, DELETE, OPTIONS, HEAD]
       exposed_headers:

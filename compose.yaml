@@ -2,30 +2,31 @@
 #
 # CI keeps `supabase start` (the CLI, Docker) — this file is for the developer
 # machine, so a run against hosted staging stops being a second environment with
-# its own data, rate limits and cleanup cost. Copies of the tables and the same
-# migrations, so a test that passes here behaves the same in CI.
+# its own data, rate limits and cleanup cost. Same migrations, same tables, so a
+# test that passes here behaves the same in CI.
 #
 #   docker compose up -d --wait     # Docker
 #   podman compose up -d            # Podman (no --wait on podman-compose)
 #
+# Everything runs with `up`, including the migration and the seeded account: no
+# env file, no generator, no post-up script. The values below are the **published
+# Supabase local demo pair**, not credentials — they sign nothing outside this
+# stack, and every line GitGuardian would flag by value or key name carries
+# `# ggignore` so a clean report does not need an explanation on each PR.
+#
 # No swarm keys, no `container_name`, no `version:` — everything here is read by
-# both compose implementations. The gateway deliberately omits key-auth/ACL:
-# PostgREST still verifies the JWT and RLS is the boundary, so the omission only
-# removes a config file that could drift from `supabase/config.toml`.
+# both compose implementations.
 name: kos-app-e2e
 
-# Everything credentials-shaped comes from .env.local, generated per checkout by
-# `npm run e2e:local:env` (gitignored). Nothing is committed: a JWT secret in the
-# diff is a finding for GitGuardian even when it only signs local demo tokens.
-x-jwt: &jwt-secret ${JWT_SECRET:?run npm run e2e:local:env first}
+x-jwt: &jwt-secret super-secret-jwt-token-with-at-least-32-characters-long # ggignore
 
 services:
   db:
     # Matches `db.major_version = 15` in supabase/config.toml. The image ships the
     # `auth` schema and `auth.uid()` that the migrations depend on.
-    image: supabase/postgres:15.8.1.085
+    image: public.ecr.aws/supabase/postgres:15.8.1.085
     environment:
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run npm run e2e:local:env first}
+      POSTGRES_PASSWORD: postgres # ggignore
       POSTGRES_DB: postgres
       JWT_SECRET: *jwt-secret
       JWT_EXP: 3600
@@ -40,17 +41,42 @@ services:
     volumes:
       - db-data:/var/lib/postgresql/data
 
-  auth:
-    image: supabase/gotrue:v2.177.0
+  # One shot, after the db is healthy: the image creates `authenticator`,
+  # `supabase_auth_admin` and `supabase_storage_admin` with no password, while
+  # pg_hba's catch-all rule is scram-sha-256 — so GoTrue and PostgREST die with
+  # "failed SASL auth". The CLI stack hides this inside `supabase start`; here it
+  # is explicit and idempotent. `supabase_admin` is the image's superuser;
+  # `postgres` is not one until this promotes it.
+  db-init:
+    image: public.ecr.aws/supabase/postgres:15.8.1.085
     depends_on:
       db:
         condition: service_healthy
+    environment:
+      PGPASSWORD: postgres # ggignore
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        psql -h db -U supabase_admin -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+        alter role postgres               with superuser login password 'postgres';
+        alter role authenticator          with password 'postgres';
+        alter role supabase_auth_admin    with password 'postgres';
+        alter role supabase_storage_admin with password 'postgres';
+        SQL
+    restart: "no"
+
+  auth:
+    image: public.ecr.aws/supabase/gotrue:v2.177.0
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
     environment:
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: 9999
       API_EXTERNAL_URL: http://127.0.0.1:54321
       GOTRUE_DB_DRIVER: postgres
-      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD:?run npm run e2e:local:env first}@db:5432/postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:postgres@db:5432/postgres # ggignore
       GOTRUE_SITE_URL: http://127.0.0.1:5173
       GOTRUE_URI_ALLOW_LIST: http://127.0.0.1:5173,http://localhost:5173
       GOTRUE_JWT_SECRET: *jwt-secret
@@ -68,12 +94,12 @@ services:
     restart: "no"
 
   rest:
-    image: postgrest/postgrest:v12.2.12
+    image: docker.io/postgrest/postgrest:v12.2.12
     depends_on:
-      db:
-        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     environment:
-      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD:?run npm run e2e:local:env first}@db:5432/postgres
+      PGRST_DB_URI: postgres://authenticator:postgres@db:5432/postgres # ggignore
       PGRST_DB_SCHEMAS: public
       PGRST_DB_ANON_ROLE: anon
       PGRST_JWT_SECRET: *jwt-secret
@@ -83,8 +109,8 @@ services:
 
   gateway:
     # Same role as the CLI's Kong: it terminates /auth/v1 and /rest/v1 on the one
-    # URL the app is built against.
-    image: supabase/kong:2.8.1
+    # URL the browser is built against.
+    image: public.ecr.aws/supabase/kong:2.8.1
     depends_on:
       - auth
       - rest
@@ -102,42 +128,92 @@ services:
     restart: "no"
 
   # One-shot: applies supabase/migrations in filename order once GoTrue has made
-  # auth.users. Re-runs are safe because the migrations are written to be
-  # re-appliable by the CLI too.
+  # auth.users. Re-runs skip files already recorded, so `up` after a `down` (which
+  # keeps the volume) does not replay `create type role_type` and die — the CLI
+  # keeps this state in `supabase_migrations.schema_migrations`, this keeps it in
+  # `_local_migrations`.
   migrate:
-    image: supabase/postgres:15.8.1.085
+    image: public.ecr.aws/supabase/postgres:15.8.1.085
+    # `db: service_healthy` and not `db-init: completed`: podman-compose handles
+    # one `service_completed_successfully` hop and leaves the next one `Created`,
+    # so every one-shot hangs off the db and orders itself in its own script.
     depends_on:
       db:
         condition: service_healthy
-      auth:
-        condition: service_started
     environment:
-      PGPASSWORD: ${POSTGRES_PASSWORD:?run npm run e2e:local:env first}
+      PGPASSWORD: postgres # ggignore
     volumes:
       - ./supabase/migrations:/migrations:ro
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        set -e
+        set -eu
         until psql -h db -U postgres -d postgres -tAc "select 1 from auth.users limit 1" >/dev/null 2>&1; do
           echo "waiting for auth schema"; sleep 2
         done
+        psql -h db -U postgres -d postgres -v ON_ERROR_STOP=1 -c \
+          "create table if not exists _local_migrations (name text primary key, applied_at timestamptz not null default now())"
         for f in /migrations/*.sql; do
-          echo "== apply $$(basename "$$f") =="
+          n=$$(basename "$$f")
+          if [ "$$(psql -h db -U postgres -d postgres -tAc "select 1 from _local_migrations where name = '$$n'")" = "1" ]; then
+            echo "== skip $$n =="
+            continue
+          fi
+          echo "== apply $$n =="
           psql -h db -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$$f"
+          psql -h db -U postgres -d postgres -c "insert into _local_migrations(name) values ('$$n')"
         done
     restart: "no"
 
+  # One shot, after the migrations: the account the suite signs in as, with its
+  # owner tenant, created with SQL instead of a post-up script or an env file.
+  # Idempotent; the password is local-only and the whole stack is disposable.
+  seed:
+    image: public.ecr.aws/supabase/postgres:15.8.1.085
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: postgres # ggignore
+    volumes:
+      - ./supabase/local/seed.sql:/seed.sql:ro
+      - ./supabase/migrations:/migrations:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        # db-init promotes `postgres`; inserting into auth.users needs that.
+        until [ "$$(psql -h db -U postgres -d postgres -tAc "select rolsuper from pg_roles where rolname = 'postgres'" 2>/dev/null)" = "t" ]; do
+          echo "waiting for db-init"; sleep 1
+        done
+        # Wait for `migrate` to record the last file rather than depending on it:
+        # a completed-dependency on a completed-dependency is what podman-compose
+        # cannot schedule.
+        last=$$(basename "$$(ls /migrations/*.sql | tail -1)")
+        until [ "$$(psql -h db -U postgres -d postgres -tAc "select 1 from _local_migrations where name = '$$last'" 2>/dev/null)" = "1" ]; do
+          echo "waiting for migrations ($$last)"; sleep 2
+        done
+        psql -h db -U postgres -d postgres -v ON_ERROR_STOP=1 -f /seed.sql
+    restart: "no"
+
   app:
-    image: node:24-slim
+    image: docker.io/node:24-slim
     working_dir: /app
     depends_on:
-      migrate:
-        condition: service_completed_successfully
-    command: ["sh", "-c", "npm ci && npm run dev -- --host 0.0.0.0 --port 5173"]
+      - gateway
+    # Gates itself on a successful sign-in (scripts/wait-for-e2e-stack.mjs) instead
+    # of depending on the one-shots; that is both the podman-compose constraint and
+    # the readiness a human wants: the dev server opens when login works.
+    command: ["sh", "-c", "node scripts/wait-for-e2e-stack.mjs && npm ci && npm run dev -- --host 0.0.0.0 --port 5173"]
     environment:
+      # The browser and SSR need different addresses: inside this container
+      # 127.0.0.1 is the container itself, so SSR goes through the gateway.
       PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
-      PUBLIC_SUPABASE_ANON_KEY: ${PUBLIC_SUPABASE_ANON_KEY:?run npm run e2e:local:env first}
+      PUBLIC_SUPABASE_INTERNAL_URL: http://gateway:8000
+      PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0 # ggignore
+      # Readiness probe only (scripts/wait-for-e2e-stack.mjs): created by seed.sql.
+      E2E_EMAIL: e2e-local@test.dev
+      E2E_PASS: e2e-local-pass # ggignore
     ports:
       - "5173:5173"
     volumes:
