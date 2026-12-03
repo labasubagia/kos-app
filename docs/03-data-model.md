@@ -1,6 +1,6 @@
 # Data Model
 
-PostgreSQL schema (Supabase). **Multi-tenant (SaaS)**: each owner has their own tenant; all data belongs to a tenant. Isolation is enforced via RLS.
+PostgreSQL schema (Supabase). **Multi-tenant (SaaS)**: each user belongs to exactly one tenant; all data belongs to a tenant. Isolation is enforced via RLS.
 
 ## `tenants` — data unit per owner
 | Column | Type | Notes |
@@ -20,6 +20,17 @@ PostgreSQL schema (Supabase). **Multi-tenant (SaaS)**: each owner has their own 
 
 - PK `(user_id, tenant_id)`.
 - `owner`: manages members + settings. `admin`: daily operations (rooms, renters, contracts, bills).
+- **One user, one membership row**: a user is `owner` *or* `admin` of exactly
+  one tenant — never both roles, never two tenants. The app resolves the
+  workspace from `auth.uid()` alone, so there is no workspace picker
+  (`loadTenant` reads `memberships` with `maybeSingle()` in
+  `src/lib/stores/auth.svelte.ts`). Enforced by
+  `memberships_one_per_user_idx` — unique on `memberships (user_id)` for every
+  role (`20260101000034_memberships_one_per_user.sql`), which subsumes the
+  earlier partial `memberships_single_owner_idx` — plus a guard in
+  `invite_member` that names the workspace the invitee already belongs to. The
+  rule and why it is one row, not a role check, are in
+  `docs/08-tenancy-one-workspace-per-user.md`.
 - **A tenant always keeps at least one owner**: the `memberships_guard_last_owner`
   trigger rejects deleting, demoting or moving the last owner
   (`20260101000026_memberships_last_owner_guard.sql`). The UI also hides

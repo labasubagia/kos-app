@@ -6,6 +6,7 @@
 3. **Check-out / termination** closes the active contract → the room becomes `Available`.
 4. **Deposit (security deposit)** is received at check-in; returned at check-out minus arrears and damage deductions.
 5. **Monthly bill** is created one per active contract per period (month). Amount = monthly rent + late fee if the previous period was unpaid past the grace period. It is due on the contract's check-in day, clamped to the month's last day (see *Due date*).
+6. **One tenant per user, one role per user.** A user holds exactly one `memberships` row: one tenant, and either `owner` or `admin` — never both roles, never a second tenant. A session therefore has exactly one workspace, the app has no tenant switch, and a second membership is rejected at the boundary instead of resolved by guessing (`docs/08-tenancy-one-workspace-per-user.md`).
 ## Data hierarchy
 - `location` > `building` > `room`; every room belongs to exactly one building, every building to exactly one location.
 - One tenant may own multiple locations (multiple properties/kos-kosan).
