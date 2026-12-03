@@ -84,7 +84,7 @@
 <div class="mx-auto max-w-3xl space-y-6">
 	<div>
 		<h1 class="text-3xl font-bold tracking-tight">Members</h1>
-		<p class="text-sm text-muted-foreground">Who can sign in to this workspace</p>
+		<p class="text-sm text-muted-foreground">Who can sign in to this boarding house</p>
 	</div>
 
 	<Card.Root>
@@ -126,7 +126,7 @@
 					<!-- Lives outside the row: sm:items-end would otherwise align the button
 					     to this paragraph instead of the field's bottom edge. -->
 					<p id="invite-email-help" class="text-xs text-muted-foreground">
-						The address must already have an account. They sign in with it to join this workspace.
+						The address must already have an account. They sign in with it to join this boarding house.
 					</p>
 				</form>
 			{/if}
