@@ -59,8 +59,11 @@ async function allSizes(page: Page, label: string): Promise<boolean> {
 export async function setPageSize(page: Page, size = 100) {
 	// An empty list has no footer to widen; the first created row is then on page 1.
 	const first = page.getByLabel("Rows per page").first();
+	// A fresh per-test tenant starts empty, so there is usually no footer at all.
+	// 2 s is enough for a populated list to paint one, and it is what keeps the
+	// empty case out of the 20 s wait that used to eat the test's budget (#211).
 	const appeared = await first
-		.waitFor({ state: "visible", timeout: 20_000 })
+		.waitFor({ state: "visible", timeout: 2_000 })
 		.then(() => true)
 		.catch(() => false);
 	if (!appeared) return;

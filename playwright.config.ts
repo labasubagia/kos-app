@@ -13,7 +13,11 @@ const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
 	testDir: "./e2e",
-	timeout: 90_000,
+	// A per-test tenant costs a user + tenant + wipe on top of the journey, and the
+	// first test of each worker also pays the dev server's cold dependency scan.
+	// Measured at 1.6 m for the heaviest spec, so 90 s was the timeout, not a bug
+	// (#211); 180 s leaves room without hiding a hang.
+	timeout: 180_000,
 	// A hung browser action (page never settles, click never actionable) would
 	// otherwise leave the step silent until the 15-minute job timeout fires with
 	// no report. Fail the run while it can still tell us what it was doing.

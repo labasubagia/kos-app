@@ -31,8 +31,6 @@ Env vars are declared in `src/env.ts` via `defineEnvVars`. This app has only pub
 | `npm run format` / `format:check` | oxfmt write / check                          |
 | `npm run test`                    | vitest (unit + DB flow tests)                |
 | `npm run test:e2e`                | Playwright e2e (`e2e/`)                      |
-| `npm run e2e:reset`               | inspect the e2e tenant's row counts          |
-| `npm run e2e:reset -- --force`    | wipe every row of the e2e tenant             |
 
 ## E2E data
 
@@ -45,8 +43,6 @@ one of them (UTC vs WIB dates, tenant-wide totals).
 ```sh
 npm run e2e:up              # db, db-init, auth, rest, gateway, migrate, seed, app :5173
 npm run test:e2e            # Playwright reuses the running app
-npm run e2e:reset           # inspect the tenant's row counts
-npm run e2e:reset -- --force # wipe it, then verify it is empty
 npm run e2e:down            # stop and delete the volumes
 ```
 
@@ -65,17 +61,16 @@ Podman: `podman compose up -d` (no `--wait`); the stack is verified on Podman
 implementations read it; `supabase start` is Docker-only, which is why CI keeps
 it and the developer machine does not.
 
-`e2e/auth.setup.ts` wipes that account's owned tenant before the run and the
-`teardown` project wipes it again afterwards, so the suite always starts from an
-empty tenant and never accumulates rows. `tests/support/tenant-reset.ts` resolves
-the tenant through an `owner` membership and every delete is RLS-scoped plus
-filtered by `tenant_id`, so other owners' data is unreachable. The tenant, its
-membership and the auth user are kept, which is why `npm run e2e:reset` can be run
-repeatedly.
-
-The suite is moving to one auth user + tenant per test (#211): tests then cannot
-see each other's rows and a retry starts clean, and the setup/teardown wipe above
-is dropped.
+**One tenant per test** (`e2e/support/fixtures.ts`): each test creates its own
+user + owner tenant, injects that session before the app's first script, and
+disposes both afterwards, so tests cannot see each other's rows and a retry starts
+clean. No shared account, no setup/teardown project, no `e2e:reset`.
+`e2e/support/global-setup.ts` sweeps `@test.dev` accounts a killed worker left
+behind (older than an hour, so a concurrent run is never touched) and wipes their
+tenants through `tests/support/tenant-reset.ts` — RLS-scoped plus filtered by
+`tenant_id`. `auth.spec.ts` and `signup.spec.ts` use the guest fixture because they
+exercise the form. The suite timeout is 180 s: a per-test tenant plus the dev
+server's cold dependency scan measured 1.6 m on the heaviest spec (#211).
 
 ## Deploy
 
