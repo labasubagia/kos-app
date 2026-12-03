@@ -1,0 +1,47 @@
+# Local gateway: the two routes the app uses, and nothing else.
+#
+# The CLI's Kong stack (supabase start) adds key-auth + ACL plugins here. They are
+# omitted on purpose: they only decide who may *reach* PostgREST, and the suite
+# sends the anon/service keys anyway, so keeping them would mean a second copy of
+# the consumers list next to supabase/config.toml — drift with no safety gain.
+# PostgREST still verifies the JWT itself, and RLS remains the boundary.
+_format_version: "1.1"
+
+plugins:
+  - name: cors
+    config:
+      origins:
+        - http://127.0.0.1:5173
+        - http://localhost:5173
+      headers:
+        - Accept
+        - Authorization
+        - Content-Type
+        - apikey
+        - x-client-info
+        - prefer
+        - range
+        - x-supabase-api-version
+      methods: [GET, POST, PATCH, PUT, DELETE, OPTIONS, HEAD]
+      exposed_headers:
+        - Content-Range
+        - Content-Location
+        - X-Client-Info
+      credentials: false
+      max_age: 3600
+
+services:
+  - name: auth-v1
+    url: http://auth:9999/
+    routes:
+      - name: auth-v1-all
+        strip_path: true
+        paths:
+          - /auth/v1/
+  - name: rest-v1
+    url: http://rest:3000/
+    routes:
+      - name: rest-v1-all
+        strip_path: true
+        paths:
+          - /rest/v1/
