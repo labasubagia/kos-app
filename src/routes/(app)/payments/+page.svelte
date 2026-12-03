@@ -320,19 +320,22 @@
 	// prefilled with and the card's Total prints. The contract count is appended
 	// only when it changes what happens next: a second step.
 	const renterChoices = $derived.by(() => {
-		const owed = new Map<string, { total: number; held: number }>();
+		// `payable`, not `total`: an outer `total` (the page's own figure) exists and
+		// shadowing it is what oxlint flagged - and the two are genuinely different
+		// numbers, so the name should say which one this is.
+		const owed = new Map<string, { payable: number; held: number }>();
 		for (const c of contracts) {
-			const row = owed.get(c.renter_name) ?? { total: 0, held: 0 };
-			row.total += Number(c.outstanding.payable);
+			const row = owed.get(c.renter_name) ?? { payable: 0, held: 0 };
+			row.payable += Number(c.outstanding.payable);
 			row.held += 1;
 			owed.set(c.renter_name, row);
 		}
 		return [...owed.entries()]
 			.toSorted(([a], [b]) => a.localeCompare(b))
-			.map(([name, { total, held }]) => ({
+			.map(([name, { payable, held }]) => ({
 				value: name,
 				label: name,
-				hint: held === 1 ? idr(total) : `${idr(total)} · ${held} contracts`,
+				hint: held === 1 ? idr(payable) : `${idr(payable)} · ${held} contracts`,
 			}));
 	});
 	const renterContracts = $derived(contracts.filter((c) => c.renter_name === payRenter));
