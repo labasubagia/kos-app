@@ -62,6 +62,9 @@ export async function ownTenantClient(label: string): Promise<OwnTenant> {
 		tenant_name: `Test ${label} ${seq}`,
 	});
 	if (tenantErr || typeof tenantId !== "string") {
+		// The account exists by now and nobody holds a dispose() for it: drop it
+		// before throwing, or a failing run leaves a user behind for good.
+		await admin.auth.admin.deleteUser(userId);
 		throw new Error(`create tenant for ${email}: ${tenantErr?.message ?? "no id"}`);
 	}
 
