@@ -36,16 +36,37 @@ Env vars are declared in `src/env.ts` via `defineEnvVars`. This app has only pub
 
 ## E2E data
 
-The Playwright suite works on the account in `.env` (`E2E_EMAIL`/`E2E_PASS`).
+**One environment.** CI runs the CLI stack (`supabase start`) and a developer
+machine runs `compose.yaml`, with the same migrations and the same tables. Do not
+point e2e at staging: that was a second environment with its own data, auth rate
+limits and a cleanup measured in minutes, and it hid bugs that appeared in only
+one of them (UTC vs WIB dates, tenant-wide totals).
+
+```sh
+cp .env .env.hosted.bak     # keep the hosted block first; e2e only reads .env
+npm run e2e:up              # compose: db, auth, rest, gateway, migrate, app :5173
+npm run test:e2e            # Playwright reuses the running app
+npm run e2e:reset           # inspect the tenant's row counts
+npm run e2e:reset -- --force # wipe it, then verify it is empty
+npm run e2e:down            # stop and delete the volumes
+```
+
+Podman: `podman compose up -d` (no `--wait`). `compose.yaml` avoids swarm keys and
+`container_name` so both implementations read it; `supabase start` is Docker-only,
+which is why CI keeps it and the developer machine does not. The keys in the
+commented block of `.env.example` are the public local demo pair, not credentials.
+
 `e2e/auth.setup.ts` wipes that account's owned tenant before the run and the
 `teardown` project wipes it again afterwards, so the suite always starts from an
-empty tenant and never accumulates rows. Point `E2E_EMAIL` at a dedicated test
-account: any manual or demo data in that tenant is deleted on the next run.
+empty tenant and never accumulates rows. `tests/support/tenant-reset.ts` resolves
+the tenant through an `owner` membership and every delete is RLS-scoped plus
+filtered by `tenant_id`, so other owners' data is unreachable. The tenant, its
+membership and the auth user are kept, which is why `npm run e2e:reset` can be run
+repeatedly.
 
-`tests/support/tenant-reset.ts` resolves the tenant through an `owner` membership,
-and every delete is RLS-scoped plus filtered by `tenant_id`, so other owners' data
-is unreachable. The tenant, its membership and the auth user are kept, which is
-why `npm run e2e:reset` can be run repeatedly.
+The suite is moving to one auth user + tenant per test (#211): tests then cannot
+see each other's rows and a retry starts clean, and the setup/teardown wipe above
+is dropped.
 
 ## Deploy
 

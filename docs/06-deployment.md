@@ -66,6 +66,25 @@ Draft and docs-only changes run nothing (`paths-ignore`). `opened` is explicit
 because a PR opened ready (never a draft) never fires `ready_for_review`; without
 it such a PR would only ever see smoke until the merge queue.
 
+### Local e2e environment
+
+CI runs `supabase start` (the CLI, Docker). A developer machine runs
+`compose.yaml` — `db`, `auth`, `rest`, `gateway`, a one-shot `migrate` that applies
+`supabase/migrations` in filename order, and `app` (Node 24, `vite dev` on
+`:5173`). Same migrations and tables on both sides, so a test that passes locally
+behaves the same in CI; pointing e2e at hosted staging is no longer supported.
+
+- `npm run e2e:up` / `npm run e2e:down`. Podman: `podman compose up -d` (no
+  `--wait`); the file uses no swarm keys and no `container_name`, so docker
+  compose and podman compose read the same file either way.
+- The gateway omits Kong's key-auth/ACL plugins on purpose: PostgREST still
+  verifies the JWT and RLS is the boundary, and a second consumers list next to
+  `supabase/config.toml` would only drift.
+- Keys are the public local demo pair, hard-coded in `compose.yaml` with the JWT
+  secret they are signed with — overriding one side would produce 401s that look
+  like RLS bugs. Back up the hosted block (`cp .env .env.hosted.bak`) before
+  pointing `.env` at `127.0.0.1:54321`.
+
 ### Merge queue (the full-suite gate)
 
 `merge_group` is the only event that runs on the **merged tree** (`main` + the PR,
