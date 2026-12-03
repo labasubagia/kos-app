@@ -51,6 +51,43 @@
 - **`npm audit` runs online in CI** (`ci.yml`, prod dependencies). Critical advisories fail the build; the full report is logged so high/moderate findings can be triaged in an issue.
 - **Headers are defence in depth, never the boundary.** Netlify (`netlify.toml` → `[[headers]]`) sends `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, a referrer policy and a Permissions-Policy. GitHub Pages cannot send custom headers, so production has no CSP/frame policy; RLS is what protects the data, and no raw-HTML sink exists in the app.
 
+## E2E gates
+
+| Event | Suite |
+|---|---|
+| `pull_request` push (`opened`, `ready_for_review`) | full suite — the verdict on a fresh head |
+| `pull_request` push (`synchronize`, `reopened`) | `@smoke` — owner sign-in, location CRUD, check-in → bill → pay (2), dashboard shell |
+| label `e2e-full` or `e2e-debug` | full suite |
+| `merge_group` (merge queue) | full suite — the gate that actually blocks a merge |
+| nightly `schedule` | full suite, fails when the flake list is non-empty |
+| `workflow_dispatch` | `mode: full` (default) or `smoke` |
+
+Draft and docs-only changes run nothing (`paths-ignore`). `opened` is explicit
+because a PR opened ready (never a draft) never fires `ready_for_review`; without
+it such a PR would only ever see smoke until the merge queue.
+
+- **One job, suite chosen by `--grep`.** The stack is ~2 min of the ~3.5 min job
+  (`docker load` 40 s, `supabase start` 38 s, browsers 29 s, build 10 s) and the
+  37 tests are ~70 s. Sharding would duplicate that startup per shard, and a
+  second workflow would duplicate the setup — so the tiering is per-trigger, not
+  per-file.
+- **Retries are visible, not silent.** `retries: 1` keeps an infrastructure
+  hiccup from costing a rerun, but a red→green retry exits the run successfully.
+  Every CI run therefore writes `test-results/flaky.json` (artifact
+  `flake-report`, empty list included) via `scripts/e2e-flaky-report.mjs`, which
+  also annotates each flaky test.
+- **The nightly makes flake red.** It keeps one retry (with retries off a flaky
+  test just fails sometimes, indistinguishable from a broken one) and runs the
+  report with `--fail`, so a non-empty flake list fails the run. That is the only
+  run that turns a retried pass into a signal.
+- **Deferred on purpose**: sharding (see above), and `--fail-on-flaky-tests` on
+  PRs — that needs a quarantine list, otherwise the first known flake blocks
+  every unrelated PR.
+- **Measured** (job wall clock, `ubuntu-latest`, cached Supabase images and
+  browsers): full suite 3 m 34 s on #204 (37 tests, 69 s of tests) vs `@smoke`
+  2 m 31 s on #206 (5 tests). About a minute per intermediate push; the rest of
+  the job is the stack, which is why sharding was not worth it.
+
 ## Hosted security settings (project owner checklist)
 These live in the Supabase dashboard, not in this repository, so they cannot be asserted by CI. Review once per environment and record the date/result here:
 

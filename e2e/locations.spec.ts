@@ -4,7 +4,7 @@ import { ensureCreds, login, uniqueName } from "./support/harness";
 
 ensureCreds();
 
-test("location CRUD round-trip", async ({ page }) => {
+test("location CRUD round-trip", { tag: "@smoke" }, async ({ page }) => {
 	await login(page);
 	const name = uniqueName("L");
 	await gotoApp(page, "/locations");

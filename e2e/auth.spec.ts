@@ -3,7 +3,7 @@ import { APP_SHELL, ensureCreds, login } from "./support/harness";
 
 ensureCreds();
 
-test("owner signs in and sees dashboard", async ({ page }) => {
+test("owner signs in and sees dashboard", { tag: "@smoke" }, async ({ page }) => {
 	await login(page);
 	await expect(page).toHaveURL(/dashboard/);
 	await expect(page.locator(APP_SHELL)).toBeVisible();

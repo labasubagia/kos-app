@@ -22,7 +22,7 @@ const setupBilledTenant = async (page: import("@playwright/test").Page) => {
 	return { renter, room };
 };
 
-test("positive: paying exactly the bill amount → paid", async ({ page }) => {
+test("positive: paying exactly the bill amount → paid", { tag: "@smoke" }, async ({ page }) => {
 	test.setTimeout(120_000);
 	const { renter } = await setupBilledTenant(page);
 
@@ -31,7 +31,7 @@ test("positive: paying exactly the bill amount → paid", async ({ page }) => {
 	await expectBillStatus(page, renter, "paid");
 });
 
-test("negative: paying more than the bill amount is rejected atomically", async ({ page }) => {
+test("negative: paying more than the bill amount is rejected atomically", { tag: "@smoke" }, async ({ page }) => {
 	test.setTimeout(120_000);
 	const { renter } = await setupBilledTenant(page);
 
