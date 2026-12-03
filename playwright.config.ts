@@ -1,5 +1,11 @@
 import { defineConfig } from "@playwright/test";
 
+// Pin the runner to UTC so a local WIB machine and CI agree on "now": the app
+// bills on Asia/Jakarta (`business_today()`), and `tests/support/dates.ts` is what
+// converts, so no test may depend on the host's zone. Overridable, but a suite that
+// passes only in one zone is the bug this prevents.
+process.env.TZ ??= "UTC";
+
 const isCI = !!process.env.CI;
 // CI overrides so the nightly and the smoke gate differ without a second config:
 // the nightly adds `--fail` on the flake report, the smoke gate gets a shorter
@@ -48,6 +54,13 @@ export default defineConfig({
 		// Label a PR with `e2e-debug` to log every Playwright API call and see
 		// which action a hanging test is stuck on.
 		trace: "retain-on-failure",
+		// The runner clock is UTC, but the app bills on Asia/Jakarta
+		// (`business_today()`), and the Finance page derives its range in the
+		// browser. In UTC that asks for a month the Jakarta-dated rows are not in
+		// after 17:00, so the tiles read 0. Give the browser the same zone the
+		// product bills in; the libs stay UTC (`process.env.TZ`), which is the split
+		// #211 asked for.
+		timezoneId: "Asia/Jakarta",
 	},
 	// Deletes accounts a crashed worker left behind; each test's own tenant is
 	// disposed by its fixture, so there is no shared tenant to reset or empty.
