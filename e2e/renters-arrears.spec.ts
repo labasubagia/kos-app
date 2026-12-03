@@ -3,16 +3,15 @@
 // (v_renters_list / renter_detail), so they are exercised together on data
 // seeded straight into the tenant: two renters who owe different amounts and one
 // who owes nothing.
-import { test, expect } from "@playwright/test";
-import { dbClient } from "../tests/support/db";
+import { test, expect } from "./support/fixtures";
 import { gotoApp, seedFixtures } from "./support/helpers";
-import { ensureCreds, login, uniqueName } from "./support/harness";
+import { ensureCreds, uniqueName } from "./support/harness";
 import { isoDate, isoPeriod, periodEnd, shiftPeriod } from "../tests/support/dates";
 
 ensureCreds();
 
-test("the renters list shows, sorts and filters arrears; the dialog splits them", async ({ page }) => {
-	const client = await dbClient();
+test("the renters list shows, sorts and filters arrears; the dialog splits them", async ({ page, own }) => {
+	const client = own.client;
 	// A couple of months back, so the due date has passed.
 	const period = shiftPeriod(isoPeriod(), -2);
 	const base = uniqueName("Arr");
@@ -53,7 +52,6 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 		.insert({ tenant_id: member!.tenant_id, name: clean, phone: "081200000002" });
 	expect(renterError).toBeNull();
 
-	await login(page);
 	await gotoApp(page, "/renters");
 
 	// Narrow to the three seeded renters (the search box debounces). Search sits in

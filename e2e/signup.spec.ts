@@ -16,10 +16,8 @@ async function fillField(page: Page, selector: string, value: string) {
 	await page.locator(selector).fill(value);
 }
 
-// The signed-out landing is the merged signup screen (#181). Every other spec runs
-// with the saved session from `auth.setup.ts`, so this file opts out of it.
-test.use({ storageState: { cookies: [], origins: [] } });
-
+// The signed-out landing is the merged signup screen (#181). Every other spec gets a
+// page pre-authenticated as its own tenant; this file brings no session on purpose.
 test("a signed-out visitor lands on one screen that creates the account", async ({ page }) => {
 	await page.goto("/");
 	await expect(page).toHaveURL(/signup/);

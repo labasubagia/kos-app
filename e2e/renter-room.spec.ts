@@ -1,11 +1,10 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./support/fixtures";
 import { createBuilding, createLocation, createRenter, createRoom, gotoApp, setPageSize } from "./support/helpers";
-import { ensureCreds, login, uniqueName } from "./support/harness";
+import { ensureCreds, uniqueName } from "./support/harness";
 
 ensureCreds();
 
 test("renter and room create/delete round-trip", async ({ page }) => {
-	await login(page);
 	const location = uniqueName("Loc");
 	const building = uniqueName("Bld");
 	const renter = uniqueName("R");

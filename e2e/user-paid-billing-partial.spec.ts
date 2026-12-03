@@ -1,18 +1,16 @@
-import { test, expect } from "@playwright/test";
-import { ensureCreds, login, uniqueName } from "./support/harness";
-import { dbClient } from "../tests/support/db";
+import { test, expect } from "./support/fixtures";
+import { ensureCreds, uniqueName } from "./support/harness";
 import { expectBillStatus, generateBillsApi, recordPayment, seedFixtures } from "./support/helpers";
 
 ensureCreds();
 
-test("partial pay → overpayment rejected (stays partial) → completes with exact remainder", async ({ page }) => {
+test("partial pay → overpayment rejected (stays partial) → completes with exact remainder", async ({ page, own }) => {
 	test.setTimeout(120_000);
 	const room = uniqueName("Rm");
 	const renter = uniqueName("Rnt");
-	const c = await dbClient();
+	const c = own.client;
 	const rent = "850000";
 
-	await login(page);
 	await seedFixtures(c, {
 		location: uniqueName("Loc"),
 		building: uniqueName("Bld"),

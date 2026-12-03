@@ -1,6 +1,6 @@
-import { test, expect } from "@playwright/test";
-import { dbClient } from "../tests/support/db";
-import { ensureCreds, login, uniqueName } from "./support/harness";
+import { test, expect } from "./support/fixtures";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { ensureCreds, uniqueName } from "./support/harness";
 import { isoDate } from "../tests/support/dates";
 import { gotoApp, seedFixtures } from "./support/helpers";
 
@@ -14,8 +14,7 @@ function amountOf(text: string | null): number {
 // The page needs at least one payment and one expense to leave its empty state,
 // so the test seeds both for the shared tenant: a contract, its bill, a payment
 // against it and an expense, all dated today.
-async function seedMoney(): Promise<void> {
-	const c = await dbClient();
+async function seedMoney(c: SupabaseClient): Promise<void> {
 	const { data: member, error: me } = await c.from("memberships").select("tenant_id").limit(1).single();
 	if (me || !member) throw new Error(`finance seed: ${me?.message ?? "no membership"}`);
 	const tenantId = member.tenant_id as string;
@@ -54,10 +53,9 @@ async function seedMoney(): Promise<void> {
 // instead of fixed all-time figures, and focuses on what the page must render:
 // four tiles, the daily balance chart, the quick ranges, the range calendar and
 // the cash flow history behind the same range.
-test("finance page shows lifetime tiles, the balance chart and the history", async ({ page }) => {
+test("finance page shows lifetime tiles, the balance chart and the history", async ({ page, own }) => {
 	test.setTimeout(180_000);
-	await seedMoney();
-	await login(page);
+	await seedMoney(own.client);
 
 	const nav = page.getByRole("link", { name: "Finance" });
 	await expect(nav).toBeVisible();
@@ -182,7 +180,6 @@ test("finance page shows lifetime tiles, the balance chart and the history", asy
 // shared e2e tenant always carries seeded money rows.
 test("finance page shows the empty state when there is no cash flow yet", async ({ page }) => {
 	test.setTimeout(120_000);
-	await login(page);
 	await page.route("**/rest/v1/rpc/monthly_cashflow*", (route) =>
 		route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
 	);

@@ -1,5 +1,10 @@
 import { defineConfig } from "@playwright/test";
-import { storageStatePath } from "./e2e/support/harness";
+
+// Pin the runner to UTC so a local WIB machine and CI agree on "now": the app
+// bills on Asia/Jakarta (`business_today()`), and `tests/support/dates.ts` is what
+// converts, so no test may depend on the host's zone. Overridable, but a suite that
+// passes only in one zone is the bug this prevents.
+process.env.TZ ??= "UTC";
 
 const isCI = !!process.env.CI;
 // CI overrides so the nightly and the smoke gate differ without a second config:
@@ -14,7 +19,11 @@ const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
 	testDir: "./e2e",
-	timeout: 90_000,
+	// A per-test tenant costs a user + tenant + wipe on top of the journey, and the
+	// first test of each worker also pays the dev server's cold dependency scan.
+	// Measured at 1.6 m for the heaviest spec, so 90 s was the timeout, not a bug
+	// (#211); 180 s leaves room without hiding a hang.
+	timeout: 180_000,
 	// A hung browser action (page never settles, click never actionable) would
 	// otherwise leave the step silent until the 15-minute job timeout fires with
 	// no report. Fail the run while it can still tell us what it was doing.
@@ -45,20 +54,18 @@ export default defineConfig({
 		// Label a PR with `e2e-debug` to log every Playwright API call and see
 		// which action a hanging test is stuck on.
 		trace: "retain-on-failure",
+		// The runner clock is UTC, but the app bills on Asia/Jakarta
+		// (`business_today()`), and the Finance page derives its range in the
+		// browser. In UTC that asks for a month the Jakarta-dated rows are not in
+		// after 17:00, so the tiles read 0. Give the browser the same zone the
+		// product bills in; the libs stay UTC (`process.env.TZ`), which is the split
+		// #211 asked for.
+		timezoneId: "Asia/Jakarta",
 	},
-	projects: [
-		// Signs in once and saves the session for every spec project.
-		{ name: "setup", testMatch: /auth\.setup\.ts$/ },
-		{
-			name: "chromium",
-			testMatch: /.*\.spec\.ts$/,
-			dependencies: ["setup"],
-			use: { storageState: storageStatePath },
-		},
-		// Empties the tenant again after the specs and asserts nothing is left, so
-		// a failing test cannot accumulate rows from run to run.
-		{ name: "teardown", testMatch: /global\.teardown\.ts$/, dependencies: ["chromium"] },
-	],
+	// Deletes accounts a crashed worker left behind; each test's own tenant is
+	// disposed by its fixture, so there is no shared tenant to reset or empty.
+	globalSetup: "./e2e/support/global-setup.ts",
+	projects: [{ name: "chromium", testMatch: /.*\.spec\.ts$/ }],
 	webServer: {
 		// CI serves the prerendered `build/` output (vite preview) instead of the
 		// dev server, which compiles each route on first visit.

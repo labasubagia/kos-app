@@ -1,11 +1,10 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./support/fixtures";
 import { createBuilding, createLocation } from "./support/helpers";
-import { ensureCreds, login, uniqueName } from "./support/harness";
+import { ensureCreds, uniqueName } from "./support/harness";
 
 ensureCreds();
 
 test("building CRUD round-trip under a fresh location", async ({ page }) => {
-	await login(page);
 	const location = uniqueName("Loc");
 	const name = uniqueName("B");
 	await createLocation(page, location);

@@ -1,6 +1,6 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./support/fixtures";
 import { createRenter, gotoApp, setPageSize } from "./support/helpers";
-import { ensureCreds, login, uniqueName } from "./support/harness";
+import { ensureCreds, uniqueName } from "./support/harness";
 
 // Coverage for the table view controls: the per-toolbar Columns menu (toggle,
 // remember per table) and the per-row Details dialog.
@@ -24,7 +24,6 @@ const header = (page: import("@playwright/test").Page, text: string) =>
 	page.locator("thead th", { hasText: new RegExp(`^${text}$`) });
 
 test("each list toolbar offers the Columns menu", async ({ page }) => {
-	await login(page);
 	for (const p of PAGES) {
 		await gotoApp(page, p.path);
 		await expect(columnsButton(page), p.path).toBeVisible();
@@ -43,7 +42,6 @@ test("each list toolbar offers the Columns menu", async ({ page }) => {
 });
 
 test("columns toggle, persist per table and restore; details dialog shows the record", async ({ page }) => {
-	await login(page);
 	const renter = uniqueName("Views");
 	await createRenter(page, renter);
 	const row = page.locator("tbody tr", { hasText: renter });

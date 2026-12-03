@@ -1,7 +1,7 @@
-import { test, expect } from "@playwright/test";
-import { ensureCreds, fillByLabel, login, uniqueName, selectOption } from "./support/harness";
+import { test, expect } from "./support/fixtures";
+import { ensureCreds, fillByLabel, uniqueName, selectOption } from "./support/harness";
 import { shiftPeriod } from "../tests/support/dates";
-import { dbClient } from "../tests/support/db";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { gotoApp, pinPeriod, seedFixtures } from "./support/helpers";
 
 ensureCreds();
@@ -9,18 +9,17 @@ ensureCreds();
 const dialog = (page: import("@playwright/test").Page) => page.locator("[data-slot=dialog-content]");
 
 /** The billing month in the owner's timezone, so periods match generate_bills. */
-async function businessPeriods(c: Awaited<ReturnType<typeof dbClient>>) {
+async function businessPeriods(c: SupabaseClient) {
 	const { data } = await c.rpc("business_today");
 	const thisPeriod = String(data).slice(0, 7);
 	return { thisPeriod, prevPeriod: shiftPeriod(thisPeriod, -1) };
 }
 
-test("a payment pinned to a chosen period leaves the older unpaid bill alone", async ({ page }) => {
+test("a payment pinned to a chosen period leaves the older unpaid bill alone", async ({ page, own }) => {
 	test.setTimeout(120_000);
-	const c = await dbClient();
+	const c = own.client;
 	const { thisPeriod, prevPeriod } = await businessPeriods(c);
 
-	await login(page);
 	const renter = uniqueName("Rnt");
 	const { contractId } = await seedFixtures(c, {
 		location: uniqueName("Loc"),
@@ -102,12 +101,11 @@ test("a payment pinned to a chosen period leaves the older unpaid bill alone", a
 	expect(sumOn(prevBill.id)).toBe(0);
 });
 
-test("changing the renter re-prefills the amount, changing the period keeps it", async ({ page }) => {
+test("changing the renter re-prefills the amount, changing the period keeps it", async ({ page, own }) => {
 	test.setTimeout(120_000);
-	const c = await dbClient();
+	const c = own.client;
 	const { thisPeriod } = await businessPeriods(c);
 
-	await login(page);
 	const renters = [uniqueName("Rnt"), uniqueName("Rnt")];
 	const contractIds: string[] = [];
 	for (const renter of renters) {

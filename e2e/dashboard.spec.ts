@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import { ensureCreds, login, uniqueName } from "./support/harness";
+import { test, expect } from "./support/fixtures";
+import { ensureCreds, uniqueName } from "./support/harness";
 import {
 	checkInContract,
 	createBuilding,
@@ -24,7 +24,6 @@ test(
 		const renter = uniqueName("Rnt");
 		const rent = "750000";
 
-		await login(page);
 		await createLocation(page, location);
 		await createBuilding(page, location, building);
 		await createRoom(page, { building, name: roomOcc, rent });

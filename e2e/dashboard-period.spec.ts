@@ -1,14 +1,13 @@
-import { test, expect } from "@playwright/test";
-import { dbClient } from "../tests/support/db";
+import { test, expect } from "./support/fixtures";
 import { isoDate, isoPeriod, monthDate } from "../tests/support/dates";
-import { ensureCreds, login, uniqueName } from "./support/harness";
+import { ensureCreds, uniqueName } from "./support/harness";
 import { MONTHS, gotoApp } from "./support/helpers";
 
 ensureCreds();
 
-test("dashboard evaluates occupancy, arrears and contracts as of the selected month", async ({ page }) => {
+test("dashboard evaluates occupancy, arrears and contracts as of the selected month", async ({ page, own }) => {
 	test.setTimeout(180_000);
-	const c = await dbClient();
+	const c = own.client;
 	const { data: member } = await c.from("memberships").select("tenant_id").limit(1).single();
 	const tenantId = member!.tenant_id as string;
 
@@ -81,7 +80,6 @@ test("dashboard evaluates occupancy, arrears and contracts as of the selected mo
 		await content.getByRole("button", { name: MONTHS[target.getMonth()].slice(0, 3), exact: true }).click();
 	};
 
-	await login(page);
 	await gotoApp(page, "/dashboard");
 	// Wait for the first load to finish instead of sleeping: the skeletons are
 	// rendered only while `loading` is true.

@@ -1,8 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { E2E_EMAIL, E2E_PASS, SUPABASE_URL, hasCreds } from "../../tests/support/db";
-
-/** Saved session shared by the `setup` project and every spec project. */
-export const storageStatePath = "e2e/.auth/user.json";
+import { SUPABASE_URL, hasCreds } from "../../tests/support/db";
 
 /**
  * The login/signup form marks itself `data-hydrated="true"` from `onMount`.
@@ -83,10 +80,11 @@ export async function expectAppShell(page: Page): Promise<void> {
 }
 
 /**
- * Full sign-in through the UI. Only used once per run by the `setup` project;
- * specs reuse the saved storage state through `login()`.
+ * Full sign-in through the UI. Only the form specs use it: every other test gets
+ * its page pre-authenticated by `e2e/support/fixtures.ts`, which injects the
+ * session of the tenant it created.
  */
-export async function uiLogin(page: Page): Promise<void> {
+export async function uiLogin(page: Page, email: string, password: string): Promise<void> {
 	// Warm up the network path so the first Supabase call doesn't trip
 	// Chromium's transient ERR_NETWORK_CHANGED.
 	for (let attempt = 0; attempt < 5; attempt++) {
@@ -98,8 +96,8 @@ export async function uiLogin(page: Page): Promise<void> {
 		} catch {
 			/* ignore */
 		}
-		await typeInto(page.locator('input[type="email"]'), E2E_EMAIL);
-		await typeInto(page.locator('input[type="password"]'), E2E_PASS);
+		await typeInto(page.locator('input[type="email"]'), email);
+		await typeInto(page.locator('input[type="password"]'), password);
 		await page.getByRole("button", { name: "Sign in" }).click();
 		try {
 			await page.waitForURL(/dashboard|create-tenant/, { timeout: 20000 });
@@ -109,24 +107,6 @@ export async function uiLogin(page: Page): Promise<void> {
 		}
 	}
 	throw new Error("login: could not authenticate after 5 attempts");
-}
-
-/**
- * Reach an authenticated page. Reuses the session saved by the `setup` project
- * (a plain navigation instead of a full form sign-in) and only falls back to
- * the UI flow when no usable session was restored.
- */
-export async function login(page: Page): Promise<void> {
-	await page.goto("/dashboard");
-	// Settle on whichever comes first: the shell (session restored) or the
-	// sign-in form (unauthenticated redirect), so the common path is instant.
-	await page
-		.locator(`${APP_SHELL}, input#email`)
-		.first()
-		.waitFor({ state: "visible", timeout: 20_000 })
-		.catch(() => {});
-	if (!(await page.locator(APP_SHELL).isVisible())) await uiLogin(page);
-	await expectAppShell(page);
 }
 
 export async function fillByLabel(page: Page, text: string, value: string): Promise<void> {

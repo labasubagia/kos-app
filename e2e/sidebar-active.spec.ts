@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import { ensureCreds, login } from "./support/harness";
+import { test, expect } from "./support/fixtures";
+import { ensureCreds } from "./support/harness";
 import { gotoApp } from "./support/helpers";
 
 ensureCreds();
@@ -11,8 +11,6 @@ ensureCreds();
 // item was ever highlighted. Hrefs now come from `resolve()` ($app/paths),
 // which returns the base-prefixed pathname in every deployment.
 test("sidebar marks the current page as active", async ({ page }) => {
-	await login(page);
-
 	await gotoApp(page, "/bills");
 	const active = page.locator("#app-sidebar a[aria-current=page]");
 	await expect(active).toHaveCount(1);

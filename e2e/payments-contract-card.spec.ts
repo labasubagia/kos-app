@@ -1,19 +1,17 @@
-import { test, expect } from "@playwright/test";
-import { ensureCreds, login, uniqueName, selectOption } from "./support/harness";
-import { dbClient } from "../tests/support/db";
+import { test, expect } from "./support/fixtures";
+import { ensureCreds, uniqueName, selectOption } from "./support/harness";
 import { isoPeriod, shiftPeriod } from "../tests/support/dates";
 import { generateBillsApi, gotoApp, recordPayment, seedFixtures } from "./support/helpers";
 
 ensureCreds();
 
-test("payment picker splits arrears from current billing and shows the remaining balance", async ({ page }) => {
+test("payment picker splits arrears from current billing and shows the remaining balance", async ({ page, own }) => {
 	test.setTimeout(120_000);
 	const room = uniqueName("Rm");
 	const renter = uniqueName("Rnt");
-	const c = await dbClient();
+	const c = own.client;
 	const rent = "850000";
 
-	await login(page);
 	const { contractId } = await seedFixtures(c, {
 		location: uniqueName("Loc"),
 		building: uniqueName("Bld"),

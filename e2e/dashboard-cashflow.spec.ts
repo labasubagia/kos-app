@@ -1,7 +1,6 @@
-import { test, expect } from "@playwright/test";
-import { dbClient } from "../tests/support/db";
+import { test, expect } from "./support/fixtures";
 import { isoDate, isoPeriod, monthDate, periodEnd } from "../tests/support/dates";
-import { ensureCreds, login, uniqueName } from "./support/harness";
+import { ensureCreds, uniqueName } from "./support/harness";
 import { MONTHS, gotoApp, pickPeriod, seedFixtures } from "./support/helpers";
 
 ensureCreds();
@@ -9,9 +8,9 @@ ensureCreds();
 // The cash-flow card carries the running position into a selected month: an
 // expense booked before the month must land in `Previous Balance`, and the
 // month's own income must move `Balance` without touching the carried-in figure.
-test("cash flow carries the previous balance into the selected month", async ({ page }) => {
+test("cash flow carries the previous balance into the selected month", async ({ page, own }) => {
 	test.setTimeout(180_000);
-	const c = await dbClient();
+	const c = own.client;
 	const { data: member } = await c.from("memberships").select("tenant_id").limit(1).single();
 	const tenantId = member!.tenant_id as string;
 
@@ -60,7 +59,6 @@ test("cash flow carries the previous balance into the selected month", async ({ 
 		.single();
 	expect(payment.error).toBeNull();
 
-	await login(page);
 	await gotoApp(page, "/dashboard");
 	await expect(page.locator("[data-slot=skeleton]")).toHaveCount(0);
 

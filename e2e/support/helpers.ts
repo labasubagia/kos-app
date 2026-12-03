@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { expectAppShell, fillByLabel, selectOption } from "./harness";
 import { type SupabaseClient } from "@supabase/supabase-js";
-import { isoDate } from "../../tests/support/dates";
+import { businessDay, isoDate } from "../../tests/support/dates";
 
 /** Navigate and wait for the authenticated shell before touching the page. */
 export async function gotoApp(page: Page, path: string) {
@@ -59,8 +59,11 @@ async function allSizes(page: Page, label: string): Promise<boolean> {
 export async function setPageSize(page: Page, size = 100) {
 	// An empty list has no footer to widen; the first created row is then on page 1.
 	const first = page.getByLabel("Rows per page").first();
+	// A fresh per-test tenant starts empty, so there is usually no footer at all.
+	// 2 s is enough for a populated list to paint one, and it is what keeps the
+	// empty case out of the 20 s wait that used to eat the test's budget (#211).
 	const appeared = await first
-		.waitFor({ state: "visible", timeout: 20_000 })
+		.waitFor({ state: "visible", timeout: 2_000 })
 		.then(() => true)
 		.catch(() => false);
 	if (!appeared) return;
@@ -101,7 +104,10 @@ export async function pickDate(page: Page, trigger: Locator, date: Date) {
 	await trigger.click();
 	const cal = openPopover(page);
 	await expect(cal).toBeVisible();
-	const label = `${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+	// Same calendar as `isoDate`, not the runner's: in UTC, `getDate()` at 21:15 is
+	// the previous day in Jakarta and the click landed on the wrong cell.
+	const { month, day, year } = businessDay(date);
+	const label = `${MONTHS[month - 1]} ${day}, ${year}`;
 	await cal.getByRole("button", { name: new RegExp(label) }).click();
 	await page.keyboard.press("Escape");
 	await expect(cal).toBeHidden();

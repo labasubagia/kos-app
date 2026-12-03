@@ -1,7 +1,6 @@
-import { test, expect, type Page } from "@playwright/test";
-import { ensureCreds, fillByLabel, login, uniqueName } from "./support/harness";
+import { test, expect, type Page } from "./support/fixtures";
+import { ensureCreds, fillByLabel, uniqueName } from "./support/harness";
 import { createBuilding, createLocation, gotoApp, setPageSize } from "./support/helpers";
-import { dbClient } from "../tests/support/db";
 
 ensureCreds();
 
@@ -16,7 +15,6 @@ test("a location row offers Add building with the location already chosen", asyn
 	const location = uniqueName("Loc parent");
 	const building = uniqueName("Building parent");
 
-	await login(page);
 	await createLocation(page, location);
 
 	await gotoApp(page, "/locations");
@@ -41,7 +39,6 @@ test("a building row offers Add room with the building already chosen", async ({
 	const location = uniqueName("Loc child");
 	const building = uniqueName("Building child");
 
-	await login(page);
 	await createLocation(page, location);
 	await createBuilding(page, location, building);
 
@@ -57,13 +54,12 @@ test("a building row offers Add room with the building already chosen", async ({
 	await expect(page.locator("#room-building")).toContainText(building);
 });
 
-test("save and add another models four rooms in one visit", async ({ page }) => {
+test("save and add another models four rooms in one visit", async ({ page, own }) => {
 	test.setTimeout(180_000);
 	const location = uniqueName("Loc batch");
 	const building = uniqueName("Building batch");
 	const rent = "750000";
 
-	await login(page);
 	await createLocation(page, location);
 	await createBuilding(page, location, building);
 
@@ -105,7 +101,7 @@ test("save and add another models four rooms in one visit", async ({ page }) => 
 	// Never left the page: four rooms cost one navigation, not four.
 	await expect(page).toHaveURL(/\/rooms(\?|$)/);
 
-	const c = await dbClient();
+	const c = own.client;
 	const { data: rooms, error } = await c
 		.from("v_rooms_list")
 		.select("name, monthly_rent, status")
