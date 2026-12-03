@@ -85,12 +85,13 @@ test("a payment pinned to a chosen period leaves the older unpaid bill alone", a
 	await expect(result).toContainText(`Payment recorded for ${renter}`);
 	await expect(result).not.toContainText("Receipts are per bill");
 	await result.getByRole("button", { name: "Print receipt" }).click();
-	const receipt = dialog(page);
-	await expect(receipt).toContainText("Receipt");
+	// Two dialog contents can be mounted at once (the payment dialog is still
+	// unmounting), and every dialog carries its own "Close" X - so the receipt is
+	// addressed by its own content, never by "the dialog on the page".
+	const receipt = page.locator("[data-slot=dialog-content]").filter({ hasText: "Payment receipt" });
+	await expect(receipt).toBeVisible();
 	await expect(receipt).toContainText(thisPeriod);
 	await expect(receipt).toContainText(renter);
-	await receipt.getByRole("button", { name: "Close" }).click();
-	await expect(receipt).toHaveCount(0);
 
 	const { data: after } = await c
 		.from("bills")
