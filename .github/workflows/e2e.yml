@@ -13,8 +13,9 @@ on:
   # The merge queue is the real gate: the full suite runs on the merged tree, so
   # a PR only needs the critical path while it is still being iterated on.
   merge_group:
-  # Nightly: retries off (see E2E_RETRIES below), so a green run cannot hide a
-  # flake behind a retry and the flake report is the whole truth.
+  # Nightly: one retry, so a flake is *detected* (status flaky) and fails the run
+  # through scripts/e2e-flaky-report.mjs --fail. With retries off a flaky test
+  # just fails sometimes, indistinguishable from a broken one.
   schedule:
     - cron: "0 18 * * *"
   # Manual run, for validating CI changes and for re-running the suite on a
@@ -150,12 +151,15 @@ jobs:
         env:
           CI: "true"
 
-      # The full suite only runs where it can block something: `ready_for_review`,
-      # the `e2e-full` / `e2e-debug` labels, the merge queue, the nightly, or a
-      # manual run. Every intermediate push runs the `@smoke` set, which is the
+      # The full suite runs wherever it can block something: a freshly opened PR,
+      # `ready_for_review`, the `e2e-full` / `e2e-debug` labels, the merge queue,
+      # the nightly, or a manual run. Every later push runs the `@smoke` set — the
       # journeys a user would be angry to lose. Measured on the full suite
-      # (37 tests): ~70 s of a ~3.5 min job — the stack is the rest, so the win
-      # here is fewer full runs and a verdict at merge time, not a faster stack.
+      # (37 tests): ~70 s of a ~3.5 min job, so the stack is the rest; the win is
+      # fewer full runs and a verdict at merge time, not a faster stack.
+      #
+      # `opened` is explicit because a PR opened ready (never a draft) never fires
+      # `ready_for_review`, and would otherwise only ever see smoke.
       - name: Choose suite
         id: suite
         env:
@@ -170,7 +174,7 @@ jobs:
             merge_group|schedule) full=true ;;
             workflow_dispatch) if [ "${MODE:-full}" = "full" ]; then full=true; fi ;;
             pull_request)
-              if [ "$ACTION" = "ready_for_review" ]; then full=true; fi
+              case "$ACTION" in opened|ready_for_review) full=true ;; esac
               case ",$LABELS," in
                 *",e2e-full,"*|*",e2e-debug,"*) full=true ;;
               esac
@@ -200,10 +204,9 @@ jobs:
         env:
           CI: "true"
           E2E_GREP: ${{ steps.suite.outputs.grep }}
-          # The nightly is the only run without retries: there, a red test is the
-          # finding. Everywhere else one retry absorbs an infrastructure hiccup,
-          # and the flake report below keeps it visible instead of green-washing it.
-          E2E_RETRIES: ${{ github.event_name == 'schedule' && '0' || '1' }}
+          # One retry, in every run: it absorbs an infrastructure hiccup, and the
+          # flake report below keeps the retried pass visible instead of green.
+          E2E_RETRIES: "1"
           E2E_GLOBAL_TIMEOUT_MS: ${{ steps.suite.outputs.global_timeout_ms }}
           # Adding the `e2e-debug` label logs every Playwright API call, which is
           # how a run that stalls mid-test gets pinpointed. Empty by default.

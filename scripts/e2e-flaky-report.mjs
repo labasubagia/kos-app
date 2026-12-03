@@ -23,17 +23,20 @@ const resultsPath = argv.find((arg) => !arg.startsWith("--")) ?? "test-results/r
 const outPath = "test-results/flaky.json";
 
 /** One line per spec, with every project/test attempt underneath it. */
-function collectSpecs(suites, out = []) {
+function collectSpecs(suites, inheritedFile, out = []) {
 	for (const suite of suites ?? []) {
+		// Nested `describe` suites often carry no `file`; without threading the
+		// parent's, an annotation would point at "unknown".
+		const file = suite.file ?? inheritedFile;
 		for (const spec of suite.specs ?? []) {
 			out.push({
-				file: spec.file ?? suite.file ?? "unknown",
+				file: spec.file ?? file ?? "unknown",
 				line: spec.line ?? 0,
 				title: spec.title,
 				tests: spec.tests ?? [],
 			});
 		}
-		collectSpecs(suite.suites, out);
+		collectSpecs(suite.suites, file, out);
 	}
 	return out;
 }
@@ -56,11 +59,14 @@ try {
 
 const specs = collectSpecs(data.suites);
 const flaky = [];
-const counts = { expected: 0, unexpected: 0, skipped: 0, flaky: 0 };
+const counts = { expected: 0, unexpected: 0, skipped: 0, flaky: 0, other: 0 };
 
 for (const spec of specs) {
 	for (const test of spec.tests) {
+		// `other` keeps an unknown status (an interrupted run) in the total instead of
+		// silently dropping it from the count line.
 		if (test.status in counts) counts[test.status] += 1;
+		else counts.other += 1;
 		if (test.status !== "flaky") continue;
 
 		// A flaky test passed on retry, so the first non-passed attempt is the one
@@ -88,10 +94,11 @@ const report = {
 mkdirSync(dirname(outPath), { recursive: true });
 writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
 
-const total = counts.expected + counts.unexpected + counts.skipped + counts.flaky;
+const total = counts.expected + counts.unexpected + counts.skipped + counts.flaky + counts.other;
 console.log(
 	`flake report: ${total} test(s) — ${counts.expected} passed, ${counts.unexpected} failed, ` +
-		`${counts.flaky} flaky, ${counts.skipped} skipped`,
+		`${counts.flaky} flaky, ${counts.skipped} skipped` +
+		(counts.other ? `, ${counts.other} other` : ""),
 );
 for (const f of flaky) {
 	console.log(`  flaky [${f.project}] ${f.file}:${f.line} — ${f.title} (${f.attempts} attempts)`);

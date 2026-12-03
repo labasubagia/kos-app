@@ -55,11 +55,16 @@
 
 | Event | Suite |
 |---|---|
-| `pull_request` push (non-draft) | `@smoke` — owner sign-in, location CRUD, check-in → bill → pay (2), dashboard shell |
-| `ready_for_review`, label `e2e-full` or `e2e-debug` | full suite |
+| `pull_request` push (`opened`, `ready_for_review`) | full suite — the verdict on a fresh head |
+| `pull_request` push (`synchronize`, `reopened`) | `@smoke` — owner sign-in, location CRUD, check-in → bill → pay (2), dashboard shell |
+| label `e2e-full` or `e2e-debug` | full suite |
 | `merge_group` (merge queue) | full suite — the gate that actually blocks a merge |
-| nightly `schedule` | full suite, `E2E_RETRIES=0`, fails when the flake list is non-empty |
+| nightly `schedule` | full suite, fails when the flake list is non-empty |
 | `workflow_dispatch` | `mode: full` (default) or `smoke` |
+
+Draft and docs-only changes run nothing (`paths-ignore`). `opened` is explicit
+because a PR opened ready (never a draft) never fires `ready_for_review`; without
+it such a PR would only ever see smoke until the merge queue.
 
 - **One job, suite chosen by `--grep`.** The stack is ~2 min of the ~3.5 min job
   (`docker load` 40 s, `supabase start` 38 s, browsers 29 s, build 10 s) and the
@@ -70,8 +75,11 @@
   hiccup from costing a rerun, but a red→green retry exits the run successfully.
   Every CI run therefore writes `test-results/flaky.json` (artifact
   `flake-report`, empty list included) via `scripts/e2e-flaky-report.mjs`, which
-  also annotates each flaky test. The nightly sets `E2E_RETRIES=0` and fails on a
-  non-empty list, so a green nightly cannot hide a flake.
+  also annotates each flaky test.
+- **The nightly makes flake red.** It keeps one retry (with retries off a flaky
+  test just fails sometimes, indistinguishable from a broken one) and runs the
+  report with `--fail`, so a non-empty flake list fails the run. That is the only
+  run that turns a retried pass into a signal.
 - **Deferred on purpose**: sharding (see above), and `--fail-on-flaky-tests` on
   PRs — that needs a quarantine list, otherwise the first known flake blocks
   every unrelated PR.
