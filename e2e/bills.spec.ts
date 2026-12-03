@@ -96,7 +96,11 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
 	const rowB = monthRows(page).filter({ hasText: renterB });
 	await expect(rowB.getByText("unpaid")).toBeVisible();
 	await expect(rowA.getByText("paid")).toBeVisible();
-	expect(await rowB.evaluate((el) => el.rowIndex)).toBeLessThan(await rowA.evaluate((el) => el.rowIndex));
+	// `locator.evaluate` hands back an Element, which has no rowIndex. These are
+	// table rows (tbody tr), so the cast states what the selector already knows -
+	// and lets `tsc` check the rest of the spec instead of skipping it.
+	const rowIndex = (locator: typeof rowA) => locator.evaluate((el) => (el as HTMLTableRowElement).rowIndex);
+	expect(await rowIndex(rowB)).toBeLessThan(await rowIndex(rowA));
 });
 
 test("backdated and upfront bill generation for selected period", async ({ page }) => {
