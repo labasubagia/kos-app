@@ -43,20 +43,27 @@ limits and a cleanup measured in minutes, and it hid bugs that appeared in only
 one of them (UTC vs WIB dates, tenant-wide totals).
 
 ```sh
-npm run e2e:local:env       # writes gitignored .env.local: JWT secret, keys, DB password
-npm run e2e:up              # compose: db, auth, rest, gateway, migrate, app :5173
+npm run e2e:up              # db, db-init, auth, rest, gateway, migrate, seed, app :5173
 npm run test:e2e            # Playwright reuses the running app
 npm run e2e:reset           # inspect the tenant's row counts
 npm run e2e:reset -- --force # wipe it, then verify it is empty
 npm run e2e:down            # stop and delete the volumes
 ```
 
-Podman: `podman compose up -d` (no `--wait`). `compose.yaml` avoids swarm keys and
-`container_name` so both implementations read it; `supabase start` is Docker-only,
-which is why CI keeps it and the developer machine does not. No keys are
-committed: `e2e:local:env` mints a fresh JWT secret plus the anon/service tokens
-signed with it, and the tests read `.env.local` over `.env`, so the hosted block
-in `.env` is never edited.
+One command, no env file: `supabase/local/seed.sql` creates the account the suite
+signs in as (`e2e-local@test.dev`) with its owner tenant, idempotently, so a
+second `up` on a kept volume is a no-op. The keys are the **published Supabase
+local demo pair** — not credentials, they sign nothing outside the container — and
+every line GitGuardian would flag carries `# ggignore`, so the report stays clean
+without an explanation per PR. `tests/support/local-env.ts` carries the same pair
+for the test process, so `.env` is never read by e2e: a checkout with a hosted
+`.env` cannot silently point the suite at staging.
+
+Podman: `podman compose up -d` (no `--wait`); the stack is verified on Podman
+5.7 + podman-compose 1.5. The `app` service publishes 5173, so stop a host
+`npm run dev` first. `compose.yaml` avoids swarm keys and `container_name` so both
+implementations read it; `supabase start` is Docker-only, which is why CI keeps
+it and the developer machine does not.
 
 `e2e/auth.setup.ts` wipes that account's owned tenant before the run and the
 `teardown` project wipes it again afterwards, so the suite always starts from an

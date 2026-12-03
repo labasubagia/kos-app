@@ -2,6 +2,9 @@
 	"extends": "$app/tsconfig",
 	"compilerOptions": {
 		"strict": true,
+		// `scripts/e2e-reset.ts` runs under plain node (type stripping), which
+		// needs the extension in relative imports; `check` runs with noEmit.
+		"allowImportingTsExtensions": true,
 		"paths": {
 			"$lib": ["./src/lib"],
 			"$lib/*": ["./src/lib/*"]

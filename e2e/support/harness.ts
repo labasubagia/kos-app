@@ -4,6 +4,18 @@ import { E2E_EMAIL, E2E_PASS, SUPABASE_URL, hasCreds } from "../../tests/support
 /** Saved session shared by the `setup` project and every spec project. */
 export const storageStatePath = "e2e/.auth/user.json";
 
+/**
+ * The login/signup form marks itself `data-hydrated="true"` from `onMount`.
+ *
+ * Before hydration the submit button is disabled *and* the handler is absent, so a
+ * click is a native form GET to `/login?` — a reload that can never sign anyone in.
+ * A click waits for the enabled button on its own, but a spec that fills fields
+ * first still needs this, or it types into a page that is about to be replaced.
+ */
+export async function waitForHydratedForm(page: Page): Promise<void> {
+	await page.locator('form[data-hydrated="true"]').first().waitFor({ state: "attached", timeout: 20_000 });
+}
+
 /** The authenticated app shell; only rendered once `requireAuth` resolved. */
 export const APP_SHELL = '[data-testid="app-ready"]';
 
@@ -79,6 +91,7 @@ export async function uiLogin(page: Page): Promise<void> {
 	// Chromium's transient ERR_NETWORK_CHANGED.
 	for (let attempt = 0; attempt < 5; attempt++) {
 		await page.goto("/login");
+		await waitForHydratedForm(page);
 		try {
 			// Same project the app is built against (local stack in CI, hosted locally).
 			await page.evaluate((url) => fetch(`${url}/auth/v1/health`).catch(() => {}), SUPABASE_URL);

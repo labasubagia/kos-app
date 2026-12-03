@@ -6,6 +6,9 @@
 		"moduleResolution": "bundler",
 		"strict": true,
 		"noEmit": true,
+		// `tests/support/db.ts` is also loaded by plain node (scripts/e2e-reset.ts,
+		// type stripping), which needs the extension in relative imports.
+		"allowImportingTsExtensions": true,
 		"skipLibCheck": true,
 		"esModuleInterop": true,
 		"resolveJsonModule": true,

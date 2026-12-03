@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 import { OWN_TENANT_PASSWORD, ownTenantClient } from "../tests/support/own-tenant";
+import { waitForHydratedForm } from "./support/harness";
 
 /**
  * Fill a page-level field.
@@ -42,6 +43,7 @@ test("one submit creates the account and the boarding house", async ({ page }) =
 	const house = `Pondok ${stamp}`;
 
 	await page.goto("/signup");
+	await waitForHydratedForm(page);
 	await fillField(page, "#boarding-house", house);
 	await fillField(page, "#email", email);
 	await fillField(page, "#password", "test-pass-123");
@@ -76,6 +78,7 @@ test("the empty dashboard offers one next action", async ({ page }) => {
 	const own = await ownTenantClient("signup-empty");
 
 	await page.goto("/login");
+	await waitForHydratedForm(page);
 	await fillField(page, "#email", own.email);
 	await fillField(page, "#password", OWN_TENANT_PASSWORD);
 	await page.getByRole("button", { name: "Sign in" }).click();

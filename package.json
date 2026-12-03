@@ -19,9 +19,8 @@
 		"test:e2e": "playwright test",
 		"e2e:flaky": "node scripts/e2e-flaky-report.mjs",
 		"e2e:reset": "node scripts/e2e-reset.ts",
-		"e2e:local:env": "node scripts/e2e-local-env.mjs",
-		"e2e:up": "npm run e2e:local:env && docker compose --env-file .env.local up -d --wait",
-		"e2e:down": "docker compose --env-file .env.local down -v"
+		"e2e:up": "docker compose up -d --wait",
+		"e2e:down": "docker compose down -v"
 	},
 	"dependencies": {
 		"@supabase/supabase-js": "^2.119.2"

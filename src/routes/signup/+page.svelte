@@ -26,8 +26,12 @@
 	// Read in `onMount`, never at the top level: this app is prerendered (static
 	// adapter), and `url.searchParams` is unavailable while rendering on the server.
 	let redirectTarget = $state<string | null>(null);
+	// `true` once Svelte runs in the browser; see login/+page.svelte — before that a
+	// submit is a native form GET and the account is never created.
+	let hydrated = $state(false);
 	onMount(() => {
 		redirectTarget = page.url.searchParams.get("redirect");
+		hydrated = true;
 	});
 	const signInHref = $derived(
 		redirectTarget ? `${resolve("login")}?redirect=${encodeURIComponent(redirectTarget)}` : resolve("login"),
@@ -83,6 +87,7 @@
 		</Card.Header>
 		<Card.Content>
 			<form
+				data-hydrated={hydrated}
 				onsubmit={(e) => {
 					e.preventDefault();
 					signup();
@@ -107,7 +112,7 @@
 					<Label.Root for="password">Password</Label.Root>
 					<Input.Root id="password" type="password" bind:value={password} autocomplete="new-password" required />
 				</div>
-				<Button type="submit" class="w-full" disabled={loading}>
+				<Button type="submit" class="w-full" disabled={loading || !hydrated}>
 					{loading ? "Creating…" : "Create account"}
 				</Button>
 			</form>

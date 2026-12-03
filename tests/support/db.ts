@@ -1,32 +1,25 @@
 // Shared Supabase test support for the vitest DB-flow test (tests/) and the
 // Playwright e2e suites (e2e/). Pure TS — no vitest/playwright imports.
-import { readFileSync } from "node:fs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { isoPeriod } from "./dates";
+import { isoPeriod } from "./dates.ts";
+import {
+	LOCAL_E2E_EMAIL,
+	LOCAL_E2E_PASS,
+	LOCAL_SERVICE_ROLE_KEY,
+	LOCAL_SUPABASE_ANON_KEY,
+	LOCAL_SUPABASE_URL,
+} from "./local-env.ts";
 
-function loadDotEnv(file: string): Record<string, string> {
-	try {
-		const out: Record<string, string> = {};
-		for (const line of readFileSync(file, "utf8").split("\n")) {
-			const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
-			if (m) out[m[1]] = m[2];
-		}
-		return out;
-	} catch {
-		return {};
-	}
-}
+// `process.env` wins (CI derives real values from `supabase status`); otherwise
+// the local stack's defaults. `.env` is not consulted on purpose — a checkout
+// with a hosted `.env` must not silently point e2e at staging.
+const pick = (k: string, fallback: string): string => process.env[k] ?? fallback;
 
-// `.env.local` (gitignored) points a checkout at the compose stack without
-// editing the hosted block in `.env`; it wins when both define a key.
-const dot = { ...loadDotEnv(".env"), ...loadDotEnv(".env.local") };
-const pick = (k: string): string => process.env[k] ?? dot[k] ?? "";
-
-export const E2E_EMAIL = pick("E2E_EMAIL");
-export const E2E_PASS = pick("E2E_PASS");
-export const SUPABASE_URL = pick("PUBLIC_SUPABASE_URL");
-export const SUPABASE_ANON_KEY = pick("PUBLIC_SUPABASE_ANON_KEY");
-export const SERVICE_ROLE_KEY = pick("SERVICE_ROLE_KEY");
+export const E2E_EMAIL = pick("E2E_EMAIL", LOCAL_E2E_EMAIL);
+export const E2E_PASS = pick("E2E_PASS", LOCAL_E2E_PASS);
+export const SUPABASE_URL = pick("PUBLIC_SUPABASE_URL", LOCAL_SUPABASE_URL);
+export const SUPABASE_ANON_KEY = pick("PUBLIC_SUPABASE_ANON_KEY", LOCAL_SUPABASE_ANON_KEY);
+export const SERVICE_ROLE_KEY = pick("SERVICE_ROLE_KEY", LOCAL_SERVICE_ROLE_KEY);
 
 export function hasCreds(): boolean {
 	return !!(E2E_EMAIL && E2E_PASS && SUPABASE_URL && SUPABASE_ANON_KEY);
