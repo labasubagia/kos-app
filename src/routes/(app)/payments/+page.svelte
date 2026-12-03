@@ -363,17 +363,23 @@
 		return amount > payBill.balance ? `Amount exceeds the ${idr(payBill.balance)} balance of ${payBill.period}.` : "";
 	});
 
-	// Changing the renter or the contract invalidates the period choice. The amount
-	// is only prefilled while it is still empty, so a typed figure survives a
-	// contract change and is never silently overwritten.
-	let lastPayKey = "";
+	// A typed amount belongs to the debt it was typed for. It survives a period
+	// change, but a different renter is a different debt: the prefill has to take
+	// over again, or one renter's figure lands on another renter's bill.
+	let payAmountDirty = $state(false);
+	let lastPayRenter = "";
+	let lastPayContract = "";
 	$effect(() => {
-		const key = `${payRenter}|${paySelected?.id ?? ""}`;
-		if (key === lastPayKey) return;
-		lastPayKey = key;
+		const renterChanged = payRenter !== lastPayRenter;
+		const contractChanged = (paySelected?.id ?? "") !== lastPayContract;
+		if (!renterChanged && !contractChanged) return;
+		lastPayRenter = payRenter;
+		lastPayContract = paySelected?.id ?? "";
 		payBillId = FIFO;
 		allocationOpen = false;
-		if (payAmount === null) payAmount = payFull > 0 ? payFull : null;
+		// A new renter always re-prefills; a new contract only while untouched.
+		if (renterChanged) payAmountDirty = false;
+		if (!payAmountDirty) payAmount = payFull > 0 ? payFull : null;
 	});
 
 	function openRecord() {
@@ -386,6 +392,7 @@
 		payNotes = "";
 		payResult = null;
 		allocationOpen = false;
+		payAmountDirty = false;
 		openPay = true;
 	}
 
@@ -739,13 +746,23 @@
 									type="button"
 									class="text-muted-foreground text-xs underline underline-offset-2 hover:text-foreground"
 									data-testid="pay-full"
-									onclick={() => (payAmount = payFull)}
+									onclick={() => {
+										payAmount = payFull;
+										payAmountDirty = false;
+									}}
 								>
 									Use full {idr(payFull)}
 								</button>
 							{/if}
 						</div>
-						<Input.Root id="pay-amount" type="number" min="0" bind:value={payAmount} placeholder="0" />
+						<Input.Root
+							id="pay-amount"
+							type="number"
+							min="0"
+							bind:value={payAmount}
+							oninput={() => (payAmountDirty = true)}
+							placeholder="0"
+						/>
 					</div>
 					<div class="grid gap-2">
 						<Label>Method</Label>

@@ -44,7 +44,7 @@ The dialog carries a `description` line ("Record payments — one period directl
 
 Concrete changes:
 - **Lead with the renter, not the contract**, and show start/end when two contracts exist.
-- **Prefill the amount with the outstanding total** — this is "don't ask for what you know" and removes the mental arithmetic that currently precedes every payment.
+- **Prefill the amount with the outstanding total** — this is "don't ask for what you know" and removes the mental arithmetic that currently precedes every payment. **Done in #194.** The field follows the debt it belongs to: a typed amount survives a period change (same debt), but a different renter re-prefills (different debt) — otherwise Rina's Rp2.700.000 lands on Budi's Rp850.000 bill and pays him partially by accident.
 - **Default the allocation to FIFO and hide the choice** behind "choose bills manually", removing one decision for the common case.
 - **Close the loop**: after saving, offer "Print receipt" (the receipt dialog already exists) instead of a toast with no next step. **Done in #194, narrowed**: a pinned-period run books exactly one payment row so its receipt is exact; an oldest-first run spreads across bills and offers "View payments" instead. Naming every row needs `record_payment` to return the ids it wrote — filed separately.
 - **Keep it reachable from the row**: recording a second payment for the same renter should not require re-picking the contract.

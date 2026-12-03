@@ -92,7 +92,7 @@ test("a payment pinned to a chosen period leaves the older unpaid bill alone", a
 	expect(sumOn(prevBill.id)).toBe(0);
 });
 
-test("changing the contract resets the period, changing the period keeps the amount", async ({ page }) => {
+test("changing the renter re-prefills the amount, changing the period keeps it", async ({ page }) => {
 	test.setTimeout(120_000);
 	const c = await dbClient();
 	const { thisPeriod } = await businessPeriods(c);
@@ -122,15 +122,20 @@ test("changing the contract resets the period, changing the period keeps the amo
 
 	await selectOption(page, "Renter", renters[0]);
 	await pinPeriod(page, thisPeriod);
+	// Both seeded renters owe one 900.000 bill, so the prefill is the same figure
+	// either way - what matters is that a typed amount does not survive the swap.
+	await expect(amount).toHaveValue("900000");
 	await fillByLabel(page, "Amount (IDR)", "100000");
 	await expect(periodTrigger).toContainText(thisPeriod);
 
-	// Another renter invalidates a period that belongs to the previous one.
+	// Another renter is a different debt: the period resets and the amount goes
+	// back to that renter's payable, never the figure typed for the previous one.
 	await selectOption(page, "Renter", renters[1]);
 	await expect(page.getByTestId("allocation-toggle")).toContainText("oldest bills first");
-	await expect(amount).toHaveValue("100000");
+	await expect(amount).toHaveValue("900000");
 
 	// Changing the period keeps what was typed.
+	await fillByLabel(page, "Amount (IDR)", "100000");
 	await pinPeriod(page, thisPeriod);
 	await expect(periodTrigger).toContainText(thisPeriod);
 	await expect(amount).toHaveValue("100000");
