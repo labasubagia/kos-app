@@ -1,15 +1,15 @@
 import { test, expect } from "@playwright/test";
-import { ensureCreds, login } from "./support/harness";
+import { APP_SHELL, ensureCreds, login } from "./support/harness";
 
 ensureCreds();
 
 test("owner signs in and sees dashboard", async ({ page }) => {
 	await login(page);
 	await expect(page).toHaveURL(/dashboard/);
-	// The sidebar names the boarding house. It used to read "Owner Workspace" - the
-	// role plus the schema's word for the house - and #181 removed that word, so the
-	// assertion follows the copy instead of pinning the old string. The role stays in
-	// the DOM as lowercase `owner`; `capitalize` is CSS, not text.
-	await expect(page.getByText("E2E Tenant").first()).toBeVisible();
+	await expect(page.locator(APP_SHELL)).toBeVisible();
+	// The copy no longer calls the boarding house a "workspace" (#181). The old case
+	// pinned "Owner Workspace" - which was the footer's role plus that word, not the
+	// tenant's name, and the name differs per environment ("CI Tenant" in CI, "E2E
+	// Tenant" on staging), so it is deliberately not asserted here.
 	await expect(page.locator("body")).not.toContainText("workspace");
 });
