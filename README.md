@@ -51,7 +51,9 @@ npm run e2e:reset -- --force # wipe it, then verify it is empty
 npm run e2e:down            # stop and delete the volumes
 ```
 
-Podman: `podman compose up -d` (no `--wait`). `compose.yaml` avoids swarm keys and
+Podman: `podman compose up -d` (no `--wait`); the stack is verified on Podman
+5.7 + podman-compose 1.5. The `app` service publishes 5173, so stop a host
+`npm run dev` first. `compose.yaml` avoids swarm keys and
 `container_name` so both implementations read it; `supabase start` is Docker-only,
 which is why CI keeps it and the developer machine does not. No keys are
 committed: `e2e:local:env` mints a fresh JWT secret plus the anon/service tokens

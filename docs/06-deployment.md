@@ -81,6 +81,24 @@ behaves the same in CI; pointing e2e at hosted staging is no longer supported.
 - The gateway omits Kong's key-auth/ACL plugins on purpose: PostgREST still
   verifies the JWT and RLS is the boundary, and a second consumers list next to
   `supabase/config.toml` would only drift.
+- Verified with `podman compose up -d` (Podman 5.7, podman-compose 1.5). Three
+  things that are easy to get wrong and are now explicit in the file:
+  - **Images are fully qualified**, and the supabase ones use the same
+    `public.ecr.aws/supabase/*` mirror the CLI pulls from: podman-compose does not
+    resolve short names on a machine without `unqualified-search-registries`, and
+    Docker Hub's `supabase/kong:2.8.1` denies access.
+  - **`db-init` sets role passwords.** The image creates `authenticator`,
+    `supabase_auth_admin` and `supabase_storage_admin` with no password while
+    `pg_hba`'s catch-all rule is `scram-sha-256`, so GoTrue and PostgREST die with
+    `failed SASL auth`. It connects as `supabase_admin` (the image's superuser;
+    `postgres` is not one until `db-init` promotes it) and is idempotent.
+  - **`migrate` records what it applied** in `_local_migrations`, so `up` on an
+    existing volume skips instead of replaying `create type role_type` and dying —
+    the CLI keeps the same state in `supabase_migrations.schema_migrations`.
+- `app` publishes 5173: stop a host `npm run dev` first, or bring up only the
+  services (`podman compose --env-file .env.local up -d db db-init auth rest
+  gateway migrate`) and run the app from the host. The first request is slow
+  (Vite dependency optimization); later ones answer in ~150 ms.
 - Keys are generated per checkout: `scripts/e2e-local-env.mjs` writes a gitignored
   `.env.local` with a random JWT secret, the anon/service tokens signed with it and
   a random database password; `compose.yaml` requires them (`${VAR:?…}`) instead of

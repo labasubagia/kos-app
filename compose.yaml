@@ -23,7 +23,7 @@ services:
   db:
     # Matches `db.major_version = 15` in supabase/config.toml. The image ships the
     # `auth` schema and `auth.uid()` that the migrations depend on.
-    image: supabase/postgres:15.8.1.085
+    image: public.ecr.aws/supabase/postgres:15.8.1.085
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run npm run e2e:local:env first}
       POSTGRES_DB: postgres
@@ -40,11 +40,37 @@ services:
     volumes:
       - db-data:/var/lib/postgresql/data
 
-  auth:
-    image: supabase/gotrue:v2.177.0
+  # One shot, after the db is healthy: the image creates `authenticator`,
+  # `supabase_auth_admin` and `supabase_storage_admin` with no password, while
+  # pg_hba's catch-all rule is scram-sha-256 — so GoTrue and PostgREST die with
+  # "failed SASL auth". The CLI stack hides this inside `supabase start`; here it
+  # is explicit and idempotent.
+  db-init:
+    image: public.ecr.aws/supabase/postgres:15.8.1.085
     depends_on:
       db:
         condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run npm run e2e:local:env first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run npm run e2e:local:env first}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        # `supabase_admin` is the image's superuser; `postgres` is not one here.
+        psql -h db -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -v pw="$$POSTGRES_PASSWORD" <<'SQL'
+        alter role postgres               with superuser login password :'pw';
+        alter role authenticator          with password :'pw';
+        alter role supabase_auth_admin    with password :'pw';
+        alter role supabase_storage_admin with password :'pw';
+        SQL
+    restart: "no"
+
+  auth:
+    image: public.ecr.aws/supabase/gotrue:v2.177.0
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
     environment:
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: 9999
@@ -68,10 +94,10 @@ services:
     restart: "no"
 
   rest:
-    image: postgrest/postgrest:v12.2.12
+    image: docker.io/postgrest/postgrest:v12.2.12
     depends_on:
-      db:
-        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     environment:
       PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD:?run npm run e2e:local:env first}@db:5432/postgres
       PGRST_DB_SCHEMAS: public
@@ -84,7 +110,7 @@ services:
   gateway:
     # Same role as the CLI's Kong: it terminates /auth/v1 and /rest/v1 on the one
     # URL the app is built against.
-    image: supabase/kong:2.8.1
+    image: public.ecr.aws/supabase/kong:2.8.1
     depends_on:
       - auth
       - rest
@@ -102,15 +128,15 @@ services:
     restart: "no"
 
   # One-shot: applies supabase/migrations in filename order once GoTrue has made
-  # auth.users. Re-runs are safe because the migrations are written to be
-  # re-appliable by the CLI too.
+  # auth.users. Re-runs skip files already recorded, so `up` after a `down` (which
+  # keeps the volume) does not replay `create type role_type` and die — the CLI
+  # keeps this state in `supabase_migrations.schema_migrations`, this keeps it in
+  # `_local_migrations`.
   migrate:
-    image: supabase/postgres:15.8.1.085
+    image: public.ecr.aws/supabase/postgres:15.8.1.085
     depends_on:
-      db:
-        condition: service_healthy
-      auth:
-        condition: service_started
+      db-init:
+        condition: service_completed_successfully
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD:?run npm run e2e:local:env first}
     volumes:
@@ -118,18 +144,26 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        set -e
+        set -eu
         until psql -h db -U postgres -d postgres -tAc "select 1 from auth.users limit 1" >/dev/null 2>&1; do
           echo "waiting for auth schema"; sleep 2
         done
+        psql -h db -U postgres -d postgres -v ON_ERROR_STOP=1 -c \
+          "create table if not exists _local_migrations (name text primary key, applied_at timestamptz not null default now())"
         for f in /migrations/*.sql; do
-          echo "== apply $$(basename "$$f") =="
+          n=$$(basename "$$f")
+          if [ "$$(psql -h db -U postgres -d postgres -tAc "select 1 from _local_migrations where name = '$$n'")" = "1" ]; then
+            echo "== skip $$n =="
+            continue
+          fi
+          echo "== apply $$n =="
           psql -h db -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$$f"
+          psql -h db -U postgres -d postgres -c "insert into _local_migrations(name) values ('$$n')"
         done
     restart: "no"
 
   app:
-    image: node:24-slim
+    image: docker.io/node:24-slim
     working_dir: /app
     depends_on:
       migrate:
