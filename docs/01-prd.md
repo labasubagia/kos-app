@@ -6,7 +6,7 @@ Provide a **SaaS multi-tenant** app to manage boarding houses: each owner (tenan
 ## Personas & tenancy
 - **owner** — boarding house owner. Creates the tenant at first signup. Manages members (add/remove admins) and settings.
 - **admin** (e.g., spouse/children) — daily operations: rooms, tenant, contracts, bills, payments.
-- Each user belongs to one or more tenants; data is isolated per tenant (RLS).
+- Each user belongs to exactly one tenant and is either its `owner` or its `admin`, never both; data is isolated per tenant (RLS). Admins join the owner's tenant — a user never spans two tenants (see `docs/08-tenancy-one-workspace-per-user.md`).
 - No tenant portal.
 
 ## Confirmed decisions

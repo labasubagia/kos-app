@@ -453,6 +453,44 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 		expect(inviteAgain, "a removed member must not use the members RPC").not.toBeNull();
 	}, 60_000);
 
+	// Confirmed invariant (docs/08): a user holds exactly one membership — one
+	// tenant, owner xor admin. Before the unique user_id index, inviting an owner as
+	// an admin elsewhere left them with two rows, `loadTenant`'s maybeSingle()
+	// errored, and the invitee lost access to both workspaces.
+	it("a user cannot belong to a second tenant", async () => {
+		const a = await makeUser("one-a");
+		const b = await makeUser("one-b");
+		const clientA = await signIn(a.email);
+		const clientB = await signIn(b.email);
+		const tenantA = await createTenant(clientA, "One Tenant A");
+		createdTenantIds.push(tenantA);
+		const tenantB = await createTenant(clientB, "One Tenant B");
+		createdTenantIds.push(tenantB);
+
+		// The RPC names the workspace the invitee already belongs to, so the owner
+		// sees why instead of a constraint string.
+		const { error: inviteErr } = await clientA.rpc("invite_member", { p_email: b.email });
+		expect(inviteErr, "inviting an owner into another tenant must be rejected").not.toBeNull();
+		expect(inviteErr?.message ?? "").toContain("already belongs to a tenant");
+		expect(inviteErr?.message ?? "").toContain("One Tenant B");
+
+		// The index, not the guard, is the boundary: even the service role cannot
+		// insert the row behind the RPC.
+		const { error: directErr } = await admin
+			.from("memberships")
+			.insert({ user_id: b.id, tenant_id: tenantA, role: "admin" });
+		expect(directErr?.message ?? "", "a second membership row must be refused").toContain(
+			"memberships_one_per_user_idx",
+		);
+
+		// The rejected write left B exactly as they were: one tenant, still owner.
+		const { data: memberships } = await admin.from("memberships").select("tenant_id, role").eq("user_id", b.id);
+		expect(memberships).toEqual([{ tenant_id: tenantB, role: "owner" }]);
+		const { data: ownRooms, error: ownErr } = await clientB.from("rooms").select("id");
+		expect(ownErr, `owner B still reads their own tenant: ${ownErr?.message}`).toBeNull();
+		expect(ownRooms ?? []).toHaveLength(0);
+	}, 60_000);
+
 	// Issue #143: a tenant-A caller must not be able to move B's money through the
 	// privileged RPCs, even with B's contract id in hand.
 	it("A cannot generate bills or record payments for tenant B", async () => {
