@@ -56,7 +56,11 @@ export async function ownTenantClient(label: string): Promise<OwnTenant> {
 
 	const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 	const { error: signInErr } = await client.auth.signInWithPassword({ email, password: PASSWORD });
-	if (signInErr) throw new Error(`signIn ${email}: ${signInErr.message}`);
+	if (signInErr) {
+		// Same leak as below: the account exists and no caller can dispose of it yet.
+		await admin.auth.admin.deleteUser(userId);
+		throw new Error(`signIn ${email}: ${signInErr.message}`);
+	}
 
 	const { data: tenantId, error: tenantErr } = await client.rpc("create_tenant_as_owner", {
 		tenant_name: `Test ${label} ${seq}`,
