@@ -199,7 +199,7 @@
 		}
 		const tenantId = $tenant?.tenantId;
 		if (!tenantId) {
-			formError = "No workspace selected.";
+			formError = "No boarding house selected.";
 			return;
 		}
 		const payload = {
@@ -429,7 +429,7 @@
 <EntityDialog
 	bind:open={formOpen}
 	title={editingId ? "Edit renter" : "Add renter"}
-	description={editingId ? "Update renter details." : "Add a new renter to your workspace."}
+	description={editingId ? "Update renter details." : "Add a new renter to your boarding house."}
 	error={formError}
 	submitting={saving}
 	isEdit={!!editingId}

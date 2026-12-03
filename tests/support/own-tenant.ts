@@ -17,7 +17,10 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./db";
 import { hasServiceCreds, serviceClient } from "./service";
 import { wipeTenant } from "./tenant-reset";
 
-const PASSWORD = "test-pass-123";
+/** The password every account made here gets. Exported so a spec signs in with the
+ * password the account actually has, not the seeded demo one from `.env`. */
+export const OWN_TENANT_PASSWORD = "test-pass-123";
+const PASSWORD = OWN_TENANT_PASSWORD;
 let seq = 0;
 
 export function hasOwnTenantCreds(): boolean {

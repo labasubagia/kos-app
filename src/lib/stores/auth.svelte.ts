@@ -83,7 +83,10 @@ export async function requireAuth(target: string): Promise<boolean> {
 		await refresh();
 	}
 	if (get(status) === "unauthenticated") {
-		await goto(resolve("login") + "?redirect=" + encodeURIComponent(target));
+		// The signed-out landing is the screen that creates the account and the
+		// boarding house in one submit (#181); it links to sign-in for anyone who
+		// already has one.
+		await goto(resolve("signup") + "?redirect=" + encodeURIComponent(target));
 		return false;
 	}
 	if (get(status) === "no-tenant") {

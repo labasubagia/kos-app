@@ -11,7 +11,9 @@
 	import * as Card from "$lib/components/ui/card";
 	import { Badge } from "$lib/components/ui/badge";
 	import { Skeleton } from "$lib/components/ui/skeleton";
-	import { BedDouble, Wallet, AlertTriangle, CalendarClock, CircleDollarSign } from "@lucide/svelte";
+	import { BedDouble, Wallet, AlertTriangle, CalendarClock, CircleDollarSign, MapPin } from "@lucide/svelte";
+	import { Button } from "$lib/components/ui/button";
+	import { resolve } from "$app/paths";
 	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
 	import {
 		arrearsByContract,
@@ -232,6 +234,28 @@
 		</div>
 		<MonthFilter bind:value={month} onchange={changeMonth} class="h-8" />
 	</div>
+
+	<!-- A brand-new boarding house has nothing to show in four zero cards: one
+	     action is what the owner actually needs (#181). -->
+	{#if !loading && totalRooms === 0}
+		<Card.Root data-testid="dashboard-empty">
+			<Card.Header>
+				<Card.Title>Set up your boarding house</Card.Title>
+				<Card.Description>
+					Nothing is registered yet. Start with a location, then add its buildings and rooms — renters and contracts
+					come after that.
+				</Card.Description>
+			</Card.Header>
+			<Card.Content>
+				<a href={resolve("locations")}>
+					<Button>
+						<MapPin class="h-4 w-4" />
+						Add your first location
+					</Button>
+				</a>
+			</Card.Content>
+		</Card.Root>
+	{/if}
 
 	<!-- Quick stats -->
 	<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
