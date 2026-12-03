@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from "svelte";
+	import { page as currentPage } from "$app/state";
+	import { resolve } from "$app/paths";
 	import { createBuilding, listBuildingsPage, listLocationOptions, removeBuilding, updateBuilding } from "$lib/db";
 	import { toast } from "svelte-sonner";
 	import { tenant } from "$lib/stores/auth.svelte";
@@ -10,7 +12,7 @@
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
-	import { Pencil, Trash2, Plus, Info } from "@lucide/svelte";
+	import { Pencil, Trash2, Plus, Info, DoorOpen } from "@lucide/svelte";
 
 	import { FilterCombobox, FieldCombobox } from "$lib/components/ui/combobox/index.js";
 	import { type SortState } from "$lib/sorting";
@@ -122,8 +124,8 @@
 		if (data) locations = (data ?? []) as unknown as Location[];
 	}
 
-	function openCreate() {
-		form = { id: "", name: "", location_id: locations[0]?.id ?? "" };
+	function openCreate(locationId = "") {
+		form = { id: "", name: "", location_id: locationId || (locations[0]?.id ?? "") };
 		formError = "";
 		dialogOpen = true;
 	}
@@ -202,7 +204,15 @@
 		await list.load(loadPage);
 	}
 
-	onMount(loadLocations);
+	onMount(async () => {
+		await loadLocations();
+		// A location row links here with ?location=<id>&new=1, so "Add building" on the
+		// parent opens this dialog with the location already chosen (#178). An unknown id
+		// falls back to the default rather than naming a location that is not there.
+		if (currentPage.url.searchParams.get("new") !== "1") return;
+		const locationId = currentPage.url.searchParams.get("location") ?? "";
+		openCreate(locations.some((l) => l.id === locationId) ? locationId : "");
+	});
 </script>
 
 <svelte:head><title>Buildings</title></svelte:head>
@@ -243,7 +253,7 @@
 			</div>
 		{/snippet}
 		{#snippet actions()}
-			<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add building</Button>
+			<Button size="sm" onclick={() => openCreate()}><Plus class="h-4 w-4" /> Add building</Button>
 		{/snippet}
 	</FilterBar>
 
@@ -312,6 +322,16 @@
 								<Button variant="ghost" size="sm" onclick={() => openEdit(b)} title="Edit">
 									<Pencil class="h-4 w-4" />
 								</Button>
+								<!-- Child action on the parent row: the room dialog opens with this
+								     building already chosen, so twelve rooms cost one visit (#178). -->
+								<a
+									href={`${resolve("rooms")}?building=${encodeURIComponent(b.id)}&new=1`}
+									title="Add room"
+									aria-label={`Add room to ${b.name}`}
+									class="hover:bg-muted inline-flex h-8 items-center gap-1 px-2 text-sm"
+								>
+									<DoorOpen class="h-4 w-4" /> Room
+								</a>
 								<Button
 									variant="ghost"
 									size="sm"

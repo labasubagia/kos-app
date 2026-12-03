@@ -27,9 +27,13 @@
 		isEdit = false,
 		saveLabel = "Save",
 		createLabel = "Create",
+		secondaryLabel = "",
+		secondaryDisabled = false,
 		size = "md",
 		layout = "grid",
 		onsubmit,
+		/** Runs `secondaryLabel`; the dialog stays open - the caller decides. */
+		onsecondary,
 		fields,
 	}: {
 		open?: boolean;
@@ -41,9 +45,14 @@
 		isEdit?: boolean;
 		saveLabel?: string;
 		createLabel?: string;
+		/** A second action beside Save, e.g. "Save and add another" (#178). */
+		secondaryLabel?: string;
+		secondaryDisabled?: boolean;
 		size?: "md" | "lg";
 		layout?: "grid" | "form";
 		onsubmit: () => void;
+		/** Runs `secondaryLabel`; the dialog stays open - the caller decides. */
+		onsecondary?: () => void;
 		fields: Snippet;
 	} = $props();
 
@@ -75,6 +84,15 @@
 							<Button variant="outline" type="button" {...props}>Cancel</Button>
 						{/snippet}
 					</DialogClose>
+					{#if secondaryLabel}
+						<!-- type="button", never submit: Enter must still run the primary action. -->
+						<Button
+							variant="outline"
+							type="button"
+							disabled={submitting || secondaryDisabled}
+							onclick={() => onsecondary?.()}>{secondaryLabel}</Button
+						>
+					{/if}
 					<Button type="submit" disabled={submitting}>{label}</Button>
 				</DialogFooter>
 			</form>
@@ -87,6 +105,11 @@
 			</div>
 			<DialogFooter>
 				<Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
+				{#if secondaryLabel}
+					<Button variant="outline" disabled={submitting || secondaryDisabled} onclick={() => onsecondary?.()}
+						>{secondaryLabel}</Button
+					>
+				{/if}
 				<Button onclick={onsubmit} disabled={submitting}>{label}</Button>
 			</DialogFooter>
 		{/if}
