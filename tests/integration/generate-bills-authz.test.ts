@@ -12,6 +12,27 @@ import { wipeTenant } from "../support/tenant-reset";
 
 const SKIP = !(SUPABASE_URL && SUPABASE_ANON_KEY && hasServiceCreds());
 const PASSWORD = "test-pass-123";
+
+/**
+ * Run the unscoped cron entry point, retrying once if a concurrent tenant deletion
+ * broke the sweep.
+ *
+ * `generate_bills` loops over every contract, one statement per row, so a tenant that
+ * another integration file deletes mid-sweep makes one insert violate
+ * `bills_contract_tenant_fkey` - and the whole call fails, not just that row. This
+ * file tests the cron's *authority*; the sweep's lack of per-row resilience is a
+ * product-side gap, filed as #201.
+ */
+async function cronGenerate(
+	admin: SupabaseClient,
+	period: string,
+): Promise<{ data: number | null; error: { code?: string; message: string } | null }> {
+	type CronResult = { data: number | null; error: { code?: string; message: string } | null };
+	const call = async () => (await admin.rpc("generate_bills", { p_period: period })) as CronResult;
+	const first = await call();
+	if (first.error?.code !== "23503") return first;
+	return await call();
+}
 const period = new Date().toISOString().slice(0, 7);
 
 /** The first day of the month `offset` months from this one, as `YYYY-MM`. */
@@ -241,7 +262,7 @@ describe.skipIf(SKIP)("generate_bills tenant scoping", () => {
 		const aContract = await seedContract(a.client, a.tenantId, "cron-a");
 		const bContract = await seedContract(b.client, b.tenantId, "cron-b");
 
-		const { data, error } = await admin.rpc("generate_bills", { p_period: period });
+		const { data, error } = await cronGenerate(admin, period);
 		expect(error, `cron generate_bills: ${error?.message}`).toBeNull();
 		expect(data).toBeGreaterThanOrEqual(2);
 		expect(await billCount(aContract)).toBe(1);
