@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The merge queue runs this workflow on the temporary `gh-readonly-queue/…`
+  # ref. `check (24)` is a required check on `main`, and required checks that do
+  # not report on a queue ref leave the queue entry waiting forever — so this
+  # trigger is what lets the queue gate the merge. Do not remove it.
+  merge_group:
 
 jobs:
   check:
