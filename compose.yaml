@@ -193,6 +193,15 @@ services:
         until [ "$$(psql -h db -U postgres -d postgres -tAc "select 1 from _local_migrations where name = '$$last'" 2>/dev/null)" = "1" ]; do
           echo "waiting for migrations ($$last)"; sleep 2
         done
+        # ...and for GoTrue to finish its own migrations: the image ships an older
+        # `auth` schema, so `auth.users` exists (migrate's check passes) while
+        # `email_confirmed_at` and `auth.identities.provider_id` do not yet. Waiting
+        # on the columns, not on the table, is what makes the seed deterministic -
+        # the first run of this file passed only because 35 migrations took longer
+        # than GoTrue's upgrade.
+        until [ "$$(psql -h db -U postgres -d postgres -tAc "select count(*) from information_schema.columns where table_schema = 'auth' and ((table_name = 'users' and column_name = 'email_confirmed_at') or (table_name = 'identities' and column_name = 'provider_id'))" 2>/dev/null)" = "2" ]; do
+          echo "waiting for gotrue schema"; sleep 2
+        done
         psql -h db -U postgres -d postgres -v ON_ERROR_STOP=1 -f /seed.sql
     restart: "no"
 
