@@ -27,10 +27,10 @@ Record-payment dialog fields:
 |-------|---------------------------|---------|
 | Contract | no, but it is the wrong first question | **done in #194**: renter first, contract inline when two exist |
 | Allocation (FIFO / period) | yes — oldest-first is the default in almost every case | **done in #194**: closed disclosure, oldest-first default |
-| Amount (IDR) | no | keep, and offer "Outstanding: 2.700.000" as a one-click fill |
+| Amount (IDR) | no | keep, and offer "Outstanding: 2.700.000" as a one-click fill — **done in #194**, and the picker names it: each renter's hint is what they owe, not the contract count |
 | Period | only when overriding allocation | fold into the allocation disclosure |
 | Method (cash/transfer) | yes — one value dominates | default to cash, remember last used |
-| Date | no | keep, default today |
+| Date | no | keep, default today — **done in #194**: the RPC already defaults `p_date` to `current_date`, so an empty field booked today while looking like a required field left blank |
 | Notes (optional) | yes | keep collapsed |
 
 The dialog carries a `description` line ("Record payments — one period directly, or the oldest bills first") that explains the mechanism rather than the goal, and it sits on the page above the table.

@@ -27,7 +27,7 @@
 	import { Button } from "$lib/components/ui/button/index.js";
 
 	import { toast } from "svelte-sonner";
-	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
+	import { formatIDR, dateKey, periodKey, periodLabel } from "$lib/logic/bills";
 	import { contractOutstanding, payableBills, type ContractOutstanding } from "$lib/logic/payments";
 	import { type SortState } from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
@@ -315,13 +315,26 @@
 	// the receipt) outlives the dialog.
 	let payResult = $state<{ renter: string; amount: number; payment: Payment | null } | null>(null);
 
-	// Renters that have something to pay, and their open-bill contracts.
-	const renterChoices = $derived(
-		[...new Set(contracts.map((c) => c.renter_name))].toSorted().map((name) => {
-			const held = contracts.filter((c) => c.renter_name === name).length;
-			return { value: name, label: name, hint: held === 1 ? "1 contract" : `${held} contracts` };
-		}),
-	);
+	// Renters that have something to pay, each showing what they actually owe — the
+	// payable split (arrears + incoming + current), i.e. the figure the amount is
+	// prefilled with and the card's Total prints. The contract count is appended
+	// only when it changes what happens next: a second step.
+	const renterChoices = $derived.by(() => {
+		const owed = new Map<string, { total: number; held: number }>();
+		for (const c of contracts) {
+			const row = owed.get(c.renter_name) ?? { total: 0, held: 0 };
+			row.total += Number(c.outstanding.payable);
+			row.held += 1;
+			owed.set(c.renter_name, row);
+		}
+		return [...owed.entries()]
+			.toSorted(([a], [b]) => a.localeCompare(b))
+			.map(([name, { total, held }]) => ({
+				value: name,
+				label: name,
+				hint: held === 1 ? idr(total) : `${idr(total)} · ${held} contracts`,
+			}));
+	});
 	const renterContracts = $derived(contracts.filter((c) => c.renter_name === payRenter));
 	const paySelected = $derived(
 		renterContracts.find((c) => c.id === payContract) ?? (renterContracts.length === 1 ? renterContracts[0] : null),
@@ -388,7 +401,10 @@
 		payBillId = FIFO;
 		payAmount = null;
 		payMethod = "cash";
-		payDate = "";
+		// The RPC already defaults p_date to current_date, so an empty field books
+		// today while looking like a required field left blank. Show the day the
+		// payment will actually land on.
+		payDate = dateKey(new Date());
 		payNotes = "";
 		payResult = null;
 		allocationOpen = false;
