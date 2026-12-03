@@ -74,13 +74,16 @@
 		</Card.Content>
 		<Card.Footer class="flex-col gap-2">
 			<p class="text-muted-foreground text-xs">New here?</p>
+			<!-- An anchor, not a Button inside one: a button nested in a link is two
+			     interactive controls in one, which is invalid and gives a screen reader
+			     two targets for one action. Styled to the same weight as "Sign in". -->
 			<a
 				href={redirectTarget
 					? `${resolve("signup")}?redirect=${encodeURIComponent(redirectTarget)}`
 					: resolve("signup")}
-				class="w-full"
+				class="border-input hover:bg-muted inline-flex h-10 w-full items-center justify-center border px-3 text-sm font-medium transition-colors"
 			>
-				<Button type="button" variant="outline" class="w-full">Create account</Button>
+				Create account
 			</a>
 		</Card.Footer>
 	</Card.Root>
