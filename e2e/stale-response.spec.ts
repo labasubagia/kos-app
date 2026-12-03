@@ -1,7 +1,6 @@
-import { test, expect } from "@playwright/test";
-import { dbClient } from "../tests/support/db";
+import { test, expect } from "./support/fixtures";
 import { gotoApp, setPageSize } from "./support/helpers";
-import { ensureCreds, expectStableFor, login, uniqueName } from "./support/harness";
+import { ensureCreds, expectStableFor, uniqueName } from "./support/harness";
 
 ensureCreds();
 
@@ -13,11 +12,10 @@ ensureCreds();
  * fresh list and the row the user just created disappears. Verified to fail when
  * the guard is removed from the loader.
  */
-test("a late list response cannot overwrite a row created after it", async ({ page }) => {
+test("a late list response cannot overwrite a row created after it", async ({ page, own }) => {
 	test.setTimeout(90_000);
-	await login(page);
 	const name = uniqueName("Stale");
-	const db = await dbClient();
+	const db = own.client;
 
 	let held = false;
 	let staleDelivered = false;

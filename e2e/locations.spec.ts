@@ -1,11 +1,10 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./support/fixtures";
 import { createBuilding, createLocation, createRoom, gotoApp, setPageSize } from "./support/helpers";
-import { ensureCreds, login, uniqueName } from "./support/harness";
+import { ensureCreds, uniqueName } from "./support/harness";
 
 ensureCreds();
 
 test("location CRUD round-trip", { tag: "@smoke" }, async ({ page }) => {
-	await login(page);
 	const name = uniqueName("L");
 	await gotoApp(page, "/locations");
 	await page.getByRole("button", { name: "Add location" }).click();
@@ -20,7 +19,6 @@ test("location CRUD round-trip", { tag: "@smoke" }, async ({ page }) => {
 });
 
 test("hierarchy: one tenant can hold multiple locations; building→room resolves under each", async ({ page }) => {
-	await login(page);
 	const loc1 = uniqueName("LocA");
 	const loc2 = uniqueName("LocB");
 	const bld = uniqueName("Bld");

@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import { ensureCreds, fillByLabel, login, selectOption, uniqueName } from "./support/harness";
+import { test, expect } from "./support/fixtures";
+import { ensureCreds, fillByLabel, selectOption, uniqueName } from "./support/harness";
 import { isoDate } from "../tests/support/dates";
 import { createBuilding, createLocation, createRenter, createRoom, gotoApp, pickDate } from "./support/helpers";
 
@@ -10,7 +10,6 @@ const setup = async (page: import("@playwright/test").Page) => {
 	const building = uniqueName("Bld");
 	const room = uniqueName("Rm");
 	const renter = uniqueName("Rnt");
-	await login(page);
 	await createLocation(page, location);
 	await createBuilding(page, location, building);
 	await createRoom(page, { building, name: room, rent: "500000" });

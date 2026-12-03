@@ -2,18 +2,17 @@
 // whole filtered set. Seeded straight into the tenant so the filter can narrow
 // the list to a known size and the assertions stay deterministic while other
 // specs add their own renters in parallel.
-import { test, expect } from "@playwright/test";
-import { dbClient } from "../tests/support/db";
+import { test, expect } from "./support/fixtures";
 import { resolveTenant } from "../tests/support/tenant-reset";
 import { gotoApp } from "./support/helpers";
-import { ensureCreds, login, uniqueName } from "./support/harness";
+import { ensureCreds, uniqueName } from "./support/harness";
 
 ensureCreds();
 
 const RENTERS = 30;
 
-test("a paged list spans pages and a filter change returns to page 1", async ({ page }) => {
-	const client = await dbClient();
+test("a paged list spans pages and a filter change returns to page 1", async ({ page, own }) => {
+	const client = own.client;
 	const tenant = await resolveTenant(client);
 	// Sorts after the names other specs create, so seeding 30 rows cannot push
 	// their rows onto page 2 while this test runs.
@@ -26,7 +25,6 @@ test("a paged list spans pages and a filter change returns to page 1", async ({ 
 	const { error } = await client.from("renters").insert(rows);
 	expect(error).toBeNull();
 
-	await login(page);
 	await gotoApp(page, "/renters");
 
 	// Narrow to the seeded rows so the total is exact. Search sits in the toolbar,

@@ -1,5 +1,4 @@
 import { defineConfig } from "@playwright/test";
-import { storageStatePath } from "./e2e/support/harness";
 
 const isCI = !!process.env.CI;
 // CI overrides so the nightly and the smoke gate differ without a second config:
@@ -46,19 +45,10 @@ export default defineConfig({
 		// which action a hanging test is stuck on.
 		trace: "retain-on-failure",
 	},
-	projects: [
-		// Signs in once and saves the session for every spec project.
-		{ name: "setup", testMatch: /auth\.setup\.ts$/ },
-		{
-			name: "chromium",
-			testMatch: /.*\.spec\.ts$/,
-			dependencies: ["setup"],
-			use: { storageState: storageStatePath },
-		},
-		// Empties the tenant again after the specs and asserts nothing is left, so
-		// a failing test cannot accumulate rows from run to run.
-		{ name: "teardown", testMatch: /global\.teardown\.ts$/, dependencies: ["chromium"] },
-	],
+	// Deletes accounts a crashed worker left behind; each test's own tenant is
+	// disposed by its fixture, so there is no shared tenant to reset or empty.
+	globalSetup: "./e2e/support/global-setup.ts",
+	projects: [{ name: "chromium", testMatch: /.*\.spec\.ts$/ }],
 	webServer: {
 		// CI serves the prerendered `build/` output (vite preview) instead of the
 		// dev server, which compiles each route on first visit.

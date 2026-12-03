@@ -1,7 +1,6 @@
-import { test, expect } from "@playwright/test";
-import { ensureCreds, login, selectOption, uniqueName } from "./support/harness";
+import { test, expect } from "./support/fixtures";
+import { ensureCreds, selectOption, uniqueName } from "./support/harness";
 import { businessFields, isoDate, isoPeriod, monthDate } from "../tests/support/dates";
-import { dbClient } from "../tests/support/db";
 import {
 	MONTHS,
 	clickGenerate,
@@ -19,14 +18,13 @@ ensureCreds();
 /** Rows of the selected month's table; the page now also shows an arrears table. */
 const monthRows = (page: import("@playwright/test").Page) => page.getByTestId("bills-table").locator("tbody tr");
 
-test("bills table exposes amount/paid/balance; new bill is unpaid with zero paid", async ({ page }) => {
+test("bills table exposes amount/paid/balance; new bill is unpaid with zero paid", async ({ page, own }) => {
 	test.setTimeout(120_000);
 	const room = uniqueName("Rm");
 	const renter = uniqueName("Rnt");
 	const rent = "800000";
 
-	await login(page);
-	await seedFixtures(await dbClient(), {
+	await seedFixtures(own.client, {
 		location: uniqueName("Loc"),
 		building: uniqueName("Bld"),
 		room,
@@ -49,7 +47,7 @@ test("bills table exposes amount/paid/balance; new bill is unpaid with zero paid
 	await expect(billRow.getByText(Number(rent).toLocaleString("id-ID"))).toHaveCount(2); // Amount + Balance
 });
 
-test("unpaid bills sort above paid; list defaults to current month", async ({ page }) => {
+test("unpaid bills sort above paid; list defaults to current month", async ({ page, own }) => {
 	test.setTimeout(120_000);
 	const roomA = uniqueName("RmA");
 	const roomB = uniqueName("RmB");
@@ -57,8 +55,7 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
 	const renterB = uniqueName("RntB");
 	const rent = "800000";
 
-	const c = await dbClient();
-	await login(page);
+	const c = own.client;
 	await seedFixtures(c, {
 		location: uniqueName("Loc"),
 		building: uniqueName("Bld"),
@@ -104,7 +101,7 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
 	expect(await rowIndex(rowB)).toBeLessThan(await rowIndex(rowA));
 });
 
-test("backdated and upfront bill generation for selected period", async ({ page }) => {
+test("backdated and upfront bill generation for selected period", async ({ page, own }) => {
 	test.setTimeout(180_000);
 	const past = monthDate(-3);
 	const future = monthDate(1);
@@ -112,8 +109,7 @@ test("backdated and upfront bill generation for selected period", async ({ page 
 	const room = uniqueName("Rm");
 	const renter = uniqueName("Rnt");
 	const rent = "800000";
-	const c = await dbClient();
-	await login(page);
+	const c = own.client;
 	await seedFixtures(c, {
 		location: uniqueName("Loc"),
 		building: uniqueName("Bld"),
@@ -149,13 +145,12 @@ test("backdated and upfront bill generation for selected period", async ({ page 
 	await expect(row.getByText("unpaid")).toBeVisible({ timeout: 30_000 });
 });
 
-test("add-bill dialog creates a single bill for the picked renter", async ({ page }) => {
+test("add-bill dialog creates a single bill for the picked renter", async ({ page, own }) => {
 	test.setTimeout(120_000);
 	const room = uniqueName("Rm");
 	const renter = uniqueName("Rnt");
 
-	await login(page);
-	await seedFixtures(await dbClient(), {
+	await seedFixtures(own.client, {
 		location: uniqueName("Loc"),
 		building: uniqueName("Bld"),
 		room,
@@ -185,7 +180,7 @@ test("add-bill dialog creates a single bill for the picked renter", async ({ pag
 	await expect(row.getByText("750.000")).toHaveCount(2); // amount + balance
 });
 
-test("arrears table lists past-due bills across every period", async ({ page }) => {
+test("arrears table lists past-due bills across every period", async ({ page, own }) => {
 	test.setTimeout(180_000);
 	const past = monthDate(-3);
 	const future = monthDate(1);
@@ -193,8 +188,7 @@ test("arrears table lists past-due bills across every period", async ({ page }) 
 	const room = uniqueName("Rm");
 	const renter = uniqueName("Rnt");
 
-	await login(page);
-	await seedFixtures(await dbClient(), {
+	await seedFixtures(own.client, {
 		location: uniqueName("Loc"),
 		building: uniqueName("Bld"),
 		room,
