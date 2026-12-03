@@ -27,5 +27,12 @@ export default defineConfig({
 		// suites (import `test` from `@playwright/test`) and must not be
 		// collected by vitest's default `**/*.spec.ts` glob.
 		include: ["tests/**/*.test.ts", "src/**/*.test.ts"],
+		// The integration files share one live database and the no-JWT cron path
+		// (`generate_bills()`) bills *every* tenant. In parallel, that sweep writes a
+		// second bill into a tenant another file is asserting on — seen in CI as
+		// "B must still have only its seeded bill" with a worker running the cron
+		// test at the same time. Serial files make the global sweep testable; the
+		// suite is small, so the wall clock barely moves.
+		fileParallelism: false,
 	},
 });
