@@ -4,10 +4,10 @@ import { readFileSync } from "node:fs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { isoPeriod } from "./dates";
 
-function loadDotEnv(): Record<string, string> {
+function loadDotEnv(file: string): Record<string, string> {
 	try {
 		const out: Record<string, string> = {};
-		for (const line of readFileSync(".env", "utf8").split("\n")) {
+		for (const line of readFileSync(file, "utf8").split("\n")) {
 			const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
 			if (m) out[m[1]] = m[2];
 		}
@@ -17,7 +17,9 @@ function loadDotEnv(): Record<string, string> {
 	}
 }
 
-const dot = loadDotEnv();
+// `.env.local` (gitignored) points a checkout at the compose stack without
+// editing the hosted block in `.env`; it wins when both define a key.
+const dot = { ...loadDotEnv(".env"), ...loadDotEnv(".env.local") };
 const pick = (k: string): string => process.env[k] ?? dot[k] ?? "";
 
 export const E2E_EMAIL = pick("E2E_EMAIL");
