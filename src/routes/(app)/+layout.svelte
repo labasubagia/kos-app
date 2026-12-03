@@ -171,7 +171,9 @@
 			</div>
 			<div class="min-w-0 flex-1">
 				<p class="truncate text-sm font-semibold leading-tight">{$tenant?.tenantName ?? "Kos App"}</p>
-				<p class="text-xs text-muted-foreground capitalize">{$tenant?.role ?? ""} workspace</p>
+				<!-- The role alone: "owner workspace" named the schema's word for the customer's
+				     boarding house (#181). The name above already says which one. -->
+				<p class="text-xs text-muted-foreground capitalize">{$tenant?.role ?? ""}</p>
 			</div>
 			<button
 				type="button"

@@ -36,7 +36,7 @@
 
 		const { data, error } = await getTenantSettings(tenantId);
 		if (error) {
-			// The workspace itself still loads from the membership; a missing
+			// The boarding house itself still loads from the membership; a missing
 			// settings column must not break the page.
 			incomingAvailable = false;
 			return;
@@ -93,7 +93,7 @@
 				toast.error(error.message);
 				return;
 			}
-			toast.success("Workspace updated");
+			toast.success("Boarding house updated");
 			await refresh();
 			await loadSettings($tenant.tenantId, payload.name ?? savedName);
 		} finally {
@@ -109,21 +109,21 @@
 <div class="mx-auto max-w-2xl space-y-6">
 	<div>
 		<h1 class="text-3xl font-bold tracking-tight">Settings</h1>
-		<p class="text-sm text-muted-foreground">Manage your workspace settings</p>
+		<p class="text-sm text-muted-foreground">Manage your boarding house settings</p>
 	</div>
 
 	<Card.Root>
 		<Card.Header>
-			<Card.Title>Workspace</Card.Title>
-			<Card.Description>Workspace name and billing rules</Card.Description>
+			<Card.Title>Boarding house</Card.Title>
+			<Card.Description>Boarding house name and billing rules</Card.Description>
 		</Card.Header>
 		<Card.Content class="space-y-4">
 			<div class="grid gap-2">
-				<Label.Root for="name">Workspace name</Label.Root>
+				<Label.Root for="name">Boarding house name</Label.Root>
 				<Input.Root
 					id="name"
 					bind:value={formName}
-					placeholder="Enter workspace name"
+					placeholder="Enter boarding house name"
 					disabled={saving || !isOwner}
 					maxlength={MAX_NAME_LENGTH}
 				/>
@@ -148,7 +148,7 @@
 					</p>
 				{:else}
 					<p class="text-xs text-muted-foreground">
-						Not available in this workspace yet — it appears after the next database update.
+						Not available for this boarding house yet — it appears after the next database update.
 					</p>
 				{/if}
 			</div>
@@ -164,7 +164,7 @@
 					{/if}
 				</Button>
 			{:else}
-				<p class="text-sm text-muted-foreground">Only the owner can change workspace settings.</p>
+				<p class="text-sm text-muted-foreground">Only the owner can change boarding house settings.</p>
 			{/if}
 		</Card.Content>
 	</Card.Root>
@@ -173,7 +173,7 @@
 		<Card.Root>
 			<Card.Header>
 				<Card.Title>Members</Card.Title>
-				<Card.Description>Invite or remove the admins who share this workspace</Card.Description>
+				<Card.Description>Invite or remove the admins who share this boarding house</Card.Description>
 			</Card.Header>
 			<Card.Content>
 				<a href={resolve("members")} class="text-sm font-medium text-primary underline-offset-4 hover:underline"

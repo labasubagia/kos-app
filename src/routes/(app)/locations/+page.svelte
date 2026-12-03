@@ -126,7 +126,7 @@
 		if (!validate()) return;
 		const tenantId = $tenant?.tenantId;
 		if (!form.id && !tenantId) {
-			formError = "No workspace selected.";
+			formError = "No boarding house selected.";
 			return;
 		}
 		submitting = true;
