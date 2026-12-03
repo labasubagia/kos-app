@@ -66,6 +66,37 @@ Draft and docs-only changes run nothing (`paths-ignore`). `opened` is explicit
 because a PR opened ready (never a draft) never fires `ready_for_review`; without
 it such a PR would only ever see smoke until the merge queue.
 
+### Merge queue (the full-suite gate)
+
+`merge_group` is the only event that runs on the **merged tree** (`main` + the PR,
+batched with up to 5 other queue entries), so it catches what two
+individually-green PRs break together. `main` also requires `strict: true`
+(branch up to date), which costs a rebase per merge without a queue.
+
+**Before enabling it**, every required check on `main` must report on the queue
+ref — a required check that stays silent there leaves the entry waiting and
+blocks every merge:
+
+| Required check | Reports on `merge_group`? |
+|---|---|
+| `check (24)` — `ci.yml` | yes, trigger added with this section |
+| `validate` — `pr-validation.yml` | yes, trigger plus an early success when there is no `pull_request` payload |
+| `e2e` — `e2e.yml` | yes, full suite (the gate this exists for) |
+| `GitGuardian Security Checks` (app) | **verify**: if the app does not report on `gh-readonly-queue/…`, drop it from the required list or keep it non-required |
+
+Enable it in **Settings → Branches → the `main` protection rule → Require merge
+queue**. The classic protection REST API does not expose the field, so this is a
+UI toggle (or a ruleset), not a repo change.
+
+**Not switching to merge-group-only yet.** Keep the one full run per PR
+(`opened`/`ready_for_review`) until all of: the queue has run clean for a few
+weeks (no mass evictions), a flake quarantine list exists and the measured flake
+rate from `flake-report` is < ~1 %, and the full suite exceeds ~10 min or PR
+volume makes Actions minutes matter. To switch, drop the `opened|ready_for_review`
+branch from the `Choose suite` step and leave `merge_group|schedule` on full —
+the review-time full signal is the trade, and at 69 s of tests it is not worth
+taking yet.
+
 - **One job, suite chosen by `--grep`.** The stack is ~2 min of the ~3.5 min job
   (`docker load` 40 s, `supabase start` 38 s, browsers 29 s, build 10 s) and the
   37 tests are ~70 s. Sharding would duplicate that startup per shard, and a
