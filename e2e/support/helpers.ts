@@ -183,13 +183,28 @@ export async function generateBills(page: Page) {
 	throw new Error("generateBills: RPC never issued after 3 clicks");
 }
 
+/**
+ * Record a payment for a renter. The dialog leads with the renter (#180); the
+ * contract picker only appears when that renter holds more than one open-bill
+ * contract. `amount` is filled explicitly so the prefill never decides what the
+ * test asserts.
+ */
 export async function recordPayment(page: Page, renter: string, amount: string) {
 	await gotoApp(page, "/payments");
 	await page.getByRole("button", { name: "Record payment" }).click();
-	// The contract picker is labelled with the renter's name.
-	await selectOption(page, "Contract", renter);
+	await selectOption(page, "Renter", renter);
 	await fillByLabel(page, "Amount (IDR)", amount);
 	await dialog(page).getByRole("button", { name: "Record payment" }).click();
+}
+
+/**
+ * Pin the payment to one period instead of the oldest-first default. The period
+ * picker lives behind the allocation disclosure, so that has to be opened first.
+ */
+export async function pinPeriod(page: Page, period: string) {
+	const toggle = dialog(page).getByTestId("allocation-toggle");
+	if ((await toggle.getAttribute("open")) === null) await toggle.click();
+	await selectOption(page, "Apply to", period);
 }
 
 /**

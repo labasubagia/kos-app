@@ -64,12 +64,12 @@
 				)}
 			>
 				{#if selected}
-					<span class="min-w-0 flex-1 truncate">
-						{selected.label}
-						{#if selected.hint}
-							<span class="text-muted-foreground"> · {selected.hint}</span>
-						{/if}
-					</span>
+					<span class="min-w-0 flex-1 truncate">{selected.label}</span>
+					{#if selected.hint}
+						<!-- Same treatment as the dropdown item: hint right-aligned, text-xs, no
+						     " · " separator - one value must not be rendered two ways. -->
+						<span class="text-muted-foreground shrink-0 truncate text-xs">{selected.hint}</span>
+					{/if}
 				{:else}
 					<span class="min-w-0 flex-1 truncate text-muted-foreground">{placeholder}</span>
 				{/if}
@@ -87,11 +87,12 @@
 						<Command.Item
 							value={item.hint ? `${item.label} ${item.hint}` : item.label}
 							data-checked={value === item.value}
+							class="px-3"
 							onSelect={() => select(item.value)}
 						>
-							<span class="truncate">{item.label}</span>
+							<span class="min-w-0 flex-1 truncate">{item.label}</span>
 							{#if item.hint}
-								<span class="text-muted-foreground ml-auto truncate text-xs">{item.hint}</span>
+								<span class="text-muted-foreground shrink-0 truncate text-xs">{item.hint}</span>
 							{/if}
 						</Command.Item>
 					{/each}

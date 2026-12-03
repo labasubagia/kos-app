@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { ensureCreds, fillByLabel, login, uniqueName, selectOption } from "./support/harness";
 import { dbClient } from "../tests/support/db";
-import { gotoApp, seedFixtures } from "./support/helpers";
+import { gotoApp, pinPeriod, seedFixtures } from "./support/helpers";
 
 ensureCreds();
 
@@ -52,12 +52,13 @@ test("a payment pinned to a chosen period leaves the older unpaid bill alone", a
 
 	await gotoApp(page, "/payments");
 	await page.getByRole("button", { name: "Record payment" }).click();
-	await selectOption(page, "Contract", renter);
-	// Oldest first (FIFO) is the default; choosing the newer period is the point.
-	const periodTrigger = page.locator("#pay-period");
-	await expect(periodTrigger).toContainText("Oldest first (FIFO)");
-	await selectOption(page, "Period", thisPeriod);
-	await expect(periodTrigger).toContainText(thisPeriod);
+	await selectOption(page, "Renter", renter);
+	// Oldest-first is the default and lives inside the closed allocation disclosure;
+	// choosing the newer period is the point of this spec.
+	const toggle = page.getByTestId("allocation-toggle");
+	await expect(toggle).toContainText("oldest bills first");
+	await pinPeriod(page, thisPeriod);
+	await expect(toggle).toContainText(`${thisPeriod} only`);
 
 	// The card drops the arrears/current split for the chosen period's balance.
 	const card = page.locator("[data-slot=contract-info-card]");
@@ -76,6 +77,22 @@ test("a payment pinned to a chosen period leaves the older unpaid bill alone", a
 	await dialog(page).getByRole("button", { name: "Record payment" }).click();
 	await expect(page.getByText("Payment recorded")).toBeVisible();
 
+	// A pinned run books exactly one row, so the receipt is exact and the result line
+	// offers it directly. This is the only coverage of that path: without it, the
+	// affordance could silently degrade to "View payments" - which is what happens
+	// when `latestPaymentForBill` finds nothing.
+	const result = page.getByTestId("payment-result");
+	await expect(result).toContainText(`Payment recorded for ${renter}`);
+	await expect(result).not.toContainText("Receipts are per bill");
+	await result.getByRole("button", { name: "Print receipt" }).click();
+	// Two dialog contents can be mounted at once (the payment dialog is still
+	// unmounting), and every dialog carries its own "Close" X - so the receipt is
+	// addressed by its own content, never by "the dialog on the page".
+	const receipt = page.locator("[data-slot=dialog-content]").filter({ hasText: "Payment receipt" });
+	await expect(receipt).toBeVisible();
+	await expect(receipt).toContainText(thisPeriod);
+	await expect(receipt).toContainText(renter);
+
 	const { data: after } = await c
 		.from("bills")
 		.select("id, period, status")
@@ -91,7 +108,7 @@ test("a payment pinned to a chosen period leaves the older unpaid bill alone", a
 	expect(sumOn(prevBill.id)).toBe(0);
 });
 
-test("changing the contract resets the period, changing the period keeps the amount", async ({ page }) => {
+test("changing the renter re-prefills the amount, changing the period keeps it", async ({ page }) => {
 	test.setTimeout(120_000);
 	const c = await dbClient();
 	const { thisPeriod } = await businessPeriods(c);
@@ -115,23 +132,27 @@ test("changing the contract resets the period, changing the period keeps the amo
 
 	await gotoApp(page, "/payments");
 	await page.getByRole("button", { name: "Record payment" }).click();
-	const periodTrigger = page.locator("#pay-period");
-	// The dialog labels are not tied to their control by id, so address the
-	// amount input directly (the same input `fillByLabel` drives).
-	const amount = dialog(page).locator("input[type=number]");
+	const periodTrigger = page.locator("#pay-allocation");
+	// The amount field carries an id since #194, so address it directly.
+	const amount = page.locator("#pay-amount");
 
-	await selectOption(page, "Contract", renters[0]);
-	await selectOption(page, "Period", thisPeriod);
+	await selectOption(page, "Renter", renters[0]);
+	await pinPeriod(page, thisPeriod);
+	// Both seeded renters owe one 900.000 bill, so the prefill is the same figure
+	// either way - what matters is that a typed amount does not survive the swap.
+	await expect(amount).toHaveValue("900000");
 	await fillByLabel(page, "Amount (IDR)", "100000");
 	await expect(periodTrigger).toContainText(thisPeriod);
 
-	// Another contract invalidates a period that belongs to the previous one.
-	await selectOption(page, "Contract", renters[1]);
-	await expect(periodTrigger).toContainText("Oldest first (FIFO)");
-	await expect(amount).toHaveValue("100000");
+	// Another renter is a different debt: the period resets and the amount goes
+	// back to that renter's payable, never the figure typed for the previous one.
+	await selectOption(page, "Renter", renters[1]);
+	await expect(page.getByTestId("allocation-toggle")).toContainText("oldest bills first");
+	await expect(amount).toHaveValue("900000");
 
 	// Changing the period keeps what was typed.
-	await selectOption(page, "Period", thisPeriod);
+	await fillByLabel(page, "Amount (IDR)", "100000");
+	await pinPeriod(page, thisPeriod);
 	await expect(periodTrigger).toContainText(thisPeriod);
 	await expect(amount).toHaveValue("100000");
 

@@ -35,6 +35,17 @@ export function periodKey(date: Date): string {
 	return `${y}-${m}`;
 }
 
+/**
+ * Calendar day YYYY-MM-DD from a Date, in the local timezone.
+ *
+ * Not `toISOString().slice(0, 10)`: that is UTC, so a payment booked at 06:00 in
+ * Jakarta (UTC+7) would be dated the previous day.
+ */
+export function dateKey(date: Date): string {
+	const d = String(date.getDate()).padStart(2, "0");
+	return `${periodKey(date)}-${d}`;
+}
+
 /** Next month's period key. */
 export function nextPeriod(period: string): string {
 	const [y, m] = period.split("-").map(Number);
