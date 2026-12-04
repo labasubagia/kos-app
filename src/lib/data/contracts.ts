@@ -45,11 +45,12 @@ export const listContractsPage = (
 
 // Active contracts with the flat names and rent the bill/payment dialogs show
 // in their info card. Reads the list view so no nested embeds are needed.
+// `renter_id` is the picker's identity: two renters can share a name (#229).
 export const listActiveContractDetails = () =>
 	supabase
 		.from("v_contracts_list")
 		.select(
-			"id, renter_name, room_name, building_name, location_name, monthly_rent, deposit, due_day, start_date, end_date",
+			"id, renter_id, renter_name, room_name, building_name, location_name, monthly_rent, deposit, due_day, start_date, end_date",
 		)
 		.eq("active", true)
 		.order("renter_name");

@@ -167,7 +167,11 @@ locations` (see `supabase/migrations/20260101000015_list_views.sql` and
   period on. `occupancy_rate` is the occupied/total ratio the pages display,
   stored as a column because PostgREST cannot order by an expression.
 - `v_contracts_list`, `v_bills_list`, `v_payments_list`, `v_expenses_list` — flat
-  renter/room/building/location names; `v_bills_list` also carries `paid`,
+  renter/room/building/location names; `v_contracts_list` also carries `renter_id`
+  (since `20260101000016_due_date_billing.sql`) so the payment picker can tell two
+  same-name renters apart, reading the disambiguating phone from `renters`
+  (`listRenters`) rather than adding a view column a deployed bundle could race;
+  `v_bills_list` also carries `paid`,
   `balance` and `status_weight` (unpaid-first ordering), plus `due_stage`
   (`upcoming` / `incoming` / `arrears` / `paid`) and `due_stage_weight` for
   ordering, both computed from `public.bill_stage()` and `business_today()`.
