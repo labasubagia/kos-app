@@ -80,3 +80,5 @@ server's cold dependency scan measured 1.6 m on the heaviest spec (#211).
 ## Docs
 
 See `docs/` (PRD, business rules, data model, tech stack, roadmap, deployment).
+
+ci probe
