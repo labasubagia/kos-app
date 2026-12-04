@@ -213,6 +213,14 @@ batched with up to 5 other queue entries), so it catches what two
 individually-green PRs break together. `main` also requires `strict: true`
 (branch up to date), which costs a rebase per merge without a queue.
 
+**Secret scanning is part of `check (24)`.** `scripts/scan-secrets.sh` downloads
+gitleaks 8.30.1, verifies its SHA-256, and scans the PR range (`origin/<base>..HEAD`),
+`origin/main..HEAD` on the merge queue, or full history on `main`, manual runs and
+the nightly. `.gitleaks.toml` extends the default rules and allowlists only the
+published Supabase local demo pair by its `supabase-demo` issuer fragment plus
+`*.env.local`; the scan fails on any other finding. An empty range is a failure,
+not a pass. GitGuardian remains corroboration, not the gate.
+
 **Before enabling it**, every required check on `main` must report on the queue
 ref — a required check that stays silent there leaves the entry waiting and
 blocks every merge:
