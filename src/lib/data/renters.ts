@@ -79,7 +79,7 @@ export const updateRenter = (id: string, payload: RenterUpdate) =>
 export const removeRenter = (id: string) => supabase.from("renters").delete().eq("id", id);
 
 // Flat renter options for the bills/payments filters (bounded per tenant).
-export const listRenters = () => supabase.from("renters").select("id, name").order("name");
+export const listRenters = () => supabase.from("renters").select("id, name, phone").order("name");
 
 // Renters who can be checked in: everyone without an active contract (a former
 // renter whose contract was closed may move back in).

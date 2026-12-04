@@ -95,7 +95,7 @@
 	// Filter options come from their own queries, so they stay complete no matter
 	// which page of payments is loaded.
 	let placements = $state<Placement[]>([]);
-	let renterOptions = $state<{ id: string; name: string }[]>([]);
+	let renterOptions = $state<{ id: string; name: string; phone: string | null }[]>([]);
 	let periodOptions = $state<string[]>([]);
 
 	// Filter state
@@ -240,7 +240,6 @@
 			id: string;
 			renter_id: string;
 			renter_name: string;
-			renter_phone: string | null;
 			room_name: string;
 			building_name: string;
 			location_name: string;
@@ -249,12 +248,18 @@
 			end_date: string | null;
 			bills: ContractBillRow[];
 		}[];
+		// The phone comes from the renters list, not the contract view: the column is
+		// already on `renters`, so the picker gets a disambiguator without a view
+		// migration the deploying bundle would otherwise depend on.
+		const phoneByRenter = new Map(
+			((rn.data ?? []) as { id: string; phone: string | null }[]).map((r) => [r.id, r.phone]),
+		);
 		const opts = rows
 			.map((co) => ({
 				id: co.id,
 				renter_id: co.renter_id,
 				renter_name: co.renter_name,
-				renter_phone: co.renter_phone,
+				renter_phone: phoneByRenter.get(co.renter_id) ?? null,
 				room_name: co.room_name,
 				building_name: co.building_name,
 				location_name: co.location_name,
@@ -268,7 +273,7 @@
 			.toSorted((a, b) => a.renter_name.localeCompare(b.renter_name));
 		contracts = opts;
 		placements = (p.data ?? []) as unknown as Placement[];
-		renterOptions = (rn.data ?? []) as { id: string; name: string }[];
+		renterOptions = (rn.data ?? []) as { id: string; name: string; phone: string | null }[];
 		periodOptions = [...new Set(((pr.data ?? []) as { period: string }[]).map((row) => row.period))];
 	}
 
