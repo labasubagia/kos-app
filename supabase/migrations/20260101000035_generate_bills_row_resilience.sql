@@ -87,7 +87,7 @@ begin
   end loop;
 
   if v_skipped > 0 then
-    raise warning 'generate_bills: skipped % contract(s) whose tenant disappeared during the % sweep; the remaining contracts were billed',
+    raise warning 'generate_bills: skipped % contract(s) that disappeared during the % sweep; the remaining contracts were billed',
       v_skipped, p_period;
   end if;
 
