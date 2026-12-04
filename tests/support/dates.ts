@@ -22,17 +22,6 @@ function fields(d: Date): { year: string; month: string; day: string } {
 	return { year: get("year"), month: get("month"), day: get("day") };
 }
 
-/**
- * The calendar day `d` falls on as Asia/Jakarta sees it. `pickDate` labels its
- * cells with this, not `getDate()`: a runner in UTC would otherwise click the
- * host's day while `isoDate` asserts the business day, and the click lands one day
- * off between 17:00 and 24:00 UTC.
- */
-export function businessDay(d: Date = new Date()): { year: number; month: number; day: number } {
-	const { year, month, day } = fields(d);
-	return { year: Number(year), month: Number(month), day: Number(day) };
-}
-
 /** `YYYY-MM-DD` for `d` (default: now) as Asia/Jakarta sees it. */
 export function isoDate(d: Date = new Date()): string {
 	const { year, month, day } = fields(d);

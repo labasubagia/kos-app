@@ -107,10 +107,10 @@ export function monthRange(from: string, to: string): string[] {
 }
 
 /**
- * Window of the last `count` months ending in the current month, both as
- * YYYY-MM. Used by the 6 / 12 / 24 month range options.
+ * Window of the last `count` months ending in `today`, both as YYYY-MM.
+ * Used by the 6 / 12 / 24 month range options, with the business day.
  */
-export function trailingRange(count: number, today: Date = new Date()): { from: string; to: string } {
+export function trailingRange(count: number, today: Date): { from: string; to: string } {
 	const to = monthKey(today);
 	return { from: shiftMonth(to, -(Math.max(1, count) - 1)), to };
 }

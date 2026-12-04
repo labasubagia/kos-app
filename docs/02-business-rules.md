@@ -45,6 +45,10 @@ Transitions happen only via contracts (Occupied) or admin action (Available/Main
 - The check-in month's bill is due **on the check-in date**, so it is payable at move-in.
 - `contracts.due_day` is derived from `start_date` and cannot be written; `start_date` is the single source of truth.
 - "Today" is the business day in `Asia/Jakarta`, not UTC (`public.business_today()`).
+- **Instants stay UTC (`timestamptz`); business dates are `date`.** A payment at 06:00 WIB on 1 March is the civil date 2026-03-01, not the UTC instant 2026-02-28T23:00Z. Deriving a due date, period key or arrears stage from UTC or from `new Date()` shifts it a day, and a month boundary shifts a month.
+- **Business boundaries come from the business zone, on the server.** `business_today()` decides "today", the due-date stage and the period; the browser's timezone never does, because two admins in different zones would otherwise disagree about the same bill.
+- **A viewer zone is only for personal timestamps** ("recorded at 09:12 your time") and for formatting an instant. It never decides a business date.
+- **The browser clock never decides a business date.** The one server value is loaded after auth (`businessToday` in `src/lib/stores/auth.svelte.ts`) and reused by Finance, Bills, Payments, Expenses, Dashboard, the month filter and the date pickers.
 
 ### Bill stages
 A bill's stage follows from its due date and the tenant's incoming window:

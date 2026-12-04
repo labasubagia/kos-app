@@ -2,6 +2,7 @@
 	import { CalendarDate, getLocalTimeZone, type DateValue } from "@internationalized/date";
 	import * as Popover from "$lib/components/ui/popover";
 	import { Calendar } from "$lib/components/ui/calendar";
+	import { businessToday } from "$lib/stores/auth.svelte";
 	import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
 
 	let {
@@ -18,6 +19,8 @@
 	const ym = (n: number) => String(n).padStart(2, "0");
 
 	const selected = $derived(isoToCal(value));
+	// An empty field opens on the business month, not the browser's (#224).
+	const businessDate = $derived(isoToCal($businessToday ?? ""));
 
 	function choose(d: DateValue | undefined) {
 		value = d ? `${d.year}-${ym(d.month)}-${ym(d.day)}` : "";
@@ -41,6 +44,6 @@
 		</span>
 	</Popover.Trigger>
 	<Popover.Content align="start" class="w-auto p-0">
-		<Calendar type="single" value={selected} onValueChange={choose} />
+		<Calendar type="single" value={selected} onValueChange={choose} placeholder={selected ?? businessDate} />
 	</Popover.Content>
 </Popover.Root>

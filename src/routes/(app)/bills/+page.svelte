@@ -21,8 +21,8 @@
 	import * as Dialog from "$lib/components/ui/dialog";
 	import { Plus, Trash2, Info, AlertTriangle } from "@lucide/svelte";
 	import { toast } from "svelte-sonner";
-	import { formatIDR, isWithinStayWindow, periodKey, periodLabel } from "$lib/logic/bills";
-	import { tenant } from "$lib/stores/auth.svelte";
+	import { formatIDR, isWithinStayWindow, periodLabel } from "$lib/logic/bills";
+	import { tenant, businessToday } from "$lib/stores/auth.svelte";
 	import MonthFilter from "$lib/components/month-filter.svelte";
 	import { type SortState } from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
@@ -92,7 +92,9 @@
 	let contractOptions = $state<ContractOption[]>([]);
 	let deleting = $state(false);
 	// Selected billing period (YYYY-MM); bills exist per month, so no "all" option here.
-	let selectedMonth = $state(periodKey(new Date()));
+	// The initial month is the business's, from the auth store (#224).
+	const businessMonth = $derived(($businessToday ?? "").slice(0, 7));
+	let selectedMonth = $state(($businessToday ?? "").slice(0, 7));
 
 	// Filter options come from their own queries, so they stay complete no matter
 	// which page of bills is loaded.
@@ -438,7 +440,7 @@
 	function openAddBill() {
 		addContract = "";
 		// Default to the month the list is showing; the dialog can change it.
-		addPeriod = selectedMonth || periodKey(new Date());
+		addPeriod = selectedMonth || businessMonth;
 		void loadBilledContracts(addPeriod);
 		addBillOpen = true;
 	}

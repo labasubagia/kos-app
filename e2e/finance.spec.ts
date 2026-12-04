@@ -169,6 +169,21 @@ test("finance page shows lifetime tiles, the balance chart and the history", asy
 	});
 });
 
+// The page must read the business day from the server, not from the browser clock.
+// A browser in 2025 would otherwise ask for a window before the seeded rows and
+// render the empty state while the payment exists (#224). The rows are dated the
+// real business day (`isoDate()`), so only a server-derived month can see them.
+test("finance page uses the business date, not the browser clock", async ({ page, own }) => {
+	await seedMoney(own.client);
+	// Freeze only the page clock; the server's `business_today()` still says today.
+	await page.clock.install({ time: new Date("2025-01-01T00:00:00Z") });
+	await gotoApp(page, "/finance");
+
+	await expect(page.getByTestId("finance-income")).toBeVisible();
+	expect(amountOf(await page.getByTestId("finance-income").textContent())).toBeGreaterThan(0);
+	await expect(page.getByTestId("finance-history").locator("tbody tr").first()).toBeVisible();
+});
+
 // With no payment and no expense the page must show the empty state and a way
 // out, not an all-zero chart. The all-time result is stubbed here because the
 // shared e2e tenant always carries seeded money rows.

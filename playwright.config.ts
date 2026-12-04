@@ -65,13 +65,6 @@ export default defineConfig({
 		// A PNG of the failing state is the quickest way to read a layout
 		// regression from the artifact without replaying the trace.
 		screenshot: "only-on-failure",
-		// The runner clock is UTC, but the app bills on Asia/Jakarta
-		// (`business_today()`), and the Finance page derives its range in the
-		// browser. In UTC that asks for a month the Jakarta-dated rows are not in
-		// after 17:00, so the tiles read 0. Give the browser the same zone the
-		// product bills in; the libs stay UTC (`process.env.TZ`), which is the split
-		// #211 asked for.
-		timezoneId: "Asia/Jakarta",
 	},
 	// Deletes accounts a crashed worker left behind; each test's own tenant is
 	// disposed by its fixture, so there is no shared tenant to reset or empty.

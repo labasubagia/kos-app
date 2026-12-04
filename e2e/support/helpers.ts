@@ -3,7 +3,7 @@ import { dialog, expectAppShell, fillByLabel, openPopover, selectOption } from "
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { insertOne } from "../../tests/support/own-tenant";
 import { resolveTenant } from "../../tests/support/tenant-reset";
-import { businessDay, isoDate, shiftPeriod } from "../../tests/support/dates";
+import { isoDate, shiftPeriod } from "../../tests/support/dates";
 
 /** Navigate and wait for the authenticated shell before touching the page. */
 export async function gotoApp(page: Page, path: string) {
@@ -101,9 +101,10 @@ export async function pickDate(page: Page, trigger: Locator, date: Date) {
 	await trigger.click();
 	const cal = openPopover(page);
 	await expect(cal).toBeVisible();
-	// Same calendar as `isoDate`, not the runner's: in UTC, `getDate()` at 21:15 is
-	// the previous day in Jakarta and the click landed on the wrong cell.
-	const { month, day, year } = businessDay(date);
+	// Date pickers take civil dates, and the suite runs at TZ=UTC
+	// (playwright.config.ts): the local getters name the cell the app draws, so no
+	// business-zone conversion is needed here any more (#224).
+	const { month, day, year } = { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() };
 	const label = `${MONTHS[month - 1]} ${day}, ${year}`;
 	await cal.getByRole("button", { name: new RegExp(label) }).click();
 	await page.keyboard.press("Escape");

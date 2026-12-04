@@ -21,14 +21,13 @@
 	import { formatIDR } from "$lib/logic/bills";
 	import {
 		clampDayWindow,
-		dayKey,
 		fillDailyGaps,
 		financeTotals,
 		isEmptyCashflow,
-		monthKey,
 		runningBalance,
 		shiftMonth,
 	} from "$lib/logic/finance";
+	import { businessToday } from "$lib/stores/auth.svelte";
 	import LineChart, { type ChartSeries } from "$lib/components/line-chart.svelte";
 	import DateRangePicker from "$lib/components/date-range-picker.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
@@ -36,9 +35,11 @@
 
 	type QuickRange = "3" | "6" | "12" | "24";
 
-	const today = new Date();
-	const currentMonth = monthKey(today);
-	const todayIso = dayKey(today);
+	// The business day comes from the database (auth store), loaded before this page
+	// mounts: the month and the day the presets end on are the business's, not the
+	// browser's (#224).
+	const todayIso = $derived($businessToday ?? "");
+	const currentMonth = $derived(todayIso.slice(0, 7));
 
 	/** First day of the month `count - 1` months back, through today. */
 	function presetRange(count: number): { from: string; to: string } {

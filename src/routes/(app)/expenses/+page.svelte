@@ -9,7 +9,7 @@
 		updateExpense,
 	} from "$lib/db";
 	import { toast } from "svelte-sonner";
-	import { tenant } from "$lib/stores/auth.svelte.ts";
+	import { tenant, businessToday } from "$lib/stores/auth.svelte.ts";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Input } from "$lib/components/ui/input/index.js";
 	import { Label } from "$lib/components/ui/label/index.js";
@@ -20,7 +20,7 @@
 	import DatePicker from "$lib/components/date-picker.svelte";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { Pencil, Trash2, Plus, Filter, Info } from "@lucide/svelte";
-	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
+	import { formatIDR, periodLabel } from "$lib/logic/bills";
 	import MonthFilter from "$lib/components/month-filter.svelte";
 
 	import { FieldCombobox, FilterCombobox } from "$lib/components/ui/combobox/index.js";
@@ -67,7 +67,7 @@
 	let locations = $state<Location[]>([]);
 	let buildings = $state<Building[]>([]);
 	// Defaults to the current month; "" means show all months.
-	let month = $state(periodKey(new Date()));
+	let month = $state(($businessToday ?? "").slice(0, 7));
 
 	const emptyForm = () => ({
 		id: "" as string,

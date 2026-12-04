@@ -2,7 +2,8 @@
 	import * as Popover from "$lib/components/ui/popover";
 	import { Button } from "$lib/components/ui/button";
 	import { cn } from "$lib/utils.js";
-	import { MONTH_SHORT, periodKey, periodLabel } from "$lib/logic/bills";
+	import { MONTH_SHORT, periodLabel } from "$lib/logic/bills";
+	import { businessToday } from "$lib/stores/auth.svelte";
 
 	// Month filter used by list pages. `value` is a YYYY-MM period, or "" for
 	// "all months" when `allowAll` is enabled. Defaults to the current month.
@@ -20,7 +21,10 @@
 		class?: string;
 	} = $props();
 
-	const currentPeriod = periodKey(new Date());
+	// The visible month starts on the business month, loaded from the server after
+	// auth (#224): the browser's clock must not decide which month is "now". The
+	// value only seeds `gridYear`; the layout does not mount before it is loaded.
+	const currentPeriod = ($businessToday ?? "").slice(0, 7);
 	const firstPeriod = value || currentPeriod;
 
 	let open = $state(false);

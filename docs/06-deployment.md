@@ -62,7 +62,7 @@
 | nightly `schedule` | full suite, fails when the flake list is non-empty |
 | `workflow_dispatch` | full suite (optional `debug` input) |
 
-There is no smoke subset. The 34 tests are ~2 min of a ~3.5 min job on a warm
+There is no smoke subset. The suite is ~2 min of a ~3.5 min job on a warm
 stack; the stack, not the tests, is the rest, so a grep split hid coverage
 without buying time. Draft and docs-only changes run nothing (`paths-ignore`).
 
