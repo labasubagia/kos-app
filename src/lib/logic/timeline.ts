@@ -215,6 +215,11 @@ export type TimelineRow = {
 	bars: TimelineBar[];
 };
 
+/** A room is vacant now when no rendered bar covers today (none is active). */
+export function isVacantNow(row: TimelineRow): boolean {
+	return !row.bars.some((bar) => bar.state === "active");
+}
+
 /**
  * One row per room, sorted by location → building → room, with each
  * window-overlapping contract turned into a positioned bar ordered by start

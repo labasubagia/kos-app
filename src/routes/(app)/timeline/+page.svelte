@@ -62,12 +62,12 @@
 		</div>
 		<div class="flex items-center gap-2">
 			<Select type="single" bind:value={spanPicker}>
-				<SelectTrigger class="w-28" aria-label="Range">
-					<SelectValue />
+				<SelectTrigger class="w-32" size="sm" aria-label="Range">
+					<SelectValue>{spanPicker} months</SelectValue>
 				</SelectTrigger>
 				<SelectContent>
 					{#each SPAN_OPTIONS as option (option)}
-						<SelectItem value={String(option)}>{option} months</SelectItem>
+						<SelectItem value={String(option)} label={`${option} months`}>{option} months</SelectItem>
 					{/each}
 				</SelectContent>
 			</Select>

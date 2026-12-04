@@ -69,6 +69,10 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 	await expect(page.getByText(vacant)).toBeVisible();
 	await expect(page.getByText(endedRoom)).toBeVisible();
 
+	// Rooms without an active stay covering today are marked Vacant (the ended
+	// room counts too: its renter left last month).
+	await expect(page.getByTestId("vacant-badge").first()).toBeVisible();
+
 	// Bars carry the renter name and state as data attributes; the hover card
 	// (tooltip) names the stay and the billing state.
 	const activeBar = page.locator(`[data-renter="${renter}"]`);
@@ -90,8 +94,23 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 	await expect(card).toContainText("750.000");
 	await expect(card).toContainText("Not issued yet");
 
-	// The current-date line is drawn inside the window.
-	await expect(page.getByTestId("today-marker")).toBeVisible();
+	// The current-date line is drawn at today's position: with the default
+	// window ending at the current month, it must fall inside the last month
+	// column — a fixed-px offset used to place it on a different date.
+	const marker = page.getByTestId("today-marker");
+	await expect(marker).toBeVisible();
+	const markerX = (await marker.boundingBox())?.x;
+	const monthCells = page.locator("div.border-l");
+	const lastMonth = monthCells.last();
+	const lastBox = await lastMonth.boundingBox();
+	const firstBox = await monthCells.first().boundingBox();
+	expect(markerX).toBeDefined();
+	expect(lastBox).toBeDefined();
+	expect(firstBox).toBeDefined();
+	expect(markerX!).toBeGreaterThanOrEqual(lastBox!.x);
+	expect(markerX!).toBeLessThanOrEqual(lastBox!.x + lastBox!.width);
+	// And the columns must span the same width as the lanes (no dead strip).
+	expect(firstBox!.x).toBeCloseTo((await page.locator("[role=img]").first().boundingBox())!.x, 0);
 
 	// Moving the window shifts the month header without a reload.
 	const firstMonth = page.locator("div.border-l").first();

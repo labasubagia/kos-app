@@ -6,6 +6,7 @@
 	import {
 		billingSummary,
 		dateLabel,
+		isVacantNow,
 		monthLabel,
 		nameColumnPx,
 		todayPct,
@@ -16,6 +17,7 @@
 	} from "$lib/logic/timeline";
 	import { formatIDR, periodLabel } from "$lib/logic/bills";
 	import { Building2, DoorOpen, MapPin } from "@lucide/svelte";
+	import { Badge } from "$lib/components/ui/badge/index.js";
 	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 
 	let {
@@ -111,6 +113,12 @@
 			<span class="inline-flex items-center gap-1.5">
 				<span class="inline-block h-3 w-px bg-red-500/70"></span> Today
 			</span>
+			<span class="inline-flex items-center gap-1.5">
+				<span
+					class="inline-block size-2.5 rounded-sm bg-[repeating-linear-gradient(45deg,transparent,transparent_2px,var(--color-muted)_2px,var(--color-muted)_4px)]"
+				></span>
+				Vacant now
+			</span>
 		</p>
 
 		<div class="overflow-x-auto rounded-lg border bg-card">
@@ -128,9 +136,12 @@
 				<div class="relative">
 					<!-- Current-date line, drawn across every row lane -->
 					{#if todayPosition !== null}
+						<!-- A fraction of the lane's real width: the month tracks flex-grow, so
+						     the lane is wider than months*monthPx on wide screens and a
+						     fixed-px offset would put the line on the wrong date. -->
 						<div
 							class="pointer-events-none absolute bottom-0 top-0 z-10 w-px bg-red-500/70"
-							style={`left:${namePx + (todayPosition / 100) * range.months.length * monthPx}px`}
+							style={`left:calc(${namePx}px + (100% - ${namePx}px) * ${todayPosition / 100})`}
 							aria-hidden="true"
 							data-testid="today-marker"
 						>
@@ -162,7 +173,9 @@
 								</div>
 							</div>
 						{:else}
-							<!-- Level 3: the deepest indent, regular text, on the card background. -->
+							<!-- Level 3: the deepest indent, regular text, on the card background.
+							     A room with no active stay covering today gets a hatched lane and
+							     a Vacant badge, so empty rooms read at a glance. -->
 							<div class="flex border-b hover:bg-muted/30 last:border-b-0">
 								<div
 									class="sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-r bg-card py-2 pr-3 text-sm"
@@ -171,8 +184,21 @@
 								>
 									<DoorOpen class="size-3.5 shrink-0 text-muted-foreground" />
 									<span class="truncate">{item.row.room_name}</span>
+									{#if isVacantNow(item.row)}
+										<Badge
+											variant="outline"
+											class="ml-auto shrink-0 text-[10px] text-muted-foreground"
+											data-testid="vacant-badge">Vacant</Badge
+										>
+									{/if}
 								</div>
-								<div class="relative h-9 flex-1" role="img" aria-label={`${item.row.room_name} occupancy`}>
+								<div
+									class="relative h-9 flex-1 {isVacantNow(item.row)
+										? 'bg-[repeating-linear-gradient(45deg,transparent,transparent_8px,var(--color-muted)_8px,var(--color-muted)_14px)]'
+										: ''}"
+									role="img"
+									aria-label={`${item.row.room_name} occupancy`}
+								>
 									{#each item.row.bars as bar (bar.contract_id)}
 										{@const summary = billingFor(bar.contract_id)}
 										<Tooltip.Root>

@@ -4,6 +4,7 @@ import {
 	barState,
 	billingSummary,
 	dateLabel,
+	isVacantNow,
 	monthLabel,
 	monthWindow,
 	nameColumnPx,
@@ -214,6 +215,38 @@ describe("billingSummary", () => {
 		);
 		expect(s.arrears_total).toBe(0);
 		expect(s.current_bill).toMatchObject({ status: "paid", balance: 0 });
+	});
+});
+
+describe("isVacantNow", () => {
+	const row = (bars: { state: "active" | "ended" | "upcoming" }[]): Parameters<typeof isVacantNow>[0] =>
+		({
+			room_id: "r1",
+			room_name: "A-1",
+			building_name: "B",
+			location_name: "L",
+			bars: bars.map((b, i) => ({
+				contract_id: `c${i}`,
+				renter_name: "X",
+				monthly_rent: 0,
+				start: "",
+				end: "",
+				left_pct: 0,
+				width_pct: 0,
+				...b,
+			})),
+		}) as Parameters<typeof isVacantNow>[0];
+
+	it("is true for a room with no bars or only ended/upcoming ones", () => {
+		expect(isVacantNow(row([]))).toBe(true);
+		expect(isVacantNow(row([{ state: "ended" }]))).toBe(true);
+		expect(isVacantNow(row([{ state: "upcoming" }]))).toBe(true);
+		expect(isVacantNow(row([{ state: "ended" }, { state: "upcoming" }]))).toBe(true);
+	});
+
+	it("is false while an active stay covers today", () => {
+		expect(isVacantNow(row([{ state: "active" }]))).toBe(false);
+		expect(isVacantNow(row([{ state: "ended" }, { state: "active" }]))).toBe(false);
 	});
 });
 
