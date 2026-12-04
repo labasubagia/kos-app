@@ -45,11 +45,13 @@ export const listContractsPage = (
 
 // Active contracts with the flat names and rent the bill/payment dialogs show
 // in their info card. Reads the list view so no nested embeds are needed.
+// `renter_id` is the identity and `renter_phone` the disambiguator when two
+// renters share a name (see issue #229).
 export const listActiveContractDetails = () =>
 	supabase
 		.from("v_contracts_list")
 		.select(
-			"id, renter_name, room_name, building_name, location_name, monthly_rent, deposit, due_day, start_date, end_date",
+			"id, renter_id, renter_name, renter_phone, room_name, building_name, location_name, monthly_rent, deposit, due_day, start_date, end_date",
 		)
 		.eq("active", true)
 		.order("renter_name");

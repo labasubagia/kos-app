@@ -28,7 +28,7 @@
 
 	import { toast } from "svelte-sonner";
 	import { formatIDR, dateKey, periodKey, periodLabel } from "$lib/logic/bills";
-	import { contractOutstanding, payableBills, type ContractOutstanding } from "$lib/logic/payments";
+	import { buildRenterChoices, contractOutstanding, payableBills, type ContractOutstanding } from "$lib/logic/payments";
 	import { type SortState } from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
@@ -60,7 +60,10 @@
 	// newest period first so the payment picker can address one period.
 	type ContractOption = {
 		id: string;
+		/** The picker's value: a name can belong to more than one renter (#229). */
+		renter_id: string;
 		renter_name: string;
+		renter_phone: string | null;
 		room_name: string;
 		building_name: string;
 		location_name: string;
@@ -235,7 +238,9 @@
 		]);
 		const rows = (c.data ?? []) as unknown as {
 			id: string;
+			renter_id: string;
 			renter_name: string;
+			renter_phone: string | null;
 			room_name: string;
 			building_name: string;
 			location_name: string;
@@ -247,7 +252,9 @@
 		const opts = rows
 			.map((co) => ({
 				id: co.id,
+				renter_id: co.renter_id,
 				renter_name: co.renter_name,
+				renter_phone: co.renter_phone,
 				room_name: co.room_name,
 				building_name: co.building_name,
 				location_name: co.location_name,
@@ -319,26 +326,12 @@
 	// payable split (arrears + incoming + current), i.e. the figure the amount is
 	// prefilled with and the card's Total prints. The contract count is appended
 	// only when it changes what happens next: a second step.
-	const renterChoices = $derived.by(() => {
-		// `payable`, not `total`: an outer `total` (the page's own figure) exists and
-		// shadowing it is what oxlint flagged - and the two are genuinely different
-		// numbers, so the name should say which one this is.
-		const owed = new Map<string, { payable: number; held: number }>();
-		for (const c of contracts) {
-			const row = owed.get(c.renter_name) ?? { payable: 0, held: 0 };
-			row.payable += Number(c.outstanding.payable);
-			row.held += 1;
-			owed.set(c.renter_name, row);
-		}
-		return [...owed.entries()]
-			.toSorted(([a], [b]) => a.localeCompare(b))
-			.map(([name, { payable, held }]) => ({
-				value: name,
-				label: name,
-				hint: held === 1 ? idr(payable) : `${idr(payable)} · ${held} contracts`,
-			}));
-	});
-	const renterContracts = $derived(contracts.filter((c) => c.renter_name === payRenter));
+	// Keyed by `renter_id`, not name: two renters can share a name, and the id is
+	// the only thing that can tell them apart when the contract picker is closed.
+	// `idr` formats the payable figure; the helper decides when the hint leads with
+	// the phone because the name is not unique (see `$lib/logic/payments`).
+	const renterChoices = $derived(buildRenterChoices(contracts, idr));
+	const renterContracts = $derived(contracts.filter((c) => c.renter_id === payRenter));
 	const paySelected = $derived(
 		renterContracts.find((c) => c.id === payContract) ?? (renterContracts.length === 1 ? renterContracts[0] : null),
 	);
@@ -439,7 +432,7 @@
 			toast.error(payBlockedReason);
 			return;
 		}
-		const rentedBy = payRenter;
+		const rentedBy = renterChoices.find((o) => o.value === payRenter)?.label ?? "";
 		const paid = Number(payAmount);
 		const pinned = payBill;
 		payBusy = true;

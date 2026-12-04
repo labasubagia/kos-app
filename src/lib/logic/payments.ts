@@ -191,3 +191,61 @@ export function statusFor(amount: number, paid: number): BillStatus {
 	if (paid > 0) return "partial";
 	return "unpaid";
 }
+
+/** One contract row as the Record-payment picker needs it. */
+export interface RenterChoiceSource {
+	renter_id: string;
+	renter_name: string;
+	renter_phone: string | null;
+	outstanding: { payable: number };
+}
+
+/** A combobox option: value is the renter id, never the name (issue #229). */
+export interface RenterChoice {
+	value: string;
+	label: string;
+	hint: string;
+}
+
+/**
+ * Group contracts into one option per renter, keyed by `renter_id`.
+ *
+ * The value used to be `renter_name`, so two renters called "Ibu Rina" collapsed
+ * into one option with their arrears added together and the contract picker was
+ * the only thing that could tell them apart - a run could pay the wrong person's
+ * bill. The id is the identity; the name is only the label.
+ *
+ * When a name is shared the hint leads with the phone, the one field the Renters
+ * list already shows and the only thing that says *which* Ibu Rina without
+ * opening the contract picker. Without a phone there is nothing honest to add,
+ * so the hint stays the payable figure rather than printing `null`.
+ */
+export function buildRenterChoices(
+	rows: readonly RenterChoiceSource[],
+	format: (amount: number) => string,
+): RenterChoice[] {
+	const owed = new Map<string, { name: string; phone: string | null; payable: number; held: number }>();
+	for (const row of rows) {
+		const acc = owed.get(row.renter_id) ?? {
+			name: row.renter_name,
+			phone: row.renter_phone,
+			payable: 0,
+			held: 0,
+		};
+		acc.payable += Number(row.outstanding.payable);
+		acc.held += 1;
+		owed.set(row.renter_id, acc);
+	}
+
+	const names = new Map<string, number>();
+	for (const { name } of owed.values()) names.set(name, (names.get(name) ?? 0) + 1);
+
+	return [...owed.entries()]
+		.map(([id, { name, phone, payable, held }]) => {
+			const amount = held === 1 ? format(payable) : `${format(payable)} · ${held} contracts`;
+			const hint = (names.get(name) ?? 0) > 1 && phone ? `${phone} · ${amount}` : amount;
+			return { value: id, label: name, hint, name };
+		})
+		.toSorted((a, b) => a.name.localeCompare(b.name) || a.value.localeCompare(b.value))
+		.map(({ value, label, hint }) => ({ value, label, hint }));
+}

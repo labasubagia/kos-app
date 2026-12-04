@@ -1,0 +1,71 @@
+import { test, expect } from "./support/fixtures";
+import { dialog, fillByLabel, uniqueName } from "./support/harness";
+import { generateBillsApi, gotoApp, seedFixtures } from "./support/helpers";
+
+// #229: the Record-payment picker keyed renters by name, so two renters who share
+// a name became one option with their arrears added together. A run could then be
+// booked against the other renter's contract. The picker is now keyed by
+// `renter_id` and a shared name leads its hint with the phone.
+test("two renters with the same name stay separate options and only the chosen bill is paid", async ({ page, own }) => {
+	test.setTimeout(120_000);
+	const c = own.client;
+	const name = uniqueName("Ibu Rina"); // one name, two renters
+	const phoneA = "081200000001";
+	const phoneB = "081200000002";
+	const roomA = uniqueName("K-A");
+	const roomB = uniqueName("K-B");
+	const rent = "400000";
+
+	const a = await seedFixtures(c, {
+		location: uniqueName("Loc"),
+		building: uniqueName("Bld"),
+		room: roomA,
+		renter: name,
+		phone: phoneA,
+		rent,
+	});
+	const b = await seedFixtures(c, {
+		location: uniqueName("Loc"),
+		building: uniqueName("Bld"),
+		room: roomB,
+		renter: name,
+		phone: phoneB,
+		rent,
+	});
+	await generateBillsApi(c);
+
+	await gotoApp(page, "/payments");
+	await page.getByRole("button", { name: "Record payment" }).click();
+
+	await test.step("the picker offers one option per renter, disambiguated by phone", async () => {
+		await page.locator("#pay-renter").click();
+		const options = page.locator("[data-slot=popover-content][data-state=open] [role=option]");
+		await expect(options).toHaveCount(2);
+		// Both options carry the same name; the phone is what tells them apart.
+		await expect(options.filter({ hasText: phoneA })).toHaveCount(1);
+		await expect(options.filter({ hasText: phoneB })).toHaveCount(1);
+
+		// Choosing by phone selects that renter's contract, not the other one.
+		await options.filter({ hasText: phoneA }).click();
+	});
+
+	await test.step("the info card names the chosen renter's contract and balance", async () => {
+		const card = page.locator("[data-slot=contract-info-card]");
+		await expect(card).toContainText(roomA);
+		await expect(card).toContainText(Number(rent).toLocaleString("id-ID"));
+	});
+
+	await test.step("paying settles only the chosen renter's bill", async () => {
+		await fillByLabel(page, "Amount (IDR)", rent);
+		await dialog(page).getByRole("button", { name: "Record payment" }).click();
+
+		const { data, error } = await c
+			.from("bills")
+			.select("contract_id, status")
+			.in("contract_id", [a.contractId, b.contractId]);
+		expect(error, `read bills: ${error?.message}`).toBeNull();
+		const statusOf = (id: string) => (data ?? []).find((row) => row.contract_id === id)?.status;
+		expect(statusOf(a.contractId), "the chosen renter's bill is paid").toBe("paid");
+		expect(statusOf(b.contractId), "the same-name renter's bill is untouched").toBe("unpaid");
+	});
+});
