@@ -1,7 +1,15 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	import { page as currentPage } from "$app/state";
-	import { createRoom, listBuildingsWithLocations, listRoomsPage, removeRoom, updateRoom } from "$lib/db";
+	import {
+		createRoom,
+		listBuildingsWithLocations,
+		listRoomNamesInBuilding,
+		listRoomsPage,
+		removeRoom,
+		updateRoom,
+	} from "$lib/db";
+	import { existingRoomRunNames, ROOM_RUN_MAX, ROOM_RUN_MIN, roomRunNames } from "$lib/logic/room-run";
 	import { toast } from "svelte-sonner";
 	import { tenant } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button/index.js";
@@ -87,6 +95,14 @@
 	let submitting = $state(false);
 	let formError = $state("");
 	let deletingId = $state<string | null>(null);
+	let runMode = $state(false);
+	let runCount = $state("4");
+
+	const runPreview = $derived.by(() => {
+		if (!runMode) return null;
+		const names = roomRunNames(form.name, Number(runCount));
+		return names.length ? { first: names[0], last: names[names.length - 1], count: names.length } : null;
+	});
 
 	// The helper drops a response that a newer request has superseded.
 	const loadPage = (request: PageRequest) =>
@@ -137,6 +153,8 @@
 	function openCreate(buildingId = "") {
 		form = emptyForm();
 		formError = "";
+		runMode = false;
+		runCount = "4";
 		if (buildingId) {
 			selectBuilding(buildingId);
 			// Rent repeats inside a building, so the previous room's figure is the best
@@ -160,6 +178,7 @@
 			status: room.status,
 		};
 		formError = "";
+		runMode = false;
 		dialogOpen = true;
 	}
 
@@ -168,7 +187,17 @@
 			formError = "Building is required.";
 			return false;
 		}
-		if (!form.name.trim()) {
+		if (runMode && !form.id) {
+			const count = Number(runCount);
+			if (!Number.isInteger(count) || count < ROOM_RUN_MIN || count > ROOM_RUN_MAX) {
+				formError = `How many rooms must be a whole number from ${ROOM_RUN_MIN} to ${ROOM_RUN_MAX}.`;
+				return false;
+			}
+			if (roomRunNames(form.name, count).length === 0) {
+				formError = "Name pattern must end with a number, e.g. A-101.";
+				return false;
+			}
+		} else if (!form.name.trim()) {
 			formError = "Room name is required.";
 			return false;
 		}
@@ -198,15 +227,19 @@
 				formError = "No boarding house selected.";
 				return;
 			}
-			const payload = {
+			const base = {
 				tenant_id: tenantId,
 				building_id: form.building_id,
-				name: form.name.trim(),
 				type: form.type,
 				capacity: Number(form.capacity),
 				monthly_rent: Number(form.monthly_rent),
 				status: form.status,
 			};
+			if (runMode && creating) {
+				await createRun(base);
+				return;
+			}
+			const payload = { ...base, name: form.name.trim() };
 			const { error } = form.id ? await updateRoom(form.id, payload) : await createRoom(payload);
 			if (error) {
 				formError = error.message;
@@ -230,6 +263,50 @@
 		} finally {
 			submitting = false;
 		}
+	}
+
+	// N inserts, not one transaction: the report names what landed and what did not,
+	// which is the honest result when row 7 hits a constraint (#200).
+	async function createRun(base: Omit<Parameters<typeof createRoom>[0], "name">) {
+		const names = roomRunNames(form.name, Number(runCount));
+		const checked = await listRoomNamesInBuilding(form.building_id, names);
+		if (checked.error) {
+			formError = `Could not check existing room names: ${checked.error.message}`;
+			return;
+		}
+		const conflicts = existingRoomRunNames(
+			names,
+			(checked.data ?? []).map((room) => room.name),
+		);
+		if (conflicts.length) {
+			formError = `These room names already exist in this building: ${conflicts.join(", ")}.`;
+			return;
+		}
+
+		const created: string[] = [];
+		const failed: { name: string; reason: string }[] = [];
+		for (const name of names) {
+			const { error } = await createRoom({ ...base, name });
+			if (!error) {
+				created.push(name);
+				continue;
+			}
+			failed.push({ name, reason: error.code === "23505" ? "that name already exists" : error.message });
+		}
+		await list.load(loadPage);
+
+		if (failed.length === 0) {
+			toast.success(`${created.length} rooms created`);
+			dialogOpen = false;
+			return;
+		}
+		toast.warning(created.length ? `Created ${created.length} of ${names.length} rooms` : "No rooms created", {
+			description: `${created.length ? `Created: ${created.join(", ")}. ` : ""}Not created: ${failed
+				.map((row) => `${row.name} (${row.reason})`)
+				.join(", ")}.`,
+			duration: 15000,
+		});
+		dialogOpen = false;
 	}
 
 	// The secondary footer action: same handler, told to keep the dialog open.
@@ -497,16 +574,20 @@
 
 <EntityDialog
 	bind:open={dialogOpen}
-	title={form.id ? "Edit room" : "Add room"}
-	description={form.id ? "Update the room details below." : "Fill in the details to create a new room."}
+	title={form.id ? "Edit room" : runMode ? "Add rooms" : "Add room"}
+	description={form.id
+		? "Update the room details below."
+		: runMode
+			? "A name pattern plus a count creates the whole run in one submit."
+			: "Fill in the details to create a new room."}
 	error={formError}
 	{submitting}
 	isEdit={!!form.id}
 	size="lg"
 	layout="grid"
 	saveLabel="Save changes"
-	createLabel="Create room"
-	secondaryLabel={form.id ? "" : "Save and add another"}
+	createLabel={runMode ? "Create rooms" : "Create room"}
+	secondaryLabel={form.id || runMode ? "" : "Save and add another"}
 	{onsecondary}
 	onsubmit={() => submit()}
 >
@@ -535,9 +616,48 @@
 		</div>
 
 		<div class="grid gap-2">
-			<Label for="room-name">Name *</Label>
+			<div class="flex items-center justify-between gap-2">
+				<Label for="room-name">{runMode ? "Name pattern *" : "Name *"}</Label>
+				{#if !form.id}
+					<Button
+						type="button"
+						variant="link"
+						size="sm"
+						class="h-auto p-0 text-xs"
+						disabled={submitting}
+						onclick={() => {
+							runMode = !runMode;
+							formError = "";
+						}}
+					>
+						{runMode ? "Create one room instead" : "Create a run…"}
+					</Button>
+				{/if}
+			</div>
 			<Input id="room-name" bind:value={form.name} placeholder="e.g. A-101" disabled={submitting} />
+			{#if runMode}
+				<p class="text-xs text-muted-foreground">The number at the end counts up: A-101, A-102, …</p>
+			{/if}
 		</div>
+
+		{#if runMode}
+			<div class="grid gap-2">
+				<Label for="room-run-count">How many rooms? *</Label>
+				<Input
+					id="room-run-count"
+					type="number"
+					min={ROOM_RUN_MIN}
+					max={ROOM_RUN_MAX}
+					bind:value={runCount}
+					disabled={submitting}
+				/>
+				{#if runPreview}
+					<p class="text-xs text-muted-foreground" data-testid="room-run-preview">
+						Creates {runPreview.first} … {runPreview.last} ({runPreview.count} rooms).
+					</p>
+				{/if}
+			</div>
+		{/if}
 
 		<div class="grid grid-cols-2 gap-4">
 			<div class="grid gap-2">

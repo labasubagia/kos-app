@@ -15,6 +15,8 @@ Evidence: `(app)/locations/+page.svelte`, `(app)/buildings/+page.svelte`, `(app)
 
 Measured: to model one location with 3 buildings of 4 rooms the owner performs 1 + 3 + 12 = 16 creates. Each create is: click "Add …" → fill modal → "Save" → wait for list refresh → repeat. Nothing on screen carries the previous context forward, so the 12th room costs the same as the first.
 
+Resolved after this measurement: #178 prefilled the parent and added "Save and add another"; #200 added a numbered **room run** (pattern + count) in the same dialog, with an in-building conflict check and a per-name partial result. The remaining friction is the initial location and building setup.
+
 Hesitations:
 1. **Which page owns which concept.** Three neighbouring sidebar entries (`Locations`, `Buildings`, `Rooms`) with no indication of their order or dependency. A new owner who starts at Rooms hits `Building *` as a required field and must go up the hierarchy first.
 2. **Required `Building *` on the room dialog** — the field is a combobox whose options are empty until buildings exist, so the first visit to Rooms is a dead end that the copy does not explain.
