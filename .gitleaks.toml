@@ -1,0 +1,19 @@
+[extend]
+useDefault = true
+
+# The published Supabase local demo pair (compose.yaml, .env.example,
+# tests/support/local-env.ts) is not a credential: it signs nothing outside the
+# local stack, and the stack needs it checked in so `npm run e2e:up` needs no env
+# file. Key the allowlist off the JWT's `supabase-demo` issuer fragment in the
+# payload, not the path, so a real token pasted into those same files still
+# fails. `*.env.local` is the one path exception: local overrides never leave the
+# machine.
+#
+# A finding is ignored only when its secret carries that issuer fragment, or when
+# the file is `*.env.local`. Do not add whole paths such as `compose.yaml`: that
+# recreates the blind spot #214 found.
+[[allowlists]]
+description = "Published Supabase local demo pair (issuer supabase-demo) and *.env.local"
+regexTarget = "secret"
+regexes = ['''eyJ[A-Za-z0-9_-]+\.eyJpc3MiOiJzdXBhYmFzZS1kZW1v''']
+paths = ['''\.env\.local$''']
