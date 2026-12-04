@@ -1,6 +1,6 @@
 import { test, expect } from "./support/fixtures";
 import { dialog, fillByLabel, uniqueName, selectOption } from "./support/harness";
-import { businessPeriods, gotoApp, pinPeriod, seedFixtures } from "./support/helpers";
+import { businessPeriods, gotoApp, pinPeriod, recordPayment, seedFixtures } from "./support/helpers";
 
 test("a payment pinned to a chosen period leaves the older unpaid bill alone", async ({ page, own }) => {
 	const c = own.client;
@@ -59,7 +59,7 @@ test("a payment pinned to a chosen period leaves the older unpaid bill alone", a
 	// A pinned run books exactly one row, so the receipt is exact and the result line
 	// offers it directly. This is the only coverage of that path: without it, the
 	// affordance could silently degrade to "View payments" - which is what happens
-	// when `latestPaymentForBill` finds nothing.
+	// when `record_payment` returns no ids.
 	const result = page.getByTestId("payment-result");
 	await expect(result).toContainText(`Payment recorded for ${renter}`);
 	await expect(result).not.toContainText("Receipts are per bill");
@@ -146,4 +146,51 @@ test("changing the renter re-prefills the amount, changing the period keeps it",
 			(seededBills ?? []).map((b) => b.id),
 		);
 	expect(payments ?? []).toHaveLength(0);
+});
+
+test("an oldest-first run offers a receipt for each bill it paid", async ({ page, own }) => {
+	const c = own.client;
+	const { thisPeriod, prevPeriod } = await businessPeriods(c);
+
+	const renter = uniqueName("RntFifo");
+	const { contractId } = await seedFixtures(c, {
+		location: uniqueName("Loc"),
+		building: uniqueName("Bld"),
+		room: uniqueName("Rm"),
+		renter,
+		rent: "300000",
+		startDate: `${prevPeriod}-01`,
+	});
+	for (const period of [prevPeriod, thisPeriod]) {
+		const { error } = await c.rpc("generate_bills_for_contract", { p_period: period, p_contract_id: contractId });
+		if (error) throw new Error(`seed: cannot bill ${period}: ${error.message}`);
+	}
+
+	const { data: bills, error: billError } = await c
+		.from("bills")
+		.select("id, period, amount")
+		.eq("contract_id", contractId)
+		.order("period");
+	if (billError || !bills) throw new Error(`seed: cannot read bills: ${billError?.message ?? "none"}`);
+	expect(bills).toHaveLength(2);
+	const total = bills.reduce((sum, b) => sum + Number(b.amount), 0);
+
+	// The FIFO default spreads the money across both bills, so the result can name
+	// both rows. Each receipt is addressed by its own period: one per bill, in the
+	// order `record_payment` allocated them (#191).
+	await recordPayment(page, renter, String(total));
+	const result = page.getByTestId("payment-result");
+	await expect(result).toContainText(`Payment recorded for ${renter}`);
+	await expect(result).toContainText("across 2 bills");
+	await expect(result.getByRole("button", { name: new RegExp(`Print receipt\\s*·\\s*${prevPeriod}`) })).toBeVisible();
+	await expect(result.getByRole("button", { name: new RegExp(`Print receipt\\s*·\\s*${thisPeriod}`) })).toBeVisible();
+
+	await result.getByRole("button", { name: new RegExp(`Print receipt\\s*·\\s*${prevPeriod}`) }).click();
+	const receipt = page.locator("[data-slot=dialog-content]").filter({ hasText: "Payment receipt" });
+	await expect(receipt).toBeVisible();
+	await expect(receipt).toContainText(prevPeriod);
+	await expect(receipt).toContainText(renter);
+
+	const { data: after } = await c.from("bills").select("status").eq("contract_id", contractId);
+	expect((after ?? []).every((b) => b.status === "paid")).toBe(true);
 });

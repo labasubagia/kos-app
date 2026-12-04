@@ -152,6 +152,9 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 			p_date: today(),
 		});
 		expect(pay.error).toBeNull();
+		// The RPC returns the row it wrote, so the dialog can print an exact receipt.
+		const { data: paidRow } = await c.from("payments").select("id").eq("bill_id", bill.id).single();
+		expect(pay.data).toEqual([paidRow?.id]);
 		const { data: paidBill } = await c.from("bills").select("status").eq("id", bill.id).single();
 		expect(fieldString(paidBill, "status")).toBe("paid");
 
@@ -265,6 +268,61 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 		});
 		expect(fifo.error).toBeNull();
 		expect(await billStatus(c, prevBill.id)).toBe("paid");
+	}, 60_000);
+
+	it("a FIFO run that touches two bills returns both ids, oldest bill first", async () => {
+		const { renterId, roomId } = await seedRenterRoom(700000);
+		const { data: businessToday } = await c.rpc("business_today");
+		const thisPeriod = String(businessToday).slice(0, 7);
+		const prevPeriod = shiftPeriod(thisPeriod, -1);
+
+		const { data: contract, error: ci } = await c.rpc("check_in_contract", {
+			p_renter_id: renterId,
+			p_room_id: roomId,
+			p_start_date: `${prevPeriod}-01`,
+			p_end_date: null,
+			p_monthly_rent: 700000,
+			p_deposit: 0,
+			p_grace_days: 0,
+			p_late_fee_per_period: 0,
+		});
+		expect(ci).toBeNull();
+		const contractId = contract as string;
+		created.push({ kind: "contracts", id: contractId });
+
+		for (const period of [prevPeriod, thisPeriod]) {
+			const { error } = await c.rpc("generate_bills_for_contract", { p_period: period, p_contract_id: contractId });
+			expect(error).toBeNull();
+		}
+
+		const { data: bills, error: billError } = await c
+			.from("bills")
+			.select("id, period, amount")
+			.eq("contract_id", contractId)
+			.order("period");
+		if (billError) throw billError;
+		expect(bills).toHaveLength(2);
+		for (const b of bills!) created.push({ kind: "bills", id: b.id });
+		const total = (bills ?? []).reduce((sum, b) => sum + Number(b.amount), 0);
+
+		const pay = await c.rpc("record_payment", {
+			p_contract_id: contractId,
+			p_amount: total,
+			p_method: "cash",
+			p_date: today(),
+		});
+		expect(pay.error).toBeNull();
+		const ids = (pay.data ?? []) as string[];
+		expect(ids).toHaveLength(2);
+
+		// Both rows exist, one on each bill, and the ids name them in allocation order.
+		const billIds = (bills ?? []).map((b) => b.id);
+		const { data: rows } = await c.from("payments").select("id, bill_id").in("bill_id", billIds);
+		const idByBill = new Map((rows ?? []).map((p) => [p.bill_id, p.id]));
+		expect(ids).toEqual(billIds.map((id) => idByBill.get(id)));
+
+		const { data: after } = await c.from("bills").select("status").in("id", billIds);
+		expect((after ?? []).every((b) => b.status === "paid")).toBe(true);
 	}, 60_000);
 
 	afterAll(async () => {
