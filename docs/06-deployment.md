@@ -133,6 +133,15 @@ drift onto different paths and there is no `:podman` twin to remember. Neither u
     `sudo chown -R "$USER" test-results playwright-report`.
   - Host runs still work and stay the fallback: `npm run test:e2e` with
     `npx playwright install chromium` (no `--with-deps`) once.
+- **The e2e app serves the prerendered build, the dev stack the dev server.**
+  `compose.e2e.yaml` sets `APP_MODE=preview`, so the app runs `npm run build` and
+  `vite preview` — the artifact CI and prod serve (adapter-static, base-path aware) —
+  which is what makes a local green mean the deployed bundle works. It rebuilds on
+  every `up` (~10–20 s, once per `E2E_KEEP=1` loop), because the adapter deletes its
+  out dir (a mount point cannot be deleted inside a container: `Device or resource
+  busy 'build'`) and because `build/` is shared with the host through the bind mount,
+  where a host `npm run build` inlines `.env` — the hosted project. `dev:up` keeps
+  `vite dev` for HMR.
 - **The app container listens on the port it publishes** (`${APP_PORT}` in and out),
   so vite's HMR websocket points at the origin the browser is on; the dev project
   uses 5173, the e2e project 5175. `src/lib/supabase.ts` still splits the browser

@@ -13,6 +13,12 @@
 name: kos-app-e2e
 
 services:
+  app:
+    environment:
+      # Serve the prerendered `build/` (`vite preview`), the artifact CI and prod
+      # serve — not the dev server, which is what `dev:up` and `npm run dev` are for.
+      # scripts/app-in-container.sh branches on this.
+      APP_MODE: preview
   # The browser bundle, not a second environment: Playwright's own image, pinned to
   # the `@playwright/test` version in package.json, so no host
   # `npx playwright install` (its `--with-deps` step shells out to apt-get and hangs

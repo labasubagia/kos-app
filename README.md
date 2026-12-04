@@ -48,6 +48,13 @@ tenant-wide totals).
 | `dev:up` / `dev:down`             | `kos-app-dev` | app 5173, api 54321, db 54322 | `kos-app-dev_db-data` — `dev:down` keeps it  |
 | `e2e:test`, `e2e:up` / `e2e:down` | `kos-app-e2e` | app 5175, api 54421, db 54422 | `kos-app-e2e_db-data` — the cycle deletes it |
 
+The e2e app serves the prerendered `build/` (`npm run build` → `vite preview`,
+`APP_MODE=preview`), the artifact CI and prod serve — a green suite means the
+deployed bundle works, not just the dev server. It rebuilds on each `up` (~10–20 s):
+the adapter deletes its out dir, which a mount point cannot be, and `build/` is
+shared with the host through the bind mount, where a host build inlines `.env`
+(the hosted project). `dev:up` keeps `vite dev` for hot reload.
+
 ```sh
 npm run dev:up              # dev stack on :5173, keeps its volume across down
 npm run e2e:test            # up → full suite in Playwright's image → down -v

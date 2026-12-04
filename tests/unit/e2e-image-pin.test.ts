@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 // place the two numbers are compared.
 const e2e = readFileSync("compose.e2e.yaml", "utf8");
 const script = readFileSync("scripts/compose.sh", "utf8");
+const app = readFileSync("scripts/app-in-container.sh", "utf8");
 const scripts = (JSON.parse(readFileSync("package.json", "utf8")) as { scripts: Record<string, string> }).scripts;
 const base = readFileSync("compose.yaml", "utf8");
 const e2eEnv = readFileSync("compose.e2e.env", "utf8");
@@ -57,6 +58,25 @@ describe("dev and e2e stacks are separate", () => {
 		}
 		expect(e2eEnv).toMatch(/^APP_PORT=(?!5173$)/m); // not the dev stack's numbers
 		expect(e2eEnv).toMatch(/^API_PORT=(?!54321$)/m);
+	});
+});
+
+describe("e2e serves what deploys", () => {
+	it("builds and previews the prerendered bundle, not the dev server", () => {
+		// A green suite has to mean the deployed artifact works: `vite dev` would
+		// validate a server nothing ships.
+		expect(e2e).toContain("APP_MODE: preview");
+		expect(app).toMatch(/npm run build/);
+		expect(app).toMatch(/npm run preview/);
+		// The adapter deletes its out dir, so `build/` cannot be a mount point inside
+		// the container ("Device or resource busy 'build'") — no volume over it either.
+		expect(app).not.toContain("build/.build-inputs");
+		expect(e2e).not.toContain("app/build");
+	});
+
+	it("keeps the dev stack on vite dev", () => {
+		// `dev:up` is the hot-reload stack; preview mode is the e2e project's alone.
+		expect(base).not.toContain("APP_MODE");
 	});
 });
 
