@@ -18,8 +18,11 @@
 		"test:watch": "vitest",
 		"test:e2e": "playwright test",
 		"e2e:flaky": "node scripts/e2e-flaky-report.mjs",
-		"e2e:up": "docker compose up -d --wait",
-		"e2e:down": "docker compose down -v"
+		"dev:up": "sh scripts/compose.sh dev up",
+		"dev:down": "sh scripts/compose.sh dev down",
+		"e2e:test": "sh scripts/compose.sh e2e run",
+		"e2e:up": "sh scripts/compose.sh e2e up",
+		"e2e:down": "sh scripts/compose.sh e2e down"
 	},
 	"dependencies": {
 		"@supabase/supabase-js": "^2.119.2"

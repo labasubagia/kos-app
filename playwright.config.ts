@@ -14,7 +14,13 @@ const envInt = (name: string, fallback: number): number => {
 	return Number.isFinite(value) && value >= 0 ? value : fallback;
 };
 const port = 5173;
-const baseURL = `http://localhost:${port}`;
+// Overridable for a runner that is not on the host network; the `playwright`
+// compose service does not need it — it borrows the host's namespace, so
+// `localhost` is the published app there too.
+const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${port}`;
+// Inside the container there is no dev server to start: `reuseExistingServer`
+// alone would still try `vite preview` the moment CI is set for its reporters.
+const externalApp = !!process.env.E2E_APP_EXTERNAL;
 
 export default defineConfig({
 	testDir: "./e2e",
@@ -71,12 +77,14 @@ export default defineConfig({
 	// disposed by its fixture, so there is no shared tenant to reset or empty.
 	globalSetup: "./e2e/support/global-setup.ts",
 	projects: [{ name: "chromium", testMatch: /.*\.spec\.ts$/ }],
-	webServer: {
-		// CI serves the prerendered `build/` output (vite preview) instead of the
-		// dev server, which compiles each route on first visit.
-		command: isCI ? `npm run preview -- --port ${port} --strictPort` : `npm run dev -- --port ${port} --strictPort`,
-		url: baseURL,
-		reuseExistingServer: !isCI,
-		timeout: 120_000,
-	},
+	webServer: externalApp
+		? undefined
+		: {
+				// CI serves the prerendered `build/` output (vite preview) instead of the
+				// dev server, which compiles each route on first visit.
+				command: isCI ? `npm run preview -- --port ${port} --strictPort` : `npm run dev -- --port ${port} --strictPort`,
+				url: baseURL,
+				reuseExistingServer: !isCI,
+				timeout: 120_000,
+			},
 });

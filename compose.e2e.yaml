@@ -1,0 +1,65 @@
+# The e2e stack, layered over `compose.yaml`:
+#
+#   npm run e2e:up     # docker compose -p kos-app-e2e --env-file compose.e2e.env \
+#                      #   -f compose.yaml -f compose.e2e.yaml up -d --wait
+#   npm run e2e:test   # … --profile e2e run -T --rm playwright
+#   npm run e2e:down   # … down -v
+#
+# Same services and migrations as the dev stack; a separate project name and
+# separate published ports (`compose.e2e.env`), so its volumes are its own.
+# `e2e:down` is `down -v`, and that has to be free to throw everything away — the
+# data loss this file exists for was a test run deleting the `dev:up` database,
+# because one project meant one `db-data` volume shared by both.
+name: kos-app-e2e
+
+services:
+  # The browser bundle, not a second environment: Playwright's own image, pinned to
+  # the `@playwright/test` version in package.json, so no host
+  # `npx playwright install` (its `--with-deps` step shells out to apt-get and hangs
+  # on a slow or locked mirror) and no host browser cache to drift out of version.
+  #
+  # `run`, never `up`: the profile keeps it out of `e2e:up`. This container borrows
+  # the host's network namespace, so the published ports below are the browser's
+  # ports — no URL, kong CORS or app-env change — and it reuses the `app` service's
+  # node_modules volume instead of `npm ci`-ing a second copy. Linux only: Docker
+  # Desktop's VM has no host namespace, so there the suite still runs on the host.
+  playwright:
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
+    profiles: [e2e]
+    network_mode: host
+    # Chromium's guidance for this image: a 64 MB /dev/shm makes the renderer die
+    # mid-test (Playwright already passes --disable-dev-shm-usage, this is the
+    # other half of the same problem).
+    ipc: host
+    # No `depends_on: app`: the entrypoint gates on a sign-in and on the app
+    # answering, and podman-compose's `run` re-runs a dependency with the names its
+    # own `up` created ("container name … is already in use"). `npm run e2e:up`
+    # first is the documented order; a missing stack fails there, after 180 s, with
+    # the URL it could not reach.
+    working_dir: /app
+    environment:
+      # The dev server is the `app` service, not a child of this process, so
+      # Playwright must not try to start `vite preview` of its own.
+      E2E_APP_EXTERNAL: "1"
+      # This project's published ports (compose.e2e.env): the browser is in the host
+      # namespace, so it reaches the app and the gateway on these, not on the dev
+      # stack's 5173/54321.
+      E2E_BASE_URL: http://127.0.0.1:${APP_PORT:-5175}
+      E2E_APP_URL: http://127.0.0.1:${APP_PORT:-5175}
+      # Sign-in probe in scripts/wait-for-e2e-stack.mjs and the URL every spec
+      # talks to. Same published pair the app container carries.
+      PUBLIC_SUPABASE_URL: http://127.0.0.1:${API_PORT:-54421}
+      PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0 # ggignore
+      E2E_EMAIL: e2e-local@test.dev
+      E2E_PASS: e2e-local-pass # ggignore
+    volumes:
+      - .:/app
+      - app-node-modules:/app/node_modules
+    # Gates on a working sign-in and on the app answering (see
+    # scripts/e2e-in-container.sh) instead of a second
+    # `service_completed_successfully` hop, which podman-compose cannot schedule.
+    # Args after the service name replace `command`:
+    #   npm run e2e:test -- npx playwright test e2e/bills.spec.ts
+    entrypoint: ["sh", "scripts/e2e-in-container.sh"]
+    command: ["./node_modules/.bin/playwright", "test"]
+    restart: "no"
