@@ -308,10 +308,10 @@
 				{#each series as s (s.key)}
 					{#if s.emphasize && s.signColors}
 						{#each signAreas(s) as area, i (i)}
-							<path d={area.d} style="fill: {area.color}" opacity="0.08" />
+							<path d={area.d} data-testid="chart-area" style="fill: {area.color}" opacity="0.08" />
 						{/each}
 					{:else if s.emphasize}
-						<path d={areaFor(s.values)} style="fill: {s.color}" opacity="0.08" />
+						<path d={areaFor(s.values)} data-testid="chart-area" style="fill: {s.color}" opacity="0.08" />
 					{/if}
 				{/each}
 
@@ -321,6 +321,7 @@
 						{#each signSegments(s) as segment, i (i)}
 							<path
 								class="chart-line"
+								data-testid="chart-line"
 								pathLength="1"
 								d={segment.d}
 								fill="none"
@@ -333,6 +334,7 @@
 					{:else}
 						<path
 							class="chart-line"
+							data-testid="chart-line"
 							class:dashed={s.dashed}
 							pathLength="1"
 							d={pathFor(s.values)}

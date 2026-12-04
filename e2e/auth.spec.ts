@@ -3,7 +3,7 @@ import { APP_SHELL, expectAppShell, uiLogin } from "./support/harness";
 
 // A real form sign-in, so this file opts out of the pre-authenticated `page` the
 // other specs get: the account is the tenant the fixture created for the test.
-testAsGuest("owner signs in and sees dashboard", { tag: "@smoke" }, async ({ page, own }) => {
+testAsGuest("owner signs in and sees dashboard", async ({ page, own }) => {
 	await uiLogin(page, own.email, OWN_TENANT_PASSWORD);
 	await expect(page).toHaveURL(/dashboard/);
 	await expectAppShell(page);

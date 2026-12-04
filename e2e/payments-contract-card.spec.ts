@@ -1,12 +1,8 @@
 import { test, expect } from "./support/fixtures";
-import { ensureCreds, uniqueName, selectOption } from "./support/harness";
-import { isoPeriod, shiftPeriod } from "../tests/support/dates";
-import { generateBillsApi, gotoApp, recordPayment, seedFixtures } from "./support/helpers";
-
-ensureCreds();
+import { uniqueName, selectOption } from "./support/harness";
+import { businessPeriods, generateBillsApi, gotoApp, recordPayment, seedFixtures } from "./support/helpers";
 
 test("payment picker splits arrears from current billing and shows the remaining balance", async ({ page, own }) => {
-	test.setTimeout(120_000);
 	const room = uniqueName("Rm");
 	const renter = uniqueName("Rnt");
 	const c = own.client;
@@ -56,8 +52,9 @@ test("payment picker splits arrears from current billing and shows the remaining
 	// A bill added ahead of time (Bills → Add bill allows a future period) is not
 	// due yet: the card must not show it, the total must keep adding up only what
 	// is payable, and the contract must stay in the picker so it can still be paid.
+	const { nextPeriod } = await businessPeriods(c);
 	const { error: genError } = await c.rpc("generate_bills_for_contract", {
-		p_period: nextMonthPeriod(),
+		p_period: nextPeriod,
 		p_contract_id: contractId,
 	});
 	if (genError) throw new Error(`card check: cannot bill next period: ${genError.message}`);
@@ -70,6 +67,3 @@ test("payment picker splits arrears from current billing and shows the remaining
 	await expect(card.locator("[data-slot=outstanding-upcoming]")).toHaveCount(0);
 	await expect(total.getByText(balance.toLocaleString("id-ID"))).toBeVisible();
 });
-
-/** Next period, relative to the business month (handles the year rollover). */
-const nextMonthPeriod = () => shiftPeriod(isoPeriod(), 1);

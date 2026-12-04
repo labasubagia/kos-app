@@ -16,6 +16,12 @@ export async function waitForHydratedForm(page: Page): Promise<void> {
 /** The authenticated app shell; only rendered once `requireAuth` resolved. */
 export const APP_SHELL = '[data-testid="app-ready"]';
 
+/** The single content slot every modal dialog renders into. */
+export const dialog = (page: Page) => page.locator("[data-slot=dialog-content]");
+
+/** The one open popover; closed portals stay mounted, so filter by state. */
+export const openPopover = (page: Page) => page.locator("[data-slot=popover-content][data-state=open]");
+
 /** Shown by the `(app)` layout while `requireAuth` is still in flight. */
 export const LOADING_PLACEHOLDER = "Loading…";
 

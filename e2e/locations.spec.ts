@@ -1,15 +1,16 @@
 import { test, expect } from "./support/fixtures";
-import { createBuilding, createLocation, createRoom, gotoApp, setPageSize } from "./support/helpers";
-import { ensureCreds, uniqueName } from "./support/harness";
+import { dialog, uniqueName } from "./support/harness";
+import { gotoApp, seedRoom, setPageSize } from "./support/helpers";
 
-ensureCreds();
-
-test("location CRUD round-trip", { tag: "@smoke" }, async ({ page }) => {
+// Location CRUD is one of the few flows worth driving through the forms; the
+// hierarchy case below asserts what the lists render, so its rows are inserted
+// through PostgREST instead of four more form submissions.
+test("location CRUD round-trip", async ({ page }) => {
 	const name = uniqueName("L");
 	await gotoApp(page, "/locations");
 	await page.getByRole("button", { name: "Add location" }).click();
-	await page.locator("[data-slot=dialog-content] input[placeholder]").fill(name);
-	await page.locator("[data-slot=dialog-content] button", { hasText: "Create" }).click();
+	await dialog(page).locator("input[placeholder]").fill(name);
+	await dialog(page).getByRole("button", { name: "Create" }).click();
 	await expect(page.getByText(name)).toBeVisible();
 
 	const row = page.locator("tbody tr", { hasText: name });
@@ -18,18 +19,17 @@ test("location CRUD round-trip", { tag: "@smoke" }, async ({ page }) => {
 	await expect(row).toHaveCount(0);
 });
 
-test("hierarchy: one tenant can hold multiple locations; building→room resolves under each", async ({ page }) => {
+test("hierarchy: one tenant can hold multiple locations; building→room resolves under each", async ({ page, own }) => {
 	const loc1 = uniqueName("LocA");
 	const loc2 = uniqueName("LocB");
 	const bld = uniqueName("Bld");
 	const room = uniqueName("Rm");
 
-	await createLocation(page, loc1);
-	await createLocation(page, loc2); // second location under the same tenant
-
-	// second location gets its own building + room
-	await createBuilding(page, loc2, bld);
-	await createRoom(page, { building: bld, name: room, rent: "500000" });
+	// Both locations belong to the same (per-test) tenant; the second one carries
+	// the building and room whose labels the lists must resolve.
+	const c = own.client;
+	await seedRoom(c, { location: loc1, building: uniqueName("BldA"), room: uniqueName("RmA"), rent: "500000" });
+	await seedRoom(c, { location: loc2, building: bld, room, rent: "500000" });
 
 	await gotoApp(page, "/locations");
 	await setPageSize(page);

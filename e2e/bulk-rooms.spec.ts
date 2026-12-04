@@ -1,17 +1,13 @@
-import { test, expect, type Page } from "./support/fixtures";
-import { ensureCreds, fillByLabel, uniqueName } from "./support/harness";
+import { test, expect } from "./support/fixtures";
+import { dialog, ensureCreds, fillByLabel, uniqueName } from "./support/harness";
 import { createBuilding, createLocation, gotoApp, setPageSize } from "./support/helpers";
 
 ensureCreds();
-
-/** Every dialog carries its own content slot; the specs address it the same way. */
-const dialog = (page: Page) => page.locator("[data-slot=dialog-content]");
 
 // Modelling one location with 3 buildings × 4 rooms used to cost 16 form submissions
 // and 16 page navigations, and every room re-decided which building it belonged to
 // (#178). These cases walk the child actions that remove the per-room round trip.
 test("a location row offers Add building with the location already chosen", async ({ page }) => {
-	test.setTimeout(120_000);
 	const location = uniqueName("Loc parent");
 	const building = uniqueName("Building parent");
 
@@ -35,7 +31,6 @@ test("a location row offers Add building with the location already chosen", asyn
 });
 
 test("a building row offers Add room with the building already chosen", async ({ page }) => {
-	test.setTimeout(120_000);
 	const location = uniqueName("Loc child");
 	const building = uniqueName("Building child");
 
@@ -55,7 +50,6 @@ test("a building row offers Add room with the building already chosen", async ({
 });
 
 test("save and add another models four rooms in one visit", async ({ page, own }) => {
-	test.setTimeout(180_000);
 	const location = uniqueName("Loc batch");
 	const building = uniqueName("Building batch");
 	const rent = "750000";

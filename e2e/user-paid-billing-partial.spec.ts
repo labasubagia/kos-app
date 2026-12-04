@@ -5,7 +5,6 @@ import { expectBillStatus, generateBillsApi, recordPayment, seedFixtures } from 
 ensureCreds();
 
 test("partial pay → overpayment rejected (stays partial) → completes with exact remainder", async ({ page, own }) => {
-	test.setTimeout(120_000);
 	const room = uniqueName("Rm");
 	const renter = uniqueName("Rnt");
 	const c = own.client;

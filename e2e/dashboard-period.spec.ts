@@ -1,12 +1,11 @@
 import { test, expect } from "./support/fixtures";
 import { isoDate, isoPeriod, monthDate } from "../tests/support/dates";
 import { ensureCreds, uniqueName } from "./support/harness";
-import { MONTHS, gotoApp } from "./support/helpers";
+import { MONTHS, gotoApp, pickPeriod } from "./support/helpers";
 
 ensureCreds();
 
 test("dashboard evaluates occupancy, arrears and contracts as of the selected month", async ({ page, own }) => {
-	test.setTimeout(180_000);
 	const c = own.client;
 	const { data: member } = await c.from("memberships").select("tenant_id").limit(1).single();
 	const tenantId = member!.tenant_id as string;
@@ -68,17 +67,9 @@ test("dashboard evaluates occupancy, arrears and contracts as of the selected mo
 		status: "unpaid",
 	});
 
-	const pickMonth = async (target: Date) => {
-		await page.locator("[data-testid=month-filter]").first().click();
-		const content = page.locator("[data-slot=popover-content]");
-		await expect(content).toBeVisible();
-		for (let i = 0; i < 24; i++) {
-			const shown = Number(await content.locator("span.text-sm.font-medium").textContent());
-			if (shown === target.getFullYear()) break;
-			await content.getByRole("button", { name: shown < target.getFullYear() ? "Next year" : "Previous year" }).click();
-		}
-		await content.getByRole("button", { name: MONTHS[target.getMonth()].slice(0, 3), exact: true }).click();
-	};
+	// The same month picker every other list uses, driven from PostgREST's
+	// business month instead of the host clock.
+	const pickMonth = (target: Date) => pickPeriod(page, target.getFullYear(), target.getMonth() + 1);
 
 	await gotoApp(page, "/dashboard");
 	// Wait for the first load to finish instead of sleeping: the skeletons are

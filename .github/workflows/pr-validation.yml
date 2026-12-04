@@ -8,6 +8,8 @@ on:
   # leaves the entry waiting forever. The script below returns success there; the
   # trigger is what makes that possible. Do not remove it.
   merge_group:
+  # A manual run has no PR body either; the script below returns success.
+  workflow_dispatch:
 permissions:
   pull-requests: write
 

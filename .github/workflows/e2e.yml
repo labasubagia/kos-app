@@ -2,16 +2,28 @@ name: E2E
 
 on:
   pull_request:
-    # `labeled` so `e2e-full` escalates to the whole suite and `e2e-debug`
-    # re-runs with API logging on.
+    # `labeled` so the `e2e-debug` label re-runs with API logging on. There is no
+    # smoke/full choice: every run is the whole suite.
     types: [opened, synchronize, reopened, ready_for_review, labeled]
     paths-ignore:
       - "**/*.md"
       - "docs/**"
       - ".github/ISSUE_TEMPLATE/**"
       - "supabase/seed-demo.mjs"
-  # The merge queue is the real gate: the full suite runs on the merged tree, so
-  # a PR only needs the critical path while it is still being iterated on.
+  # A push to main is what deploys; it must pass the same suite the PR did, so a
+  # regression merged through an administrative bypass is still caught on main.
+  push:
+    branches: [main]
+    # Same rule as a PR: a docs-only commit changes no behaviour to gate.
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - "supabase/seed-demo.mjs"
+  # The merge queue runs this workflow on the temporary `gh-readonly-queue/…`
+  # ref. `e2e` is a required check, and a required check that does not report on
+  # a queue ref leaves the entry waiting forever — so this trigger is what lets
+  # the queue gate the merge. Do not remove it.
   merge_group:
   # Nightly: one retry, so a flake is *detected* (status flaky) and fails the run
   # through scripts/e2e-flaky-report.mjs --fail. With retries off a flaky test
@@ -22,11 +34,6 @@ on:
   # branch without pushing a commit.
   workflow_dispatch:
     inputs:
-      mode:
-        description: "Suite to run"
-        type: choice
-        options: [full, smoke]
-        default: full
       debug:
         description: "Log every Playwright API call (DEBUG=pw:api)"
         type: boolean
@@ -46,13 +53,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Drafts and doc-only changes are covered by the `check` job; nothing runs
-    # until the PR is actually reviewable. Of the labels, only the two that ask
-    # for a run should spend one — any other label change is noise.
+    # until the PR is actually reviewable. Of the labels, only `e2e-debug` asks
+    # for a run — any other label change is noise.
     if: |
       github.event_name != 'pull_request' ||
       (github.event.pull_request.draft == false &&
        (github.event.action != 'labeled' ||
-        contains(fromJSON('["e2e-debug","e2e-full"]'), github.event.label.name)))
+        github.event.label.name == 'e2e-debug'))
     env:
       # App + tests talk to the local Supabase stack started below (no hosted secrets).
       E2E_EMAIL: ci-e2e@example.com
@@ -151,63 +158,28 @@ jobs:
         env:
           CI: "true"
 
-      # The full suite runs wherever it can block something: a freshly opened PR,
-      # `ready_for_review`, the `e2e-full` / `e2e-debug` labels, the merge queue,
-      # the nightly, or a manual run. Every later push runs the `@smoke` set — the
-      # journeys a user would be angry to lose. Measured on the full suite
-      # (37 tests): ~70 s of a ~3.5 min job, so the stack is the rest; the win is
-      # fewer full runs and a verdict at merge time, not a faster stack.
+      # The whole suite runs everywhere it can block something: every push to a
+      # non-draft PR, a push to main, the merge queue, the nightly, or a manual
+      # run. There is no smoke subset: 34 tests measured ~2 min on 4 workers
+      # (440 s of test time) on a warm stack, so choosing which half to run
+      # bought less than the coverage it hid. The stack, not the tests, is the
+      # rest of the job.
       #
-      # `opened` is explicit because a PR opened ready (never a draft) never fires
-      # `ready_for_review`, and would otherwise only ever see smoke.
-      - name: Choose suite
-        id: suite
-        env:
-          EVENT: ${{ github.event_name }}
-          ACTION: ${{ github.event.action }}
-          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-          MODE: ${{ inputs.mode }}
-        run: |
-          set -euo pipefail
-          full=false
-          case "$EVENT" in
-            merge_group|schedule) full=true ;;
-            workflow_dispatch) if [ "${MODE:-full}" = "full" ]; then full=true; fi ;;
-            pull_request)
-              case "$ACTION" in opened|ready_for_review) full=true ;; esac
-              case ",$LABELS," in
-                *",e2e-full,"*|*",e2e-debug,"*) full=true ;;
-              esac
-              ;;
-          esac
-          if [ "$full" = "true" ]; then
-            echo "label=full" >> "$GITHUB_OUTPUT"
-            echo "grep=" >> "$GITHUB_OUTPUT"
-            echo "global_timeout_ms=480000" >> "$GITHUB_OUTPUT"
-          else
-            echo "label=smoke" >> "$GITHUB_OUTPUT"
-            echo "grep=@smoke" >> "$GITHUB_OUTPUT"
-            echo "global_timeout_ms=300000" >> "$GITHUB_OUTPUT"
-          fi
-          echo "suite: $([ "$full" = "true" ] && echo full || echo '@smoke only')"
-
       # Prints every selected test (file:line + title) up front, so a log that
       # stops after three lines still says which specs never reported.
-      - name: List e2e tests (${{ steps.suite.outputs.label }})
-        run: npx playwright test --list ${E2E_GREP:+--grep "$E2E_GREP"}
+      - name: List e2e tests
+        run: npx playwright test --list
         env:
           CI: "true"
-          E2E_GREP: ${{ steps.suite.outputs.grep }}
 
-      - name: E2E tests (${{ steps.suite.outputs.label }}, local Supabase)
-        run: npx playwright test ${E2E_GREP:+--grep "$E2E_GREP"}
+      - name: E2E tests (local Supabase)
+        run: npx playwright test
         env:
           CI: "true"
-          E2E_GREP: ${{ steps.suite.outputs.grep }}
           # One retry, in every run: it absorbs an infrastructure hiccup, and the
           # flake report below keeps the retried pass visible instead of green.
           E2E_RETRIES: "1"
-          E2E_GLOBAL_TIMEOUT_MS: ${{ steps.suite.outputs.global_timeout_ms }}
+          E2E_GLOBAL_TIMEOUT_MS: "480000"
           # Adding the `e2e-debug` label logs every Playwright API call, which is
           # how a run that stalls mid-test gets pinpointed. Empty by default.
           DEBUG: ${{ (inputs.debug || contains(github.event.pull_request.labels.*.name, 'e2e-debug')) && 'pw:api' || '' }}
