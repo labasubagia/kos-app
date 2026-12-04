@@ -1,0 +1,264 @@
+import { describe, expect, it } from "vitest";
+import {
+	barGeometry,
+	barState,
+	dateLabel,
+	monthLabel,
+	monthWindow,
+	overlapsWindow,
+	shiftMonth,
+	timelineRows,
+	todayPct,
+	type TimelineRoom,
+} from "$lib/logic/timeline";
+
+// December 2026 has 31 days; used as the fixed test window throughout.
+const DEC = monthWindow("2026-12", 0, 0);
+
+describe("monthWindow", () => {
+	it("builds a symmetric window around the anchor month", () => {
+		const w = monthWindow("2026-12", 3, 3);
+		expect(w.months).toEqual(["2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03"]);
+		expect(w.from).toBe("2026-09-01");
+		expect(w.to).toBe("2027-03-31");
+	});
+
+	it("rolls over the year boundary", () => {
+		const w = monthWindow("2027-01", 1, 1);
+		expect(w.months).toEqual(["2026-12", "2027-01", "2027-02"]);
+		expect(w.from).toBe("2026-12-01");
+		expect(w.to).toBe("2027-02-28");
+	});
+
+	it("handles a single-month window including leap years", () => {
+		expect(monthWindow("2026-12", 0, 0).to).toBe("2026-12-31");
+		expect(monthWindow("2028-02", 0, 0).to).toBe("2028-02-29");
+	});
+});
+
+// Module-scope helpers (unicorn/consistent-function-scoping): they capture
+// nothing from their describe block.
+const contract = (start_date: string, end_date: string | null) => ({ start_date, end_date });
+
+const vacantRoom = (id: string, name: string, building: string, location: string): TimelineRoom => ({
+	id,
+	name,
+	building_name: building,
+	location_name: location,
+	contracts: [],
+});
+
+describe("overlapsWindow", () => {
+	it("matches a stay fully inside the window", () => {
+		expect(overlapsWindow(contract("2026-12-05", "2026-12-20"), DEC.from, DEC.to)).toBe(true);
+	});
+
+	it("matches a stay that started before and ends inside", () => {
+		expect(overlapsWindow(contract("2026-10-01", "2026-12-10"), DEC.from, DEC.to)).toBe(true);
+	});
+
+	it("matches an open-ended stay that started before the window", () => {
+		expect(overlapsWindow(contract("2026-06-01", null), DEC.from, DEC.to)).toBe(true);
+	});
+
+	it("matches a stay that starts inside and ends after the window", () => {
+		expect(overlapsWindow(contract("2026-12-20", "2027-06-30"), DEC.from, DEC.to)).toBe(true);
+	});
+
+	it("rejects a stay that ended before the window", () => {
+		expect(overlapsWindow(contract("2026-01-01", "2026-11-30"), DEC.from, DEC.to)).toBe(false);
+	});
+
+	it("rejects a stay that starts after the window", () => {
+		expect(overlapsWindow(contract("2027-01-01", null), DEC.from, DEC.to)).toBe(false);
+	});
+
+	it("treats the window bounds as inclusive", () => {
+		expect(overlapsWindow(contract("2026-01-01", "2026-12-01"), DEC.from, DEC.to)).toBe(true);
+		expect(overlapsWindow(contract("2026-12-31", "2027-03-01"), DEC.from, DEC.to)).toBe(true);
+	});
+});
+
+describe("barGeometry", () => {
+	it("spans the full window for a stay covering the whole month", () => {
+		const bar = barGeometry({ start_date: "2026-12-01", end_date: "2026-12-31" }, DEC);
+		expect(bar).toEqual({ left_pct: 0, width_pct: 100 });
+	});
+
+	it("positions a mid-month stay by day offsets", () => {
+		const bar = barGeometry({ start_date: "2026-12-10", end_date: "2026-12-19" }, DEC);
+		expect(bar?.left_pct).toBeCloseTo((9 / 31) * 100, 6);
+		expect(bar?.width_pct).toBeCloseTo((10 / 31) * 100, 6);
+	});
+
+	it("clamps an open-ended stay to the window end", () => {
+		const bar = barGeometry({ start_date: "2026-12-15", end_date: null }, DEC);
+		expect(bar?.left_pct).toBeCloseTo((14 / 31) * 100, 6);
+		expect(bar?.width_pct).toBeCloseTo((17 / 31) * 100, 6);
+	});
+
+	it("clamps a stay that started before the window", () => {
+		const bar = barGeometry({ start_date: "2026-10-01", end_date: "2026-12-10" }, DEC);
+		expect(bar).toEqual({ left_pct: 0, width_pct: (10 / 31) * 100 });
+	});
+
+	it("returns null for a stay entirely outside the window", () => {
+		expect(barGeometry({ start_date: "2026-01-01", end_date: "2026-11-30" }, DEC)).toBeNull();
+		expect(barGeometry({ start_date: "2027-02-01", end_date: null }, DEC)).toBeNull();
+	});
+});
+
+describe("barState", () => {
+	const today = "2026-12-05";
+
+	it("is active when today falls inside the stay", () => {
+		expect(barState({ start_date: "2026-11-01", end_date: null, active: true }, today)).toBe("active");
+		expect(barState({ start_date: "2026-12-01", end_date: "2026-12-20", active: true }, today)).toBe("active");
+	});
+
+	it("is upcoming when the stay starts after today", () => {
+		expect(barState({ start_date: "2027-01-01", end_date: null, active: true }, today)).toBe("upcoming");
+	});
+
+	it("is ended when the stay ended before today", () => {
+		expect(barState({ start_date: "2026-10-01", end_date: "2026-11-30", active: true }, today)).toBe("ended");
+	});
+
+	it("is ended when the contract was checked out, even with a future end_date", () => {
+		expect(barState({ start_date: "2026-11-01", end_date: "2026-12-10", active: false }, today)).toBe("ended");
+	});
+});
+
+describe("monthLabel", () => {
+	it("formats Indonesian short month labels", () => {
+		expect(monthLabel("2026-12")).toBe("Des 2026");
+		expect(monthLabel("2027-01")).toBe("Jan 2027");
+		expect(monthLabel("2027-03")).toBe("Mar 2027");
+	});
+});
+
+describe("dateLabel", () => {
+	it("formats a date as day + Indonesian short month + year", () => {
+		expect(dateLabel("2026-12-05")).toBe("5 Des 2026");
+		expect(dateLabel("2027-01-28")).toBe("28 Jan 2027");
+	});
+});
+
+describe("shiftMonth", () => {
+	it("steps a period forward and backward across the year boundary", () => {
+		expect(shiftMonth("2026-12", 1)).toBe("2027-01");
+		expect(shiftMonth("2027-01", -1)).toBe("2026-12");
+		expect(shiftMonth("2026-12", -12)).toBe("2025-12");
+	});
+});
+
+describe("todayPct", () => {
+	const win = monthWindow("2026-12", 0, 0);
+
+	it("places today at its day offset inside the window", () => {
+		// Day 5 of 31, centered on its own column.
+		expect(todayPct(win, "2026-12-05")).toBeCloseTo((4.5 / 31) * 100, 6);
+	});
+
+	it("returns null when today is outside the window", () => {
+		expect(todayPct(win, "2026-11-30")).toBeNull();
+		expect(todayPct(win, "2027-01-01")).toBeNull();
+	});
+});
+
+describe("timelineRows", () => {
+	it("sorts rows by location, building then room name", () => {
+		const rows = timelineRows(
+			[
+				vacantRoom("r2", "B-2", "Gedung B", "Lokasi A"),
+				vacantRoom("r1", "A-1", "Gedung B", "Lokasi A"),
+				vacantRoom("r3", "A-1", "Gedung A", "Lokasi A"),
+				vacantRoom("r4", "A-1", "Gedung A", "Lokasi B"),
+			],
+			DEC,
+			"2026-12-05",
+		);
+		expect(rows.map((r) => [r.location_name, r.building_name, r.room_name])).toEqual([
+			["Lokasi A", "Gedung A", "A-1"],
+			["Lokasi A", "Gedung B", "A-1"],
+			["Lokasi A", "Gedung B", "B-2"],
+			["Lokasi B", "Gedung A", "A-1"],
+		]);
+	});
+
+	it("keeps vacant rooms with an empty bar list", () => {
+		const rows = timelineRows([vacantRoom("r1", "A-1", "Gedung A", "Lokasi A")], DEC, "2026-12-05");
+		expect(rows).toHaveLength(1);
+		expect(rows[0].bars).toEqual([]);
+	});
+
+	it("computes bar geometry and state per contract, sorted by start date", () => {
+		const rows = timelineRows(
+			[
+				{
+					id: "r1",
+					name: "A-1",
+					building_name: "Gedung A",
+					location_name: "Lokasi A",
+					contracts: [
+						{
+							id: "c2",
+							renter_name: "Andi",
+							start_date: "2026-12-10",
+							end_date: "2027-02-28",
+							active: true,
+							monthly_rent: 1000000,
+						},
+						{
+							id: "c1",
+							renter_name: "Rudi",
+							start_date: "2026-11-01",
+							end_date: "2026-12-05",
+							active: false,
+							monthly_rent: 900000,
+						},
+					],
+				},
+			],
+			DEC,
+			"2026-12-05",
+		);
+		expect(rows[0].bars.map((b) => b.renter_name)).toEqual(["Rudi", "Andi"]);
+		expect(rows[0].bars[0]).toMatchObject({
+			state: "ended",
+			left_pct: 0,
+			// Clamped to the window: the stay began in November.
+			start: "2026-12-01",
+			end: "2026-12-05",
+		});
+		// Starts after today, so it renders as an upcoming booking.
+		expect(rows[0].bars[1]).toMatchObject({ state: "upcoming", start: "2026-12-10", end: "2026-12-31" });
+		expect(rows[0].bars[1].width_pct).toBeCloseTo((22 / 31) * 100, 6);
+	});
+
+	it("drops contracts that do not overlap the window", () => {
+		const rows = timelineRows(
+			[
+				{
+					id: "r1",
+					name: "A-1",
+					building_name: "Gedung A",
+					location_name: "Lokasi A",
+					contracts: [
+						{
+							id: "c1",
+							renter_name: "Old",
+							start_date: "2026-01-01",
+							end_date: "2026-06-30",
+							active: false,
+							monthly_rent: 800000,
+						},
+					],
+				},
+			],
+			DEC,
+			"2026-12-05",
+		);
+		expect(rows[0].bars).toEqual([]);
+	});
+});
