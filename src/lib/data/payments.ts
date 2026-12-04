@@ -82,19 +82,13 @@ export const recordPayment = (input: {
 	p_notes?: string | null;
 	/** Omit (or null) to apply FIFO; a bill id pays that period only. */
 	p_bill_id?: string | null;
-}) => supabase.rpc("record_payment", input);
+}) => supabase.rpc("record_payment", input).returns<string[]>();
 
-// The newest payment of `amount` booked against one bill. `record_payment`
-// returns void, and an oldest-first run can touch several bills, so a receipt can
-// only be identified exactly when the payment was pinned to a single bill (#180).
-// The amount narrows it further: equal dates alone would not tell two payments
-// on the same bill apart.
-export const latestPaymentForBill = (billId: string, amount: number) =>
+// The rows a `record_payment` run wrote, looked up by the ids it returned (oldest
+// bill first). One row for a pinned bill, several for FIFO, so the result can offer
+// a receipt per row instead of guessing with bill + amount (#191).
+export const listPaymentsByIds = (ids: string[]) =>
 	supabase
 		.from("v_payments_list")
 		.select("id, date, amount, method, notes, bill_period, renter_name, room_name, building_name, location_name")
-		.eq("bill_id", billId)
-		.eq("amount", amount)
-		.order("date", { ascending: false })
-		.limit(1)
-		.maybeSingle();
+		.in("id", ids);

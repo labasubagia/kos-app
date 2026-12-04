@@ -247,12 +247,14 @@ every write validates membership through `public.is_member(tenant_id)`.
 - `record_payment(p_contract_id uuid, p_amount numeric, p_method
   public.payment_method default 'cash', p_date date default
   public.business_today(), p_notes text default null, p_bill_id uuid default
-  null)` → `void` (`supabase/migrations/20260101000019_record_payment_bill.sql`).
+  null)` → `uuid[]` (`supabase/migrations/20260101000036_record_payment_ids.sql`).
   `p_bill_id` null applies the amount **FIFO** across the contract's open bills
   and rejects a payment above their total outstanding balance; a non-null id
   pays that bill only, after checking that it belongs to the contract, is not
   fully paid, and covers the amount. One `payments` row is written per allocated
   bill share, and every touched bill's `status` is recomputed from its payments.
+  The return is the inserted payment ids in allocation order (oldest bill first),
+  so a FIFO run can offer a receipt per row instead of guessing with bill + amount.
   All guard checks run before the first insert, so a rejected payment has no
   side effect. **The five-argument signature is dropped**: a sixth parameter
   would otherwise make a named-argument call ambiguous.

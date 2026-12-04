@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	import {
-		latestPaymentForBill,
 		listBillPeriodOptions,
 		listContractsWithOpenBills,
+		listPaymentsByIds,
 		listPaymentsPage,
 		listPlacementOptions,
 		listRenters,
@@ -323,9 +323,10 @@
 	let payBusy = $state(false);
 	// The per-period choice is behind a disclosure; oldest-first needs no opening.
 	let allocationOpen = $state(false);
-	// What the last run booked, so the outcome (and, when it can be named exactly,
-	// the receipt) outlives the dialog.
-	let payResult = $state<{ renter: string; amount: number; payment: Payment | null } | null>(null);
+	// What the last run booked, so the outcome (and, when it can name them, every
+	// receipt) outlives the dialog. `record_payment` returns the rows it wrote, oldest
+	// bill first: one for a pinned period, several for FIFO (#191).
+	let payResult = $state<{ renter: string; amount: number; payments: Payment[] } | null>(null);
 
 	// Renters that have something to pay, each showing what they actually owe — the
 	// payable split (arrears + incoming + current), i.e. the figure the amount is
@@ -439,9 +440,8 @@
 		}
 		const rentedBy = renterChoices.find((o) => o.value === payRenter)?.label ?? "";
 		const paid = Number(payAmount);
-		const pinned = payBill;
 		payBusy = true;
-		const { error } = await recordPayment({
+		const { data: idsRaw, error } = await recordPayment({
 			p_contract_id: paySelected.id,
 			p_amount: paid,
 			p_method: payMethod,
@@ -454,24 +454,24 @@
 			toast.error(error.message);
 			return;
 		}
-		// A run pinned to one bill books exactly one payment row, so its receipt is
-		// exact. An oldest-first run spreads across bills and cannot be named here.
-		let payment: Payment | null = null;
-		if (pinned) {
-			const { data } = await latestPaymentForBill(pinned.id, paid);
-			payment = (data as unknown as Payment | null) ?? null;
-		}
+		// The RPC returns the rows it wrote, oldest bill first. Read them in that order
+		// so a FIFO run can offer one receipt per row instead of guessing which row it
+		// created (#191). `Array.isArray` also narrows the untyped RPC's error shape.
+		const ids = Array.isArray(idsRaw) ? idsRaw : [];
+		const { data: rows } = ids.length ? await listPaymentsByIds(ids) : { data: [] };
+		const byId = new Map(((rows ?? []) as unknown as Payment[]).map((p) => [p.id, p]));
+		const booked = ids.map((id) => byId.get(id)).filter((p): p is Payment => !!p);
 		payBusy = false;
 		// The result line is the single surface for the outcome: a toast with the same
 		// sentence would state it twice and make `getByText("Payment recorded")`
 		// ambiguous for the e2e suite.
-		payResult = { renter: rentedBy, amount: paid, payment };
+		payResult = { renter: rentedBy, amount: paid, payments: booked };
 		openPay = false;
 		await Promise.all([list.load(loadPage), loadOptions()]);
 	}
 	let receiptPayment = $state<Payment | null>(null);
 
-	// Oldest-first runs cannot name a single receipt, so the outcome offers the
+	// A run that returned no ids cannot name a receipt, so the outcome offers the
 	// filtered list instead of guessing which row to print.
 	function showResultRenter() {
 		if (!payResult) return;
@@ -576,14 +576,17 @@
 			data-testid="payment-result"
 		>
 			<span role="status">
-				Payment recorded for {payResult.renter} · {idr(payResult.amount)}.{#if !payResult.payment}
+				Payment recorded for {payResult.renter} · {idr(payResult.amount)}{#if payResult.payments.length > 1}
+					across {payResult.payments.length} bills{/if}.{#if payResult.payments.length === 0}
 					Receipts are per bill — open a row below to print one.{/if}
 			</span>
-			<div class="flex items-center gap-3">
-				{#if payResult.payment}
-					<Button size="sm" variant="outline" onclick={() => payResult?.payment && openReceipt(payResult.payment)}
-						>Print receipt</Button
-					>
+			<div class="flex flex-wrap items-center gap-2">
+				{#if payResult.payments.length > 0}
+					{#each payResult.payments as p (p.id)}
+						<Button size="sm" variant="outline" onclick={() => openReceipt(p)}
+							>Print receipt {#if payResult.payments.length > 1}· {p.bill_period}{/if}</Button
+						>
+					{/each}
 				{:else}
 					<Button size="sm" variant="outline" onclick={showResultRenter}>View payments</Button>
 				{/if}
