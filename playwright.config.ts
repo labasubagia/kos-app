@@ -7,9 +7,8 @@ import { defineConfig } from "@playwright/test";
 process.env.TZ ??= "UTC";
 
 const isCI = !!process.env.CI;
-// CI overrides so the nightly and the smoke gate differ without a second config:
-// the nightly adds `--fail` on the flake report, the smoke gate gets a shorter
-// wall clock.
+// CI overrides so the nightly can turn a flaky run red without a second config:
+// the nightly adds `--fail` on the flake report.
 const envInt = (name: string, fallback: number): number => {
 	const value = Number(process.env[name]);
 	return Number.isFinite(value) && value >= 0 ? value : fallback;
@@ -46,6 +45,9 @@ export default defineConfig({
 	// off a flaky test just fails sometimes, indistinguishable from a broken one.
 	// There `--fail` on a non-empty report is what makes the flake red.
 	retries: isCI ? envInt("E2E_RETRIES", 1) : 0,
+	// A stray `test.only` left in a spec would shrink CI to one test and still go
+	// green; fail the run instead.
+	forbidOnly: isCI,
 	fullyParallel: true,
 	workers: 4,
 	use: {
@@ -54,6 +56,9 @@ export default defineConfig({
 		// Label a PR with `e2e-debug` to log every Playwright API call and see
 		// which action a hanging test is stuck on.
 		trace: "retain-on-failure",
+		// A PNG of the failing state is the quickest way to read a layout
+		// regression from the artifact without replaying the trace.
+		screenshot: "only-on-failure",
 		// The runner clock is UTC, but the app bills on Asia/Jakarta
 		// (`business_today()`), and the Finance page derives its range in the
 		// browser. In UTC that asks for a month the Jakarta-dated rows are not in

@@ -9,7 +9,6 @@ ensureCreds();
 // expense booked before the month must land in `Previous Balance`, and the
 // month's own income must move `Balance` without touching the carried-in figure.
 test("cash flow carries the previous balance into the selected month", async ({ page, own }) => {
-	test.setTimeout(180_000);
 	const c = own.client;
 	const { data: member } = await c.from("memberships").select("tenant_id").limit(1).single();
 	const tenantId = member!.tenant_id as string;

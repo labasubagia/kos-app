@@ -5,7 +5,7 @@
 // who owes nothing.
 import { test, expect } from "./support/fixtures";
 import { gotoApp, seedFixtures } from "./support/helpers";
-import { ensureCreds, uniqueName } from "./support/harness";
+import { dialog, ensureCreds, uniqueName } from "./support/harness";
 import { isoDate, isoPeriod, periodEnd, shiftPeriod } from "../tests/support/dates";
 
 ensureCreds();
@@ -96,22 +96,22 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 	await expect(rows).toHaveCount(2);
 
 	await rowOf(bigOwed).getByTitle("Details").click();
-	const dialog = page.locator("[data-slot=dialog-content]");
-	await expect(dialog.getByRole("heading", { name: bigOwed })).toBeVisible();
+	const dlg = dialog(page);
+	await expect(dlg.getByRole("heading", { name: bigOwed })).toBeVisible();
 	// Summary: arrears are the overdue bill; nothing is billed for the current month.
-	await expect(dialog.getByTestId("detail-arrears-total")).not.toHaveText(/^Rp\s*0$/);
+	await expect(dlg.getByTestId("detail-arrears-total")).not.toHaveText(/^Rp\s*0$/);
 
-	await dialog.getByRole("tab", { name: /Arrears/ }).click();
-	const arrearsTable = dialog.getByTestId("detail-arrears-table");
+	await dlg.getByRole("tab", { name: /Arrears/ }).click();
+	const arrearsTable = dlg.getByTestId("detail-arrears-table");
 	await expect(arrearsTable).toContainText(period);
 	await expect(arrearsTable.locator("tbody tr")).toHaveCount(1);
 
-	await dialog.getByRole("tab", { name: "Payment", exact: true }).click();
-	await expect(dialog.getByTestId("detail-payment-empty")).toBeVisible();
+	await dlg.getByRole("tab", { name: "Payment", exact: true }).click();
+	await expect(dlg.getByTestId("detail-payment-empty")).toBeVisible();
 
 	// Bill the current month inside the incoming window (due in two business
 	// days): the Payment tab then shows the bill with its `incoming` badge.
-	await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+	await dlg.getByRole("button", { name: "Close", exact: true }).last().click();
 	const { data: today } = await client.rpc("business_today");
 	const dueDate = new Date(`${today}T00:00:00Z`);
 	dueDate.setUTCDate(dueDate.getUTCDate() + 2);
@@ -125,12 +125,12 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 	expect(billError).toBeNull();
 
 	await rowOf(bigOwed).getByTitle("Details").click();
-	await dialog.getByRole("tab", { name: "Payment", exact: true }).click();
-	const paymentTable = dialog.getByTestId("detail-payment-table");
+	await dlg.getByRole("tab", { name: "Payment", exact: true }).click();
+	const paymentTable = dlg.getByTestId("detail-payment-table");
 	await expect(paymentTable).toContainText("incoming");
 
 	// The edit form stays reachable from the Info tab.
-	await dialog.getByRole("tab", { name: "Info" }).click();
-	await dialog.getByRole("button", { name: "Edit renter" }).click();
+	await dlg.getByRole("tab", { name: "Info" }).click();
+	await dlg.getByRole("button", { name: "Edit renter" }).click();
 	await expect(page.locator("[data-slot=dialog-content]").getByRole("heading", { name: "Edit renter" })).toBeVisible();
 });

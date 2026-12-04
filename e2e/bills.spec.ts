@@ -1,5 +1,5 @@
 import { test, expect } from "./support/fixtures";
-import { ensureCreds, selectOption, uniqueName } from "./support/harness";
+import { dialog, ensureCreds, selectOption, uniqueName } from "./support/harness";
 import { businessFields, isoDate, isoPeriod, monthDate } from "../tests/support/dates";
 import {
 	MONTHS,
@@ -19,7 +19,6 @@ ensureCreds();
 const monthRows = (page: import("@playwright/test").Page) => page.getByTestId("bills-table").locator("tbody tr");
 
 test("bills table exposes amount/paid/balance; new bill is unpaid with zero paid", async ({ page, own }) => {
-	test.setTimeout(120_000);
 	const room = uniqueName("Rm");
 	const renter = uniqueName("Rnt");
 	const rent = "800000";
@@ -48,7 +47,6 @@ test("bills table exposes amount/paid/balance; new bill is unpaid with zero paid
 });
 
 test("unpaid bills sort above paid; list defaults to current month", async ({ page, own }) => {
-	test.setTimeout(120_000);
 	const roomA = uniqueName("RmA");
 	const roomB = uniqueName("RmB");
 	const renterA = uniqueName("RntA");
@@ -102,7 +100,6 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
 });
 
 test("backdated and upfront bill generation for selected period", async ({ page, own }) => {
-	test.setTimeout(180_000);
 	const past = monthDate(-3);
 	const future = monthDate(1);
 
@@ -146,7 +143,6 @@ test("backdated and upfront bill generation for selected period", async ({ page,
 });
 
 test("add-bill dialog creates a single bill for the picked renter", async ({ page, own }) => {
-	test.setTimeout(120_000);
 	const room = uniqueName("Rm");
 	const renter = uniqueName("Rnt");
 
@@ -166,12 +162,11 @@ test("add-bill dialog creates a single bill for the picked renter", async ({ pag
 	await gotoApp(page, "/bills");
 	await setPageSize(page);
 	await page.getByRole("button", { name: "Add bill" }).click();
-	const dialog = page.locator("[data-slot=dialog-content]");
 	await selectOption(page, "Contract", renter);
 	// The info card confirms the contract behind the renter-only label.
-	await expect(dialog.locator("[data-slot=contract-info-card]")).toContainText(room);
-	await pickPeriod(page, ahead.getFullYear(), ahead.getMonth() + 1, dialog);
-	await dialog.getByRole("button", { name: "Add bill" }).click();
+	await expect(dialog(page).locator("[data-slot=contract-info-card]")).toContainText(room);
+	await pickPeriod(page, ahead.getFullYear(), ahead.getMonth() + 1, dialog(page));
+	await dialog(page).getByRole("button", { name: "Add bill" }).click();
 	await expect(page.getByText(`Added bill for ${period}`)).toBeVisible();
 
 	await pickPeriod(page, ahead.getFullYear(), ahead.getMonth() + 1);
@@ -181,7 +176,6 @@ test("add-bill dialog creates a single bill for the picked renter", async ({ pag
 });
 
 test("arrears table lists past-due bills across every period", async ({ page, own }) => {
-	test.setTimeout(180_000);
 	const past = monthDate(-3);
 	const future = monthDate(1);
 

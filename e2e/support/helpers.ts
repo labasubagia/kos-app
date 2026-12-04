@@ -1,7 +1,9 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { expectAppShell, fillByLabel, selectOption } from "./harness";
+import { dialog, expectAppShell, fillByLabel, openPopover, selectOption } from "./harness";
 import { type SupabaseClient } from "@supabase/supabase-js";
-import { businessDay, isoDate } from "../../tests/support/dates";
+import { insertOne } from "../../tests/support/own-tenant";
+import { resolveTenant } from "../../tests/support/tenant-reset";
+import { businessDay, isoDate, shiftPeriod } from "../../tests/support/dates";
 
 /** Navigate and wait for the authenticated shell before touching the page. */
 export async function gotoApp(page: Page, path: string) {
@@ -23,11 +25,6 @@ export const MONTHS = [
 	"November",
 	"December",
 ];
-
-const dialog = (page: Page) => page.locator("[data-slot=dialog-content]");
-
-/** The one open popover; closed portals stay mounted, so filter by state. */
-const openPopover = (page: Page) => page.locator("[data-slot=popover-content][data-state=open]");
 
 /** The current "N per page" text of a footer select ("" once it has been replaced). */
 async function sizeText(select: Locator): Promise<string> {
@@ -155,20 +152,6 @@ export async function createRenter(page: Page, name: string) {
 	await expect(page.locator("tbody tr", { hasText: name })).toHaveCount(1);
 }
 
-export async function checkInContract(page: Page, opts: { renter: string; room: string; rent: string }) {
-	await gotoApp(page, "/contracts");
-	await setPageSize(page);
-	await expect(page.getByRole("button", { name: "Check-in" })).toBeVisible({ timeout: 30_000 });
-	await page.getByRole("button", { name: "Check-in" }).click();
-	await selectOption(page, "Renter", opts.renter);
-	await selectOption(page, "Room", opts.room);
-	await pickDate(page, dialog(page).getByRole("button", { name: /Select start date/ }), new Date());
-	await fillByLabel(page, "Monthly rent", opts.rent);
-	await dialog(page).getByRole("button", { name: "Check in" }).click();
-	const row = page.locator("tbody tr", { hasText: opts.renter });
-	await expect(row.getByText("Active")).toBeVisible();
-}
-
 /**
  * Press the toolbar Generate button and confirm the preview dialog.
  * The toolbar label names the month in prose (`Generate December 2026 bills`),
@@ -266,6 +249,74 @@ export async function expectBillStatus(page: Page, renter: string, status: strin
 	await expect(row.getByText(status)).toBeVisible();
 }
 
+/** The tenant this account owns, for fixtures inserted directly through PostgREST. */
+export async function ownedTenantId(c: SupabaseClient): Promise<string> {
+	return (await resolveTenant(c)).id;
+}
+
+/** Billing periods around the owner's business month (`business_today`). */
+export async function businessPeriods(c: SupabaseClient): Promise<{
+	thisPeriod: string;
+	prevPeriod: string;
+	nextPeriod: string;
+}> {
+	const { data, error } = await c.rpc("business_today");
+	if (error || !data) throw new Error(`business_today: ${error?.message ?? "no date"}`);
+	const thisPeriod = String(data).slice(0, 7);
+	return {
+		thisPeriod,
+		prevPeriod: shiftPeriod(thisPeriod, -1),
+		nextPeriod: shiftPeriod(thisPeriod, 1),
+	};
+}
+
+export interface SeedRoomOptions {
+	/** Name of a new location; omit when `locationId` reuses one. */
+	location?: string;
+	/** Name of a new building; omit when `buildingId` reuses one. */
+	building?: string;
+	room: string;
+	rent: string;
+	/** Reuse an existing location, so two buildings can share it. */
+	locationId?: string;
+	/** Reuse an existing building, so two rooms can share it. */
+	buildingId?: string;
+	status?: "available" | "occupied";
+}
+
+/** Insert a location → building → room chain directly, without the forms. */
+export async function seedRoom(
+	c: SupabaseClient,
+	opts: SeedRoomOptions,
+): Promise<{ locationId: string; buildingId: string; roomId: string }> {
+	const tenantId = await ownedTenantId(c);
+	if (!opts.locationId && !opts.location) throw new Error("seedRoom: location or locationId is required");
+	if (!opts.buildingId && !opts.building) throw new Error("seedRoom: building or buildingId is required");
+
+	const locationId = opts.locationId ?? (await insertOne(c, "locations", { tenant_id: tenantId, name: opts.location }));
+	const buildingId =
+		opts.buildingId ??
+		(await insertOne(c, "buildings", { tenant_id: tenantId, location_id: locationId, name: opts.building }));
+	const roomId = await insertOne(c, "rooms", {
+		tenant_id: tenantId,
+		building_id: buildingId,
+		name: opts.room,
+		monthly_rent: Number(opts.rent),
+		status: opts.status ?? "available",
+	});
+	return { locationId, buildingId, roomId };
+}
+
+/** Insert a renter directly, without the form. */
+export async function seedRenter(c: SupabaseClient, opts: { name: string; phone?: string }): Promise<string> {
+	const tenantId = await ownedTenantId(c);
+	return insertOne(c, "renters", {
+		tenant_id: tenantId,
+		name: opts.name,
+		phone: opts.phone ?? "081200000001",
+	});
+}
+
 /** Create location→building→room→renter→active contract directly via API. */
 export async function seedFixtures(
 	c: SupabaseClient,
@@ -278,55 +329,31 @@ export async function seedFixtures(
 		startDate?: string;
 		/** End of the stay window; a bounded fixture is skipped by generate_bills. */
 		endDate?: string | null;
+		phone?: string;
 	},
-): Promise<{ renterId: string; roomId: string; contractId: string }> {
-	const { data: member, error: me } = await c.from("memberships").select("tenant_id").limit(1).single();
-	if (me || !member) throw new Error(`seed: cannot resolve tenant: ${me?.message ?? "no membership"}`);
-	const tid = member.tenant_id;
-
-	const { data: loc, error: le } = await c
-		.from("locations")
-		.insert({ tenant_id: tid, name: opts.location })
-		.select()
-		.single();
-	if (le) throw new Error(`seed: location: ${le.message}`);
-	const { data: bld, error: be } = await c
-		.from("buildings")
-		.insert({ tenant_id: tid, location_id: loc.id, name: opts.building })
-		.select()
-		.single();
-	if (be) throw new Error(`seed: building: ${be.message}`);
-	const { data: rm, error: re } = await c
-		.from("rooms")
-		.insert({
-			tenant_id: tid,
-			building_id: bld.id,
-			name: opts.room,
-			monthly_rent: Number(opts.rent),
-		})
-		.select()
-		.single();
-	if (re) throw new Error(`seed: room: ${re.message}`);
-	const { data: rnt, error: rne } = await c
-		.from("renters")
-		.insert({ tenant_id: tid, name: opts.renter, phone: "081200000001" })
-		.select()
-		.single();
-	if (rne) throw new Error(`seed: renter: ${rne.message}`);
-	const { data: contract, error: ce } = await c
-		.from("contracts")
-		.insert({
-			tenant_id: tid,
-			renter_id: rnt.id,
-			room_id: rm.id,
-			start_date: opts.startDate ?? isoDate(),
-			end_date: opts.endDate ?? null,
-			monthly_rent: Number(opts.rent),
-		})
-		.select()
-		.single();
-	if (ce) throw new Error(`seed: contract: ${ce.message}`);
-	return { renterId: rnt.id, roomId: rm.id, contractId: contract.id };
+): Promise<{
+	locationId: string;
+	buildingId: string;
+	roomId: string;
+	renterId: string;
+	contractId: string;
+}> {
+	const tenantId = await ownedTenantId(c);
+	const { locationId, buildingId, roomId } = await seedRoom(c, opts);
+	const renterId = await insertOne(c, "renters", {
+		tenant_id: tenantId,
+		name: opts.renter,
+		phone: opts.phone ?? "081200000001",
+	});
+	const contractId = await insertOne(c, "contracts", {
+		tenant_id: tenantId,
+		renter_id: renterId,
+		room_id: roomId,
+		start_date: opts.startDate ?? isoDate(),
+		end_date: opts.endDate ?? null,
+		monthly_rent: Number(opts.rent),
+	});
+	return { locationId, buildingId, roomId, renterId, contractId };
 }
 
 export { generateBillsApi } from "../../tests/support/db";

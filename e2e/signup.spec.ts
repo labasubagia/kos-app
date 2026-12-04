@@ -35,7 +35,6 @@ test("one submit creates the account and the boarding house", async ({ page }) =
 	// One real signup in the whole suite, on purpose: every `auth.signUp` sends an
 	// email, and Supabase rate-limits sends (429 `over_email_send_rate_limit` once a
 	// few accounts exist). The other cases reach their screens without one.
-	test.setTimeout(120_000);
 	const stamp = Date.now();
 	const email = `signup-${stamp}@test.dev`;
 	const house = `Pondok ${stamp}`;

@@ -55,16 +55,16 @@
 
 | Event | Suite |
 |---|---|
-| `pull_request` push (`opened`, `ready_for_review`) | full suite — the verdict on a fresh head |
-| `pull_request` push (`synchronize`, `reopened`) | `@smoke` — owner sign-in, location CRUD, check-in → bill → pay (2), dashboard shell |
-| label `e2e-full` or `e2e-debug` | full suite |
+| `pull_request` push (`opened`, `synchronize`, `reopened`, `ready_for_review`) | full suite — the verdict on every head |
+| `push` to `main` | full suite — the same check the PR passed, re-run on the deployed tree |
+| label `e2e-debug` | full suite with `DEBUG=pw:api` |
 | `merge_group` (merge queue) | full suite — the gate that actually blocks a merge |
 | nightly `schedule` | full suite, fails when the flake list is non-empty |
-| `workflow_dispatch` | `mode: full` (default) or `smoke` |
+| `workflow_dispatch` | full suite (optional `debug` input) |
 
-Draft and docs-only changes run nothing (`paths-ignore`). `opened` is explicit
-because a PR opened ready (never a draft) never fires `ready_for_review`; without
-it such a PR would only ever see smoke until the merge queue.
+There is no smoke subset. The 34 tests are ~2 min of a ~3.5 min job on a warm
+stack; the stack, not the tests, is the rest, so a grep split hid coverage
+without buying time. Draft and docs-only changes run nothing (`paths-ignore`).
 
 ### Local e2e environment
 
@@ -156,20 +156,17 @@ Enable it in **Settings → Branches → the `main` protection rule → Require 
 queue**. The classic protection REST API does not expose the field, so this is a
 UI toggle (or a ruleset), not a repo change.
 
-**Not switching to merge-group-only yet.** Keep the one full run per PR
-(`opened`/`ready_for_review`) until all of: the queue has run clean for a few
-weeks (no mass evictions), a flake quarantine list exists and the measured flake
-rate from `flake-report` is < ~1 %, and the full suite exceeds ~10 min or PR
-volume makes Actions minutes matter. To switch, drop the `opened|ready_for_review`
-branch from the `Choose suite` step and leave `merge_group|schedule` on full —
-the review-time full signal is the trade, and at 69 s of tests it is not worth
-taking yet.
+**The queue and PRs run the same suite.** Every PR push runs the full suite, so
+the queue re-runs exactly what the PR passed on the merged tree; the queue stays
+the verdict, not the only coverage. To make it merge-group-only, drop the
+`pull_request` trigger — the trade is that a broken PR only fails at queue time,
+and at ~2 min of tests it is not worth taking yet.
 
-- **One job, suite chosen by `--grep`.** The stack is ~2 min of the ~3.5 min job
-  (`docker load` 40 s, `supabase start` 38 s, browsers 29 s, build 10 s) and the
-  37 tests are ~70 s. Sharding would duplicate that startup per shard, and a
-  second workflow would duplicate the setup — so the tiering is per-trigger, not
-  per-file.
+- **One job, one suite.** The stack is ~2 min of the ~3.5 min job (`docker load`
+  40 s, `supabase start` 38 s, browsers 29 s, build 10 s) and the 34 tests are
+  ~2 min on 4 workers. Sharding would duplicate that startup per shard, and a
+  second workflow would duplicate the setup — so the suite runs as-is on every
+  trigger.
 - **Retries are visible, not silent.** `retries: 1` keeps an infrastructure
   hiccup from costing a rerun, but a red→green retry exits the run successfully.
   Every CI run therefore writes `test-results/flaky.json` (artifact
@@ -183,9 +180,18 @@ taking yet.
   PRs — that needs a quarantine list, otherwise the first known flake blocks
   every unrelated PR.
 - **Measured** (job wall clock, `ubuntu-latest`, cached Supabase images and
-  browsers): full suite 3 m 34 s on #204 (37 tests, 69 s of tests) vs `@smoke`
-  2 m 31 s on #206 (5 tests). About a minute per intermediate push; the rest of
-  the job is the stack, which is why sharding was not worth it.
+  browsers): full suite 3 m 34 s on #204 (37 tests, 69 s of tests). After the
+  2026 e2e cleanup the suite is 34 tests, ~440 s of test time and ~2 min on 4
+  workers locally. The removed smoke split ran 5 tests in 2 m 31 s (#206) —
+  about a minute saved per intermediate push, which is not worth hiding the
+  other 32 tests. The rest of the job is the stack, which is why sharding was
+  not worth it either.
+- **Fixtures are inserted through PostgREST unless the form is the subject.**
+  `seedRoom` / `seedRenter` / `seedFixtures` in `e2e/support/helpers.ts` cost
+  ~0.1 s per row; the same location → building → room → renter through the forms
+  costs ~18 s and re-tests CRUD the dedicated specs already own. The CRUD
+  journeys (`locations`, `renter-room`, `bulk-rooms`) and the check-in dialog keep
+  the form path.
 
 ## Hosted security settings (project owner checklist)
 These live in the Supabase dashboard, not in this repository, so they cannot be asserted by CI. Review once per environment and record the date/result here:
