@@ -53,10 +53,15 @@ jobs:
 
       # `config --images` is the list both stacks actually run, straight from the
       # piped files — no second copy of the tags to drift from compose.yaml.
+      #
+      # `--profile e2e` is load-bearing: the `playwright` service sits behind that
+      # profile, and without it `config --images` lists the five stack images and
+      # silently omits the 2.6 GB browser bundle — the guard below caught exactly
+      # that on the first run (issue #235).
       - name: List and pull every image the stacks reference
         run: |
           set -euo pipefail
-          docker compose -p kos-app-e2e --env-file compose.e2e.env \
+          docker compose --profile e2e -p kos-app-e2e --env-file compose.e2e.env \
             -f compose.yaml -f compose.e2e.yaml config --images | sort -u > /tmp/images.txt
           cat /tmp/images.txt
           grep -q 'public.ecr.aws/supabase/postgres:' /tmp/images.txt || {
