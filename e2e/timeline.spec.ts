@@ -1,7 +1,7 @@
 import { test, expect } from "./support/fixtures";
 import { uniqueName } from "./support/harness";
 import { gotoApp, ownedTenantId, seedFixtures, seedRoom } from "./support/helpers";
-import { isoDate, monthDate } from "../tests/support/dates";
+import { isoDate, isoPeriod, monthDate, shiftPeriod } from "../tests/support/dates";
 import { insertOne } from "../tests/support/own-tenant";
 
 // The timeline is a read-only render of contract data, so its rows are seeded
@@ -16,7 +16,11 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 	const renter = uniqueName("Rnt");
 	const past = uniqueName("Rnt");
 
-	const { locationId, buildingId } = await seedFixtures(own.client, {
+	const {
+		locationId,
+		buildingId,
+		contractId: activeContractId,
+	} = await seedFixtures(own.client, {
 		location,
 		building,
 		room: occupied,
@@ -48,20 +52,43 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 		monthly_rent: 500000,
 	});
 
+	// An unpaid bill from last month: the active bar's hover card must show it
+	// as arrears, next to the running month's bill (not yet issued).
+	await insertOne(own.client, "bills", {
+		tenant_id: tenantId,
+		contract_id: activeContractId,
+		period: shiftPeriod(isoPeriod(), -1),
+		amount: 750000,
+		due_date: isoDate(monthDate(-1, 10)),
+		status: "unpaid",
+	});
+
 	await gotoApp(page, "/timeline");
 
 	// The hierarchy renders even for rooms with nothing to show.
 	await expect(page.getByText(vacant)).toBeVisible();
 	await expect(page.getByText(endedRoom)).toBeVisible();
 
-	// Bars carry the renter name; the tooltip names renter, period and rent.
-	const activeBar = page.locator(`[title^="${renter}"]`);
+	// Bars carry the renter name and state as data attributes; the hover card
+	// (tooltip) names the stay and the billing state.
+	const activeBar = page.locator(`[data-renter="${renter}"]`);
 	await expect(activeBar).toBeVisible();
 	await expect(activeBar).toContainText(renter);
+	await expect(activeBar).toHaveAttribute("data-bar-state", "active");
 	// The ended bar carries the checkout marker at its right edge.
-	const endedBar = page.locator(`[title^="${past}"]`);
+	const endedBar = page.locator(`[data-renter="${past}"]`);
 	await expect(endedBar).toBeVisible();
+	await expect(endedBar).toHaveAttribute("data-bar-state", "ended");
 	await expect(endedBar.locator("span")).toBeVisible();
+
+	// Hovering the active bar opens the contract card: stay, rent, the unpaid
+	// bill from last month as arrears, and no bill issued for this month yet.
+	await activeBar.hover();
+	const card = page.locator("[data-slot=tooltip-content]");
+	await expect(card).toBeVisible();
+	await expect(card).toContainText("Arrears");
+	await expect(card).toContainText("750.000");
+	await expect(card).toContainText("Not issued yet");
 
 	// The current-date line is drawn inside the window.
 	await expect(page.getByTestId("today-marker")).toBeVisible();

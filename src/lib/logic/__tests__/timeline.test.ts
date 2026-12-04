@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
 	barGeometry,
 	barState,
+	billingSummary,
 	dateLabel,
 	monthLabel,
 	monthWindow,
+	nameColumnPx,
 	overlapsWindow,
 	shiftMonth,
 	timelineRows,
 	todayPct,
+	type TimelineBill,
 	type TimelineRoom,
 } from "$lib/logic/timeline";
 
@@ -81,30 +84,40 @@ describe("overlapsWindow", () => {
 
 describe("barGeometry", () => {
 	it("spans the full window for a stay covering the whole month", () => {
-		const bar = barGeometry({ start_date: "2026-12-01", end_date: "2026-12-31" }, DEC);
+		const bar = barGeometry({ start_date: "2026-12-01", end_date: "2026-12-31" }, DEC, "2026-12-05");
 		expect(bar).toEqual({ left_pct: 0, width_pct: 100 });
 	});
 
 	it("positions a mid-month stay by day offsets", () => {
-		const bar = barGeometry({ start_date: "2026-12-10", end_date: "2026-12-19" }, DEC);
+		const bar = barGeometry({ start_date: "2026-12-10", end_date: "2026-12-19" }, DEC, "2026-12-05");
 		expect(bar?.left_pct).toBeCloseTo((9 / 31) * 100, 6);
 		expect(bar?.width_pct).toBeCloseTo((10 / 31) * 100, 6);
 	});
 
-	it("clamps an open-ended stay to the window end", () => {
-		const bar = barGeometry({ start_date: "2026-12-15", end_date: null }, DEC);
-		expect(bar?.left_pct).toBeCloseTo((14 / 31) * 100, 6);
-		expect(bar?.width_pct).toBeCloseTo((17 / 31) * 100, 6);
+	it("caps an indefinite stay at today, not the window end", () => {
+		const bar = barGeometry({ start_date: "2026-11-01", end_date: null }, DEC, "2026-12-05");
+		expect(bar).toEqual({ left_pct: 0, width_pct: (5 / 31) * 100 });
 	});
 
-	it("clamps a stay that started before the window", () => {
-		const bar = barGeometry({ start_date: "2026-10-01", end_date: "2026-12-10" }, DEC);
+	it("renders nothing for an indefinite stay that has not started yet", () => {
+		// An open-ended booking that begins after today has no known occupancy to
+		// draw; projecting it to the window end would read as a confirmed stay.
+		expect(barGeometry({ start_date: "2026-12-15", end_date: null }, DEC, "2026-12-05")).toBeNull();
+	});
+
+	it("clamps a bounded stay that started before the window", () => {
+		const bar = barGeometry({ start_date: "2026-10-01", end_date: "2026-12-10" }, DEC, "2026-12-05");
 		expect(bar).toEqual({ left_pct: 0, width_pct: (10 / 31) * 100 });
 	});
 
+	it("ignores today for a bounded stay that ends after it", () => {
+		const bar = barGeometry({ start_date: "2026-12-01", end_date: "2027-02-28" }, DEC, "2026-12-05");
+		expect(bar).toEqual({ left_pct: 0, width_pct: 100 });
+	});
+
 	it("returns null for a stay entirely outside the window", () => {
-		expect(barGeometry({ start_date: "2026-01-01", end_date: "2026-11-30" }, DEC)).toBeNull();
-		expect(barGeometry({ start_date: "2027-02-01", end_date: null }, DEC)).toBeNull();
+		expect(barGeometry({ start_date: "2026-01-01", end_date: "2026-11-30" }, DEC, "2026-12-05")).toBeNull();
+		expect(barGeometry({ start_date: "2027-02-01", end_date: null }, DEC, "2026-12-05")).toBeNull();
 	});
 });
 
@@ -166,6 +179,58 @@ describe("todayPct", () => {
 	});
 });
 
+const bill = (over: TimelineBill) => over;
+
+describe("billingSummary", () => {
+	it("sums open bills as arrears and picks the current period's bill", () => {
+		const bills = [
+			bill({ contract_id: "c1", period: "2026-10", amount: 500000, balance: 500000, status: "unpaid" }),
+			bill({ contract_id: "c1", period: "2026-11", amount: 500000, balance: 200000, status: "partial" }),
+			bill({ contract_id: "c1", period: "2026-12", amount: 500000, balance: 500000, status: "unpaid" }),
+			bill({ contract_id: "c2", period: "2026-12", amount: 800000, balance: 0, status: "paid" }),
+		];
+		const s = billingSummary(bills, "c1", "2026-12");
+		expect(s.arrears_total).toBe(700000);
+		expect(s.arrears_count).toBe(2);
+		expect(s.current_bill).toMatchObject({ period: "2026-12", amount: 500000, balance: 500000, status: "unpaid" });
+		expect(billingSummary(bills, "c2", "2026-12").arrears_total).toBe(0);
+	});
+
+	it("reports no current bill when the period has none yet", () => {
+		const s = billingSummary(
+			[bill({ contract_id: "c1", period: "2026-10", amount: 500000, balance: 500000, status: "unpaid" })],
+			"c1",
+			"2026-12",
+		);
+		expect(s.current_bill).toBeNull();
+		expect(s.arrears_count).toBe(1);
+	});
+
+	it("counts a paid current bill as neither arrears nor outstanding", () => {
+		const s = billingSummary(
+			[bill({ contract_id: "c1", period: "2026-12", amount: 500000, balance: 0, status: "paid" })],
+			"c1",
+			"2026-12",
+		);
+		expect(s.arrears_total).toBe(0);
+		expect(s.current_bill).toMatchObject({ status: "paid", balance: 0 });
+	});
+});
+
+describe("nameColumnPx", () => {
+	it("grows with the longest label and shrinks for short ones", () => {
+		const wide = nameColumnPx(["A-".repeat(40)]);
+		const narrow = nameColumnPx(["A-1", "B-1"]);
+		expect(wide).toBeGreaterThan(narrow);
+		expect(narrow).toBeGreaterThanOrEqual(140);
+	});
+
+	it("clamps at both ends", () => {
+		expect(nameColumnPx(["A"])).toBeLessThanOrEqual(140);
+		expect(nameColumnPx(["x".repeat(200)])).toBeGreaterThanOrEqual(280);
+	});
+});
+
 describe("timelineRows", () => {
 	it("sorts rows by location, building then room name", () => {
 		const rows = timelineRows(
@@ -190,6 +255,34 @@ describe("timelineRows", () => {
 		const rows = timelineRows([vacantRoom("r1", "A-1", "Gedung A", "Lokasi A")], DEC, "2026-12-05");
 		expect(rows).toHaveLength(1);
 		expect(rows[0].bars).toEqual([]);
+	});
+
+	it("caps an indefinite contract's bar at today", () => {
+		const rows = timelineRows(
+			[
+				{
+					id: "r1",
+					name: "A-1",
+					building_name: "Gedung A",
+					location_name: "Lokasi A",
+					contracts: [
+						{
+							id: "c1",
+							renter_name: "Andi",
+							start_date: "2026-11-01",
+							end_date: null,
+							active: true,
+							monthly_rent: 1000000,
+						},
+					],
+				},
+			],
+			DEC,
+			"2026-12-05",
+		);
+		expect(rows[0].bars).toHaveLength(1);
+		expect(rows[0].bars[0]).toMatchObject({ state: "active", start: "2026-12-01", end: "2026-12-05" });
+		expect(rows[0].bars[0].width_pct).toBeCloseTo((5 / 31) * 100, 6);
 	});
 
 	it("computes bar geometry and state per contract, sorted by start date", () => {

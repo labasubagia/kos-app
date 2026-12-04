@@ -80,6 +80,59 @@ export function todayPct(window: TimelineWindow, today: string): number | null {
 	return ((daysInclusive(window.from, today) - 0.5) / total) * 100;
 }
 
+export type TimelineBill = {
+	contract_id: string;
+	period: string;
+	amount: number;
+	balance: number;
+	status: "unpaid" | "partial" | "paid";
+};
+
+export type CurrentBill = { period: string; amount: number; balance: number; status: TimelineBill["status"] };
+
+export type BillingSummary = {
+	/** Total outstanding across the contract's unpaid/partial bills. */
+	arrears_total: number;
+	/** How many bills are still open (unpaid or partially paid). */
+	arrears_count: number;
+	/** The current period's bill, whatever its state; null when none exists yet. */
+	current_bill: CurrentBill | null;
+};
+
+/**
+ * Arrears plus the running month's bill for one contract, as the hover card
+ * shows them. Arrears are the open (unpaid/partial) bills from periods before
+ * `current_period` — the running month's bill is reported separately so the
+ * two lines never double-count the same money.
+ */
+export function billingSummary(bills: TimelineBill[], contractId: string, currentPeriod: string): BillingSummary {
+	const open = bills.filter((b) => b.contract_id === contractId && b.status !== "paid" && b.period < currentPeriod);
+	const current = bills.find((b) => b.contract_id === contractId && b.period === currentPeriod);
+	return {
+		arrears_total: open.reduce((sum, b) => sum + Number(b.balance), 0),
+		arrears_count: open.length,
+		current_bill: current
+			? {
+					period: current.period,
+					amount: Number(current.amount),
+					balance: Number(current.balance),
+					status: current.status,
+				}
+			: null,
+	};
+}
+
+/** The name column's fixed width, derived from the longest label it must hold. */
+export function nameColumnPx(labels: string[]): number {
+	const MIN = 140;
+	const MAX = 280;
+	// 14px Inter averages ~7.5px per glyph; add the icon, gap and cell padding.
+	const perChar = 7.5;
+	const chrome = 12 + 14 + 6 + 12; // left padding + icon + gap + right padding
+	const longest = Math.max(0, ...labels.map((l) => l.length));
+	return Math.round(Math.min(MAX, Math.max(MIN, chrome + longest * perChar)));
+}
+
 /** Inclusive overlap between the stay and the window; an open end stays open. */
 export function overlapsWindow(
 	contract: { start_date: string; end_date: string | null },
@@ -97,19 +150,38 @@ function daysInclusive(from: string, to: string): number {
 }
 
 /**
- * Bar position as percentages of the window width, clamped to the window.
- * Returns null when the stay does not overlap the window at all.
+ * The stay clamped to the window, with an indefinite stay (`end_date` null)
+ * capped at `today`: the known occupancy ends now, and projecting it to the
+ * window end would read as a confirmed stay. Null when nothing is left to
+ * draw (no overlap, or an indefinite stay that has not started yet).
+ */
+function clampedSpan(
+	contract: { start_date: string; end_date: string | null },
+	window: TimelineWindow,
+	today: string,
+): { start: string; end: string } | null {
+	if (!overlapsWindow(contract, window.from, window.to)) return null;
+	const start = contract.start_date < window.from ? window.from : contract.start_date;
+	const rawEnd = contract.end_date ?? (today < window.to ? today : window.to);
+	const end = rawEnd > window.to ? window.to : rawEnd;
+	if (start > end) return null;
+	return { start, end };
+}
+
+/**
+ * Bar position as percentages of the window width, from the clamped span.
+ * Returns null when there is nothing to draw.
  */
 export function barGeometry(
 	contract: { start_date: string; end_date: string | null },
 	window: TimelineWindow,
+	today: string,
 ): { left_pct: number; width_pct: number } | null {
-	if (!overlapsWindow(contract, window.from, window.to)) return null;
+	const span = clampedSpan(contract, window, today);
+	if (!span) return null;
 	const total = daysInclusive(window.from, window.to);
-	const start = contract.start_date < window.from ? window.from : contract.start_date;
-	const end = contract.end_date === null || contract.end_date > window.to ? window.to : contract.end_date;
-	const left_pct = (daysInclusive(window.from, start) - 1) / total;
-	const width_pct = daysInclusive(start, end) / total;
+	const left_pct = (daysInclusive(window.from, span.start) - 1) / total;
+	const width_pct = daysInclusive(span.start, span.end) / total;
 	return { left_pct: left_pct * 100, width_pct: width_pct * 100 };
 }
 
@@ -158,20 +230,21 @@ export function timelineRows(rooms: TimelineRoom[], window: TimelineWindow, toda
 			bars: room.contracts
 				.filter((c) => overlapsWindow(c, window.from, window.to))
 				.map((c) => {
-					const geometry = barGeometry(c, window);
-					const start = c.start_date < window.from ? window.from : c.start_date;
-					const end = c.end_date === null || c.end_date > window.to ? window.to : c.end_date;
+					const span = clampedSpan(c, window, today);
+					if (!span) return null;
+					const geometry = barGeometry(c, window, today);
 					return {
 						contract_id: c.id,
 						renter_name: c.renter_name,
 						monthly_rent: c.monthly_rent,
-						start,
-						end,
+						start: span.start,
+						end: span.end,
 						left_pct: geometry?.left_pct ?? 0,
 						width_pct: geometry?.width_pct ?? 0,
 						state: barState(c, today),
 					};
 				})
+				.filter((bar) => bar !== null)
 				.toSorted((a, b) => a.left_pct - b.left_pct),
 		}))
 		.toSorted(

@@ -1,34 +1,45 @@
 <script lang="ts">
-	// Occupancy timeline page (issue #246): a read-only Gantt view of who
-	// occupies which room over a rolling month window. The room/contract data is
-	// loaded once; moving the window only recomputes bar positions client-side.
+	// Occupancy timeline (issue #246): who occupies which room, month by month.
+	// Rooms and contracts load once; moving the window or changing its span only
+	// recomputes bar positions client-side. Bills load once too — the hover card
+	// shows arrears and the running month's bill, which do not move with the
+	// window.
 	import { onMount } from "svelte";
 	import { ChevronLeft, ChevronRight } from "@lucide/svelte";
-	import { listTimelineRooms } from "$lib/db";
-	import { monthWindow, shiftMonth, timelineRows, type TimelineRoom } from "$lib/logic/timeline";
+	import { listTimelineBills, listTimelineRooms } from "$lib/db";
+	import { monthWindow, shiftMonth, timelineRows, type TimelineBill, type TimelineRoom } from "$lib/logic/timeline";
 	import { businessToday } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { Skeleton } from "$lib/components/ui/skeleton";
+	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "$lib/components/ui/select";
 	import OccupancyTimeline from "$lib/components/app/occupancy-timeline.svelte";
 
-	const MONTHS_BACK = 3;
-	const MONTHS_FORWARD = 3;
+	// Window spans the chart offers, in months, ending at the anchor month. Three
+	// is the default: close enough to read day-level detail, wide enough to see
+	// turns of occupancy.
+	const SPAN_OPTIONS = [3, 6, 12] as const;
 
 	let rooms: TimelineRoom[] = $state([]);
+	let bills: TimelineBill[] = $state([]);
 	let loading = $state(true);
 	let error = $state("");
-	// The window is anchored on the middle month, so the initial view centers
-	// the current month between three past and three future ones.
+	let spanPicker = $state("3");
+	// The window always ends at the anchor month: prev/next shift it, Today and
+	// the span control keep it pinned to the business month.
 	let anchor = $state(($businessToday ?? "").slice(0, 7));
 
-	const range = $derived(monthWindow(anchor, MONTHS_BACK, MONTHS_FORWARD));
+	const spanMonths = $derived(Number(spanPicker));
+	const range = $derived(monthWindow(anchor, spanMonths - 1, 0));
 	const rows = $derived($businessToday ? timelineRows(rooms, range, $businessToday) : []);
+	const currentPeriod = $derived(($businessToday ?? "").slice(0, 7));
 
 	async function load(): Promise<void> {
 		loading = true;
 		error = "";
 		try {
-			rooms = await listTimelineRooms();
+			const [roomList, billList] = await Promise.all([listTimelineRooms(), listTimelineBills(currentPeriod)]);
+			rooms = roomList;
+			bills = billList;
 		} catch {
 			error = "Could not load the timeline. Check your connection and try again.";
 		} finally {
@@ -50,6 +61,16 @@
 			<p class="text-sm text-muted-foreground">Who occupies which room, month by month</p>
 		</div>
 		<div class="flex items-center gap-2">
+			<Select type="single" bind:value={spanPicker}>
+				<SelectTrigger class="w-28" aria-label="Range">
+					<SelectValue />
+				</SelectTrigger>
+				<SelectContent>
+					{#each SPAN_OPTIONS as option (option)}
+						<SelectItem value={String(option)}>{option} months</SelectItem>
+					{/each}
+				</SelectContent>
+			</Select>
 			<Button variant="outline" size="sm" onclick={() => (anchor = shiftMonth(anchor, -1))} aria-label="Previous month">
 				<ChevronLeft class="size-4" />
 			</Button>
@@ -72,6 +93,6 @@
 			{/each}
 		</div>
 	{:else}
-		<OccupancyTimeline {rows} {range} today={$businessToday ?? ""} />
+		<OccupancyTimeline {rows} {range} today={$businessToday ?? ""} {bills} {currentPeriod} />
 	{/if}
 </div>

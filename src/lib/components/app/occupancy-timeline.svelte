@@ -3,26 +3,46 @@
 	// hierarchy, columns are the months of the window, and each contract renders
 	// as a positioned bar. Pure positioning math lives in `$lib/logic/timeline`;
 	// this component only lays it out.
-	import { dateLabel, monthLabel, todayPct, type TimelineRow, type TimelineWindow } from "$lib/logic/timeline";
-	import { formatIDR } from "$lib/logic/bills";
+	import {
+		billingSummary,
+		dateLabel,
+		monthLabel,
+		nameColumnPx,
+		todayPct,
+		type BillingSummary,
+		type TimelineBill,
+		type TimelineRow,
+		type TimelineWindow,
+	} from "$lib/logic/timeline";
+	import { formatIDR, periodLabel } from "$lib/logic/bills";
+	import { Building2, DoorOpen, MapPin } from "@lucide/svelte";
+	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 
 	let {
 		rows,
 		range,
 		today,
+		bills,
+		currentPeriod,
 	}: {
 		rows: TimelineRow[];
 		/** The visible month window the bars are positioned against. */
 		range: TimelineWindow;
 		/** The business day (Asia/Jakarta) the current-date line is drawn at. */
 		today: string;
+		/** Open + current-period bills, for the hover cards. */
+		bills: TimelineBill[];
+		/** The running period (YYYY-MM) the billing summary is split at. */
+		currentPeriod: string;
 	} = $props();
 
-	// Fixed column widths keep bars comparable across window sizes: the name
-	// column is constant and every month gets the same track, so the whole grid
-	// scrolls horizontally on narrow screens with the names pinned left.
-	const NAME_PX = 208;
-	const MONTH_PX = 132;
+	// The name column is sized from the data (logic/timeline nameColumnPx), so a
+	// long room or building name is never truncated while short names leave the
+	// months more room. The month tracks grow with the container (flex-grow on a
+	// shared basis), so bars and columns stay aligned at any width and the grid
+	// fills the card instead of leaving a dead strip on the right.
+	const namePx = $derived(nameColumnPx(rows.flatMap((r) => [r.room_name, r.building_name, r.location_name])));
+	const monthPx = 132;
 
 	type RenderItem =
 		| { kind: "location"; label: string; key: string }
@@ -58,9 +78,16 @@
 		upcoming: "bg-background text-foreground border-primary/50 border-dashed",
 	} as const;
 
-	function barTitle(bar: TimelineRow["bars"][number]): string {
-		const period = bar.start === bar.end ? dateLabel(bar.start) : `${dateLabel(bar.start)} – ${dateLabel(bar.end)}`;
-		return `${bar.renter_name} · ${period} · ${formatIDR(bar.monthly_rent)}/month`;
+	const stateLabel = {
+		active: "Active",
+		ended: "Checked out",
+		upcoming: "Upcoming",
+	} as const;
+
+	// The hover card: contract stay + billing state (arrears and the running
+	// month's bill), computed from the bills the page fetched once.
+	function billingFor(contractId: string): BillingSummary {
+		return billingSummary(bills, contractId, currentPeriod);
 	}
 </script>
 
@@ -69,98 +96,156 @@
 		No rooms yet. Add a location, building and room first.
 	</div>
 {:else}
-	<div class="overflow-x-auto rounded-lg border bg-card">
-		<div class="min-w-fit" style={`width:${NAME_PX + range.months.length * MONTH_PX}px`}>
-			<!-- Month header -->
-			<div class="flex border-b bg-muted/40 text-xs font-medium text-muted-foreground">
-				<div class="sticky left-0 z-20 shrink-0 bg-muted px-3 py-2" style={`width:${NAME_PX}px`}>Room</div>
-				{#each range.months as month (month)}
-					<div class="shrink-0 border-l px-2 py-2 text-center" style={`width:${MONTH_PX}px`}>
-						{monthLabel(month)}
-					</div>
-				{/each}
-			</div>
+	<Tooltip.Provider delayDuration={150}>
+		<!-- Legend above the chart: with many rooms it must not live below the scroll. -->
+		<p class="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+			<span class="inline-flex items-center gap-1.5">
+				<span class="inline-block size-2.5 rounded-sm bg-emerald-600/85"></span> Active
+			</span>
+			<span class="inline-flex items-center gap-1.5">
+				<span class="inline-block size-2.5 rounded-sm bg-muted-foreground/25"></span> Checked out
+			</span>
+			<span class="inline-flex items-center gap-1.5">
+				<span class="inline-block size-2.5 rounded-sm border border-dashed border-primary/50"></span> Upcoming
+			</span>
+			<span class="inline-flex items-center gap-1.5">
+				<span class="inline-block h-3 w-px bg-red-500/70"></span> Today
+			</span>
+		</p>
 
-			<div class="relative">
-				<!-- Current-date line, drawn across every row lane -->
-				{#if todayPosition !== null}
-					<div
-						class="pointer-events-none absolute bottom-0 top-0 z-10 w-px bg-red-500/70"
-						style={`left:${NAME_PX + (todayPosition / 100) * range.months.length * MONTH_PX}px`}
-						aria-hidden="true"
-						data-testid="today-marker"
-					>
-						<span
-							class="absolute left-1 top-0 rounded-b bg-red-500/70 px-1 text-[10px] font-medium leading-4 text-white"
-							>Today</span
+		<div class="overflow-x-auto rounded-lg border bg-card">
+			<div class="min-w-fit" style={`min-width:${namePx + range.months.length * monthPx}px`}>
+				<!-- Month header -->
+				<div class="flex border-b bg-muted/40 text-xs font-medium text-muted-foreground">
+					<div class="sticky left-0 z-20 shrink-0 bg-muted px-3 py-2" style={`width:${namePx}px`}>Room</div>
+					{#each range.months as month (month)}
+						<div class="min-w-[132px] grow border-l px-2 py-2 text-center" style={`flex-basis:${monthPx}px`}>
+							{monthLabel(month)}
+						</div>
+					{/each}
+				</div>
+
+				<div class="relative">
+					<!-- Current-date line, drawn across every row lane -->
+					{#if todayPosition !== null}
+						<div
+							class="pointer-events-none absolute bottom-0 top-0 z-10 w-px bg-red-500/70"
+							style={`left:${namePx + (todayPosition / 100) * range.months.length * monthPx}px`}
+							aria-hidden="true"
+							data-testid="today-marker"
 						>
-					</div>
-				{/if}
-
-				{#each items as item (item.key)}
-					{#if item.kind === "location"}
-						<div class="flex border-b bg-muted/20">
-							<div
-								class="sticky left-0 z-20 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+							<span
+								class="absolute left-1 top-0 rounded-b bg-red-500/70 px-1 text-[10px] font-medium leading-4 text-white"
+								>Today</span
 							>
-								{item.label}
-							</div>
-						</div>
-					{:else if item.kind === "building"}
-						<div class="flex border-b bg-muted/10">
-							<div class="sticky left-0 z-20 py-1.5 pl-6 pr-3 text-xs font-medium text-muted-foreground">
-								{item.label}
-							</div>
-						</div>
-					{:else}
-						<div class="flex border-b hover:bg-muted/30 last:border-b-0">
-							<div
-								class="sticky left-0 z-20 shrink-0 truncate border-r bg-card px-3 py-2 text-sm"
-								style={`width:${NAME_PX}px`}
-								title={item.row.room_name}
-							>
-								{item.row.room_name}
-							</div>
-							<div class="relative h-9 flex-1" role="img" aria-label={`${item.row.room_name} occupancy`}>
-								{#each item.row.bars as bar (bar.contract_id)}
-									<div
-										class="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded border px-1.5 whitespace-nowrap text-xs {barClass[
-											bar.state
-										]}"
-										style={`left:${bar.left_pct}%;width:${bar.width_pct}%;min-width:2px`}
-										title={barTitle(bar)}
-									>
-										{#if bar.state === "ended"}
-											<!-- Checkout marker: a darker tick at the bar's right edge,
-										     which for an ended bar is the checkout date. -->
-											<span
-												class="absolute inset-y-0 right-0 w-1 rounded-r-[inherit] bg-current opacity-50"
-												aria-hidden="true"
-											></span>
-										{/if}
-										{bar.renter_name}
-									</div>
-								{/each}
-							</div>
 						</div>
 					{/if}
-				{/each}
+
+					{#each items as item (item.key)}
+						{#if item.kind === "location"}
+							<!-- Level 1: a solid band, so one location reads as one block. -->
+							<div class="flex border-b border-t border-t-border bg-muted">
+								<div class="sticky left-0 z-20 flex items-center gap-1.5 bg-muted px-3 py-2 text-sm font-semibold">
+									<MapPin class="size-3.5 text-muted-foreground" />
+									{item.label}
+								</div>
+							</div>
+						{:else if item.kind === "building"}
+							<!-- Level 2: indented under its location, lighter than the band. -->
+							<div class="flex border-b bg-muted/40">
+								<div
+									class="sticky left-0 z-20 flex items-center gap-1.5 bg-muted/40 py-1.5 pr-3 text-xs font-medium text-muted-foreground"
+									style={`padding-left:${namePx >= 180 ? 36 : 20}px`}
+								>
+									<Building2 class="size-3.5" />
+									{item.label}
+								</div>
+							</div>
+						{:else}
+							<!-- Level 3: the deepest indent, regular text, on the card background. -->
+							<div class="flex border-b hover:bg-muted/30 last:border-b-0">
+								<div
+									class="sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-r bg-card py-2 pr-3 text-sm"
+									style={`width:${namePx}px;padding-left:${namePx >= 180 ? 44 : 28}px`}
+									title={item.row.room_name}
+								>
+									<DoorOpen class="size-3.5 shrink-0 text-muted-foreground" />
+									<span class="truncate">{item.row.room_name}</span>
+								</div>
+								<div class="relative h-9 flex-1" role="img" aria-label={`${item.row.room_name} occupancy`}>
+									{#each item.row.bars as bar (bar.contract_id)}
+										{@const summary = billingFor(bar.contract_id)}
+										<Tooltip.Root>
+											<Tooltip.Trigger
+												class="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded border px-1.5 whitespace-nowrap text-xs {barClass[
+													bar.state
+												]}"
+												style={`left:${bar.left_pct}%;width:${bar.width_pct}%;min-width:2px`}
+												data-testid="occupancy-bar"
+												data-renter={bar.renter_name}
+												data-bar-state={bar.state}
+											>
+												{bar.renter_name}
+												{#if bar.state === "ended"}
+													<!-- Checkout marker: a darker tick at the bar's right edge,
+													which for an ended bar is the checkout date. -->
+													<span
+														class="absolute inset-y-0 right-0 w-1 rounded-r-[inherit] bg-current opacity-50"
+														aria-hidden="true"
+													></span>
+												{/if}
+											</Tooltip.Trigger>
+											<Tooltip.Content class="w-64 border bg-card text-left text-foreground shadow-md">
+												<div class="space-y-1.5 p-3 text-xs">
+													<div class="flex items-center justify-between gap-2">
+														<span class="text-sm font-semibold">{bar.renter_name}</span>
+														<span
+															class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+															>{stateLabel[bar.state]}</span
+														>
+													</div>
+													<div class="text-muted-foreground">
+														{bar.start === bar.end
+															? dateLabel(bar.start)
+															: `${dateLabel(bar.start)} – ${dateLabel(bar.end)}`}
+														· {formatIDR(bar.monthly_rent)}/month
+													</div>
+													<div class="space-y-1 border-t pt-1.5">
+														<div class="flex justify-between gap-2">
+															<span class="text-muted-foreground">Arrears</span>
+															{#if summary.arrears_count > 0}
+																<span class="font-medium text-destructive">
+																	{formatIDR(summary.arrears_total)} · {summary.arrears_count}
+																	{summary.arrears_count === 1 ? "bill" : "bills"}
+																</span>
+															{:else}
+																<span>None</span>
+															{/if}
+														</div>
+														<div class="flex justify-between gap-2">
+															<span class="text-muted-foreground">{periodLabel(currentPeriod)} bill</span>
+															{#if summary.current_bill}
+																<span class="font-medium">
+																	{formatIDR(summary.current_bill.amount)}
+																	<span class="text-muted-foreground">
+																		({summary.current_bill.status})
+																	</span>
+																</span>
+															{:else}
+																<span class="text-muted-foreground">Not issued yet</span>
+															{/if}
+														</div>
+													</div>
+												</div>
+											</Tooltip.Content>
+										</Tooltip.Root>
+									{/each}
+								</div>
+							</div>
+						{/if}
+					{/each}
+				</div>
 			</div>
 		</div>
-	</div>
-
-	<p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-		<span class="inline-flex items-center gap-1.5">
-			<span class="inline-block size-2.5 rounded-sm bg-emerald-600/85"></span> Active
-		</span>
-		<span class="inline-flex items-center gap-1.5">
-			<span class="inline-block size-2.5 rounded-sm bg-muted-foreground/25"></span> Checked out
-		</span>
-		<span class="inline-flex items-center gap-1.5">
-			<span class="inline-block size-2.5 rounded-sm border border-dashed border-primary/50"></span> Upcoming
-		</span>
-		<span class="inline-flex items-center gap-1.5">
-			<span class="inline-block h-3 w-px bg-red-500/70"></span> Today
-		</span>
-	</p>
+	</Tooltip.Provider>
 {/if}

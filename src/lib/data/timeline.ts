@@ -2,7 +2,7 @@
 // renders. Reads the flat `v_rooms_list` and `v_contracts_list` views so no
 // nested embeds are needed; RLS scopes both queries to the caller's tenant.
 import { supabase } from "$lib/supabase";
-import type { TimelineContract, TimelineRoom } from "$lib/logic/timeline";
+import type { TimelineBill, TimelineContract, TimelineRoom } from "$lib/logic/timeline";
 
 export async function listTimelineRooms(): Promise<TimelineRoom[]> {
 	const [roomsResult, contractsResult] = await Promise.all([
@@ -35,5 +35,26 @@ export async function listTimelineRooms(): Promise<TimelineRoom[]> {
 		building_name: room.building_name ?? "",
 		location_name: room.location_name ?? "",
 		contracts: contractsByRoom.get(room.id) ?? [],
+	}));
+}
+
+/**
+ * The bills the hover cards need: every open (unpaid/partial) bill — the
+ * arrears — plus whatever exists for the running period, paid or not. Older
+ * paid bills are irrelevant to the timeline and stay out of the payload.
+ */
+export async function listTimelineBills(currentPeriod: string): Promise<TimelineBill[]> {
+	const { data, error } = await supabase
+		.from("v_bills_list")
+		.select("contract_id, period, amount, balance, status")
+		.or(`status.neq.paid,period.eq.${currentPeriod}`)
+		.order("period");
+	if (error) throw error;
+	return (data ?? []).map((row) => ({
+		contract_id: row.contract_id,
+		period: row.period,
+		amount: Number(row.amount),
+		balance: Number(row.balance),
+		status: row.status as TimelineBill["status"],
 	}));
 }
