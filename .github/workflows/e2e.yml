@@ -14,6 +14,12 @@ on:
   # regression merged through an administrative bypass is still caught on main.
   push:
     branches: [main]
+    # Same rule as a PR: a docs-only commit changes no behaviour to gate.
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - "supabase/seed-demo.mjs"
   # The merge queue runs this workflow on the temporary `gh-readonly-queue/…`
   # ref. `e2e` is a required check, and a required check that does not report on
   # a queue ref leaves the entry waiting forever — so this trigger is what lets
