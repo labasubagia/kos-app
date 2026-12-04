@@ -85,9 +85,10 @@ services:
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:postgres@db:5432/postgres # ggignore
       # 5175 is the `app` container's origin, 5173 a host `npm run dev`: both must
-      # be allowed for a confirmation link or a password reset to land.
+      # be allowed for a confirmation link or a password reset to land. 5199 is the
+      # second worktree's `PW_PORT` run (#199).
       GOTRUE_SITE_URL: http://127.0.0.1:${APP_PORT:-5173}
-      GOTRUE_URI_ALLOW_LIST: http://127.0.0.1:5175,http://localhost:5175,http://127.0.0.1:5173,http://localhost:5173
+      GOTRUE_URI_ALLOW_LIST: http://127.0.0.1:5175,http://localhost:5175,http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5199,http://localhost:5199
       GOTRUE_JWT_SECRET: *jwt-secret
       GOTRUE_JWT_EXP: 3600
       GOTRUE_JWT_AUD: authenticated

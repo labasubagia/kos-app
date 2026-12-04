@@ -92,3 +92,4 @@ git push origin v1.0.0           # push the tag (release metadata only; no deplo
 - Planning phase: no test suite yet.
 - On implementation: test the end-to-end flow check-in → bill → pay → check-out (see roadmap Phase 5); verify RLS blocks cross-tenant access (test with 2 different-tenant accounts).
 - Static verification: TypeScript (`svelte-check`) + lint after every change.
+- **Local e2e port**: `PW_PORT` (default 5173) picks the app port. Set it (e.g. `PW_PORT=5199`) when a dev server already holds 5173: the run otherwise starts its own server and refuses a busy port, so it never reuses another checkout's build. `PW_REUSE=1` is the only way to reuse an existing server, and only when that server serves this tree. The local gateway allows 5173, 5175 and 5199; a busy port fails before the suite with the port and the `PW_PORT` fix in the message.

@@ -13,7 +13,19 @@ const envInt = (name: string, fallback: number): number => {
 	const value = Number(process.env[name]);
 	return Number.isFinite(value) && value >= 0 ? value : fallback;
 };
-const port = 5173;
+// `PW_PORT` is what lets two worktrees run the suite at once: the default 5173 is
+// where a host `npm run dev` usually sits, and reusing that server tests the wrong
+// tree. The port is checked before `webServer` starts (scripts/e2e-port.mjs), so a
+// busy port names itself instead of failing after a timeout.
+const envPort = process.env.PW_PORT;
+const port = envPort ? Number(envPort) : 5173;
+if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+	throw new Error(`PW_PORT=${envPort} is not a port (1-65535)`);
+}
+// Reuse is opt-in and explicit: a server that is already on the port is only
+// trusted when the caller says it is theirs. `--strictPort` below still makes a
+// second copy fail fast instead of silently moving to another port.
+const reuseExistingServer = process.env.PW_REUSE === "1";
 // Overridable for a runner that is not on the host network; the `playwright`
 // compose service does not need it — it borrows the host's namespace, so
 // `localhost` is the published app there too.
@@ -82,9 +94,11 @@ export default defineConfig({
 		: {
 				// CI serves the prerendered `build/` output (vite preview) instead of the
 				// dev server, which compiles each route on first visit.
-				command: isCI ? `npm run preview -- --port ${port} --strictPort` : `npm run dev -- --port ${port} --strictPort`,
+				command: `${reuseExistingServer ? "" : "node scripts/e2e-port.mjs && "}${
+					isCI ? `npm run preview -- --port ${port} --strictPort` : `npm run dev -- --port ${port} --strictPort`
+				}`,
 				url: baseURL,
-				reuseExistingServer: !isCI,
+				reuseExistingServer,
 				timeout: 120_000,
 			},
 });

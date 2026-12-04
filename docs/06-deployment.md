@@ -93,6 +93,12 @@ drift onto different paths and there is no `:podman` twin to remember. Neither u
   hosted staging is no longer supported. Ports are interpolated
   (`APP_PORT`/`API_PORT`/`DB_PORT`, defaulting to the dev numbers), which is what
   lets one service definition serve both projects.
+- **A local run starts its own server on `PW_PORT` (default 5173).** Reuse of an
+  already-running server is opt-in (`PW_REUSE=1`), so a suite can never test another
+  checkout's `vite dev` by accident; a busy port fails before the run with the port
+  and the fix (`PW_PORT=5199`). CI still starts `vite preview` of its own build and is
+  unchanged. `supabase/local/kong.yml` allows 5199 as well, so two worktrees can share
+  one gateway without editing the origin list.
 - Reusing a database from the single-project era: the old volume is
   `kos-app-e2e_db-data`, the new dev one is `kos-app-dev_db-data` —
   `podman volume create kos-app-dev_db-data &&
