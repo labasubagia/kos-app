@@ -9,6 +9,8 @@ PostgreSQL schema (Supabase). **Multi-tenant (SaaS)**: each user belongs to exac
 | name | varchar | Boarding house/tenant name |
 | created_at | timestamptz | Default now() |
 | invoice_incoming_days | int | Days before a due date a bill counts as `incoming`; default 7, allowed 0–90 (Settings) |
+| grace_days | int | Workspace default grace period; a check-in inherits it unless it sends an explicit override |
+| late_fee_per_period | numeric | Workspace default late fee; inherited the same way |
 
 ## `memberships` — user ↔ tenant link + role
 | Column | Type | Notes |

@@ -5,6 +5,7 @@
 		checkInContractWithRenter,
 		checkOutContract,
 		extendContract,
+		getTenantSettings,
 		listAvailableRooms,
 		listContractsPage,
 		listPlacementOptions,
@@ -23,10 +24,11 @@
 	import DatePicker from "$lib/components/date-picker.svelte";
 	import { toast } from "svelte-sonner";
 	import { depositRefund, isValidContractDates } from "$lib/logic/contracts";
-	import { formatIDR } from "$lib/logic/bills";
+	import { dueDateFor, formatIDR } from "$lib/logic/bills";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { type SortState } from "$lib/sorting";
 	import { debouncedValue } from "$lib/debounced.svelte";
+	import { tenant } from "$lib/stores/auth.svelte";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
@@ -81,6 +83,8 @@
 	let renters = $state<Renter[]>([]);
 	let allRenters = $state<Renter[]>([]);
 	let placements = $state<Placement[]>([]);
+	// Contract policy the check-in dialog inherits unless the owner changes it.
+	let workspaceDefaults = $state({ graceDays: 0, lateFee: 0 });
 
 	const idr = formatIDR;
 	const contractPlace = (c: Contract) => [c.location_name, c.building_name, c.room_name].filter(Boolean).join(" – ");
@@ -149,6 +153,15 @@
 	const loadPage = (request: PageRequest) =>
 		listContractsPage({ ...query, page: request.page, pageSize: request.pageSize });
 
+	async function loadWorkspaceDefaults() {
+		const tenantId = $tenant?.tenantId;
+		if (!tenantId) return;
+		const { data, error } = await getTenantSettings(tenantId);
+		if (!error && data) {
+			workspaceDefaults = { graceDays: data.grace_days, lateFee: Number(data.late_fee_per_period) };
+		}
+	}
+
 	async function loadOptions() {
 		const [r, rn, p, ar] = await Promise.all([
 			listAvailableRooms(),
@@ -187,7 +200,9 @@
 		list.resetPage();
 	});
 
-	onMount(loadOptions);
+	onMount(() => {
+		void Promise.all([loadOptions(), loadWorkspaceDefaults()]);
+	});
 
 	// A parent filter can remove a child's option. Clear the stale child so the
 	// trigger never reads "All ..." while an invisible value still narrows the list.
@@ -284,7 +299,12 @@
 	let ciDeposit = $state<number | null>(null);
 	let ciGrace = $state(0);
 	let ciLateFee = $state<number | null>(null);
+	let ciTermsOpen = $state(false);
+	let ciPolicyOpen = $state(false);
+	let ciPolicyOverride = $state(false);
 	let ciBusy = $state(false);
+	const ciFirstDue = $derived(ciStart ? dueDateFor(ciStart.slice(0, 7), ciStart) : "");
+	const ciDueDay = $derived(ciStart ? Number(ciStart.slice(8, 10)) : null);
 
 	// Placement pickers narrow top-down: location -> building -> room. Leaving a
 	// level empty keeps every option of the level below it.
@@ -337,8 +357,12 @@
 	function resetCheckIn() {
 		ciRenter = ciRoom = ciStart = ciEnd = "";
 		ciLocation = ciBuilding = "";
-		ciRent = ciDeposit = ciLateFee = null;
-		ciGrace = 0;
+		ciRent = ciDeposit = null;
+		ciGrace = workspaceDefaults.graceDays;
+		ciLateFee = workspaceDefaults.lateFee;
+		ciTermsOpen = false;
+		ciPolicyOpen = false;
+		ciPolicyOverride = false;
 		ciNewRenter = false;
 		ciRenterName = ciRenterPhone = ciRenterEmail = ciRenterNik = "";
 	}
@@ -368,8 +392,8 @@
 					p_end_date: ciEnd || null,
 					p_monthly_rent: Number(ciRent),
 					p_deposit: Number(ciDeposit ?? 0),
-					p_grace_days: ciGrace,
-					p_late_fee_per_period: Number(ciLateFee ?? 0),
+					p_grace_days: ciPolicyOverride ? ciGrace : null,
+					p_late_fee_per_period: ciPolicyOverride ? Number(ciLateFee ?? 0) : null,
 				})
 			: await checkInContract({
 					p_renter_id: ciRenter,
@@ -378,8 +402,8 @@
 					p_end_date: ciEnd || null,
 					p_monthly_rent: Number(ciRent),
 					p_deposit: Number(ciDeposit ?? 0),
-					p_grace_days: ciGrace,
-					p_late_fee_per_period: Number(ciLateFee ?? 0),
+					p_grace_days: ciPolicyOverride ? ciGrace : null,
+					p_late_fee_per_period: ciPolicyOverride ? Number(ciLateFee ?? 0) : null,
 				});
 		ciBusy = false;
 		if (error) {
@@ -752,31 +776,71 @@
 					<div class="grid gap-2">
 						<Label>Start date</Label>
 						<DatePicker bind:value={ciStart} placeholder="Select start date" />
+						{#if ciStart}
+							<p class="text-muted-foreground text-xs">
+								First bill due {ciFirstDue} · due day {ciDueDay}
+							</p>
+						{/if}
 					</div>
 					<div class="grid gap-2">
 						<Label>End date (optional)</Label>
 						<DatePicker bind:value={ciEnd} placeholder="Select end date" />
 					</div>
 				</div>
-				<div class="grid grid-cols-2 gap-4">
-					<div class="grid gap-2">
-						<Label for="ci-rent">Monthly rent (IDR)</Label>
-						<Input.Root id="ci-rent" type="number" min="0" bind:value={ciRent} placeholder="0" />
+				{#if !ciTermsOpen}
+					<div class="flex items-center justify-between gap-2 rounded border p-3 text-sm">
+						<span>Rent {idr(ciRent ?? 0)} · Deposit {idr(ciDeposit ?? 0)}</span>
+						<Button variant="ghost" size="sm" onclick={() => (ciTermsOpen = true)}>Change rent/deposit</Button>
 					</div>
-					<div class="grid gap-2">
-						<Label for="ci-deposit">Deposit (IDR)</Label>
-						<Input.Root id="ci-deposit" type="number" min="0" bind:value={ciDeposit} placeholder="0" />
+				{:else}
+					<div class="grid grid-cols-2 gap-4">
+						<div class="grid gap-2">
+							<Label for="ci-rent">Monthly rent (IDR)</Label>
+							<Input.Root id="ci-rent" type="number" min="0" bind:value={ciRent} placeholder="0" />
+						</div>
+						<div class="grid gap-2">
+							<Label for="ci-deposit">Deposit (IDR)</Label>
+							<Input.Root id="ci-deposit" type="number" min="0" bind:value={ciDeposit} placeholder="0" />
+						</div>
 					</div>
-				</div>
-				<div class="grid grid-cols-2 gap-4">
-					<div class="grid gap-2">
-						<Label for="ci-grace">Grace days</Label>
-						<Input.Root id="ci-grace" type="number" min="0" bind:value={ciGrace} />
+					<Button variant="ghost" size="sm" class="self-start" onclick={() => (ciTermsOpen = false)}>
+						Done editing terms
+					</Button>
+				{/if}
+				<div class="rounded border p-3 text-sm">
+					<div class="flex items-center justify-between gap-2">
+						<span>
+							Grace {ciGrace} days · Late fee {idr(Number(ciLateFee ?? 0))}
+						</span>
+						<Button variant="ghost" size="sm" onclick={() => (ciPolicyOpen = !ciPolicyOpen)}>Change</Button>
 					</div>
-					<div class="grid gap-2">
-						<Label for="ci-late-fee">Late fee (IDR)</Label>
-						<Input.Root id="ci-late-fee" type="number" min="0" bind:value={ciLateFee} placeholder="0" />
-					</div>
+					{#if ciPolicyOpen}
+						<div class="mt-3 grid grid-cols-2 gap-4">
+							<div class="grid gap-2">
+								<Label for="ci-grace">Grace days</Label>
+								<Input.Root
+									id="ci-grace"
+									type="number"
+									min="0"
+									bind:value={ciGrace}
+									oninput={() => (ciPolicyOverride = true)}
+								/>
+							</div>
+							<div class="grid gap-2">
+								<Label for="ci-late-fee">Late fee (IDR)</Label>
+								<Input.Root
+									id="ci-late-fee"
+									type="number"
+									min="0"
+									bind:value={ciLateFee}
+									oninput={() => (ciPolicyOverride = true)}
+								/>
+							</div>
+						</div>
+						<p class="text-muted-foreground mt-2 text-xs">
+							Workspace default: {workspaceDefaults.graceDays} grace days · {idr(workspaceDefaults.lateFee)} late fee.
+						</p>
+					{/if}
 				</div>
 			</div>
 			<Dialog.Footer>

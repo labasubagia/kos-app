@@ -74,8 +74,9 @@ export const checkInContract = (input: {
 	p_end_date?: string | null;
 	p_monthly_rent: number;
 	p_deposit: number;
-	p_grace_days: number;
-	p_late_fee_per_period: number;
+	/** null inherits the workspace default. */
+	p_grace_days: number | null;
+	p_late_fee_per_period: number | null;
 }) => supabase.rpc("check_in_contract", input);
 
 /** Create the renter and the contract in one transaction (issue #177). */
@@ -87,8 +88,9 @@ export const checkInContractWithRenter = (input: {
 	p_end_date?: string | null;
 	p_monthly_rent: number;
 	p_deposit: number;
-	p_grace_days: number;
-	p_late_fee_per_period: number;
+	/** null inherits the workspace default. */
+	p_grace_days: number | null;
+	p_late_fee_per_period: number | null;
 	p_renter_email?: string | null;
 	p_renter_nik?: string | null;
 }) => supabase.rpc("check_in_contract_with_renter", input);
