@@ -213,3 +213,32 @@ test("arrears table lists past-due bills across every period", async ({ page, ow
 		timeout: 30_000,
 	});
 });
+
+test("free-text search narrows bills to the matching renter", async ({ page, own }) => {
+	const c = own.client;
+	const renterA = uniqueName("SearchA");
+	const renterB = uniqueName("SearchB");
+	for (const renter of [renterA, renterB]) {
+		await seedFixtures(c, {
+			location: uniqueName("Search loc"),
+			building: uniqueName("Search bld"),
+			room: uniqueName("Search room"),
+			renter,
+			rent: "500000",
+		});
+	}
+	await generateBillsApi(c);
+
+	await test.step("typing a renter name filters the server-side list", async () => {
+		await gotoApp(page, "/bills");
+		await setPageSize(page);
+		await page.locator("#filter-search").fill(renterA);
+		await expect(monthRows(page)).toHaveCount(1);
+		await expect(monthRows(page).first()).toContainText(renterA);
+	});
+
+	await test.step("clearing the search restores both bills", async () => {
+		await page.locator("#filter-search").fill("");
+		await expect(monthRows(page)).toHaveCount(2);
+	});
+});

@@ -2,6 +2,7 @@
 // read.
 import { supabase } from "$lib/supabase";
 import { optionalFilter, paged, type ListSortColumn, type PageArgs } from "$lib/data/list";
+import { searchFilter } from "$lib/list-query";
 import { periodRange } from "$lib/logic/bills";
 import type { ContractBill } from "$lib/logic/payments";
 import type { PaymentMethod } from "$lib/data/schema";
@@ -29,6 +30,7 @@ export const listPaymentsPage = (
 		room?: string;
 		period?: string;
 		method?: string;
+		search?: string;
 	} = {},
 ) => {
 	const monthRange = args.month ? periodRange(args.month) : null;
@@ -37,6 +39,10 @@ export const listPaymentsPage = (
 		{
 			...args,
 			filters: [
+				...searchFilter(
+					["renter_name", "room_name", "building_name", "location_name", "notes", "bill_period"],
+					args.search,
+				),
 				...optionalFilter("renter_name", "eq", args.renter),
 				...optionalFilter("location_name", "eq", args.location),
 				...optionalFilter("building_name", "eq", args.building),

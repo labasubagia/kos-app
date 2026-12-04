@@ -2,6 +2,7 @@
 // balances the payment dialog reads.
 import { supabase } from "$lib/supabase";
 import { blankToNull, optionalFilter, paged, type ListSortColumn, type PageArgs } from "$lib/data/list";
+import { searchFilter } from "$lib/list-query";
 import type { ContractBill } from "$lib/logic/payments";
 
 const BILL_SORTS: Record<string, ListSortColumn> = {
@@ -29,6 +30,7 @@ export const listBillsPage = (
 		building?: string;
 		room?: string;
 		status?: string;
+		search?: string;
 	} = {},
 ) =>
 	paged(
@@ -36,6 +38,7 @@ export const listBillsPage = (
 		{
 			...args,
 			filters: [
+				...searchFilter(["renter_name", "room_name", "building_name", "location_name"], args.search),
 				...optionalFilter("period", "eq", args.period),
 				...optionalFilter("renter_name", "eq", args.renter),
 				...optionalFilter("location_name", "eq", args.location),
@@ -52,13 +55,14 @@ export const listBillsPage = (
 	);
 
 // Arrears span every period, so the month filter does not apply; the
-// renter/location/building/room filters do. Paged like every other list, so the
+// renter/location/building/room filters and search do. Paged like every other list, so the
 // whole arrears set is reachable instead of a capped first page.
 export interface ArrearsArgs {
 	renter?: string;
 	location?: string;
 	building?: string;
 	room?: string;
+	search?: string;
 }
 
 export const listArrearsPage = (args: PageArgs & ArrearsArgs = {}) =>
@@ -68,6 +72,7 @@ export const listArrearsPage = (args: PageArgs & ArrearsArgs = {}) =>
 			...args,
 			filters: [
 				{ column: "due_stage", op: "eq", value: "arrears" },
+				...searchFilter(["renter_name", "room_name", "building_name", "location_name"], args.search),
 				...optionalFilter("renter_name", "eq", args.renter),
 				...optionalFilter("location_name", "eq", args.location),
 				...optionalFilter("building_name", "eq", args.building),
