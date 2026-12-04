@@ -263,12 +263,11 @@ and at ~2 min of tests it is not worth taking yet.
   PRs — that needs a quarantine list, otherwise the first known flake blocks
   every unrelated PR.
 - **Measured** (job wall clock, `ubuntu-latest`, cached Supabase images and
-  browsers): full suite 3 m 34 s on #204 (37 tests, 69 s of tests). After the
-  2026 e2e cleanup the test step is 2 m 0 s at 4 workers (was 2 m 45 s). The
-  removed smoke split ran 5 tests in 2 m 31 s (#206) —
-  about a minute saved per intermediate push, which is not worth hiding the
-  other 32 tests. The rest of the job is the stack, which is why sharding was
-  not worth it either.
+  browsers): full suite 3 m 34 s on #204 (69 s of tests). After the 2026 e2e
+  cleanup the test step is 2 m 0 s at 4 workers (was 2 m 45 s). The removed
+  smoke split ran in 2 m 31 s (#206) — about a minute saved per intermediate
+  push, which is not worth hiding the rest of the suite. The rest of the job is
+  the stack, which is why sharding was not worth it either.
 - **Fixtures are inserted through PostgREST unless the form is the subject.**
   `seedRoom` / `seedRenter` / `seedFixtures` in `e2e/support/helpers.ts` cost
   ~0.1 s per row; the same location → building → room → renter through the forms
