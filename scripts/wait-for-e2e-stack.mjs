@@ -19,6 +19,7 @@ if (!url || !anon || !email || !password) {
 }
 
 const deadline = Date.now() + 180_000;
+let signedIn = false;
 for (;;) {
 	try {
 		const res = await fetch(`${url}/auth/v1/token?grant_type=password`, {
@@ -28,8 +29,9 @@ for (;;) {
 			signal: AbortSignal.timeout(5000),
 		});
 		if (res.ok) {
-			console.log("wait-for-stack: sign-in works, starting the app");
-			process.exit(0);
+			console.log("wait-for-stack: sign-in works");
+			signedIn = true;
+			break;
 		}
 	} catch {
 		// gateway not up yet, or migrations/seed still running
@@ -39,3 +41,26 @@ for (;;) {
 	}
 	await new Promise((r) => setTimeout(r, 2000));
 }
+
+// Optional second gate, set by the `playwright` service: sign-in only proves the
+// gateway works, and that runner starts next to `app` (the dev server may still be
+// installing or compiling). Unset inside the `app` container itself.
+const appUrl = process.env.E2E_APP_URL;
+if (signedIn && appUrl) {
+	for (;;) {
+		try {
+			const res = await fetch(appUrl, { signal: AbortSignal.timeout(5000) });
+			if (res.ok) {
+				console.log(`wait-for-stack: ${appUrl} answers, starting the app`);
+				break;
+			}
+		} catch {
+			// dev server still booting
+		}
+		if (Date.now() > deadline) {
+			throw new Error(`wait-for-stack: ${appUrl} did not answer within 180s`);
+		}
+		await new Promise((r) => setTimeout(r, 1000));
+	}
+}
+process.exit(0);

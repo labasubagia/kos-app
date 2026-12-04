@@ -51,7 +51,9 @@ permissions:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # compose adds the stack and the in-container build on top of the suite: ~2 min
+    # of prep (cold `up`, image load) plus ~2 min of tests plus ~1 min of vitest.
+    timeout-minutes: 20
     # Drafts and doc-only changes are covered by the `check` job; nothing runs
     # until the PR is actually reviewable. Of the labels, only `e2e-debug` asks
     # for a run — any other label change is noise.
@@ -61,12 +63,8 @@ jobs:
        (github.event.action != 'labeled' ||
         github.event.label.name == 'e2e-debug'))
     env:
-      # App + tests talk to the local Supabase stack started below (no hosted secrets).
-      E2E_EMAIL: ci-e2e@example.com
-      E2E_PASS: ci-e2e-password
-      # Pins the image tags; both Supabase cache keys are derived from it, so it
-      # must match SUPABASE_CLI_VERSION in supabase-cache.yml.
-      SUPABASE_CLI_VERSION: "2.20.9"
+      # One engine for every compose call in scripts/compose.sh.
+      COMPOSE_ENGINE: docker
     steps:
       - uses: actions/checkout@v4
 
@@ -77,103 +75,87 @@ jobs:
 
       - run: npm ci
 
-      - uses: supabase/setup-cli@v3
-        with:
-          version: ${{ env.SUPABASE_CLI_VERSION }}
+      # The vitest DB flows stay on the runner, and they need this stack's public
+      # env: `tests/support/local-env.ts` defaults to the dev stack's 54321, and
+      # SvelteKit's env validator wants `PUBLIC_SUPABASE_ANON_KEY` even to import
+      # the modules under test. Read both from the files that define them — the api
+      # port from compose.e2e.env, the key from the app service — instead of a third
+      # copy that can drift. The suite inside the `playwright` service gets the same
+      # values from compose.e2e.yaml.
+      - name: Read the e2e stack's public env
+        run: |
+          set -euo pipefail
+          api_port=$(sed -n 's/^API_PORT=\([0-9][0-9]*\)$/\1/p' compose.e2e.env)
+          anon=$(sed -n 's/^ *PUBLIC_SUPABASE_ANON_KEY: *\([^ ]*\).*/\1/p' compose.yaml | head -1)
+          test -n "$api_port" && test -n "$anon"
+          {
+            echo "PUBLIC_SUPABASE_URL=http://127.0.0.1:$api_port"
+            echo "PUBLIC_SUPABASE_ANON_KEY=$anon"
+          } >> "$GITHUB_ENV"
 
       # Registry pulls dominate this job (docker.io / public.ecr.aws rate limits
-      # trigger multi-second retry backoff), so restore the image tar instead.
-      # The cache is written by "Supabase caches" on main only: a cache is
-      # restorable from its own ref or the default branch, so per-PR copies are
-      # invisible to other PRs and just evict each other under the 10 GB quota.
+      # trigger multi-second retry backoff), so restore the image tars instead.
+      # They are written by "Image caches" on main only: a cache is restorable
+      # from its own ref or the default branch, so per-PR copies are invisible to
+      # other PRs and just evict each other under the 10 GB quota.
+      #
+      # Both keys hash a compose file, because the compose files are where the
+      # image tags are pinned — the same list `docker compose config --images`
+      # prints, which is what the seeder saves.
       - name: Restore Supabase images
         id: img-cache
         uses: actions/cache/restore@v4
         with:
           path: /tmp/supabase-images.tar
-          key: supabase-images-${{ env.SUPABASE_CLI_VERSION }}-all
+          key: supabase-images-${{ hashFiles('compose.yaml', 'compose.e2e.env') }}
 
       - name: Load cached Supabase images
         if: steps.img-cache.outputs.cache-hit == 'true'
         run: docker load -i /tmp/supabase-images.tar
 
-      - name: Start local Supabase (Docker)
-        run: |
-          set -euo pipefail
-          # The app only uses Postgres + Auth, so skip the containers it never
-          # touches.
-          EXCLUDE=realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,postgres-meta
-          for i in $(seq 1 5); do
-            echo "== supabase start attempt $i =="
-            if supabase start --exclude "$EXCLUDE"; then
-              echo "supabase stack ready"
-              exit 0
-            fi
-            echo "attempt $i failed; retrying in 25s"
-            sleep 25
-          done
-          echo "supabase start failed after 5 attempts" >&2
-          exit 1
-
-      - name: Capture local Supabase endpoints
-        id: sb
-        run: |
-          set -euo pipefail
-          node scripts/ci-supabase-env.mjs > /tmp/sb.env
-          cat /tmp/sb.env >> "$GITHUB_OUTPUT"
-          # Export the public keys so the build below inlines the local stack.
-          while IFS='=' read -r key value; do
-            case "$key" in
-              url) echo "PUBLIC_SUPABASE_URL=$value" >> "$GITHUB_ENV" ;;
-              anon) echo "PUBLIC_SUPABASE_ANON_KEY=$value" >> "$GITHUB_ENV" ;;
-              # Enables tests/integration/rls-isolation.test.ts, which is skipped
-              # without it. Local stack only; nothing hosted is involved.
-              service) echo "SERVICE_ROLE_KEY=$value" >> "$GITHUB_ENV" ;;
-            esac
-          done < /tmp/sb.env
-
-      - name: Provision CI user + owner tenant
-        run: node scripts/ci-supabase-setup.mjs
-        env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ steps.sb.outputs.service }}
-
-      - name: Cache Playwright browsers
-        id: pw-cache
-        uses: actions/cache@v4
+      - name: Restore Playwright image
+        id: pw-image
+        uses: actions/cache/restore@v4
         with:
-          path: ~/.cache/ms-playwright
-          key: pw-browsers-${{ hashFiles('package-lock.json') }}
+          path: /tmp/playwright-image.tar
+          key: playwright-image-${{ hashFiles('compose.e2e.yaml', 'package-lock.json') }}
 
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
+      - name: Load cached Playwright image
+        if: steps.pw-image.outputs.cache-hit == 'true'
+        run: docker load -i /tmp/playwright-image.tar
 
-      - name: Unit + DB flow tests (local Supabase)
+      # The whole stack comes up through compose, exactly as `npm run e2e:up` does
+      # locally: same migrations, same seed, same package-lock-only `npm ci`, and
+      # `app` builds the prerendered bundle (`APP_MODE=preview`) the way CI and prod
+      # serve it. No Supabase CLI, no host browser install, no apt.
+      - name: Start e2e stack (compose)
+        run: sh scripts/compose.sh e2e up
+
+      - name: Unit + DB flow tests (compose stack)
         run: npm run test
         env:
           CI: "true"
 
-      # Prerendered static build served by `vite preview` — see playwright.config.ts.
-      - name: Build app
-        run: npm run build
+      # Prints every selected test (file:line + title) up front, so a log that
+      # stops after three lines still says which specs never reported. `E2E_KEEP`
+      # leaves the stack up for the run below instead of tearing it down twice.
+      - name: List e2e tests
+        run: E2E_KEEP=1 sh scripts/compose.sh e2e run npx playwright test --list
         env:
           CI: "true"
 
       # The whole suite runs everywhere it can block something: every push to a
       # non-draft PR, a push to main, the merge queue, the nightly, or a manual
-      # run. There is no smoke subset: 34 tests measured ~2 min on 4 workers
-      # (440 s of test time) on a warm stack, so choosing which half to run
-      # bought less than the coverage it hid. The stack, not the tests, is the
-      # rest of the job.
+      # run. There is no smoke subset: the tests are ~2 min on 4 workers on a warm
+      # stack, so choosing which half to run bought less than the coverage it hid.
       #
-      # Prints every selected test (file:line + title) up front, so a log that
-      # stops after three lines still says which specs never reported.
-      - name: List e2e tests
-        run: npx playwright test --list
-        env:
-          CI: "true"
-
-      - name: E2E tests (local Supabase)
-        run: npx playwright test
+      # `compose.sh e2e run` is up → suite in the Playwright image → `down -v` from
+      # an EXIT trap, so a failing suite cannot leave containers behind. CI,
+      # E2E_RETRIES, E2E_GLOBAL_TIMEOUT_MS and DEBUG are forwarded into the
+      # container by the script; the service definition cannot carry them because
+      # DEBUG changes per run and an empty E2E_RETRIES would read as 0.
+      - name: E2E tests (compose stack)
+        run: sh scripts/compose.sh e2e run
         env:
           CI: "true"
           # One retry, in every run: it absorbs an infrastructure hiccup, and the
@@ -183,6 +165,13 @@ jobs:
           # Adding the `e2e-debug` label logs every Playwright API call, which is
           # how a run that stalls mid-test gets pinpointed. Empty by default.
           DEBUG: ${{ (inputs.debug || contains(github.event.pull_request.labels.*.name, 'e2e-debug')) && 'pw:api' || '' }}
+
+      # The container runs as root, so it owns what it wrote into the bind-mounted
+      # workspace. The flake report below and the artifact uploads run as the
+      # runner user and need to write `test-results/flaky.json`.
+      - name: Take back the report directories
+        if: always()
+        run: sudo chown -R "$USER" test-results playwright-report 2>/dev/null || true
 
       # `retries: 1` exits the run green when a test passes on the second attempt,
       # so this is the only place a flake is still visible. It writes

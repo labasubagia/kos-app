@@ -1,22 +1,29 @@
-# One e2e environment for every machine.
+# The dev stack: db, db-init, auth, rest, gateway, a one-shot `migrate` that applies
+# `supabase/migrations`, a one-shot `seed`, and `app` (`vite dev`).
 #
-# CI keeps `supabase start` (the CLI, Docker) — this file is for the developer
-# machine, so a run against hosted staging stops being a second environment with
-# its own data, rate limits and cleanup cost. Same migrations, same tables, so a
-# test that passes here behaves the same in CI.
+#   npm run dev:up      # docker compose up -d --wait
+#   npm run dev:down    # docker compose down — the db volume survives
 #
-#   docker compose up -d --wait     # Docker
-#   podman compose up -d            # Podman (no --wait on podman-compose)
+# The e2e suite runs these same services through `compose.e2e.yaml`, which layers
+# the `playwright` runner on top of this file in its own project (`kos-app-e2e`) and
+# its own ports (`compose.e2e.env`). That split is what stops a test run from
+# deleting your data: `npm run e2e:down` is `down -v`, and it used to be the same
+# project — therefore the same `db-data` volume — as this stack.
 #
-# Everything runs with `up`, including the migration and the seeded account: no
-# env file, no generator, no post-up script. The values below are the **published
+# Ports are interpolated so each project publishes its own; unset means these, the
+# dev stack's:
+#   APP_PORT 5173 the app, API_PORT 54321 the gateway (kong), DB_PORT 54322 postgres
+#
+# Same migrations and tables on both sides, so a test that passes locally behaves
+# the same in CI. Everything runs with `up`, including the migration and the seeded
+# account: no generator, no post-up script. The values below are the **published
 # Supabase local demo pair**, not credentials — they sign nothing outside this
 # stack, and every line GitGuardian would flag by value or key name carries
 # `# ggignore` so a clean report does not need an explanation on each PR.
 #
 # No swarm keys, no `container_name`, no `version:` — everything here is read by
 # both compose implementations.
-name: kos-app-e2e
+name: kos-app-dev
 
 x-jwt: &jwt-secret super-secret-jwt-token-with-at-least-32-characters-long # ggignore
 
@@ -32,7 +39,7 @@ services:
       JWT_EXP: 3600
     command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "log_min_messages=fatal"]
     ports:
-      - "54322:5432"
+      - "${DB_PORT:-54322}:5432"
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
       interval: 5s
@@ -74,11 +81,13 @@ services:
     environment:
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: 9999
-      API_EXTERNAL_URL: http://127.0.0.1:54321
+      API_EXTERNAL_URL: http://127.0.0.1:${API_PORT:-54321}
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:postgres@db:5432/postgres # ggignore
-      GOTRUE_SITE_URL: http://127.0.0.1:5173
-      GOTRUE_URI_ALLOW_LIST: http://127.0.0.1:5173,http://localhost:5173
+      # 5175 is the `app` container's origin, 5173 a host `npm run dev`: both must
+      # be allowed for a confirmation link or a password reset to land.
+      GOTRUE_SITE_URL: http://127.0.0.1:${APP_PORT:-5173}
+      GOTRUE_URI_ALLOW_LIST: http://127.0.0.1:5175,http://localhost:5175,http://127.0.0.1:5173,http://localhost:5173
       GOTRUE_JWT_SECRET: *jwt-secret
       GOTRUE_JWT_EXP: 3600
       GOTRUE_JWT_AUD: authenticated
@@ -122,7 +131,7 @@ services:
       KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 160k
       KONG_NGINX_PROXY_PROXY_BUFFERS: 64 160k
     ports:
-      - "54321:8000"
+      - "${API_PORT:-54321}:8000"
     volumes:
       - ./supabase/local/kong.yml:/home/kong/kong.yml:ro
     restart: "no"
@@ -151,8 +160,13 @@ services:
         until psql -h db -U postgres -d postgres -tAc "select 1 from auth.users limit 1" >/dev/null 2>&1; do
           echo "waiting for auth schema"; sleep 2
         done
+        # This bookkeeping table is local to the compose stack (CI keeps the CLI's
+        # `supabase_migrations.schema_migrations` instead). It lives in `public`, so
+        # the schema guard sees it: RLS on with no policy is both the correct answer
+        # (only this superuser writes it) and what keeps `npm run test` green here.
         psql -h db -U postgres -d postgres -v ON_ERROR_STOP=1 -c \
-          "create table if not exists _local_migrations (name text primary key, applied_at timestamptz not null default now())"
+          "create table if not exists _local_migrations (name text primary key, applied_at timestamptz not null default now()); \
+           alter table _local_migrations enable row level security"
         for f in /migrations/*.sql; do
           n=$$(basename "$$f")
           if [ "$$(psql -h db -U postgres -d postgres -tAc "select 1 from _local_migrations where name = '$$n'")" = "1" ]; then
@@ -213,18 +227,28 @@ services:
     # Gates itself on a successful sign-in (scripts/wait-for-e2e-stack.mjs) instead
     # of depending on the one-shots; that is both the podman-compose constraint and
     # the readiness a human wants: the dev server opens when login works.
-    command: ["sh", "-c", "node scripts/wait-for-e2e-stack.mjs && npm ci && npm run dev -- --host 0.0.0.0 --port 5173"]
+    # `npm ci` only when package-lock.json changed (scripts/app-in-container.sh):
+    # re-installing on every `up` cost ~40 s and emptied node_modules under the
+    # `playwright` runner, whose npx then went to the registry for a browser bundle
+    # it already had.
+    command: ["sh", "scripts/app-in-container.sh"]
     environment:
       # The browser and SSR need different addresses: inside this container
       # 127.0.0.1 is the container itself, so SSR goes through the gateway.
-      PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      PUBLIC_SUPABASE_URL: http://127.0.0.1:${API_PORT:-54321}
       PUBLIC_SUPABASE_INTERNAL_URL: http://gateway:8000
+      # The port `vite dev` listens on; scripts/app-in-container.sh reads it.
+      APP_PORT: ${APP_PORT:-5173}
       PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0 # ggignore
       # Readiness probe only (scripts/wait-for-e2e-stack.mjs): created by seed.sql.
       E2E_EMAIL: e2e-local@test.dev
       E2E_PASS: e2e-local-pass # ggignore
     ports:
-      - "5173:5173"
+      # Same port in and out, so vite's HMR websocket and the browser agree on the
+      # origin. The e2e project publishes 5175 (compose.e2e.env) while this one
+      # keeps 5173; every origin either can use is in supabase/local/kong.yml's
+      # CORS list, so both stacks can be up at once.
+      - "${APP_PORT:-5173}:${APP_PORT:-5173}"
     volumes:
       # node_modules in a named volume so host binaries (another platform, another
       # libc) never leak into the container, and the repo is bind-mounted fresh.

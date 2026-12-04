@@ -1,0 +1,88 @@
+name: Image caches
+
+# Seeds the docker image tars the E2E workflow restores.
+#
+# A cached, already-initialized Postgres data directory was tried and dropped
+# (#90, #94, #96, #98): `supabase stop` deletes the volume, `docker stop`
+# SIGKILLs the container after 120s, the image's pg_ctl is a broken nix wrapper
+# and SIGINT to the postmaster does not stop it either. None of them leave an
+# archivable directory, and the win was ~40s -- not worth more moving parts.
+#
+# A GitHub Actions cache is only restorable from the ref that wrote it or the
+# default branch, so entries saved by a PR run are invisible to every other PR:
+# each one would pull the stack from scratch and write its own copy, evicting
+# the others. Saving once on main keeps a single entry that every PR restores.
+#
+# The tags come from the compose files now, not from `supabase start`: they are
+# what both workflows run, and the cache keys hash the same files, so bumping a
+# tag here reseeds instead of restoring an image nobody asked for. The Playwright
+# tar is the big one (~2.6 GB) and its tag is pinned to `@playwright/test` in
+# compose.e2e.yaml by tests/unit/e2e-image-pin.test.ts.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/e2e.yml"
+      - ".github/workflows/image-cache.yml"
+      - "compose.yaml"
+      - "compose.e2e.yaml"
+      - "compose.e2e.env"
+      # Both restore keys hash this file (the Playwright tag is pinned to the
+      # installed runner, and that version lives in the lockfile): a bump here
+      # changes the key, so without this path the seeder never re-runs and every
+      # E2E job misses the cache and pulls the image instead.
+      - "package-lock.json"
+  workflow_dispatch:
+
+concurrency:
+  group: image-cache
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COMPOSE_ENGINE: docker
+    steps:
+      - uses: actions/checkout@v4
+
+      # `config --images` is the list both stacks actually run, straight from the
+      # piped files — no second copy of the tags to drift from compose.yaml.
+      - name: List and pull every image the stacks reference
+        run: |
+          set -euo pipefail
+          docker compose -p kos-app-e2e --env-file compose.e2e.env \
+            -f compose.yaml -f compose.e2e.yaml config --images | sort -u > /tmp/images.txt
+          cat /tmp/images.txt
+          grep -q 'public.ecr.aws/supabase/postgres:' /tmp/images.txt || {
+            echo "image list is missing the postgres image -- refusing to cache a partial tar" >&2
+            exit 1
+          }
+          grep -q 'mcr.microsoft.com/playwright:' /tmp/images.txt || {
+            echo "image list is missing the Playwright image -- refusing to cache a partial tar" >&2
+            exit 1
+          }
+          xargs -r docker pull < /tmp/images.txt
+          grep -v 'mcr.microsoft.com/playwright:' /tmp/images.txt > /tmp/base-images.txt
+          grep 'mcr.microsoft.com/playwright:' /tmp/images.txt > /tmp/playwright-images.txt
+
+      - name: Save the stack images
+        run: xargs -r docker save -o /tmp/supabase-images.tar < /tmp/base-images.txt
+
+      - name: Save the Playwright image
+        run: xargs -r docker save -o /tmp/playwright-image.tar < /tmp/playwright-images.txt
+
+      - uses: actions/cache/save@v4
+        with:
+          path: /tmp/supabase-images.tar
+          key: supabase-images-${{ hashFiles('compose.yaml', 'compose.e2e.env') }}
+
+      - uses: actions/cache/save@v4
+        with:
+          path: /tmp/playwright-image.tar
+          key: playwright-image-${{ hashFiles('compose.e2e.yaml', 'package-lock.json') }}
