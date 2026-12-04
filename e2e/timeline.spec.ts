@@ -58,7 +58,10 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 	const activeBar = page.locator(`[title^="${renter}"]`);
 	await expect(activeBar).toBeVisible();
 	await expect(activeBar).toContainText(renter);
-	await expect(page.locator(`[title^="${past}"]`)).toBeVisible();
+	// The ended bar carries the checkout marker at its right edge.
+	const endedBar = page.locator(`[title^="${past}"]`);
+	await expect(endedBar).toBeVisible();
+	await expect(endedBar.locator("span")).toBeVisible();
 
 	// The current-date line is drawn inside the window.
 	await expect(page.getByTestId("today-marker")).toBeVisible();

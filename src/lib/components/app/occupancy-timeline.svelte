@@ -130,6 +130,14 @@
 										style={`left:${bar.left_pct}%;width:${bar.width_pct}%;min-width:2px`}
 										title={barTitle(bar)}
 									>
+										{#if bar.state === "ended"}
+											<!-- Checkout marker: a darker tick at the bar's right edge,
+										     which for an ended bar is the checkout date. -->
+											<span
+												class="absolute inset-y-0 right-0 w-1 rounded-r-[inherit] bg-current opacity-50"
+												aria-hidden="true"
+											></span>
+										{/if}
 										{bar.renter_name}
 									</div>
 								{/each}
