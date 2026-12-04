@@ -1,7 +1,7 @@
 import { test, expect, type OwnTenant } from "./support/fixtures";
-import { dialog, selectOption, uniqueName } from "./support/harness";
+import { dialog, fillByLabel, selectOption, uniqueName } from "./support/harness";
 import { isoDate } from "../tests/support/dates";
-import { gotoApp, pickDate, seedRenter, seedRoom } from "./support/helpers";
+import { gotoApp, pickDate, seedRenter, seedRoom, setPageSize } from "./support/helpers";
 
 // The check-in dialog is the only path from a free room to an active contract, and
 // its pickers are where the regression in #178 lived: the comboboxes rendered the
@@ -89,4 +89,57 @@ test("check-in narrows the room list by the chosen building", async ({ page, own
 	await expect(roomItems).toHaveCount(1);
 	await expect(roomItems.first()).toContainText(room);
 	await expect(roomItems.first()).not.toContainText(otherRoom);
+});
+
+test("first-time renter can be created inside the check-in dialog", async ({ page, own }) => {
+	const c = own.client;
+	const room = uniqueName("New room");
+	const cancelledName = uniqueName("Cancelled renter");
+	const renter = uniqueName("New renter");
+	const phone = "081200000777";
+	const email = `${renter.replace(/[^a-z0-9]/gi, "").toLowerCase()}@test.dev`;
+	const nik = "3201010101010001";
+	await seedRoom(c, { location: uniqueName("New loc"), building: uniqueName("New bld"), room, rent: "700000" });
+
+	await test.step("Cancel after typing a new renter leaves no row", async () => {
+		await gotoApp(page, "/contracts");
+		await page.getByRole("button", { name: "Check-in" }).click();
+		const dlg = dialog(page);
+		await selectOption(page, "Renter", "Add new renter…");
+		await fillByLabel(page, "New renter name", cancelledName);
+		await fillByLabel(page, "New renter phone", phone);
+		await dlg.getByRole("button", { name: "Cancel" }).click();
+
+		await gotoApp(page, "/renters");
+		await setPageSize(page);
+		await expect(page.locator("tbody tr", { hasText: cancelledName })).toHaveCount(0);
+	});
+
+	await test.step("the renter and contract are created together on submit", async () => {
+		await gotoApp(page, "/contracts");
+		await page.getByRole("button", { name: "Check-in" }).click();
+		const dlg = dialog(page);
+		await selectOption(page, "Renter", "Add new renter…");
+		await fillByLabel(page, "New renter name", renter);
+		await fillByLabel(page, "New renter phone", phone);
+		await fillByLabel(page, "Email (optional)", email);
+		await fillByLabel(page, "NIK (optional)", nik);
+		await selectOption(page, "Room", room);
+		const startTrigger = dlg.locator("[data-slot=date-picker-trigger]").first();
+		const today = isoDate();
+		const [y, m, d] = today.split("-").map(Number);
+		await pickDate(page, startTrigger, new Date(y, m - 1, d, 12));
+
+		await dlg.getByRole("button", { name: "Check in" }).click();
+		await expect(page.locator("tbody tr", { hasText: renter })).toContainText("Active");
+	});
+
+	await test.step("the new renter appears on the Renters page with the entered fields", async () => {
+		await gotoApp(page, "/renters");
+		await setPageSize(page);
+		const row = page.locator("tbody tr", { hasText: renter });
+		await expect(row).toContainText(phone);
+		await expect(row).toContainText(email);
+		await expect(row).toContainText(nik);
+	});
 });

@@ -2,6 +2,7 @@
 	import { onMount, type ComponentProps } from "svelte";
 	import {
 		checkInContract,
+		checkInContractWithRenter,
 		checkOutContract,
 		extendContract,
 		listAvailableRooms,
@@ -269,6 +270,11 @@
 	// ---- check-in dialog ----
 	let openCheckIn = $state(false);
 	let ciRenter = $state("");
+	let ciNewRenter = $state(false);
+	let ciRenterName = $state("");
+	let ciRenterPhone = $state("");
+	let ciRenterEmail = $state("");
+	let ciRenterNik = $state("");
 	let ciLocation = $state("");
 	let ciBuilding = $state("");
 	let ciRoom = $state("");
@@ -318,15 +324,31 @@
 		if (room) ciRent = room.monthly_rent;
 	}
 
+	function selectCheckInRenter(value: string) {
+		if (value === "new") {
+			ciNewRenter = true;
+			ciRenter = "";
+			return;
+		}
+		ciNewRenter = false;
+		ciRenter = value;
+	}
+
 	function resetCheckIn() {
 		ciRenter = ciRoom = ciStart = ciEnd = "";
 		ciLocation = ciBuilding = "";
 		ciRent = ciDeposit = ciLateFee = null;
 		ciGrace = 0;
+		ciNewRenter = false;
+		ciRenterName = ciRenterPhone = ciRenterEmail = ciRenterNik = "";
 	}
 
 	async function submitCheckIn() {
-		if (!ciRenter || !ciRoom || !ciStart || !ciRent) {
+		if (ciNewRenter && (!ciRenterName.trim() || !ciRenterPhone.trim())) {
+			toast.error("Renter name and phone are required");
+			return;
+		}
+		if ((!ciNewRenter && !ciRenter) || !ciRoom || !ciStart || !ciRent) {
 			toast.error("Renter, room, start date and rent are required");
 			return;
 		}
@@ -335,16 +357,30 @@
 			return;
 		}
 		ciBusy = true;
-		const { error } = await checkInContract({
-			p_renter_id: ciRenter,
-			p_room_id: ciRoom,
-			p_start_date: ciStart,
-			p_end_date: ciEnd || null,
-			p_monthly_rent: Number(ciRent),
-			p_deposit: Number(ciDeposit ?? 0),
-			p_grace_days: ciGrace,
-			p_late_fee_per_period: Number(ciLateFee ?? 0),
-		});
+		const { error } = ciNewRenter
+			? await checkInContractWithRenter({
+					p_renter_name: ciRenterName.trim(),
+					p_renter_phone: ciRenterPhone.trim(),
+					p_renter_email: ciRenterEmail.trim() || null,
+					p_renter_nik: ciRenterNik.trim() || null,
+					p_room_id: ciRoom,
+					p_start_date: ciStart,
+					p_end_date: ciEnd || null,
+					p_monthly_rent: Number(ciRent),
+					p_deposit: Number(ciDeposit ?? 0),
+					p_grace_days: ciGrace,
+					p_late_fee_per_period: Number(ciLateFee ?? 0),
+				})
+			: await checkInContract({
+					p_renter_id: ciRenter,
+					p_room_id: ciRoom,
+					p_start_date: ciStart,
+					p_end_date: ciEnd || null,
+					p_monthly_rent: Number(ciRent),
+					p_deposit: Number(ciDeposit ?? 0),
+					p_grace_days: ciGrace,
+					p_late_fee_per_period: Number(ciLateFee ?? 0),
+				});
 		ciBusy = false;
 		if (error) {
 			toast.error(error.message);
@@ -623,7 +659,7 @@
 
 	<!-- Check-in dialog -->
 	<Dialog.Root bind:open={openCheckIn}>
-		<Dialog.Content>
+		<Dialog.Content class="max-h-[calc(100dvh-2rem)] overflow-y-auto">
 			<Dialog.Header>
 				<Dialog.Title>Check-in</Dialog.Title>
 				<Dialog.Description>Create a new active contract</Dialog.Description>
@@ -634,12 +670,39 @@
 					<FieldCombobox
 						id="ci-renter"
 						bind:value={ciRenter}
-						items={renters.map((r) => ({ value: r.id, label: r.name }))}
+						items={[
+							...renters.map((r) => ({ value: r.id, label: r.name })),
+							{ value: "new", label: "Add new renter…" },
+						]}
 						placeholder="Select renter"
 						searchPlaceholder="Search renters..."
 						emptyText={renters.length === 0 ? "Every renter already has a contract." : "No renter found."}
+						onchange={selectCheckInRenter}
 					/>
 					<p class="text-muted-foreground text-xs">Only renters without an active contract are listed.</p>
+					{#if ciNewRenter}
+						<div class="grid gap-2">
+							<Label for="ci-renter-name">New renter name</Label>
+							<Input.Root id="ci-renter-name" bind:value={ciRenterName} placeholder="Full name" />
+						</div>
+						<div class="grid gap-2">
+							<Label for="ci-renter-phone">New renter phone</Label>
+							<Input.Root id="ci-renter-phone" bind:value={ciRenterPhone} placeholder="08..." />
+						</div>
+						<div class="grid grid-cols-2 gap-4">
+							<div class="grid gap-2">
+								<Label for="ci-renter-email">Email (optional)</Label>
+								<Input.Root id="ci-renter-email" type="email" bind:value={ciRenterEmail} />
+							</div>
+							<div class="grid gap-2">
+								<Label for="ci-renter-nik">NIK (optional)</Label>
+								<Input.Root id="ci-renter-nik" bind:value={ciRenterNik} />
+							</div>
+						</div>
+						<p class="text-muted-foreground text-xs">
+							The renter is created when you check in; Cancel leaves no row behind.
+						</p>
+					{/if}
 				</div>
 				<div class="grid grid-cols-2 gap-4">
 					<div class="grid gap-2">
