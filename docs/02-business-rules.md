@@ -10,6 +10,7 @@
 ## Data hierarchy
 - `location` > `building` > `room`; every room belongs to exactly one building, every building to exactly one location.
 - One tenant may own multiple locations (multiple properties/kos-kosan).
+- **Room runs**: the room dialog can create a numbered run from a pattern with a numeric tail (`A-101`) and a count in one submit. It refuses a run whose names already exist in the target building before inserting, and reports partial results by name when a later insert is rejected (the run is N inserts, not one transaction).
 
 ## Room status
 ```

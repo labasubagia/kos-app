@@ -35,6 +35,11 @@ export const listPlacementOptions = () =>
 export const listBuildingsWithLocations = () =>
 	supabase.from("buildings").select("id, name, locations!inner(name)").order("name");
 
+// Runs pre-check conflicts inside the target building; the unique constraints
+// still have the final word (a name may exist in another building).
+export const listRoomNamesInBuilding = (buildingId: string, names: string[]) =>
+	supabase.from("rooms").select("name").eq("building_id", buildingId).in("name", names);
+
 export const createRoom = (payload: RoomInsert) => supabase.from("rooms").insert(payload);
 export const updateRoom = (id: string, payload: RoomUpdate) => supabase.from("rooms").update(payload).eq("id", id);
 export const removeRoom = (id: string) => supabase.from("rooms").delete().eq("id", id);
