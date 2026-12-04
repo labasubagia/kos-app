@@ -14,6 +14,7 @@ import {
 	todayPct,
 	type TimelineBar,
 	type TimelineBill,
+	type TimelineRoom,
 	type TimelineRow,
 } from "$lib/logic/timeline";
 
