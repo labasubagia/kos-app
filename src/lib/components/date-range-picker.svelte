@@ -2,6 +2,7 @@
 	import { CalendarDate, getLocalTimeZone, type DateValue } from "@internationalized/date";
 	import * as Popover from "$lib/components/ui/popover";
 	import { RangeCalendar } from "$lib/components/ui/range-calendar";
+	import { businessToday } from "$lib/stores/auth.svelte";
 	import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
 
 	// Two-ended date range in one calendar: the first click starts the range, the
@@ -54,6 +55,8 @@
 	});
 
 	const fmt = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+	// An empty range opens on the business month, not the browser's (#224).
+	const businessDate = $derived(isoToCal($businessToday ?? ""));
 	const label = $derived.by(() => {
 		const start = isoToCal(from);
 		const end = isoToCal(to);
@@ -72,6 +75,12 @@
 		<span class="whitespace-nowrap">{label}</span>
 	</Popover.Trigger>
 	<Popover.Content align="end" class="w-auto max-w-[calc(100vw-2rem)] overflow-x-auto p-0">
-		<RangeCalendar bind:value={picked} numberOfMonths={2} class="[--cell-size:--spacing(8)]" captionLayout="dropdown" />
+		<RangeCalendar
+			bind:value={picked}
+			numberOfMonths={2}
+			class="[--cell-size:--spacing(8)]"
+			captionLayout="dropdown"
+			placeholder={isoToCal(from) ?? businessDate}
+		/>
 	</Popover.Content>
 </Popover.Root>

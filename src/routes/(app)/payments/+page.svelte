@@ -12,7 +12,7 @@
 		type PaymentMethod,
 	} from "$lib/db";
 	import { Printer, Receipt, Filter, X, Info } from "@lucide/svelte";
-	import { tenant } from "$lib/stores/auth.svelte.ts";
+	import { tenant, businessToday } from "$lib/stores/auth.svelte.ts";
 	import { Separator } from "$lib/components/ui/separator";
 	import DatePicker from "$lib/components/date-picker.svelte";
 	import * as Table from "$lib/components/ui/table";
@@ -27,7 +27,7 @@
 	import { Button } from "$lib/components/ui/button/index.js";
 
 	import { toast } from "svelte-sonner";
-	import { formatIDR, dateKey, periodKey, periodLabel } from "$lib/logic/bills";
+	import { formatIDR, periodLabel } from "$lib/logic/bills";
 	import { buildRenterChoices, contractOutstanding, payableBills, type ContractOutstanding } from "$lib/logic/payments";
 	import { type SortState } from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
@@ -76,7 +76,7 @@
 
 	// The billing period a bill belongs to is a calendar month in the owner's
 	// timezone, so one value serves the whole page.
-	const currentPeriod = periodKey(new Date());
+	const currentPeriod = $derived(($businessToday ?? "").slice(0, 7));
 
 	// The race guard and page clamping live in createListPage; these are the
 	// plain names the markup and query read.
@@ -90,7 +90,7 @@
 	const loading = $derived(list.loading);
 	let contracts = $state<ContractOption[]>([]);
 	// Defaults to the current month; "" means show all months.
-	let month = $state(periodKey(new Date()));
+	let month = $state(($businessToday ?? "").slice(0, 7));
 
 	// Filter options come from their own queries, so they stay complete no matter
 	// which page of payments is loaded.
@@ -405,7 +405,7 @@
 		// The RPC already defaults p_date to current_date, so an empty field books
 		// today while looking like a required field left blank. Show the day the
 		// payment will actually land on.
-		payDate = dateKey(new Date());
+		payDate = $businessToday ?? "";
 		payNotes = "";
 		payResult = null;
 		allocationOpen = false;

@@ -14,7 +14,8 @@
 	import { BedDouble, Wallet, AlertTriangle, CalendarClock, CircleDollarSign, MapPin } from "@lucide/svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { resolve } from "$app/paths";
-	import { formatIDR, periodKey, periodLabel } from "$lib/logic/bills";
+	import { formatIDR, periodLabel } from "$lib/logic/bills";
+	import { businessToday } from "$lib/stores/auth.svelte.ts";
 	import {
 		arrearsByContract,
 		balanceAfter,
@@ -79,12 +80,15 @@
 	const balance = $derived(balanceAfter(previous, net));
 
 	const idr = formatIDR;
-	const now = new Date();
+	// The business day comes from the database (auth store), loaded before this page
+	// mounts: "today", the default month and the occupancy snapshot are the
+	// business's, not the browser's (#224).
+	const todayIso = $derived($businessToday ?? "");
+	const thisMonth = $derived(todayIso.slice(0, 7));
 
 	// Month driving every widget; "" means all months (all-time / current state).
-	let month = $state(periodKey(now));
-	const thisMonth = periodKey(now);
-	const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+	let month = $state(($businessToday ?? "").slice(0, 7));
+	const today = $derived(todayIso);
 	const incomeLabel = $derived(
 		!month ? "Income (all time)" : month === thisMonth ? "Income this month" : `Income ${periodLabel(month)}`,
 	);

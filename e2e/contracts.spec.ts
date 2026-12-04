@@ -45,14 +45,19 @@ test("check-in dialog shows names, prefills the rent and books a calendar start 
 	await test.step("the start date comes from the calendar and the row lands active", async () => {
 		const startTrigger = dlg.locator("[data-slot=date-picker-trigger]").first();
 		await expect(startTrigger).toContainText("Select start date");
-		const start = new Date();
+		// The business day as a local civil date: the picker labels its cells with the
+		// local calendar, and the assertion names the same YYYY-MM-DD string, so the
+		// test does not depend on the runner's zone (#224).
+		const startIso = isoDate();
+		const [y, m, d] = startIso.split("-").map(Number);
+		const start = new Date(y, m - 1, d, 12);
 		await pickDate(page, startTrigger, start);
 		await expect(startTrigger).not.toContainText("Select start date");
 
 		await dlg.getByRole("button", { name: "Check in" }).click();
 		const row = page.locator("tbody tr", { hasText: renter });
 		await expect(row.getByText("Active")).toBeVisible();
-		await expect(row).toContainText(isoDate(start));
+		await expect(row).toContainText(startIso);
 	});
 });
 

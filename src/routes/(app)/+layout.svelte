@@ -18,7 +18,7 @@
 	} from "@lucide/svelte";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
-	import { tenant, user, requireAuth, signOut } from "$lib/stores/auth.svelte";
+	import { tenant, user, businessToday, requireAuth, refresh, signOut } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { Avatar, AvatarFallback } from "$lib/components/ui/avatar";
 	import * as Separator from "$lib/components/ui/separator";
@@ -245,7 +245,17 @@
 			transition:fade={{ duration: 120 }}
 		>
 			{#if ready}
-				<div data-testid="app-ready">{@render children()}</div>
+				{#if $businessToday}
+					<div data-testid="app-ready">{@render children()}</div>
+				{:else}
+					<div class="flex h-full flex-col items-center justify-center gap-2 text-center">
+						<p class="font-medium">Could not load the business date</p>
+						<p class="max-w-md text-sm text-muted-foreground">
+							The server did not answer <span class="font-mono">business_today()</span>, so no page can name this month.
+						</p>
+						<Button variant="outline" size="sm" onclick={() => void refresh()}>Retry</Button>
+					</div>
+				{/if}
 			{:else}
 				<div class="flex h-full items-center justify-center text-muted-foreground">Loading…</div>
 			{/if}
