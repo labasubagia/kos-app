@@ -19,12 +19,14 @@
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import * as Dialog from "$lib/components/ui/dialog";
+	import * as Input from "$lib/components/ui/input";
 	import { Plus, Trash2, Info, AlertTriangle } from "@lucide/svelte";
 	import { toast } from "svelte-sonner";
 	import { formatIDR, isWithinStayWindow, periodLabel } from "$lib/logic/bills";
 	import { tenant, businessToday } from "$lib/stores/auth.svelte";
 	import MonthFilter from "$lib/components/month-filter.svelte";
 	import { type SortState } from "$lib/sorting";
+	import { debouncedValue } from "$lib/debounced.svelte";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
@@ -108,21 +110,31 @@
 	let filterBuilding = $state("");
 	let filterRoom = $state("");
 	let filterStatus = $state("");
+	let filterSearch = $state("");
+	const searchQuery = debouncedValue(() => filterSearch);
 	let sorts = $state<SortState<SortKey>[]>([]);
 
 	function hasActiveFilters() {
 		return (
-			filterRenter !== "" || filterLocation !== "" || filterBuilding !== "" || filterRoom !== "" || filterStatus !== ""
+			filterSearch !== "" ||
+			filterRenter !== "" ||
+			filterLocation !== "" ||
+			filterBuilding !== "" ||
+			filterRoom !== "" ||
+			filterStatus !== ""
 		);
 	}
 
-	// The arrears table follows the renter/location/building/room filters only, so
-	// its empty state must not blame a status filter it never applies.
+	// The arrears table follows the renter/location/building/room filters and the
+	// search only, so its empty state must not blame a status filter it never applies.
 	function hasArrearsFilters() {
-		return filterRenter !== "" || filterLocation !== "" || filterBuilding !== "" || filterRoom !== "";
+		return (
+			filterSearch !== "" || filterRenter !== "" || filterLocation !== "" || filterBuilding !== "" || filterRoom !== ""
+		);
 	}
 
 	function clearFilters() {
+		filterSearch = "";
 		filterRenter = "";
 		filterLocation = "";
 		filterBuilding = "";
@@ -222,6 +234,7 @@
 		page,
 		pageSize,
 		period: selectedMonth,
+		search: searchQuery(),
 		renter: filterRenter,
 		location: filterLocation,
 		building: filterBuilding,
@@ -268,7 +281,16 @@
 
 	// A filter or sort change starts again from the first page.
 	const filterSignature = $derived(
-		JSON.stringify([selectedMonth, filterRenter, filterLocation, filterBuilding, filterRoom, filterStatus, sorts]),
+		JSON.stringify([
+			selectedMonth,
+			searchQuery(),
+			filterRenter,
+			filterLocation,
+			filterBuilding,
+			filterRoom,
+			filterStatus,
+			sorts,
+		]),
 	);
 	let lastSignature = "";
 	$effect(() => {
@@ -296,6 +318,7 @@
 	let arrearsBalance = $state(0);
 
 	const arrearsQuery = $derived({
+		search: searchQuery(),
 		renter: filterRenter,
 		location: filterLocation,
 		building: filterBuilding,
@@ -483,7 +506,8 @@
 	<!-- Toolbar: filters + sort on the left, generation controls on the right -->
 	<FilterBar
 		activeFilters={hasActiveFilters()}
-		activeCount={(filterRenter ? 1 : 0) +
+		activeCount={(filterSearch ? 1 : 0) +
+			(filterRenter ? 1 : 0) +
 			(filterLocation ? 1 : 0) +
 			(filterBuilding ? 1 : 0) +
 			(filterRoom ? 1 : 0) +
@@ -495,6 +519,14 @@
 		columns={COLUMNS}
 		storageKey="kos.columns.bills"
 	>
+		{#snippet searchField()}
+			<Input.Root
+				id="filter-search"
+				bind:value={filterSearch}
+				placeholder="Search bills..."
+				aria-label="Search bills"
+			/>
+		{/snippet}
 		{#snippet fields()}
 			<div>
 				<Label class="text-sm font-medium">Renter</Label>

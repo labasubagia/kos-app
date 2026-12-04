@@ -9,6 +9,7 @@ import {
 	likePattern,
 	pageRange,
 	pageSummary,
+	searchFilter,
 	totalPages,
 	type ListBuilder,
 } from "$lib/list-query";
@@ -90,6 +91,23 @@ describe("applyFilters", () => {
 			{ column: "end_date", op: "or", value: "end_date.gte.2026-01-01,end_date.is.null" },
 		]);
 		expect(builder.calls).toEqual([["or", "end_date.gte.2026-01-01,end_date.is.null"]]);
+	});
+});
+
+describe("searchFilter", () => {
+	it("adds no predicate for an empty search", () => {
+		expect(searchFilter(["name", "notes"], "")).toEqual([]);
+		expect(searchFilter(["name", "notes"], null)).toEqual([]);
+	});
+
+	it("ORs every text column and escapes the value", () => {
+		expect(searchFilter(["renter_name", "notes"], "a,b")).toEqual([
+			{ column: "renter_name", op: "or", value: 'renter_name.ilike."%a,b%",notes.ilike."%a,b%"' },
+		]);
+	});
+
+	it("adds no predicate when there is no column to search", () => {
+		expect(searchFilter([], "budi")).toEqual([]);
 	});
 });
 

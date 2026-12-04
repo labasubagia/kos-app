@@ -56,6 +56,24 @@ export function likePattern(value: string): string {
 	return `"${pattern.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
+/**
+ * One OR predicate over the text columns of a list view.
+ *
+ * PostgREST reads the OR expression as `or=(col.ilike."%x%",...)`, and
+ * `likePattern()` escapes the value so a typed comma, quote or `%` cannot
+ * change the expression. Empty means "no predicate", like the dropdowns.
+ */
+export function searchFilter(columns: string[], value: string | null | undefined): ListFilter[] {
+	if (!value || columns.length === 0) return [];
+	return [
+		{
+			column: columns[0],
+			op: "or",
+			value: columns.map((column) => `${column}.ilike.${likePattern(value)}`).join(","),
+		},
+	];
+}
+
 /** Skip empty filter values so "all ..." selections add no predicate. */
 export function applyFilters<B extends ListBuilder>(query: B, filters: ListFilter[]): B {
 	let out = query;

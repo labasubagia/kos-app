@@ -25,6 +25,7 @@
 	import { formatIDR } from "$lib/logic/bills";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { type SortState } from "$lib/sorting";
+	import { debouncedValue } from "$lib/debounced.svelte";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
@@ -89,6 +90,8 @@
 	let filterLocation = $state("");
 	let filterBuilding = $state("");
 	let filterRoom = $state("");
+	let filterSearch = $state("");
+	const searchQuery = debouncedValue(() => filterSearch);
 	let dateRange = $state<ComponentProps<typeof RangeCalendar>["value"]>(undefined);
 	let rangeOpen = $state(false);
 	const rangeFrom = $derived(dateRange?.start ? dateRange.start.toString() : "");
@@ -107,6 +110,7 @@
 	const query = $derived({
 		page,
 		pageSize,
+		search: searchQuery(),
 		renter: filterRenter,
 		location: filterLocation,
 		building: filterBuilding,
@@ -163,7 +167,16 @@
 
 	// A filter or sort change starts again from the first page.
 	const filterSignature = $derived(
-		JSON.stringify([filterRenter, filterLocation, filterBuilding, filterRoom, rangeFrom, rangeTo, sorts]),
+		JSON.stringify([
+			searchQuery(),
+			filterRenter,
+			filterLocation,
+			filterBuilding,
+			filterRoom,
+			rangeFrom,
+			rangeTo,
+			sorts,
+		]),
 	);
 	let lastSignature = "";
 	$effect(() => {
@@ -233,6 +246,7 @@
 	];
 
 	function clearFilters() {
+		filterSearch = "";
 		filterRenter = "";
 		filterLocation = "";
 		filterBuilding = "";
@@ -242,6 +256,7 @@
 
 	function hasActiveFilters() {
 		return (
+			filterSearch !== "" ||
 			filterRenter !== "" ||
 			filterLocation !== "" ||
 			filterBuilding !== "" ||
@@ -419,7 +434,8 @@
 
 	<FilterBar
 		activeFilters={hasActiveFilters()}
-		activeCount={(filterRenter ? 1 : 0) +
+		activeCount={(filterSearch ? 1 : 0) +
+			(filterRenter ? 1 : 0) +
 			(filterLocation ? 1 : 0) +
 			(filterBuilding ? 1 : 0) +
 			(filterRoom ? 1 : 0) +
@@ -431,6 +447,14 @@
 		columns={COLUMNS}
 		storageKey="kos.columns.contracts"
 	>
+		{#snippet searchField()}
+			<Input.Root
+				id="filter-search"
+				bind:value={filterSearch}
+				placeholder="Search contracts..."
+				aria-label="Search contracts"
+			/>
+		{/snippet}
 		{#snippet fields()}
 			<div>
 				<Label class="text-sm font-medium">Renter</Label>

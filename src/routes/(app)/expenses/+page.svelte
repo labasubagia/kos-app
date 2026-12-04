@@ -25,6 +25,7 @@
 
 	import { FieldCombobox, FilterCombobox } from "$lib/components/ui/combobox/index.js";
 	import { type SortState } from "$lib/sorting";
+	import { debouncedValue } from "$lib/debounced.svelte";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
 	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
@@ -193,6 +194,8 @@
 	let filterCategory = $state<string>("");
 	let filterLocation = $state<string>("");
 	let filterBuilding = $state<string>("");
+	let filterSearch = $state("");
+	const searchQuery = debouncedValue(() => filterSearch);
 
 	// Derived: unique locations from buildings
 	const expenseLocations = $derived(
@@ -249,6 +252,7 @@
 	];
 
 	function clearFilters() {
+		filterSearch = "";
 		filterCategory = "";
 		filterLocation = "";
 		filterBuilding = "";
@@ -256,13 +260,16 @@
 	}
 
 	function hasActiveFilters() {
-		return month !== "" || filterCategory !== "" || filterLocation !== "" || filterBuilding !== "";
+		return (
+			month !== "" || filterSearch !== "" || filterCategory !== "" || filterLocation !== "" || filterBuilding !== ""
+		);
 	}
 
 	const query = $derived({
 		page,
 		pageSize,
 		month,
+		search: searchQuery(),
 		category: filterCategory,
 		location: filterLocation,
 		buildingId: filterBuilding,
@@ -277,7 +284,9 @@
 	});
 
 	// A filter or sort change starts again from the first page.
-	const filterSignature = $derived(JSON.stringify([month, filterCategory, filterLocation, filterBuilding, sorts]));
+	const filterSignature = $derived(
+		JSON.stringify([month, searchQuery(), filterCategory, filterLocation, filterBuilding, sorts]),
+	);
 	let lastSignature = "";
 	$effect(() => {
 		if (filterSignature === lastSignature) return;
@@ -298,7 +307,11 @@
 
 	<FilterBar
 		activeFilters={hasActiveFilters()}
-		activeCount={(month ? 1 : 0) + (filterCategory ? 1 : 0) + (filterLocation ? 1 : 0) + (filterBuilding ? 1 : 0)}
+		activeCount={(month ? 1 : 0) +
+			(filterSearch ? 1 : 0) +
+			(filterCategory ? 1 : 0) +
+			(filterLocation ? 1 : 0) +
+			(filterBuilding ? 1 : 0)}
 		onClear={clearFilters}
 		bind:sorts
 		sortOptions={SORT_OPTIONS}
@@ -306,6 +319,14 @@
 		columns={COLUMNS}
 		storageKey="kos.columns.expenses"
 	>
+		{#snippet searchField()}
+			<Input
+				id="filter-search"
+				bind:value={filterSearch}
+				placeholder="Search expenses..."
+				aria-label="Search expenses"
+			/>
+		{/snippet}
 		{#snippet fields()}
 			<div>
 				<Label class="text-sm font-medium">Month</Label>

@@ -2,6 +2,7 @@
 // lists their dialogs need.
 import { supabase } from "$lib/supabase";
 import { optionalFilter, paged, type ListSortColumn, type PageArgs } from "$lib/data/list";
+import { searchFilter } from "$lib/list-query";
 
 const CONTRACT_SORTS: Record<string, ListSortColumn> = {
 	renter: { column: "renter_name" },
@@ -22,6 +23,7 @@ export const listContractsPage = (
 		/** Keep contracts whose stay window overlaps from..to (YYYY-MM-DD). */
 		from?: string;
 		to?: string;
+		search?: string;
 	} = {},
 ) =>
 	paged(
@@ -29,6 +31,7 @@ export const listContractsPage = (
 		{
 			...args,
 			filters: [
+				...searchFilter(["renter_name", "room_name", "building_name", "location_name"], args.search),
 				...optionalFilter("renter_name", "eq", args.renter),
 				...optionalFilter("location_name", "eq", args.location),
 				...optionalFilter("building_name", "eq", args.building),

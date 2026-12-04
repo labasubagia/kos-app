@@ -30,6 +30,7 @@
 	import { formatIDR, periodLabel } from "$lib/logic/bills";
 	import { buildRenterChoices, contractOutstanding, payableBills, type ContractOutstanding } from "$lib/logic/payments";
 	import { type SortState } from "$lib/sorting";
+	import { debouncedValue } from "$lib/debounced.svelte";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
 	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
@@ -106,11 +107,14 @@
 	let filterRoom = $state("");
 	let filterPeriod = $state("");
 	let filterMethod = $state("");
+	let filterSearch = $state("");
+	const searchQuery = debouncedValue(() => filterSearch);
 	let sorts = $state<SortState<SortKey>[]>([]);
 
 	function hasActiveFilters() {
 		return (
 			month !== "" ||
+			filterSearch !== "" ||
 			filterRenter !== "" ||
 			filterLocation !== "" ||
 			filterBuilding !== "" ||
@@ -121,6 +125,7 @@
 	}
 
 	function clearFilters() {
+		filterSearch = "";
 		filterRenter = "";
 		filterLocation = "";
 		filterBuilding = "";
@@ -217,6 +222,7 @@
 		page,
 		pageSize,
 		month,
+		search: searchQuery(),
 		renter: filterRenter,
 		location: filterLocation,
 		building: filterBuilding,
@@ -285,6 +291,7 @@
 	const filterSignature = $derived(
 		JSON.stringify([
 			month,
+			searchQuery(),
 			filterRenter,
 			filterLocation,
 			filterBuilding,
@@ -495,6 +502,7 @@
 	<FilterBar
 		activeFilters={hasActiveFilters()}
 		activeCount={(month ? 1 : 0) +
+			(filterSearch ? 1 : 0) +
 			(filterRenter ? 1 : 0) +
 			(filterLocation ? 1 : 0) +
 			(filterBuilding ? 1 : 0) +
@@ -508,6 +516,14 @@
 		columns={COLUMNS}
 		storageKey="kos.columns.payments"
 	>
+		{#snippet searchField()}
+			<Input.Root
+				id="filter-search"
+				bind:value={filterSearch}
+				placeholder="Search payments..."
+				aria-label="Search payments"
+			/>
+		{/snippet}
 		{#snippet fields()}
 			<div>
 				<Label class="text-sm font-medium">Month</Label>

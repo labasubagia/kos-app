@@ -1,6 +1,7 @@
 // Expenses.
 import { supabase } from "$lib/supabase";
 import { optionalFilter, paged, type ListSortColumn, type PageArgs } from "$lib/data/list";
+import { searchFilter } from "$lib/list-query";
 import { periodRange } from "$lib/logic/bills";
 import type { ExpenseInsert, ExpenseUpdate } from "$lib/data/schema";
 
@@ -14,7 +15,7 @@ const EXPENSE_SORTS: Record<string, ListSortColumn> = {
 
 // `month` (YYYY-MM) limits rows to that month; omit it for all expenses.
 export const listExpensesPage = (
-	args: PageArgs & { month?: string; category?: string; location?: string; buildingId?: string } = {},
+	args: PageArgs & { month?: string; category?: string; location?: string; buildingId?: string; search?: string } = {},
 ) => {
 	const monthRange = args.month ? periodRange(args.month) : null;
 	return paged(
@@ -22,6 +23,7 @@ export const listExpensesPage = (
 		{
 			...args,
 			filters: [
+				...searchFilter(["notes", "category", "location_name", "building_name"], args.search),
 				...optionalFilter("category", "eq", args.category),
 				...optionalFilter("location_name", "eq", args.location),
 				...optionalFilter("building_id", "eq", args.buildingId),
