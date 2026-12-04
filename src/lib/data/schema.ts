@@ -29,10 +29,14 @@ export interface TenantRow {
 	name: string;
 	created_at: string;
 	invoice_incoming_days: number;
+	grace_days: number;
+	late_fee_per_period: number;
 }
 export interface TenantInsert {
 	name: string;
 	invoice_incoming_days?: number;
+	grace_days?: number;
+	late_fee_per_period?: number;
 }
 export type TenantUpdate = Partial<TenantInsert>;
 

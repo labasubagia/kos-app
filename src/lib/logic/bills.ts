@@ -18,6 +18,17 @@ export function isWithinStayWindow(period: string, startDate: string, endDate: s
 	return period >= startDate.slice(0, 7) && (endDate === null || period <= endDate.slice(0, 7));
 }
 
+/**
+ * The due date of a period: the check-in day, clamped to that month's last day.
+ * Mirrors `public.due_date_for(period, start_date)`; display-only.
+ */
+export function dueDateFor(period: string, startDate: string): string {
+	const [year, month] = period.split("-").map(Number);
+	const lastDay = new Date(year, month, 0).getDate();
+	const day = Math.min(Number(startDate.slice(8, 10)), lastDay);
+	return `${period}-${String(day).padStart(2, "0")}`;
+}
+
 /** Amount = rent + late fee if prior period unpaid past its grace window. */
 export function billAmount(input: BillInput): number {
 	const late = input.previousPeriodUnpaid && input.previousPeriodPastGrace ? input.lateFee : 0;

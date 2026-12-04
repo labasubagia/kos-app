@@ -2,7 +2,7 @@
 
 ## Core invariants
 1. **One active contract per room.** Two active contracts must never reference the same room.
-2. **Check-in** is only allowed on a room with status `Available`. On success the room becomes `Occupied`.
+2. **Check-in** is only allowed on a room with status `Available`. On success the room becomes `Occupied`. Grace days and the late fee come from the workspace defaults; the dialog shows the resolved policy and can override it for that contract. The first bill is due on the check-in date, and the dialog shows the derived due day before submit.
 3. **Check-out / termination** closes the active contract → the room becomes `Available`.
 4. **Deposit (security deposit)** is received at check-in; returned at check-out minus arrears and damage deductions.
 5. **Monthly bill** is created one per active contract per period (month). Amount = monthly rent + late fee if the previous period was unpaid past the grace period. It is due on the contract's check-in day, clamped to the month's last day (see *Due date*).

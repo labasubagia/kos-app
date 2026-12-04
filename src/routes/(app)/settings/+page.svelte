@@ -14,12 +14,17 @@
 	// Mirrors the tenants.invoice_incoming_days check constraint.
 	const MAX_INCOMING_DAYS = 90;
 	const DEFAULT_INCOMING_DAYS = 7;
+	const MAX_GRACE_DAYS = 365;
 
 	let formName = $state("");
 	let incomingDays = $state<number | null>(DEFAULT_INCOMING_DAYS);
+	let graceDays = $state<number | null>(0);
+	let lateFee = $state<number | null>(0);
 	// What the database currently holds, so a save only sends what changed.
 	let savedName = $state("");
 	let savedIncomingDays = $state(DEFAULT_INCOMING_DAYS);
+	let savedGraceDays = $state(0);
+	let savedLateFee = $state(0);
 	// False while the incoming-window column is missing (migration not applied
 	// yet). The rest of the page keeps working and only the name is written.
 	let incomingAvailable = $state(true);
@@ -32,6 +37,10 @@
 		savedName = tenantName;
 		incomingDays = DEFAULT_INCOMING_DAYS;
 		savedIncomingDays = DEFAULT_INCOMING_DAYS;
+		graceDays = 0;
+		lateFee = 0;
+		savedGraceDays = 0;
+		savedLateFee = 0;
 		incomingAvailable = true;
 
 		const { data, error } = await getTenantSettings(tenantId);
@@ -41,11 +50,20 @@
 			incomingAvailable = false;
 			return;
 		}
-		const row = data as { name: string; invoice_incoming_days: number };
+		const row = data as {
+			name: string;
+			invoice_incoming_days: number;
+			grace_days: number;
+			late_fee_per_period: number;
+		};
 		formName = row.name;
 		savedName = row.name;
 		incomingDays = row.invoice_incoming_days;
 		savedIncomingDays = row.invoice_incoming_days;
+		graceDays = row.grace_days;
+		lateFee = row.late_fee_per_period;
+		savedGraceDays = row.grace_days;
+		savedLateFee = row.late_fee_per_period;
 	}
 
 	// The tenant context arrives asynchronously (auth init), so load once it is
@@ -76,10 +94,25 @@
 			toast.error(`Incoming window must be a whole number between 0 and ${MAX_INCOMING_DAYS}`);
 			return;
 		}
+		if (graceDays === null || !Number.isInteger(graceDays) || graceDays < 0 || graceDays > MAX_GRACE_DAYS) {
+			toast.error(`Grace days must be a whole number between 0 and ${MAX_GRACE_DAYS}`);
+			return;
+		}
+		if (lateFee === null || !Number.isFinite(lateFee) || lateFee < 0) {
+			toast.error("Late fee must be zero or more");
+			return;
+		}
 
-		const payload: { name?: string; invoice_incoming_days?: number } = {};
+		const payload: {
+			name?: string;
+			invoice_incoming_days?: number;
+			grace_days?: number;
+			late_fee_per_period?: number;
+		} = {};
 		if (name !== savedName) payload.name = name;
 		if (incomingAvailable && days !== savedIncomingDays) payload.invoice_incoming_days = days as number;
+		if (graceDays !== savedGraceDays) payload.grace_days = graceDays;
+		if (lateFee !== savedLateFee) payload.late_fee_per_period = lateFee;
 		if (Object.keys(payload).length === 0) {
 			toast.info("No changes");
 			return;
@@ -151,6 +184,37 @@
 						Not available for this boarding house yet — it appears after the next database update.
 					</p>
 				{/if}
+			</div>
+
+			<Separator.Root />
+
+			<div class="grid grid-cols-2 gap-4">
+				<div class="grid gap-2">
+					<Label.Root for="grace-days">Grace days</Label.Root>
+					<Input.Root
+						id="grace-days"
+						type="number"
+						min="0"
+						max={MAX_GRACE_DAYS}
+						bind:value={graceDays}
+						disabled={saving || !isOwner}
+					/>
+					<p class="text-xs text-muted-foreground">Days after the due date before a late fee applies.</p>
+				</div>
+				<div class="grid gap-2">
+					<Label.Root for="late-fee">Late fee per period (IDR)</Label.Root>
+					<Input.Root
+						id="late-fee"
+						type="number"
+						min="0"
+						step="any"
+						bind:value={lateFee}
+						disabled={saving || !isOwner}
+					/>
+					<p class="text-xs text-muted-foreground">
+						Added to a bill when the previous period is past its grace window.
+					</p>
+				</div>
 			</div>
 
 			{#if isOwner}
