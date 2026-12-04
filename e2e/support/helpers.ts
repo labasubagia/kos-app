@@ -1,7 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { dialog, expectAppShell, fillByLabel, openPopover, selectOption } from "./harness";
 import { type SupabaseClient } from "@supabase/supabase-js";
-import { insertOne } from "../../tests/support/own-tenant";
+import { OWN_TENANT_PASSWORD, insertOne } from "../../tests/support/own-tenant";
+import { hasServiceCreds, serviceClient } from "../../tests/support/service";
 import { resolveTenant } from "../../tests/support/tenant-reset";
 import { isoDate, shiftPeriod } from "../../tests/support/dates";
 
@@ -355,6 +356,33 @@ export async function seedFixtures(
 		monthly_rent: Number(opts.rent),
 	});
 	return { locationId, buildingId, roomId, renterId, contractId };
+}
+
+/**
+ * Create an auth account with no tenant, for `invite_member`.
+ *
+ * The rule is one membership per user, so an account made by `ownTenantClient`
+ * already owns a workspace and `invite_member` refuses it. An invitee has to be
+ * a bare account - it can sign in, but has never created a tenant.
+ */
+export async function seedAccount(label: string): Promise<{ email: string; dispose: () => Promise<void> }> {
+	if (!hasServiceCreds()) throw new Error("seedAccount: a service role key is required");
+	const admin = serviceClient();
+	const email = `${label}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}@test.dev`;
+	const { data, error } = await admin.auth.admin.createUser({
+		email,
+		password: OWN_TENANT_PASSWORD,
+		email_confirm: true,
+	});
+	if (error || !data.user) throw new Error(`seedAccount ${email}: ${error?.message ?? "no user"}`);
+	const id = data.user.id;
+	return {
+		email,
+		dispose: async () => {
+			const { error: deleteErr } = await admin.auth.admin.deleteUser(id);
+			if (deleteErr) throw new Error(`seedAccount cleanup (${email}): ${deleteErr.message}`);
+		},
+	};
 }
 
 export { generateBillsApi } from "../../tests/support/db";
