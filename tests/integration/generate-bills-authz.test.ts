@@ -14,26 +14,8 @@ import { wipeTenant } from "../support/tenant-reset";
 const SKIP = !(SUPABASE_URL && SUPABASE_ANON_KEY && hasServiceCreds());
 const PASSWORD = "test-pass-123";
 
-/**
- * Run the unscoped cron entry point, retrying once if a concurrent tenant deletion
- * broke the sweep.
- *
- * `generate_bills` loops over every contract, one statement per row, so a tenant that
- * another integration file deletes mid-sweep makes one insert violate
- * `bills_contract_tenant_fkey` - and the whole call fails, not just that row. This
- * file tests the cron's *authority*; the sweep's lack of per-row resilience is a
- * product-side gap, filed as #201.
- */
-async function cronGenerate(
-	admin: SupabaseClient,
-	period: string,
-): Promise<{ data: number | null; error: { code?: string; message: string } | null }> {
-	type CronResult = { data: number | null; error: { code?: string; message: string } | null };
-	const call = async () => (await admin.rpc("generate_bills", { p_period: period })) as CronResult;
-	const first = await call();
-	if (first.error?.code !== "23503") return first;
-	return await call();
-}
+/** A cron call result: the row count it wrote, or the Postgres error. */
+type CronResult = { data: number | null; error: { code?: string; message: string } | null };
 const period = isoPeriod();
 
 /** The period `offset` months from this one, in the business timezone. */
@@ -260,11 +242,31 @@ describe.skipIf(SKIP)("generate_bills tenant scoping", () => {
 		const aContract = await seedContract(a.client, a.tenantId, "cron-a");
 		const bContract = await seedContract(b.client, b.tenantId, "cron-b");
 
-		const { data, error } = await cronGenerate(admin, period);
+		const { data, error } = (await admin.rpc("generate_bills", { p_period: period })) as CronResult;
 		expect(error, `cron generate_bills: ${error?.message}`).toBeNull();
 		expect(data).toBeGreaterThanOrEqual(2);
 		expect(await billCount(aContract)).toBe(1);
 		expect(await billCount(bContract)).toBe(1);
+	}, 60_000);
+
+	// #201: one owner's departure must not stop the sweep for everyone else. This
+	// variant deletes the workspace *before* the call, so it is deterministic; the
+	// mid-sweep race the issue names is what the removed retry used to hide.
+	it("bills the remaining tenants after one workspace is deleted", async () => {
+		const gone = await makeOwner("gone");
+		const kept = await makeOwner("kept");
+		await seedContract(gone.client, gone.tenantId, "gone");
+		const keptContract = await seedContract(kept.client, kept.tenantId, "kept");
+
+		// Cascades the contract and any bill of that tenant, exactly like an owner
+		// closing their boarding house.
+		const { error: deleteErr } = await admin.from("tenants").delete().eq("id", gone.tenantId);
+		expect(deleteErr, `delete the departed workspace: ${deleteErr?.message}`).toBeNull();
+
+		const { data, error } = (await admin.rpc("generate_bills", { p_period: period })) as CronResult;
+		expect(error, `cron generate_bills after a workspace deletion: ${error?.message}`).toBeNull();
+		expect(data, "the departed workspace contributes no bill").toBeGreaterThanOrEqual(1);
+		expect(await billCount(keptContract), "the remaining tenant is still billed").toBe(1);
 	}, 60_000);
 
 	it("does not expose the billing RPCs to anon", async () => {

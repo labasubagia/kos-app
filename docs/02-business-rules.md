@@ -20,6 +20,7 @@ Transitions happen only via contracts (Occupied) or admin action (Available/Main
 
 ## Bills & payments
 - One bill per period per contract. Period is marked `year-month`.
+- **A sweep is not all-or-nothing.** A workspace deleted while `generate_bills` is running — an owner closing the boarding house at month-end, exactly when the cron fires — is skipped with a warning and the remaining contracts are still billed; the returned count covers only what was written. Only the tenant/contract foreign keys are treated as that race; any other integrity error still aborts the call.
 - Bill generation is restricted to periods inside the contract's stay window — never earlier than the check-in month and never after the check-out month (`generate_bills` rejects such periods).
 - Bills can be deleted from the bills list for corrections; deleting a bill also deletes its payments.
 - Payments **can be partial**. Bill status: `Unpaid` / `Partial` / `Paid`.
