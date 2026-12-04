@@ -131,11 +131,16 @@ describe("CI runs the same containers as local", () => {
 		expect(workflow).toContain("COMPOSE_ENGINE: docker");
 	});
 
-	it("tells the runner-side vitest the e2e api port, not the dev one", () => {
+	it("derives the runner-side vitest env from the compose files", () => {
 		// These DB flows stay on the runner while only the stack is containerized, and
-		// tests/support/local-env.ts defaults to 54321 — the dev stack's port.
-		const api = envValue("API_PORT");
-		expect(workflow).toContain(`PUBLIC_SUPABASE_URL: http://127.0.0.1:${api}`);
+		// tests/support/local-env.ts defaults to the dev stack's 54321 — so the
+		// workflow reads the api port from compose.e2e.env and the anon key from the
+		// app service rather than carrying a third copy of either.
+		expect(workflow).toContain("compose.e2e.env");
+		expect(workflow).toContain("PUBLIC_SUPABASE_ANON_KEY");
+		expect(workflow).toMatch(/API_PORT/);
+		// No hard-coded e2e port in the workflow: it must follow compose.e2e.env.
+		expect(workflow).not.toContain(`127.0.0.1:${envValue("API_PORT")}`);
 	});
 
 	it("takes the report directories back before the flake report writes", () => {
