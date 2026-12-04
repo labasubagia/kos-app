@@ -53,10 +53,15 @@ jobs:
 
       # `config --images` is the list both stacks actually run, straight from the
       # piped files — no second copy of the tags to drift from compose.yaml.
+      #
+      # `--profile e2e` is load-bearing: the `playwright` service sits behind that
+      # profile, and without it `config --images` lists the five stack images and
+      # silently omits the 2.6 GB browser bundle — the guard below caught exactly
+      # that on the first run (issue #235).
       - name: List and pull every image the stacks reference
         run: |
           set -euo pipefail
-          docker compose -p kos-app-e2e --env-file compose.e2e.env \
+          docker compose --profile e2e -p kos-app-e2e --env-file compose.e2e.env \
             -f compose.yaml -f compose.e2e.yaml config --images | sort -u > /tmp/images.txt
           cat /tmp/images.txt
           grep -q 'public.ecr.aws/supabase/postgres:' /tmp/images.txt || {
@@ -67,7 +72,10 @@ jobs:
             echo "image list is missing the Playwright image -- refusing to cache a partial tar" >&2
             exit 1
           }
-          xargs -r docker pull < /tmp/images.txt
+          # `-n1`: `docker pull` takes exactly one image, and xargs would hand it the
+          # whole list (`docker: 'docker pull' requires 1 argument`, #235). `docker
+          # save` below does take several, so the saves stay batched.
+          xargs -r -n1 docker pull < /tmp/images.txt
           grep -v 'mcr.microsoft.com/playwright:' /tmp/images.txt > /tmp/base-images.txt
           grep 'mcr.microsoft.com/playwright:' /tmp/images.txt > /tmp/playwright-images.txt
 

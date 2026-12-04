@@ -151,6 +151,17 @@ describe("CI runs the same containers as local", () => {
 		expect(chown).toBeLessThan(workflow.indexOf("node scripts/e2e-flaky-report.mjs"));
 	});
 
+	it("enables the e2e profile when listing images to save", () => {
+		// The `playwright` service is behind `profiles: [e2e]`, so a bare
+		// `config --images` lists the five stack images and silently omits the 2.6 GB
+		// browser bundle — the seeder's guard failed on exactly that (#235).
+		expect(seeder).toContain("docker compose --profile e2e");
+		expect(seeder).toContain("config --images");
+		// `docker pull` takes one image; xargs without `-n1` hands it the whole list
+		// (`requires 1 argument`, #235). `docker save` does take several.
+		expect(seeder).toContain("xargs -r -n1 docker pull");
+	});
+
 	it("caches the image tars the seeder writes, keyed on the compose files", () => {
 		// A key mismatch is a job that silently pulls 2.6 GB on every run instead of
 		// restoring; both sides hash the same files on purpose.
