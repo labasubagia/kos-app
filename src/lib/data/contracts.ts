@@ -78,6 +78,21 @@ export const checkInContract = (input: {
 	p_late_fee_per_period: number;
 }) => supabase.rpc("check_in_contract", input);
 
+/** Create the renter and the contract in one transaction (issue #177). */
+export const checkInContractWithRenter = (input: {
+	p_renter_name: string;
+	p_renter_phone: string;
+	p_room_id: string;
+	p_start_date: string;
+	p_end_date?: string | null;
+	p_monthly_rent: number;
+	p_deposit: number;
+	p_grace_days: number;
+	p_late_fee_per_period: number;
+	p_renter_email?: string | null;
+	p_renter_nik?: string | null;
+}) => supabase.rpc("check_in_contract_with_renter", input);
+
 export const extendContract = (input: { p_contract_id: string; p_new_end_date: string }) =>
 	supabase.rpc("extend_contract", input);
 
