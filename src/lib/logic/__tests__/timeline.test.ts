@@ -12,8 +12,9 @@ import {
 	shiftMonth,
 	timelineRows,
 	todayPct,
+	type TimelineBar,
 	type TimelineBill,
-	type TimelineRoom,
+	type TimelineRow,
 } from "$lib/logic/timeline";
 
 // December 2026 has 31 days; used as the fixed test window throughout.
@@ -218,35 +219,26 @@ describe("billingSummary", () => {
 	});
 });
 
-describe("isVacantNow", () => {
-	const row = (bars: { state: "active" | "ended" | "upcoming" }[]): Parameters<typeof isVacantNow>[0] =>
-		({
-			room_id: "r1",
-			room_name: "A-1",
-			building_name: "B",
-			location_name: "L",
-			bars: bars.map((b, i) => ({
-				contract_id: `c${i}`,
-				renter_name: "X",
-				monthly_rent: 0,
-				start: "",
-				end: "",
-				left_pct: 0,
-				width_pct: 0,
-				...b,
-			})),
-		}) as Parameters<typeof isVacantNow>[0];
+// Module-scope helper (unicorn/consistent-function-scoping).
+const row = (bars: TimelineBar[]): TimelineRow => ({
+	room_id: "r1",
+	room_name: "A-1",
+	building_name: "B",
+	location_name: "L",
+	bars,
+});
 
+describe("isVacantNow", () => {
 	it("is true for a room with no bars or only ended/upcoming ones", () => {
 		expect(isVacantNow(row([]))).toBe(true);
-		expect(isVacantNow(row([{ state: "ended" }]))).toBe(true);
-		expect(isVacantNow(row([{ state: "upcoming" }]))).toBe(true);
-		expect(isVacantNow(row([{ state: "ended" }, { state: "upcoming" }]))).toBe(true);
+		expect(isVacantNow(row([{ state: "ended" } as TimelineBar]))).toBe(true);
+		expect(isVacantNow(row([{ state: "upcoming" } as TimelineBar]))).toBe(true);
+		expect(isVacantNow(row([{ state: "ended" } as TimelineBar, { state: "upcoming" } as TimelineBar]))).toBe(true);
 	});
 
 	it("is false while an active stay covers today", () => {
-		expect(isVacantNow(row([{ state: "active" }]))).toBe(false);
-		expect(isVacantNow(row([{ state: "ended" }, { state: "active" }]))).toBe(false);
+		expect(isVacantNow(row([{ state: "active" } as TimelineBar]))).toBe(false);
+		expect(isVacantNow(row([{ state: "ended" } as TimelineBar, { state: "active" } as TimelineBar]))).toBe(false);
 	});
 });
 
