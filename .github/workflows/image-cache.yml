@@ -72,7 +72,10 @@ jobs:
             echo "image list is missing the Playwright image -- refusing to cache a partial tar" >&2
             exit 1
           }
-          xargs -r docker pull < /tmp/images.txt
+          # `-n1`: `docker pull` takes exactly one image, and xargs would hand it the
+          # whole list (`docker: 'docker pull' requires 1 argument`, #235). `docker
+          # save` below does take several, so the saves stay batched.
+          xargs -r -n1 docker pull < /tmp/images.txt
           grep -v 'mcr.microsoft.com/playwright:' /tmp/images.txt > /tmp/base-images.txt
           grep 'mcr.microsoft.com/playwright:' /tmp/images.txt > /tmp/playwright-images.txt
 

@@ -157,6 +157,9 @@ describe("CI runs the same containers as local", () => {
 		// browser bundle — the seeder's guard failed on exactly that (#235).
 		expect(seeder).toContain("docker compose --profile e2e");
 		expect(seeder).toContain("config --images");
+		// `docker pull` takes one image; xargs without `-n1` hands it the whole list
+		// (`requires 1 argument`, #235). `docker save` does take several.
+		expect(seeder).toContain("xargs -r -n1 docker pull");
 	});
 
 	it("caches the image tars the seeder writes, keyed on the compose files", () => {
