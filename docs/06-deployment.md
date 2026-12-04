@@ -234,11 +234,22 @@ the verdict, not the only coverage. To make it merge-group-only, drop the
 `pull_request` trigger — the trade is that a broken PR only fails at queue time,
 and at ~2 min of tests it is not worth taking yet.
 
-- **One job, one suite.** The stack is ~2 min of the ~3.5 min job (`docker load`
-  40 s, `supabase start` 38 s, browsers 29 s, build 10 s) and the 34 tests are
-  ~2 min on 4 workers. Sharding would duplicate that startup per shard, and a
-  second workflow would duplicate the setup — so the suite runs as-is on every
-  trigger.
+- **One job, one suite, the same containers as local.** CI runs
+  `scripts/compose.sh e2e up` and then `… run` — no Supabase CLI, no host browser
+  install, no apt — so the job validates `compose.yaml` / `compose.e2e.yaml` and the
+  prerendered build on every PR. The prep is the image tars (restored from the
+  cache `image-cache.yml` seeds on main, keyed on the compose files), a cold
+  `compose up` with the in-container `npm ci` and the `APP_MODE=preview` build
+  (~90 s measured on podman; Docker on `ubuntu-latest` is the unverified side), then
+  ~2 min of tests on 4 workers. Sharding would duplicate that startup per shard, so
+  the suite runs as-is on every trigger.
+- **Two things the container adds to the job.** The runner writes `test-results/`
+  and `playwright-report/` as root into the bind-mounted workspace, so a `chown`
+  step hands them back before the flake report (which must run on failure) writes
+  `flaky.json` into them; and the vitest DB flows stay on the runner, so
+  `PUBLIC_SUPABASE_URL` is exported with this project's api port (54421) — the
+  local defaults point at the dev stack's 54321. Both are asserted in
+  `tests/unit/e2e-image-pin.test.ts`.
 - **Retries are visible, not silent.** `retries: 1` keeps an infrastructure
   hiccup from costing a rerun, but a red→green retry exits the run successfully.
   Every CI run therefore writes `test-results/flaky.json` (artifact

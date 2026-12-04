@@ -66,7 +66,8 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      # Keep in step with SUPABASE_CLI_VERSION in e2e.yml / supabase-cache.yml.
+      # The e2e workflow no longer installs the CLI (it runs the compose stack), so
+      # this pin is only this workflow's — bump it with the migrations it applies.
       - uses: supabase/setup-cli@v3
         with:
           version: 2.20.9

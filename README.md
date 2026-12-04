@@ -37,8 +37,11 @@ Env vars are declared in `src/env.ts` via `defineEnvVars`. This app has only pub
 
 ## E2E data
 
-**Two stacks, one set of services.** CI keeps `supabase start` (the CLI, Docker);
-a developer machine runs compose. Never point e2e at staging: that was a second
+**Two stacks, one set of services.** CI and a developer machine both run compose —
+the same projects, the same migrations, the same seed — so a test that passes
+locally behaves the same on CI; the only thing CI does not do is `dev:up` (it runs
+the e2e project, which serves the prerendered build). Never point e2e at staging:
+that was a second
 environment with its own data, auth rate limits and a cleanup measured in
 minutes, and it hid bugs that appeared in only one of them (UTC vs WIB dates,
 tenant-wide totals).
@@ -109,9 +112,11 @@ explanation per PR. `tests/support/local-env.ts` carries the same pair for the t
 process, so `.env` is never read by e2e: a checkout with a hosted `.env` cannot
 silently point the suite at staging.
 
-Verified on Podman 5.7 + podman-compose 1.5. `compose.yaml` avoids swarm keys and
-`container_name` so both implementations read it; `supabase start` is Docker-only,
-which is why CI keeps it and the developer machine does not. The `app` container
+Verified on Podman 5.7 + podman-compose 1.5 locally and with Docker in CI.
+`compose.yaml` avoids swarm keys and `container_name` so both implementations read
+it; `.github/workflows/image-cache.yml` seeds the image tars CI restores (keyed on
+the compose files, since that is where the tags are pinned), and the Supabase CLI is
+now only used by `migrate.yml` for production. The `app` container
 listens on the port it publishes, so vite's HMR websocket matches the origin the
 browser is on. For hot reload against the stack, run only the service containers
 (`… up -d db db-init auth rest gateway migrate seed`) and `npm run dev` on the host

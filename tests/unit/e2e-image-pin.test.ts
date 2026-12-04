@@ -12,6 +12,8 @@ import { describe, expect, it } from "vitest";
 const e2e = readFileSync("compose.e2e.yaml", "utf8");
 const script = readFileSync("scripts/compose.sh", "utf8");
 const app = readFileSync("scripts/app-in-container.sh", "utf8");
+const workflow = readFileSync(".github/workflows/e2e.yml", "utf8");
+const seeder = readFileSync(".github/workflows/image-cache.yml", "utf8");
 const scripts = (JSON.parse(readFileSync("package.json", "utf8")) as { scripts: Record<string, string> }).scripts;
 const base = readFileSync("compose.yaml", "utf8");
 const e2eEnv = readFileSync("compose.e2e.env", "utf8");
@@ -111,5 +113,49 @@ describe("one compose entry point", () => {
 		// ports; the trap is what makes the one command safe to run unattended.
 		expect(script).toMatch(/trap '[^']*down -v/);
 		expect(script).toContain("E2E_KEEP"); // the iteration loop opts out of teardown
+	});
+});
+
+describe("CI runs the same containers as local", () => {
+	it("has no host stack left: no Supabase CLI, no browser install", () => {
+		// The apt step is the hang this whole change is about, and the CLI is a second
+		// stack definition next to the compose files.
+		expect(workflow).not.toMatch(/supabase start/);
+		expect(workflow).not.toMatch(/setup-cli/);
+		expect(workflow).not.toMatch(/playwright install/);
+	});
+
+	it("brings the stack up through the script", () => {
+		expect(workflow).toContain("sh scripts/compose.sh e2e up");
+		expect(workflow).toContain("sh scripts/compose.sh e2e run");
+		expect(workflow).toContain("COMPOSE_ENGINE: docker");
+	});
+
+	it("tells the runner-side vitest the e2e api port, not the dev one", () => {
+		// These DB flows stay on the runner while only the stack is containerized, and
+		// tests/support/local-env.ts defaults to 54321 — the dev stack's port.
+		const api = envValue("API_PORT");
+		expect(workflow).toContain(`PUBLIC_SUPABASE_URL: http://127.0.0.1:${api}`);
+	});
+
+	it("takes the report directories back before the flake report writes", () => {
+		// The runner container is root: `test-results/` it created is not writable by
+		// the job user, and the flake report writes flaky.json into it.
+		const chown = workflow.indexOf("chown -R");
+		expect(chown).toBeGreaterThan(workflow.indexOf("compose.sh e2e run"));
+		expect(chown).toBeLessThan(workflow.indexOf("node scripts/e2e-flaky-report.mjs"));
+	});
+
+	it("caches the image tars the seeder writes, keyed on the compose files", () => {
+		// A key mismatch is a job that silently pulls 2.6 GB on every run instead of
+		// restoring; both sides hash the same files on purpose.
+		for (const key of ["supabase-images-", "playwright-image-"]) {
+			expect(workflow).toContain(key);
+			expect(seeder).toContain(key);
+		}
+		expect(workflow).toContain("hashFiles('compose.yaml', 'compose.e2e.env')");
+		expect(seeder).toContain("hashFiles('compose.yaml', 'compose.e2e.env')");
+		expect(workflow).toContain("hashFiles('compose.e2e.yaml', 'package-lock.json')");
+		expect(seeder).toContain("hashFiles('compose.e2e.yaml', 'package-lock.json')");
 	});
 });
