@@ -335,16 +335,19 @@ export function barSegments(
 
 	type Raw = { from: string; to: string; kind: BarSegmentKind; paid_pct: number };
 	const raw: Raw[] = [];
-	const pushPending = (from: string, toExcl: string) => {
+	const push = (from: string, toExcl: string, kind: BarSegmentKind, paid_pct: number) => {
 		if (Date.parse(`${toExcl}T00:00:00`) > Date.parse(`${from}T00:00:00`))
-			raw.push({ from, to: toExcl, kind: "pending", paid_pct: 0 });
+			raw.push({ from, to: toExcl, kind, paid_pct });
 	};
+	const pushPending = (from: string, toExcl: string) => push(from, toExcl, "pending", 0);
 
 	// A payment covers the stay from its billing date to the next one: the bill
 	// of month M (due on the check-in's anchor day inside M) runs from that due
 	// date — from the check-in itself for the first bill — to the next bill's
-	// due date, and the last bill runs one full cycle. Days no bill covers read
-	// as pending.
+	// due date, and the last bill runs one full cycle. The paid share is a
+	// fraction of the FULL cycle; only afterwards is the cycle clipped to the
+	// chart, so a cycle continuing past the window paints its visible part in
+	// the right color instead of reading as cut off at the edge.
 	const sorted = [...contractBills].toSorted(
 		(a, b) => a.due_date.localeCompare(b.due_date) || a.period.localeCompare(b.period),
 	);
@@ -353,44 +356,42 @@ export function barSegments(
 		const bill = sorted[i];
 		const next = sorted[i + 1];
 		const chained = next !== undefined && next.period === nextPeriodOf(bill.period);
-		const rawEnd = chained ? next.due_date : nextDueDate(bill.due_date);
-		if (rawEnd <= cursor) continue; // cycle entirely before the bar
-		const from = i === 0 ? bar.start : bill.due_date;
-		const fromClipped = from > cursor ? from : cursor;
-		const to = rawEnd < endExcl ? rawEnd : endExcl;
-		if (fromClipped >= to) continue;
-		if (fromClipped > cursor) pushPending(cursor, fromClipped); // unbilled gap
+		const cycleStart = i === 0 ? bar.start : bill.due_date;
+		const cycleEnd = chained ? next.due_date : nextDueDate(bill.due_date);
+		if (cycleEnd <= cursor) continue; // cycle entirely covered or before the bar
+		const from = cycleStart > cursor ? cycleStart : cursor;
+		const to = cycleEnd < endExcl ? cycleEnd : endExcl;
+		if (from >= to) continue;
+		if (from > cursor) pushPending(cursor, from); // unbilled gap
+
 		const amount = Number(bill.amount);
 		const balance = Number(bill.balance);
 		const paid_pct = amount > 0 ? Math.max(0, Math.min(100, (1 - balance / amount) * 100)) : 100;
 		if (bill.status === "paid" || paid_pct >= 100) {
-			raw.push({ from: fromClipped, to, kind: "paid", paid_pct: 100 });
-		} else if (bill.due_date > today) {
-			// Not due yet: whatever has been paid toward the bill shows as a green
-			// fraction over white; a bill with no payment waits entirely in white.
-			raw.push({ from: fromClipped, to, kind: "pending", paid_pct });
+			raw.push({ from, to, kind: "paid", paid_pct: 100 });
 		} else {
-			// Arrears: the paid fraction green, the tunggakan red.
-			raw.push({ from: fromClipped, to, kind: "overdue", paid_pct });
+			// The paid share opens the cycle; the tunggakan (already due) or the
+			// waiting stretch (not due yet) follows. Place the boundary on the
+			// full cycle, then clip both pieces to the chart.
+			const DAY = 86_400_000;
+			const cycleDays = (Date.parse(`${cycleEnd}T00:00:00`) - Date.parse(`${cycleStart}T00:00:00`)) / DAY;
+			const greenDays = Math.round((paid_pct / 100) * cycleDays);
+			const boundary = new Date(Date.parse(`${cycleStart}T00:00:00`) + greenDays * DAY);
+			const greenEnd = `${boundary.getFullYear()}-${String(boundary.getMonth() + 1).padStart(2, "0")}-${String(boundary.getDate()).padStart(2, "0")}`;
+			push(from, greenEnd < to ? greenEnd : to, "paid", 100);
+			const restFrom = greenEnd > from ? greenEnd : from;
+			push(restFrom, to, bill.due_date > today ? "pending" : "overdue", 0);
 		}
 		cursor = to;
 	}
 	pushPending(cursor, endExcl);
 
-	// Merge adjacent pending slices: a not-yet-due bill's cycle and the unbilled
-	// tail read as one white stretch.
+	// Merge adjacent stretches of the same color: a paid cycle flows into the
+	// next cycle's paid opening, and unbilled white reads as one stretch.
 	const merged: Raw[] = [];
 	for (const r of raw) {
 		const last = merged.at(-1);
-		if (
-			last &&
-			last.kind === "pending" &&
-			r.kind === "pending" &&
-			last.paid_pct === 0 &&
-			r.paid_pct === 0 &&
-			last.to === r.from
-		)
-			last.to = r.to;
+		if (last && last.kind === r.kind && last.paid_pct === r.paid_pct && last.to === r.from) last.to = r.to;
 		else merged.push(r);
 	}
 	return merged.map((r) => ({
