@@ -52,7 +52,7 @@
 	async function invite() {
 		const email = inviteEmail.trim();
 		if (!email) {
-			toast.error("Email required");
+			toast.error($t("members.emailRequired"));
 			return;
 		}
 		inviting = true;
@@ -62,7 +62,7 @@
 			toast.error(error.message);
 			return;
 		}
-		toast.success(`Invited ${email}`);
+		toast.success($t("members.invited", { values: { email } }));
 		inviteEmail = "";
 		await loadMembers();
 	}
@@ -75,23 +75,23 @@
 			toast.error(error.message);
 			return;
 		}
-		toast.success(`Removed ${m.email}`);
+		toast.success($t("members.removed", { values: { email: m.email } }));
 		await loadMembers();
 	}
 </script>
 
-<svelte:head><title>Members</title></svelte:head>
+<svelte:head><title>{$t("members.title")}</title></svelte:head>
 
 <div class="mx-auto max-w-3xl space-y-6">
 	<div>
-		<h1 class="text-3xl font-bold tracking-tight">Members</h1>
-		<p class="text-sm text-muted-foreground">Who can sign in to this boarding house</p>
+		<h1 class="text-3xl font-bold tracking-tight">{$t("members.title")}</h1>
+		<p class="text-sm text-muted-foreground">{$t("members.subtitle")}</p>
 	</div>
 
 	<Card.Root>
 		<Card.Header>
-			<Card.Title>Members</Card.Title>
-			<Card.Description>People with access to this tenant</Card.Description>
+			<Card.Title>{$t("members.title")}</Card.Title>
+			<Card.Description>{$t("members.cardDescription")}</Card.Description>
 		</Card.Header>
 		<Card.Content class="space-y-4">
 			{#if isOwner}
@@ -106,28 +106,28 @@
 					     the button to the paragraph instead of the field's bottom edge. -->
 					<div class="flex flex-col gap-2 sm:flex-row sm:items-end">
 						<div class="flex-1 space-y-2">
-							<Label.Root for="invite-email">Invite admin by email</Label.Root>
+							<Label.Root for="invite-email">{$t("members.inviteLabel")}</Label.Root>
 							<Input.Root
 								id="invite-email"
 								type="email"
 								bind:value={inviteEmail}
-								placeholder="admin@example.com"
+								placeholder={$t("members.emailPlaceholder")}
 								aria-describedby="invite-email-help"
 								required
 							/>
 						</div>
 						<Button type="submit" disabled={inviting}>
 							{#if inviting}
-								Inviting…
+								{$t("members.inviting")}
 							{:else}
-								<UserPlus class="size-4" /> Invite
+								<UserPlus class="size-4" /> {$t("members.invite")}
 							{/if}
 						</Button>
 					</div>
 					<!-- Lives outside the row: sm:items-end would otherwise align the button
 					     to this paragraph instead of the field's bottom edge. -->
 					<p id="invite-email-help" class="text-xs text-muted-foreground">
-						The address must already have an account. They sign in with it to join this boarding house.
+						{$t("members.inviteHelp")}
 					</p>
 				</form>
 			{/if}
@@ -136,10 +136,10 @@
 				<Table.Root>
 					<Table.Header>
 						<Table.Row>
-							<Table.Head>Email</Table.Head>
-							<Table.Head>Role</Table.Head>
+							<Table.Head>{$t("field.email")}</Table.Head>
+							<Table.Head>{$t("members.role")}</Table.Head>
 							{#if isOwner}
-								<Table.Head class="w-16 text-right">Actions</Table.Head>
+								<Table.Head class="w-16 text-right">{$t("field.actions")}</Table.Head>
 							{/if}
 						</Table.Row>
 					</Table.Header>
@@ -157,17 +157,17 @@
 				</Table.Root>
 			{:else if members.length === 0}
 				<div class="flex flex-col items-center gap-1 p-10 text-center">
-					<p class="text-sm font-medium">No members yet</p>
-					<p class="text-sm text-muted-foreground">Invite an admin to collaborate.</p>
+					<p class="text-sm font-medium">{$t("members.emptyTitle")}</p>
+					<p class="text-sm text-muted-foreground">{$t("members.emptyText")}</p>
 				</div>
 			{:else}
 				<Table.Root>
 					<Table.Header>
 						<Table.Row>
-							<Table.Head>Email</Table.Head>
-							<Table.Head>Role</Table.Head>
+							<Table.Head>{$t("field.email")}</Table.Head>
+							<Table.Head>{$t("members.role")}</Table.Head>
 							{#if isOwner}
-								<Table.Head class="w-16 text-right">Actions</Table.Head>
+								<Table.Head class="w-16 text-right">{$t("field.actions")}</Table.Head>
 							{/if}
 						</Table.Row>
 					</Table.Header>
@@ -176,7 +176,9 @@
 							<Table.Row>
 								<Table.Cell>{m.email}</Table.Cell>
 								<Table.Cell>
-									<Badge variant={m.role === "owner" ? "default" : "secondary"}>{m.role}</Badge>
+									<Badge variant={m.role === "owner" ? "default" : "secondary"}>
+										{$t(m.role === "owner" ? "status.role.owner" : "status.role.admin")}
+									</Badge>
 								</Table.Cell>
 								{#if isOwner}
 									<Table.Cell class="text-right">
@@ -185,11 +187,11 @@
 												variant="ghost"
 												size="icon-sm"
 												disabled={removingId === m.user_id}
-												aria-label={`Remove ${m.email}`}
+												aria-label={$t("members.removeAria", { values: { email: m.email } })}
 												onclick={() => remove(m)}
 											>
 												{#if removingId === m.user_id}
-													Removing…
+													{$t("members.removing")}
 												{:else}
 													<Trash2 class="size-4 text-destructive" />
 												{/if}

@@ -22,6 +22,7 @@
 		type TimelineWindow,
 	} from "$lib/logic/timeline";
 	import { formatIDR, periodLabel } from "$lib/logic/bills";
+	import { t, locale } from "svelte-i18n";
 
 	// The arrow must match the bordered card: card fill, with a border on
 	// only the two edges that face the anchor (per arrow side) so it reads
@@ -116,11 +117,11 @@
 	// The bills of one contract, for that bar's month segments.
 	const contractBills = (contractId: string) => bills.filter((b) => b.contract_id === contractId);
 
-	const stateLabel = {
-		active: "Active",
-		ended: "Checked out",
-		upcoming: "Upcoming",
-	} as const;
+	const stateLabel = $derived({
+		active: $t("timeline.stateActive"),
+		ended: $t("timeline.stateCheckedOut"),
+		upcoming: $t("timeline.stateUpcoming"),
+	});
 
 	// The row's left-border strip: green while a contract runs today, red once
 	// the room sits empty — a checked-out stay leaves the room vacant.
@@ -145,25 +146,30 @@
 		<!-- Legend above the chart: with many rooms it must not live below the scroll. -->
 		<p class="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
 			<span class="inline-flex items-center gap-1.5">
-				<span class="inline-block size-2.5 rounded-sm bg-emerald-600/85"></span> Paid
+				<span class="inline-block size-2.5 rounded-sm bg-emerald-600/85"></span>
+				{$t("timeline.legendPaid")}
 			</span>
 			<span class="inline-flex items-center gap-1.5">
-				<span class="inline-block size-2.5 rounded-sm bg-red-500/90"></span> Overdue
+				<span class="inline-block size-2.5 rounded-sm bg-red-500/90"></span>
+				{$t("timeline.legendOverdue")}
 			</span>
 			<span class="inline-flex items-center gap-1.5">
-				<span class="inline-block size-2.5 rounded-sm border bg-background"></span> Pending
+				<span class="inline-block size-2.5 rounded-sm border bg-background"></span>
+				{$t("timeline.legendPending")}
 			</span>
 			<span class="inline-flex items-center gap-1.5">
-				<span class="inline-block size-2.5 rounded-sm border border-dashed border-primary/50"></span> Upcoming
+				<span class="inline-block size-2.5 rounded-sm border border-dashed border-primary/50"></span>
+				{$t("timeline.legendUpcoming")}
 			</span>
 			<span class="inline-flex items-center gap-1.5">
-				<span class="inline-block h-3 w-px bg-red-600"></span> Today
+				<span class="inline-block h-3 w-px bg-red-600"></span>
+				{$t("timeline.today")}
 			</span>
 			<span class="inline-flex items-center gap-1.5">
 				<!-- Bordered like Pending and Upcoming: without an outline the hatch read as
 				     an empty gap rather than a swatch. -->
 				<span class="inline-block size-2.5 rounded-sm border vacant-hatch-sm"></span>
-				Vacant now
+				{$t("timeline.legendVacant")}
 			</span>
 		</p>
 
@@ -171,10 +177,12 @@
 			<div class="min-w-fit" style={`min-width:${namePx + range.months.length * monthPx}px`}>
 				<!-- Month header -->
 				<div class="flex border-b bg-muted/40 text-xs font-medium text-muted-foreground">
-					<div class="sticky left-0 z-20 shrink-0 bg-muted px-3 py-2" style={`width:${namePx}px`}>Room</div>
+					<div class="sticky left-0 z-20 shrink-0 bg-muted px-3 py-2" style={`width:${namePx}px`}>
+						{$t("timeline.room")}
+					</div>
 					{#each range.months as month (month)}
 						<div class="min-w-[132px] grow border-l px-2 py-2 text-center" style={`flex-basis:${monthPx}px`}>
-							{monthLabel(month)}
+							{monthLabel(month, $locale)}
 						</div>
 					{/each}
 				</div>
@@ -192,7 +200,7 @@
 							data-testid="today-marker"
 						>
 							<span class="absolute left-1 top-0 rounded-b bg-red-600 px-1 text-[10px] font-medium leading-4 text-white"
-								>Today</span
+								>{$t("timeline.today")}</span
 							>
 						</div>
 					{/if}
@@ -275,7 +283,9 @@
 																>{stateLabel[bar.state]}</span
 															>
 														</div>
-														<div class="text-muted-foreground">Check-in {dateLabel(bar.start)}</div>
+														<div class="text-muted-foreground">
+															{$t("timeline.checkIn", { values: { date: dateLabel(bar.start, $locale) } })}
+														</div>
 													</div>
 												</Tooltip.Content>
 											</Tooltip.Root>
@@ -323,31 +333,38 @@
 															<div class="space-y-1.5 p-3 text-xs">
 																<div class="flex items-center justify-between gap-2">
 																	<span class="text-sm font-semibold">
-																		{zone.bill ? `Bill ${periodLabel(zone.bill.period)}` : "No bill yet"}
+																		{zone.bill
+																			? $t("timeline.billFor", {
+																					values: {
+																						period: periodLabel(zone.bill.period, $locale, $t("common.allMonths")),
+																					},
+																				})
+																			: $t("timeline.noBillYet")}
 																	</span>
 																	{#if zone.bill}
 																		<span
 																			class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-																			>{zone.bill.status}</span
+																			>{$t(`status.bill.${zone.bill.status}`)}</span
+																		>
 																		>
 																	{/if}
 																</div>
 																<!-- The dates the bill covers: its billing cycle, per the review. -->
 																<div class="text-muted-foreground">
-																	{dateLabel(zone.cycle_start)} – {dateLabel(zone.cycle_end)}
+																	{dateLabel(zone.cycle_start, $locale)} – {dateLabel(zone.cycle_end, $locale)}
 																</div>
 																{#if zone.bill}
 																	<div class="space-y-1 border-t pt-1.5">
 																		<div class="flex justify-between gap-2">
-																			<span class="text-muted-foreground">Amount</span>
+																			<span class="text-muted-foreground">{$t("field.amount")}</span>
 																			<span class="font-medium">{formatIDR(zone.bill.amount)}</span>
 																		</div>
 																		<div class="flex justify-between gap-2">
-																			<span class="text-muted-foreground">Due</span>
-																			<span>{dateLabel(zone.bill.due_date)}</span>
+																			<span class="text-muted-foreground">{$t("field.due")}</span>
+																			<span>{dateLabel(zone.bill.due_date, $locale)}</span>
 																		</div>
 																		<div class="flex justify-between gap-2">
-																			<span class="text-muted-foreground">Balance</span>
+																			<span class="text-muted-foreground">{$t("field.balance")}</span>
 																			<span class="font-medium {zone.bill.balance > 0 ? 'text-destructive' : ''}">
 																				{formatIDR(zone.bill.balance)}
 																			</span>
