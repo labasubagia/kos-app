@@ -9,7 +9,7 @@
 		updateExpense,
 	} from "$lib/db";
 	import { toast } from "svelte-sonner";
-	import { t } from "svelte-i18n";
+	import { t, locale } from "svelte-i18n";
 	import { tenant, businessToday } from "$lib/stores/auth.svelte.ts";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Input } from "$lib/components/ui/input/index.js";
@@ -49,17 +49,17 @@
 	type Location = { id: string; name: string };
 	type Building = { id: string; name: string; locations: { name: string } };
 
-	const CATEGORIES: Category[] = [
-		{ value: "water", label: "Water" },
-		{ value: "electricity", label: "Electricity" },
-		{ value: "maintenance", label: "Maintenance" },
-		{ value: "other", label: "Other" },
-	];
+	const CATEGORIES = $derived<Category[]>([
+		{ value: "water", label: $t("status.expense.water") },
+		{ value: "electricity", label: $t("status.expense.electricity") },
+		{ value: "maintenance", label: $t("status.expense.maintenance") },
+		{ value: "other", label: $t("status.expense.other") },
+	]);
 
 	// The race guard and page clamping live in createListPage; these are the
 	// plain names the markup and query read.
 	const list = createListPage<Expense>({
-		onError: (message) => toast.error("Failed to load expenses", { description: message }),
+		onError: (message) => toast.error($t("expenses.errors.load"), { description: message }),
 	});
 	const expenses = $derived(list.rows);
 	const total = $derived(list.total);
@@ -140,12 +140,12 @@
 		formError = "";
 		const amount = Number(form.amount);
 		if (!form.amount || !Number.isFinite(amount) || amount <= 0) {
-			formError = "Amount must be a number greater than 0.";
+			formError = $t("expenses.errors.amount");
 			return;
 		}
 		const tenantId = $tenant?.tenantId;
 		if (!tenantId) {
-			formError = "No boarding house selected.";
+			formError = $t("expenses.errors.noTenant");
 			return;
 		}
 		submitting = true;
@@ -163,12 +163,12 @@
 			const { error } = form.id ? await updateExpense(form.id, payload) : await createExpense(payload);
 			if (error) {
 				formError = error.message;
-				toast.error(form.id ? "Failed to update expense" : "Failed to add expense", {
+				toast.error(form.id ? $t("expenses.errors.update") : $t("expenses.errors.create"), {
 					description: error.message,
 				});
 				return;
 			}
-			toast.success(form.id ? "Expense updated" : "Expense added");
+			toast.success(form.id ? $t("expenses.updated") : $t("expenses.created"));
 			dialogOpen = false;
 			await list.load(loadPage);
 		} finally {
@@ -181,15 +181,17 @@
 		const { error } = await removeExpense(e.id);
 		deletingId = null;
 		if (error) {
-			toast.error("Failed to delete expense", { description: error.message });
+			toast.error($t("expenses.errors.delete"), { description: error.message });
 			return;
 		}
-		toast.success("Expense deleted");
+		toast.success($t("expenses.deleted"));
 		await list.load(loadPage);
 	}
 
 	const categoryLabel = (c: Expense["category"]) => CATEGORIES.find((x) => x.value === c)?.label ?? "";
 	const idr = formatIDR;
+	// The month name in the active language, with "All months" from the catalog.
+	const periodText = (p: string) => periodLabel(p, $locale, $t("common.allMonths"));
 
 	// --- Filter state ---
 	let filterCategory = $state<string>("");
@@ -218,22 +220,22 @@
 	type SortKey = "date" | "category" | "location" | "building" | "amount";
 	let sorts = $state<SortState<SortKey>[]>([]);
 
-	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-		{ key: "date", label: "Date" },
-		{ key: "category", label: "Category" },
-		{ key: "location", label: "Location" },
-		{ key: "building", label: "Building" },
-		{ key: "amount", label: "Amount" },
-	];
+	const SORT_OPTIONS = $derived<{ key: SortKey; label: string }[]>([
+		{ key: "date", label: $t("field.date") },
+		{ key: "category", label: $t("field.category") },
+		{ key: "location", label: $t("field.location") },
+		{ key: "building", label: $t("field.building") },
+		{ key: "amount", label: $t("field.amount") },
+	]);
 
 	// ---- column visibility + detail ----
-	const COLUMNS = [
-		{ key: "category", label: "Category" },
-		{ key: "date", label: "Date", locked: true },
-		{ key: "place", label: "Location / Building" },
-		{ key: "amount", label: "Amount" },
-		{ key: "notes", label: "Notes" },
-	];
+	const COLUMNS = $derived([
+		{ key: "category", label: $t("field.category") },
+		{ key: "date", label: $t("field.date"), locked: true },
+		{ key: "place", label: $t("expenses.placeLabel") },
+		{ key: "amount", label: $t("field.amount") },
+		{ key: "notes", label: $t("field.notes") },
+	]);
 	let visible = $state<Record<string, boolean>>({
 		date: true,
 		category: true,
@@ -243,13 +245,13 @@
 	});
 	let detail = $state<Expense | null>(null);
 	const detailFields = (e: Expense) => [
-		{ label: "Category", value: categoryLabel(e.category) },
-		{ label: "Date", value: e.date },
-		{ label: "Location", value: e.location_name },
-		{ label: "Building", value: e.building_name },
-		{ label: "Amount", value: idr(e.amount) },
-		{ label: "Notes", value: e.notes, full: true },
-		{ label: "Expense ID", value: e.id, mono: true, full: true },
+		{ label: $t("field.category"), value: categoryLabel(e.category) },
+		{ label: $t("field.date"), value: e.date },
+		{ label: $t("field.location"), value: e.location_name },
+		{ label: $t("field.building"), value: e.building_name },
+		{ label: $t("field.amount"), value: idr(e.amount) },
+		{ label: $t("field.notes"), value: e.notes, full: true },
+		{ label: $t("expenses.expenseId"), value: e.id, mono: true, full: true },
 	];
 
 	function clearFilters() {
@@ -297,12 +299,12 @@
 	});
 </script>
 
-<svelte:head><title>Expenses</title></svelte:head>
+<svelte:head><title>{$t("expenses.title")}</title></svelte:head>
 <div class="space-y-6">
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
-			<h1 class="text-3xl font-bold tracking-tight">Expenses</h1>
-			<p class="text-sm text-muted-foreground">Record operating costs — utilities, maintenance, and more</p>
+			<h1 class="text-3xl font-bold tracking-tight">{$t("expenses.title")}</h1>
+			<p class="text-sm text-muted-foreground">{$t("expenses.subtitle")}</p>
 		</div>
 	</div>
 
@@ -324,48 +326,51 @@
 			<Input
 				id="filter-search"
 				bind:value={filterSearch}
-				placeholder="Search expenses..."
-				aria-label="Search expenses"
+				placeholder={$t("expenses.searchPlaceholder")}
+				aria-label={$t("expenses.searchAria")}
 			/>
 		{/snippet}
 		{#snippet fields()}
 			<div>
-				<Label class="text-sm font-medium">Month</Label>
+				<Label class="text-sm font-medium">{$t("field.month")}</Label>
 				<MonthFilter bind:value={month} onchange={() => list.resetPage()} allowAll={true} class="w-full" />
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Category</Label>
+				<Label class="text-sm font-medium">{$t("field.category")}</Label>
 				<FilterCombobox
 					bind:value={filterCategory}
 					items={[
-						{ value: "", label: "All categories" },
+						{ value: "", label: $t("expenses.allCategories") },
 						...CATEGORIES.map((c) => ({ value: c.value, label: c.label })),
 					]}
-					placeholder="All categories"
+					placeholder={$t("expenses.allCategories")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Location</Label>
+				<Label class="text-sm font-medium">{$t("field.location")}</Label>
 				<FilterCombobox
 					bind:value={filterLocation}
-					items={[{ value: "", label: "All locations" }, ...expenseLocations.map((l) => ({ value: l, label: l }))]}
-					placeholder="All locations"
+					items={[
+						{ value: "", label: $t("common.allLocations") },
+						...expenseLocations.map((l) => ({ value: l, label: l })),
+					]}
+					placeholder={$t("common.allLocations")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Building</Label>
+				<Label class="text-sm font-medium">{$t("field.building")}</Label>
 				<FilterCombobox
 					bind:value={filterBuilding}
 					items={[
-						{ value: "", label: "All buildings" },
+						{ value: "", label: $t("common.allBuildings") },
 						...filteredExpenseBuildings.map((b) => ({ value: b.id, label: `${b.name} (${b.locations.name})` })),
 					]}
-					placeholder="All buildings"
+					placeholder={$t("common.allBuildings")}
 				/>
 			</div>
 		{/snippet}
 		{#snippet actions()}
-			<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add expense</Button>
+			<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> {$t("expenses.add")}</Button>
 		{/snippet}
 	</FilterBar>
 
@@ -373,10 +378,10 @@
 		{loading}
 		{total}
 		filtered={hasActiveFilters()}
-		filteredTitle="No expenses match your filters"
-		filteredText="Try adjusting or clearing the filters."
-		emptyTitle={`No expenses in ${periodLabel(month)}`}
-		emptyText={month ? "Pick another month or show all months." : 'Use "Add expense" to record one.'}
+		filteredTitle={$t("expenses.filteredTitle")}
+		filteredText={$t("list.filteredText")}
+		emptyTitle={$t("expenses.emptyTitle", { values: { period: periodText(month) } })}
+		emptyText={month ? $t("payments.pickAnotherMonth") : $t("expenses.emptyText")}
 		onClear={clearFilters}
 		bind:page={list.page}
 		bind:pageSize={list.pageSize}
@@ -401,12 +406,12 @@
 			<Table>
 				<TableHeader>
 					<TableRow>
-						{#if visible.category !== false}<TableHead>Category</TableHead>{/if}
-						{#if visible.date !== false}<TableHead>Date</TableHead>{/if}
-						{#if visible.place !== false}<TableHead>Location / Building</TableHead>{/if}
-						{#if visible.amount !== false}<TableHead class="text-right">Amount</TableHead>{/if}
-						{#if visible.notes !== false}<TableHead>Notes</TableHead>{/if}
-						<TableHead class="text-right">Actions</TableHead>
+						{#if visible.category !== false}<TableHead>{$t("field.category")}</TableHead>{/if}
+						{#if visible.date !== false}<TableHead>{$t("field.date")}</TableHead>{/if}
+						{#if visible.place !== false}<TableHead>{$t("expenses.placeLabel")}</TableHead>{/if}
+						{#if visible.amount !== false}<TableHead class="text-right">{$t("field.amount")}</TableHead>{/if}
+						{#if visible.notes !== false}<TableHead>{$t("field.notes")}</TableHead>{/if}
+						<TableHead class="text-right">{$t("field.actions")}</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -431,10 +436,10 @@
 							{#if visible.notes !== false}<TableCell class="text-muted-foreground">{e.notes ?? "-"}</TableCell>{/if}
 							<TableCell class="text-right">
 								<div class="flex justify-end gap-1">
-									<Button variant="ghost" size="sm" onclick={() => (detail = e)} title="Details">
+									<Button variant="ghost" size="sm" onclick={() => (detail = e)} title={$t("action.details")}>
 										<Info class="h-4 w-4" />
 									</Button>
-									<Button variant="ghost" size="sm" onclick={() => openEdit(e)} title="Edit">
+									<Button variant="ghost" size="sm" onclick={() => openEdit(e)} title={$t("action.edit")}>
 										<Pencil class="h-4 w-4" />
 									</Button>
 									<Button
@@ -442,7 +447,7 @@
 										size="sm"
 										onclick={() => deleteExpense(e)}
 										disabled={deletingId === e.id}
-										title="Delete"
+										title={$t("action.delete")}
 									>
 										<Trash2 class="h-4 w-4" />
 									</Button>
@@ -461,43 +466,41 @@
 	onOpenChange={(o) => {
 		if (!o) detail = null;
 	}}
-	title={detail ? `Expense ${detail.date}` : "Expense"}
-	description="Expense details"
+	title={detail ? $t("expenses.detailHeading", { values: { date: detail.date } }) : $t("expenses.detailTitle")}
+	description={$t("expenses.detailDescription")}
 	fields={detail ? detailFields(detail) : []}
 />
 
 <EntityDialog
 	bind:open={dialogOpen}
-	title={form.id ? "Edit expense" : "Add expense"}
-	description={form.id
-		? "Update the expense details below."
-		: "Record an operating cost (utilities, maintenance, etc.)."}
+	title={form.id ? $t("expenses.edit") : $t("expenses.add")}
+	description={form.id ? $t("expenses.editDescription") : $t("expenses.addDescription")}
 	error={formError}
 	{submitting}
 	isEdit={!!form.id}
 	size="md"
 	layout="grid"
-	saveLabel="Save"
-	createLabel="Add"
+	saveLabel={$t("expenses.saveLabel")}
+	createLabel={$t("expenses.createLabel")}
 	onsubmit={submit}
 >
 	{#snippet fields()}
 		<div class="grid gap-2">
-			<Label for="exp-category">Category (optional)</Label>
+			<Label for="exp-category">{$t("expenses.categoryOptional")}</Label>
 			<FieldCombobox
 				id="exp-category"
 				bind:value={form.category}
 				items={[
-					{ value: "none", label: "No category" },
+					{ value: "none", label: $t("expenses.noCategory") },
 					...CATEGORIES.map((c) => ({ value: c.value, label: c.label })),
 				]}
-				placeholder="No category"
-				searchPlaceholder="Search categories..."
+				placeholder={$t("expenses.noCategory")}
+				searchPlaceholder={$t("expenses.searchCategories")}
 			/>
 		</div>
 
 		<div class="grid gap-2">
-			<Label for="exp-location">Location (optional)</Label>
+			<Label for="exp-location">{$t("expenses.locationOptional")}</Label>
 			<FieldCombobox
 				id="exp-location"
 				bind:value={form.location_id}
@@ -508,7 +511,7 @@
 		</div>
 
 		<div class="grid gap-2">
-			<Label for="exp-building">Building (optional)</Label>
+			<Label for="exp-building">{$t("expenses.buildingOptional")}</Label>
 			<FieldCombobox
 				id="exp-building"
 				bind:value={form.building_id}
@@ -522,18 +525,18 @@
 		</div>
 
 		<div class="grid gap-2">
-			<Label>Amount (IDR)</Label>
+			<Label>{$t("expenses.amountIdr")}</Label>
 			<Input type="number" min="0" step="any" bind:value={form.amount} placeholder="0" />
 		</div>
 
 		<div class="grid gap-2">
-			<Label>Date</Label>
+			<Label>{$t("field.date")}</Label>
 			<DatePicker bind:value={form.date} />
 		</div>
 
 		<div class="grid gap-2">
-			<Label>Notes</Label>
-			<Input bind:value={form.notes} placeholder="Optional (e.g. PLN bill, plumbing repair)" />
+			<Label>{$t("field.notes")}</Label>
+			<Input bind:value={form.notes} placeholder={$t("expenses.notesPlaceholder")} />
 		</div>
 	{/snippet}
 </EntityDialog>
