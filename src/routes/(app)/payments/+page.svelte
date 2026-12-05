@@ -83,7 +83,7 @@
 	// The race guard and page clamping live in createListPage; these are the
 	// plain names the markup and query read.
 	const list = createListPage<Payment>({
-		onError: (message) => toast.error("Failed to load payments", { description: message }),
+		onError: (message) => toast.error($t("payments.errors.load"), { description: message }),
 	});
 	const payments = $derived(list.rows);
 	const total = $derived(list.total);
@@ -137,27 +137,27 @@
 	}
 	const idr = formatIDR;
 	// Sort options
-	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-		{ key: "date", label: "Date" },
-		{ key: "renter", label: "Renter" },
-		{ key: "location", label: "Location" },
-		{ key: "building", label: "Building" },
-		{ key: "room", label: "Room" },
-		{ key: "period", label: "Period" },
-		{ key: "method", label: "Method" },
-		{ key: "amount", label: "Amount" },
-	];
+	const SORT_OPTIONS = $derived<{ key: SortKey; label: string }[]>([
+		{ key: "date", label: $t("field.date") },
+		{ key: "renter", label: $t("field.renter") },
+		{ key: "location", label: $t("field.location") },
+		{ key: "building", label: $t("field.building") },
+		{ key: "room", label: $t("field.room") },
+		{ key: "period", label: $t("field.period") },
+		{ key: "method", label: $t("payments.method") },
+		{ key: "amount", label: $t("field.amount") },
+	]);
 	const PAYMENT_METHODS = ["cash", "transfer"] as const;
 
 	// ---- column visibility + detail ----
-	const COLUMNS = [
-		{ key: "date", label: "Date", locked: true },
-		{ key: "renter", label: "Renter" },
-		{ key: "room", label: "Room" },
-		{ key: "period", label: "Period" },
-		{ key: "method", label: "Method" },
-		{ key: "amount", label: "Amount" },
-	];
+	const COLUMNS = $derived([
+		{ key: "date", label: $t("field.date"), locked: true },
+		{ key: "renter", label: $t("field.renter") },
+		{ key: "room", label: $t("field.room") },
+		{ key: "period", label: $t("field.period") },
+		{ key: "method", label: $t("payments.method") },
+		{ key: "amount", label: $t("field.amount") },
+	]);
 	let visible = $state<Record<string, boolean>>({
 		date: true,
 		renter: true,
@@ -168,16 +168,16 @@
 	});
 	let detail = $state<Payment | null>(null);
 	const detailFields = (p: Payment) => [
-		{ label: "Date", value: p.date },
-		{ label: "Renter", value: p.renter_name },
-		{ label: "Location", value: p.location_name },
-		{ label: "Building", value: p.building_name },
-		{ label: "Room", value: p.room_name },
-		{ label: "Bill period", value: p.bill_period, mono: true },
-		{ label: "Method", value: p.method },
-		{ label: "Amount", value: idr(p.amount) },
-		{ label: "Notes", value: p.notes, full: true },
-		{ label: "Receipt #", value: p.id.slice(-6).toUpperCase(), mono: true, full: true },
+		{ label: $t("field.date"), value: p.date },
+		{ label: $t("field.renter"), value: p.renter_name },
+		{ label: $t("field.location"), value: p.location_name },
+		{ label: $t("field.building"), value: p.building_name },
+		{ label: $t("field.room"), value: p.room_name },
+		{ label: $t("payments.billPeriod"), value: p.bill_period, mono: true },
+		{ label: $t("payments.method"), value: $t(`status.method.${p.method}`) },
+		{ label: $t("field.amount"), value: idr(p.amount) },
+		{ label: $t("field.notes"), value: p.notes, full: true },
+		{ label: $t("payments.receiptNumber"), value: p.id.slice(-6).toUpperCase(), mono: true, full: true },
 	];
 	// Data columns still shown, plus the always-visible actions column.
 	const columnCount = $derived(1 + COLUMNS.filter((c) => visible[c.key] !== false).length);
@@ -352,7 +352,7 @@
 	const contractItems = $derived(
 		renterContracts.map((c) => ({
 			value: c.id,
-			label: `${c.room_name} · ${c.start_date} → ${c.end_date ?? "open"}`,
+			label: `${c.room_name} · ${c.start_date} → ${c.end_date ?? $t("payments.contractOpen")}`,
 			hint: idr(c.outstanding.payable),
 		})),
 	);
@@ -366,15 +366,15 @@
 			value: b.id,
 			label: [
 				b.period,
-				b.due_date ? `due ${b.due_date}` : "",
+				b.due_date ? $t("billing.dueOn", { values: { date: b.due_date } }) : "",
 				idr(b.balance),
-				b.due_stage === "incoming" ? "incoming" : "",
+				b.due_stage === "incoming" ? $t("billing.incoming") : "",
 			]
 				.filter(Boolean)
 				.join(" · "),
 		})),
 	);
-	const payAllocationItems = $derived([{ value: FIFO, label: "Oldest bills first" }, ...payPeriodItems]);
+	const payAllocationItems = $derived([{ value: FIFO, label: $t("payments.oldestFirst") }, ...payPeriodItems]);
 
 	// A payment above the chosen period's balance is explained before the RPC is
 	// called. Only the chosen period is blocked here: the FIFO default keeps the
@@ -383,7 +383,9 @@
 		if (!payBill) return "";
 		const amount = Number(payAmount ?? 0);
 		if (!(amount > 0)) return "";
-		return amount > payBill.balance ? `Amount exceeds the ${idr(payBill.balance)} balance of ${payBill.period}.` : "";
+		return amount > payBill.balance
+			? $t("payments.amountExceeds", { values: { amount: idr(payBill.balance), period: payBill.period } })
+			: "";
 	});
 
 	// A typed amount belongs to the debt it was typed for. It survives a period
@@ -427,19 +429,19 @@
 		// blamed the renter when the renter was already chosen and only the contract
 		// untouched - which is the multi-contract case this dialog exists for.
 		if (!payRenter) {
-			toast.error("Select the renter who is paying");
+			toast.error($t("payments.errors.selectRenter"));
 			return;
 		}
 		if (!paySelected) {
-			toast.error("Choose which contract is being paid");
+			toast.error($t("payments.errors.selectContract"));
 			return;
 		}
 		if (!payAmount) {
-			toast.error("Enter the amount received");
+			toast.error($t("payments.errors.enterAmount"));
 			return;
 		}
 		if (!(Number(payAmount) > 0)) {
-			toast.error("Amount must be greater than zero");
+			toast.error($t("payments.errors.amountPositive"));
 			return;
 		}
 		if (payBlockedReason) {
@@ -479,6 +481,21 @@
 	}
 	let receiptPayment = $state<Payment | null>(null);
 
+	// The result line is one sentence assembled from the catalog, so the language
+	// switch and the plural form both stay in one place.
+	const resultMessage = $derived.by(() => {
+		if (!payResult) return "";
+		let text = $t("payments.recordedFor", {
+			values: { renter: payResult.renter, amount: idr(payResult.amount) },
+		});
+		if (payResult.payments.length > 1) {
+			text += $t("payments.recordedAcross", { values: { count: payResult.payments.length } });
+		}
+		text += ".";
+		if (payResult.payments.length === 0) text += $t("payments.recordedNoReceipts");
+		return text;
+	});
+
 	// A run that returned no ids cannot name a receipt, so the outcome offers the
 	// filtered list instead of guessing which row to print.
 	function showResultRenter() {
@@ -495,8 +512,8 @@
 <div class="space-y-6 print:hidden">
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
-			<h1 class="text-3xl font-bold tracking-tight">Payments</h1>
-			<p class="text-sm text-muted-foreground">Record payments — oldest bills first, or one period only</p>
+			<h1 class="text-3xl font-bold tracking-tight">{$t("payments.title")}</h1>
+			<p class="text-sm text-muted-foreground">{$t("payments.subtitle")}</p>
 		</div>
 	</div>
 
@@ -521,69 +538,78 @@
 			<Input.Root
 				id="filter-search"
 				bind:value={filterSearch}
-				placeholder="Search payments..."
-				aria-label="Search payments"
+				placeholder={$t("payments.searchPlaceholder")}
+				aria-label={$t("payments.searchAria")}
 			/>
 		{/snippet}
 		{#snippet fields()}
 			<div>
-				<Label class="text-sm font-medium">Month</Label>
+				<Label class="text-sm font-medium">{$t("field.month")}</Label>
 				<MonthFilter bind:value={month} onchange={() => list.resetPage()} class="w-full" />
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Renter</Label>
+				<Label class="text-sm font-medium">{$t("field.renter")}</Label>
 				<FilterCombobox
 					bind:value={filterRenter}
-					items={[{ value: "", label: "All renters" }, ...renterNames.map((n) => ({ value: n, label: n }))]}
-					placeholder="All renters"
+					items={[{ value: "", label: $t("common.allRenters") }, ...renterNames.map((n) => ({ value: n, label: n }))]}
+					placeholder={$t("common.allRenters")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Location</Label>
+				<Label class="text-sm font-medium">{$t("field.location")}</Label>
 				<FilterCombobox
 					bind:value={filterLocation}
-					items={[{ value: "", label: "All locations" }, ...paymentLocations.map((l) => ({ value: l, label: l }))]}
-					placeholder="All locations"
+					items={[
+						{ value: "", label: $t("common.allLocations") },
+						...paymentLocations.map((l) => ({ value: l, label: l })),
+					]}
+					placeholder={$t("common.allLocations")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Building</Label>
+				<Label class="text-sm font-medium">{$t("field.building")}</Label>
 				<FilterCombobox
 					bind:value={filterBuilding}
-					items={[{ value: "", label: "All buildings" }, ...paymentBuildings.map((b) => ({ value: b, label: b }))]}
-					placeholder="All buildings"
+					items={[
+						{ value: "", label: $t("common.allBuildings") },
+						...paymentBuildings.map((b) => ({ value: b, label: b })),
+					]}
+					placeholder={$t("common.allBuildings")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Room</Label>
+				<Label class="text-sm font-medium">{$t("field.room")}</Label>
 				<FilterCombobox
 					bind:value={filterRoom}
-					items={[{ value: "", label: "All rooms" }, ...paymentRooms.map((r) => ({ value: r, label: r }))]}
-					placeholder="All rooms"
+					items={[{ value: "", label: $t("common.allRooms") }, ...paymentRooms.map((r) => ({ value: r, label: r }))]}
+					placeholder={$t("common.allRooms")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Period</Label>
+				<Label class="text-sm font-medium">{$t("field.period")}</Label>
 				<FilterCombobox
 					bind:value={filterPeriod}
-					items={[{ value: "", label: "All periods" }, ...paymentPeriods.map((p) => ({ value: p, label: p }))]}
-					placeholder="All periods"
+					items={[
+						{ value: "", label: $t("payments.allPeriods") },
+						...paymentPeriods.map((p) => ({ value: p, label: p })),
+					]}
+					placeholder={$t("payments.allPeriods")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Method</Label>
+				<Label class="text-sm font-medium">{$t("payments.method")}</Label>
 				<FilterCombobox
 					bind:value={filterMethod}
 					items={[
-						{ value: "", label: "All methods" },
-						...paymentMethods.map((m) => ({ value: m, label: m === "cash" ? "Cash" : "Transfer" })),
+						{ value: "", label: $t("payments.allMethods") },
+						...paymentMethods.map((m) => ({ value: m, label: $t(`status.method.${m}`) })),
 					]}
-					placeholder="All methods"
+					placeholder={$t("payments.allMethods")}
 				/>
 			</div>
 		{/snippet}
 		{#snippet actions()}
-			<Button size="sm" onclick={openRecord} disabled={contracts.length === 0}>Record payment</Button>
+			<Button size="sm" onclick={openRecord} disabled={contracts.length === 0}>{$t("payments.record")}</Button>
 		{/snippet}
 	</FilterBar>
 
@@ -593,26 +619,25 @@
 			data-testid="payment-result"
 		>
 			<span role="status">
-				Payment recorded for {payResult.renter} · {idr(payResult.amount)}{#if payResult.payments.length > 1}
-					across {payResult.payments.length} bills{/if}.{#if payResult.payments.length === 0}
-					Receipts are per bill — open a row below to print one.{/if}
+				{resultMessage}
 			</span>
 			<div class="flex flex-wrap items-center gap-2">
 				{#if payResult.payments.length > 0}
 					{#each payResult.payments as p (p.id)}
 						<Button size="sm" variant="outline" onclick={() => openReceipt(p)}
-							>Print receipt {#if payResult.payments.length > 1}· {p.bill_period}{/if}</Button
+							>{$t("payments.printReceipt")}
+							{#if payResult.payments.length > 1}· {p.bill_period}{/if}</Button
 						>
 					{/each}
 				{:else}
-					<Button size="sm" variant="outline" onclick={showResultRenter}>View payments</Button>
+					<Button size="sm" variant="outline" onclick={showResultRenter}>{$t("payments.viewPayments")}</Button>
 				{/if}
 				<button
 					type="button"
 					class="text-muted-foreground text-xs underline underline-offset-2 hover:text-foreground"
 					onclick={() => (payResult = null)}
 				>
-					Dismiss
+					{$t("payments.dismiss")}
 				</button>
 			</div>
 		</div>
@@ -638,21 +663,21 @@
 			<Table.Root>
 				<Table.Header>
 					<Table.Row>
-						{#if visible.date !== false}<Table.Head>Date</Table.Head>{/if}
-						{#if visible.renter !== false}<Table.Head>Renter</Table.Head>{/if}
-						{#if visible.room !== false}<Table.Head>Room</Table.Head>{/if}
-						{#if visible.period !== false}<Table.Head>Period</Table.Head>{/if}
-						{#if visible.method !== false}<Table.Head>Method</Table.Head>{/if}
-						{#if visible.amount !== false}<Table.Head class="text-right">Amount</Table.Head>{/if}
-						<Table.Head class="w-24 text-right">Actions</Table.Head>
+						{#if visible.date !== false}<Table.Head>{$t("field.date")}</Table.Head>{/if}
+						{#if visible.renter !== false}<Table.Head>{$t("field.renter")}</Table.Head>{/if}
+						{#if visible.room !== false}<Table.Head>{$t("field.room")}</Table.Head>{/if}
+						{#if visible.period !== false}<Table.Head>{$t("field.period")}</Table.Head>{/if}
+						{#if visible.method !== false}<Table.Head>{$t("payments.method")}</Table.Head>{/if}
+						{#if visible.amount !== false}<Table.Head class="text-right">{$t("field.amount")}</Table.Head>{/if}
+						<Table.Head class="w-24 text-right">{$t("field.actions")}</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
 					{#if total === 0 && hasActiveFilters()}
 						<Table.Row>
 							<Table.Cell colspan={columnCount} class="h-24 text-center text-muted-foreground">
-								<p class="text-sm font-medium text-foreground">No payments match your filters</p>
-								<p class="text-sm">Try adjusting or clearing the filters.</p>
+								<p class="text-sm font-medium text-foreground">{$t("payments.noMatchTitle")}</p>
+								<p class="text-sm">{$t("list.filteredText")}</p>
 								<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
 									<X class="h-4 w-4 mr-2" /> Clear filters
 								</Button>
@@ -674,19 +699,19 @@
 								{#if visible.renter !== false}<Table.Cell>{pm.renter_name}</Table.Cell>{/if}
 								{#if visible.room !== false}<Table.Cell>{pm.room_name}</Table.Cell>{/if}
 								{#if visible.period !== false}<Table.Cell class="font-mono">{pm.bill_period}</Table.Cell>{/if}
-								{#if visible.method !== false}<Table.Cell class="capitalize">{pm.method}</Table.Cell>{/if}
+								{#if visible.method !== false}<Table.Cell>{$t(`status.method.${pm.method}`)}</Table.Cell>{/if}
 								{#if visible.amount !== false}<Table.Cell class="text-right">{idr(pm.amount)}</Table.Cell>{/if}
 								<Table.Cell class="text-right">
 									<Button
 										variant="ghost"
 										size="sm"
 										onclick={() => (detail = pm)}
-										title="Details"
-										aria-label={`Details for ${pm.renter_name}`}
+										title={$t("action.details")}
+										aria-label={$t("payments.detailsAria", { values: { name: pm.renter_name } })}
 									>
 										<Info class="h-4 w-4" />
 									</Button>
-									<Button variant="ghost" size="sm" onclick={() => openReceipt(pm)} title="Receipt">
+									<Button variant="ghost" size="sm" onclick={() => openReceipt(pm)} title={$t("payments.receipt")}>
 										<Receipt class="h-4 w-4" />
 									</Button>
 								</Table.Cell>
@@ -707,42 +732,42 @@
 			if (!o) detail = null;
 		}}
 		title={detail ? `Payment — ${detail.renter_name}` : "Payment"}
-		description="Payment details"
+		description={$t("payments.detailDescription")}
 		fields={detail ? detailFields(detail) : []}
 	/>
 
 	<Dialog.Root bind:open={openPay}>
 		<Dialog.Content>
 			<Dialog.Header>
-				<Dialog.Title>Record payment</Dialog.Title>
-				<Dialog.Description>Who is paying, and how the money should be applied</Dialog.Description>
+				<Dialog.Title>{$t("payments.record")}</Dialog.Title>
+				<Dialog.Description>{$t("payments.recordDescription")}</Dialog.Description>
 			</Dialog.Header>
 			<div class="grid gap-4 py-4">
 				<div class="grid gap-2">
-					<Label for="pay-renter">Renter</Label>
+					<Label for="pay-renter">{$t("field.renter")}</Label>
 					<FieldCombobox
 						id="pay-renter"
 						bind:value={payRenter}
 						items={renterChoices}
-						placeholder="Select renter with a balance"
-						searchPlaceholder="Search renters..."
-						emptyText="No renter has an outstanding bill."
+						placeholder={$t("payments.selectRenter")}
+						searchPlaceholder={$t("contracts.searchRenters")}
+						emptyText={$t("payments.noRenterOutstanding")}
 						onchange={() => (payContract = "")}
 					/>
 				</div>
 				{#if renterContracts.length > 1}
 					<div class="grid gap-2">
-						<Label for="pay-contract">Contract</Label>
+						<Label for="pay-contract">{$t("payments.contract")}</Label>
 						<FieldCombobox
 							id="pay-contract"
 							bind:value={payContract}
 							items={contractItems}
-							placeholder="Select which contract"
-							searchPlaceholder="Search rooms..."
-							emptyText="No contract with an outstanding bill."
+							placeholder={$t("payments.selectContract")}
+							searchPlaceholder={$t("contracts.searchRooms")}
+							emptyText={$t("payments.noContractOutstanding")}
 						/>
 						<p class="text-muted-foreground text-xs">
-							This renter holds {renterContracts.length} contracts — pick the one being paid.
+							{$t("payments.renterHolds", { values: { count: renterContracts.length } })}
 						</p>
 					</div>
 				{/if}
@@ -762,14 +787,20 @@
 				{/if}
 				<details class="rounded-none border" bind:open={allocationOpen}>
 					<summary class="cursor-pointer px-3 py-2 text-sm font-medium" data-testid="allocation-toggle">
-						Allocation: {payBill ? `${payBill.period} only` : "oldest bills first"}
+						{$t("payments.allocation", {
+							values: {
+								value: payBill
+									? $t("payments.periodOnly", { values: { period: payBill.period } })
+									: $t("payments.oldestFirst"),
+							},
+						})}
 					</summary>
 					<div class="grid gap-2 border-t p-3">
-						<Label for="pay-allocation">Apply to</Label>
+						<Label for="pay-allocation">{$t("payments.applyTo")}</Label>
 						<Select type="single" bind:value={payBillId} items={payAllocationItems} disabled={!paySelected}>
 							<SelectTrigger class="w-full" id="pay-allocation"><SelectValue /></SelectTrigger>
 							<SelectContent>
-								<SelectItem value={FIFO} label="Oldest bills first">Oldest bills first</SelectItem>
+								<SelectItem value={FIFO} label={$t("payments.oldestFirst")}>{$t("payments.oldestFirst")}</SelectItem>
 								{#each payPeriodItems as item (item.value)}
 									<SelectItem value={item.value} label={item.label}>{item.label}</SelectItem>
 								{/each}
@@ -777,10 +808,17 @@
 						</Select>
 						<p class="text-muted-foreground text-xs">
 							{#if payBill}
-								Pays {payBill.period} only — {idr(payBill.balance)} outstanding{#if payBill.due_date}, due
-									{payBill.due_date}{/if}.
+								{#if payBill.due_date}
+									{$t("payments.paysPeriodOnlyDue", {
+										values: { period: payBill.period, amount: idr(payBill.balance), date: payBill.due_date },
+									})}
+								{:else}
+									{$t("payments.paysPeriodOnly", {
+										values: { period: payBill.period, amount: idr(payBill.balance) },
+									})}
+								{/if}
 							{:else}
-								Applied to the oldest unpaid bills first.
+								{$t("payments.appliedOldestFirst")}
 							{/if}
 						</p>
 					</div>
@@ -788,7 +826,7 @@
 				<div class="grid grid-cols-2 gap-4">
 					<div class="grid gap-2">
 						<div class="flex flex-wrap items-baseline justify-between gap-2">
-							<Label for="pay-amount">Amount (IDR)</Label>
+							<Label for="pay-amount">{$t("payments.amountIdr")}</Label>
 							{#if payFull > 0 && Number(payAmount ?? 0) !== payFull}
 								<button
 									type="button"
@@ -799,7 +837,7 @@
 										payAmountDirty = false;
 									}}
 								>
-									Use full {idr(payFull)}
+									{$t("payments.useFull", { values: { amount: idr(payFull) } })}
 								</button>
 							{/if}
 						</div>
@@ -813,30 +851,32 @@
 						/>
 					</div>
 					<div class="grid gap-2">
-						<Label>Method</Label>
+						<Label>{$t("payments.method")}</Label>
 						<Select
 							type="single"
 							bind:value={payMethod}
 							items={[
-								{ value: "cash", label: "Cash" },
-								{ value: "transfer", label: "Transfer" },
+								{ value: "cash", label: $t("status.method.cash") },
+								{ value: "transfer", label: $t("status.method.transfer") },
 							]}
 						>
 							<SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
 							<SelectContent>
-								<SelectItem value="cash" label="Cash">Cash</SelectItem>
-								<SelectItem value="transfer" label="Transfer">Transfer</SelectItem>
+								<SelectItem value="cash" label={$t("status.method.cash")}>{$t("status.method.cash")}</SelectItem>
+								<SelectItem value="transfer" label={$t("status.method.transfer")}
+									>{$t("status.method.transfer")}</SelectItem
+								>
 							</SelectContent>
 						</Select>
 					</div>
 				</div>
 				<div class="grid grid-cols-2 gap-4">
 					<div class="grid gap-2">
-						<Label>Date</Label>
-						<DatePicker bind:value={payDate} placeholder="Select payment date" />
+						<Label>{$t("field.date")}</Label>
+						<DatePicker bind:value={payDate} placeholder={$t("payments.selectPaymentDate")} />
 					</div>
 					<div class="grid gap-2">
-						<Label>Notes (optional)</Label>
+						<Label>{$t("payments.notesOptional")}</Label>
 						<Input.Root type="text" bind:value={payNotes} />
 					</div>
 				</div>
@@ -845,9 +885,9 @@
 				{/if}
 			</div>
 			<Dialog.Footer>
-				<Button variant="outline" onclick={() => (openPay = false)}>Cancel</Button>
+				<Button variant="outline" onclick={() => (openPay = false)}>{$t("common.cancel")}</Button>
 				<Button onclick={submitPayment} disabled={payBusy || !!payBlockedReason}>
-					{payBusy ? "Saving…" : "Record payment"}
+					{payBusy ? $t("common.saving") : $t("payments.record")}
 				</Button>
 			</Dialog.Footer>
 		</Dialog.Content>
@@ -860,43 +900,47 @@
 	>
 		<Dialog.Content class="sm:max-w-sm">
 			<Dialog.Header>
-				<Dialog.Title>Receipt</Dialog.Title>
+				<Dialog.Title>{$t("payments.receiptTitle")}</Dialog.Title>
 			</Dialog.Header>
 			{#if receiptPayment}
 				<div class="space-y-3 py-2 text-sm">
 					<div class="text-center">
 						<div class="text-lg font-bold">{$tenant?.tenantName ?? "Kos App"}</div>
-						<div class="text-muted-foreground">Payment receipt</div>
+						<div class="text-muted-foreground">{$t("payments.receiptTitle")}</div>
 					</div>
 					<Separator />
 					<div class="flex justify-between">
-						<span class="text-muted-foreground">Receipt #</span><span class="font-mono"
+						<span class="text-muted-foreground">{$t("payments.receiptNumber")}</span><span class="font-mono"
 							>{receiptPayment.id.slice(-6).toUpperCase()}</span
 						>
 					</div>
 					<div class="flex justify-between">
-						<span class="text-muted-foreground">Renter</span><span>{receiptPayment.renter_name}</span>
+						<span class="text-muted-foreground">{$t("field.renter")}</span><span>{receiptPayment.renter_name}</span>
 					</div>
 					<div class="flex justify-between">
-						<span class="text-muted-foreground">Room</span><span>{receiptPayment.room_name}</span>
+						<span class="text-muted-foreground">{$t("field.room")}</span><span>{receiptPayment.room_name}</span>
 					</div>
 					<div class="flex justify-between">
-						<span class="text-muted-foreground">Period</span><span class="font-mono">{receiptPayment.bill_period}</span>
+						<span class="text-muted-foreground">{$t("field.period")}</span><span class="font-mono"
+							>{receiptPayment.bill_period}</span
+						>
 					</div>
 					<div class="flex justify-between">
-						<span class="text-muted-foreground">Date</span><span>{receiptPayment.date}</span>
+						<span class="text-muted-foreground">{$t("field.date")}</span><span>{receiptPayment.date}</span>
 					</div>
 					<div class="flex justify-between">
-						<span class="text-muted-foreground">Method</span><span class="capitalize">{receiptPayment.method}</span>
+						<span class="text-muted-foreground">{$t("payments.method")}</span><span
+							>{$t(`status.method.${receiptPayment.method}`)}</span
+						>
 					</div>
 					<div class="flex justify-between border-t pt-2 text-base font-semibold">
-						<span>Amount</span><span>{idr(receiptPayment.amount)}</span>
+						<span>{$t("field.amount")}</span><span>{idr(receiptPayment.amount)}</span>
 					</div>
 				</div>
 			{/if}
 			<Dialog.Footer>
-				<Button variant="outline" onclick={() => (receiptPayment = null)}>Close</Button>
-				<Button onclick={() => window.print()}><Printer class="h-4 w-4" /> Print</Button>
+				<Button variant="outline" onclick={() => (receiptPayment = null)}>{$t("common.close")}</Button>
+				<Button onclick={() => window.print()}><Printer class="h-4 w-4" /> {$t("payments.print")}</Button>
 			</Dialog.Footer>
 		</Dialog.Content>
 	</Dialog.Root>
