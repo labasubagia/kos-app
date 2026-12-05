@@ -43,9 +43,7 @@
 	// months more room. The month tracks grow with the container (flex-grow on a
 	// shared basis), so bars and columns stay aligned at any width and the grid
 	// fills the card instead of leaving a dead strip on the right.
-	const namePx = $derived(
-		nameColumnPx(rows.flatMap((r) => [r.room_name, r.building_name, r.location_name])),
-	);
+	const namePx = $derived(nameColumnPx(rows.flatMap((r) => [r.room_name, r.building_name, r.location_name])));
 	const monthPx = 132;
 
 	type RenderItem =
@@ -166,9 +164,7 @@
 						{#if item.kind === "location"}
 							<!-- Level 1: a solid band, so one location reads as one block. -->
 							<div class="flex border-b border-t border-t-border bg-muted">
-								<div
-									class="sticky left-0 z-20 flex items-center gap-1.5 bg-muted px-3 py-2 text-sm font-semibold"
-								>
+								<div class="sticky left-0 z-20 flex items-center gap-1.5 bg-muted px-3 py-2 text-sm font-semibold">
 									<MapPin class="size-3.5 text-muted-foreground" />
 									{item.label}
 								</div>

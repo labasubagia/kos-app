@@ -120,7 +120,9 @@ describe("barGeometry", () => {
 	});
 
 	it("returns null for a stay entirely outside the window", () => {
-		expect(barGeometry({ start_date: "2026-01-01", end_date: "2026-11-30", active: true }, DEC, "2026-12-05")).toBeNull();
+		expect(
+			barGeometry({ start_date: "2026-01-01", end_date: "2026-11-30", active: true }, DEC, "2026-12-05"),
+		).toBeNull();
 		expect(barGeometry({ start_date: "2027-02-01", end_date: null, active: true }, DEC, "2026-12-05")).toBeNull();
 	});
 });
@@ -277,9 +279,7 @@ describe("roomStatus", () => {
 		expect(roomStatus(row([{ state: "upcoming" } as TimelineBar]))).toBe("vacant");
 		expect(roomStatus(row([{ state: "ended" } as TimelineBar]))).toBe("ended");
 		expect(roomStatus(row([{ state: "active" } as TimelineBar]))).toBe("active");
-		expect(
-			roomStatus(row([{ state: "ended" } as TimelineBar, { state: "active" } as TimelineBar])),
-		).toBe("active");
+		expect(roomStatus(row([{ state: "ended" } as TimelineBar, { state: "active" } as TimelineBar]))).toBe("active");
 	});
 });
 
