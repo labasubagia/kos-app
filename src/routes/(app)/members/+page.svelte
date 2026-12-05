@@ -10,6 +10,7 @@
 	import { Badge } from "$lib/components/ui/badge";
 	import { Button } from "$lib/components/ui/button";
 	import { toast } from "svelte-sonner";
+	import { t } from "svelte-i18n";
 	import { Trash2, UserPlus } from "@lucide/svelte";
 
 	type Member = { user_id: string; email: string; role: "owner" | "admin" };

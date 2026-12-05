@@ -6,6 +6,7 @@
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import { toast } from "svelte-sonner";
+	import { t, locale } from "svelte-i18n";
 	import { Pencil } from "@lucide/svelte";
 	import { getRenterDetail, type RenterDetail } from "$lib/db";
 	import { formatIDR, periodLabel } from "$lib/logic/bills";
@@ -55,7 +56,7 @@
 			if (mine !== seq) return;
 			loading = false;
 			if (error) {
-				toast.error("Failed to load renter details", { description: error.message });
+				toast.error($t("renters.detail.loadFailed"), { description: error.message });
 				return;
 			}
 			detail = data;
@@ -79,34 +80,39 @@
 	const contractFields = $derived(
 		detail?.contract_id
 			? [
-					{ label: "Room", value: detail.room_name },
-					{ label: "Building", value: detail.building_name },
-					{ label: "Location", value: detail.location_name },
+					{ label: $t("field.room"), value: detail.room_name },
+					{ label: $t("field.building"), value: detail.building_name },
+					{ label: $t("field.location"), value: detail.location_name },
 					{
-						label: "Monthly rent",
+						label: $t("field.monthlyRent"),
 						value: detail.monthly_rent === null ? null : formatIDR(detail.monthly_rent),
 					},
-					{ label: "Deposit", value: detail.deposit === null ? null : formatIDR(detail.deposit) },
-					{ label: "Due day", value: detail.due_day === null ? null : `Day ${detail.due_day}` },
-					{ label: "Start", value: detail.start_date },
-					{ label: "End", value: detail.end_date ?? "Open-ended" },
+					{ label: $t("field.deposit"), value: detail.deposit === null ? null : formatIDR(detail.deposit) },
+					{
+						label: $t("field.dueDay"),
+						value: detail.due_day === null ? null : $t("field.dayOfMonth", { values: { day: detail.due_day } }),
+					},
+					{ label: $t("field.start"), value: detail.start_date },
+					{ label: $t("field.end"), value: detail.end_date ?? $t("field.openEnded") },
 				]
 			: [],
 	);
 
 	const infoFields = $derived([
-		{ label: "Name", value: detail?.name ?? renter?.name },
-		{ label: "Phone", value: detail?.phone ?? renter?.phone },
-		{ label: "Email", value: detail?.email ?? renter?.email },
-		{ label: "NIK", value: detail?.nik ?? renter?.nik },
-		{ label: "Notes", value: detail?.notes ?? renter?.notes, full: true },
-		{ label: "Renter ID", value: detail?.id ?? renter?.id, mono: true, full: true },
+		{ label: $t("field.name"), value: detail?.name ?? renter?.name },
+		{ label: $t("field.phone"), value: detail?.phone ?? renter?.phone },
+		{ label: $t("field.email"), value: detail?.email ?? renter?.email },
+		{ label: $t("field.nik"), value: detail?.nik ?? renter?.nik },
+		{ label: $t("field.notes"), value: detail?.notes ?? renter?.notes, full: true },
+		{ label: $t("field.renterId"), value: detail?.id ?? renter?.id, mono: true, full: true },
 	]);
 
 	// A bill's badge: the warning window is the one stage a reader must not miss,
 	// so it is the only coloured one; everything else is plain status text.
 	const stageBadge = (bill: { status: string; due_stage: string }) =>
-		bill.due_stage === "incoming" ? "incoming" : bill.status;
+		bill.due_stage === "incoming" ? $t("status.due.incoming") : $t(`status.bill.${bill.status}`);
+
+	const periodText = (period: string) => periodLabel(period, $locale, $t("common.allMonths"));
 </script>
 
 <Dialog.Root
@@ -119,8 +125,8 @@
 	     would widen the column past the dialog on a phone instead of scrolling. -->
 	<Dialog.Content class="sm:max-w-2xl [&>*]:min-w-0">
 		<Dialog.Header>
-			<Dialog.Title>{renter?.name ?? "Renter"}</Dialog.Title>
-			<Dialog.Description>Renter details</Dialog.Description>
+			<Dialog.Title>{renter?.name ?? $t("field.renter")}</Dialog.Title>
+			<Dialog.Description>{$t("renters.detail.description")}</Dialog.Description>
 		</Dialog.Header>
 
 		<Tabs.Root bind:value={tab}>
@@ -128,17 +134,21 @@
 			     dialog width at the stock size, and a tab bar that scrolls hides the
 			     last tab. `min-w-0` lets each one shrink to an equal quarter. -->
 			<Tabs.List class="w-full">
-				<Tabs.Trigger value="summary" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm">Summary</Tabs.Trigger>
-				<Tabs.Trigger value="info" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm">Info</Tabs.Trigger>
+				<Tabs.Trigger value="summary" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm"
+					>{$t("renters.detail.tabSummary")}</Tabs.Trigger
+				>
+				<Tabs.Trigger value="info" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm">{$t("action.details")}</Tabs.Trigger>
 				<Tabs.Trigger value="arrears" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm">
-					Arrears
+					{$t("billing.arrears")}
 					{#if detail && detail.arrears_count > 0}
 						<Badge variant="destructive" class="h-4 min-w-4 px-1 text-[10px] leading-none tabular-nums"
 							>{detail.arrears_count}</Badge
 						>
 					{/if}
 				</Tabs.Trigger>
-				<Tabs.Trigger value="payment" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm">Payment</Tabs.Trigger>
+				<Tabs.Trigger value="payment" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm"
+					>{$t("field.payment")}</Tabs.Trigger
+				>
 			</Tabs.List>
 
 			<Tabs.Content value="summary" class="pt-2">
@@ -159,7 +169,7 @@
 						</div>
 					</div>
 				{:else if !detail}
-					<p class="py-6 text-center text-sm text-muted-foreground">This renter could not be loaded.</p>
+					<p class="py-6 text-center text-sm text-muted-foreground">{$t("renters.detail.notFound")}</p>
 				{:else}
 					<div class="space-y-3">
 						{#if contractFields.length > 0}
@@ -175,7 +185,7 @@
 							</div>
 						{:else}
 							<p class="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
-								No active contract. Past bills still count towards arrears.
+								{$t("renters.detail.noContract")}
 							</p>
 						{/if}
 
@@ -184,8 +194,8 @@
 						<div class="grid divide-y rounded-md border text-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
 							<div class="px-3 py-2">
 								<p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-									Arrears{detail.arrears_count > 0
-										? ` · ${detail.arrears_count} ${detail.arrears_count === 1 ? "bill" : "bills"}`
+									{$t("billing.arrears")}{detail.arrears_count > 0
+										? ` · ${$t("field.billCount", { values: { count: detail.arrears_count } })}`
 										: ""}
 								</p>
 								<p
@@ -197,11 +207,15 @@
 								</p>
 							</div>
 							<div class="px-3 py-2">
-								<p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Payment</p>
+								<p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+									{$t("field.payment")}
+								</p>
 								<p class="text-base font-semibold tabular-nums">{formatIDR(detail.current_total)}</p>
 							</div>
 							<div class="px-3 py-2">
-								<p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Last payment</p>
+								<p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+									{$t("field.lastPayment")}
+								</p>
 								<p class="text-base font-semibold tabular-nums">{shown(detail.last_payment_date)}</p>
 							</div>
 						</div>
@@ -223,7 +237,8 @@
 				{#if onEdit && renter}
 					<div class="mt-3">
 						<Button variant="outline" size="sm" onclick={() => onEdit(renter)}>
-							<Pencil class="h-4 w-4" /> Edit renter
+							<Pencil class="h-4 w-4" />
+							{$t("renters.edit")}
 						</Button>
 					</div>
 				{/if}
@@ -241,8 +256,8 @@
 						class="flex h-24 flex-col items-center justify-center gap-0.5 rounded-md border border-dashed text-sm text-muted-foreground"
 						data-testid="detail-arrears-empty"
 					>
-						<p class="font-medium text-foreground">No arrears</p>
-						<p class="text-xs">Every bill is settled.</p>
+						<p class="font-medium text-foreground">{$t("renters.detail.noArrears")}</p>
+						<p class="text-xs">{$t("renters.detail.allSettled")}</p>
 					</div>
 				{:else}
 					<!-- Bounded height with a pinned header: a renter years behind cannot push
@@ -251,11 +266,11 @@
 						<Table.Root data-testid="detail-arrears-table">
 							<Table.Header class="sticky top-0 z-10 bg-popover">
 								<Table.Row>
-									<Table.Head class="h-9">Period</Table.Head>
-									<Table.Head class="h-9">Due</Table.Head>
-									<Table.Head class="h-9 text-right">Amount</Table.Head>
-									<Table.Head class="h-9 text-right">Paid</Table.Head>
-									<Table.Head class="h-9 text-right">Balance</Table.Head>
+									<Table.Head class="h-9">{$t("field.period")}</Table.Head>
+									<Table.Head class="h-9">{$t("field.due")}</Table.Head>
+									<Table.Head class="h-9 text-right">{$t("field.amount")}</Table.Head>
+									<Table.Head class="h-9 text-right">{$t("field.paid")}</Table.Head>
+									<Table.Head class="h-9 text-right">{$t("field.balance")}</Table.Head>
 								</Table.Row>
 							</Table.Header>
 							<Table.Body>
@@ -279,10 +294,11 @@
 							<Table.Footer>
 								<Table.Row class="border-t">
 									<Table.Cell colspan={3} class="text-xs text-muted-foreground">
-										{split.arrears.length}
-										{split.arrears.length === 1 ? "bill" : "bills"}
+										{$t("field.billCount", { values: { count: split.arrears.length } })}
 									</Table.Cell>
-									<Table.Cell class="text-right text-xs font-medium text-muted-foreground">Total</Table.Cell>
+									<Table.Cell class="text-right text-xs font-medium text-muted-foreground"
+										>{$t("billing.total")}</Table.Cell
+									>
 									<Table.Cell class="text-right font-semibold tabular-nums text-destructive"
 										>{formatIDR(detail?.arrears_total ?? 0)}</Table.Cell
 									>
@@ -301,40 +317,37 @@
 						{/each}
 					</div>
 				{:else if !detail}
-					<p class="py-6 text-center text-sm text-muted-foreground">This renter could not be loaded.</p>
+					<p class="py-6 text-center text-sm text-muted-foreground">{$t("renters.detail.notFound")}</p>
 				{:else if split.current.length === 0}
 					<div
 						class="flex h-24 flex-col items-center justify-center gap-0.5 rounded-md border border-dashed text-sm text-muted-foreground"
 					>
 						<p class="font-medium text-foreground" data-testid="detail-payment-empty">
-							No bill for {periodLabel(detail.current_period)}
+							{$t("renters.detail.noBillFor", { values: { period: periodText(detail.current_period) } })}
 						</p>
 						<p class="text-xs">
-							{currentIsLate
-								? "This month's bill is past due — see Arrears."
-								: "Nothing has been generated for this month yet."}
+							{currentIsLate ? $t("renters.detail.pastDue") : $t("renters.detail.nothingGenerated")}
 						</p>
 					</div>
 				{:else}
 					<div class="flex flex-wrap items-baseline justify-between gap-x-3 pb-1">
 						<p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-							{periodLabel(detail.current_period)}
+							{periodText(detail.current_period)}
 						</p>
 						<p class="text-xs text-muted-foreground">
-							Balance <span class="text-sm font-semibold text-foreground tabular-nums"
-								>{formatIDR(detail.current_total)}</span
-							>
+							{$t("field.balance")}
+							<span class="text-sm font-semibold text-foreground tabular-nums">{formatIDR(detail.current_total)}</span>
 						</p>
 					</div>
 					<Table.Root data-testid="detail-payment-table">
 						<Table.Header>
 							<Table.Row>
-								<Table.Head class="h-9">Period</Table.Head>
-								<Table.Head class="h-9">Due</Table.Head>
-								<Table.Head class="h-9 text-right">Amount</Table.Head>
-								<Table.Head class="h-9 text-right">Paid</Table.Head>
-								<Table.Head class="h-9 text-right">Balance</Table.Head>
-								<Table.Head class="h-9 text-right">Status</Table.Head>
+								<Table.Head class="h-9">{$t("field.period")}</Table.Head>
+								<Table.Head class="h-9">{$t("field.due")}</Table.Head>
+								<Table.Head class="h-9 text-right">{$t("field.amount")}</Table.Head>
+								<Table.Head class="h-9 text-right">{$t("field.paid")}</Table.Head>
+								<Table.Head class="h-9 text-right">{$t("field.balance")}</Table.Head>
+								<Table.Head class="h-9 text-right">{$t("field.status")}</Table.Head>
 							</Table.Row>
 						</Table.Header>
 						<Table.Body>
@@ -363,7 +376,7 @@
 		</Tabs.Root>
 
 		<Dialog.Footer>
-			<Button variant="outline" onclick={onClose}>Close</Button>
+			<Button variant="outline" onclick={onClose}>{$t("common.close")}</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>

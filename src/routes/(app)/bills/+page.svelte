@@ -22,6 +22,7 @@
 	import * as Input from "$lib/components/ui/input";
 	import { Plus, Trash2, Info, AlertTriangle } from "@lucide/svelte";
 	import { toast } from "svelte-sonner";
+	import { t } from "svelte-i18n";
 	import { formatIDR, isWithinStayWindow, periodLabel } from "$lib/logic/bills";
 	import { tenant, businessToday } from "$lib/stores/auth.svelte";
 	import MonthFilter from "$lib/components/month-filter.svelte";

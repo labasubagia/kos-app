@@ -18,6 +18,7 @@
 	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table/index.js";
 	import { CalendarRange, Scale, TrendingDown, TrendingUp, Wallet } from "@lucide/svelte";
 	import { toast } from "svelte-sonner";
+	import { t } from "svelte-i18n";
 	import { formatIDR } from "$lib/logic/bills";
 	import {
 		clampDayWindow,

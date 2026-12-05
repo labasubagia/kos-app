@@ -9,6 +9,7 @@
 		updateExpense,
 	} from "$lib/db";
 	import { toast } from "svelte-sonner";
+	import { t } from "svelte-i18n";
 	import { tenant, businessToday } from "$lib/stores/auth.svelte.ts";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Input } from "$lib/components/ui/input/index.js";

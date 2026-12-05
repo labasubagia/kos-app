@@ -5,6 +5,7 @@
 	// shows arrears and the running month's bill, which do not move with the
 	// window.
 	import { onMount } from "svelte";
+	import { t } from "svelte-i18n";
 	import { ChevronLeft, ChevronRight } from "@lucide/svelte";
 	import { listTimelineBills, listTimelineRooms } from "$lib/db";
 	import { monthWindow, shiftMonth, timelineRows, type TimelineBill, type TimelineRoom } from "$lib/logic/timeline";

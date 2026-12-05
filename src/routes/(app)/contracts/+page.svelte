@@ -23,6 +23,7 @@
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import DatePicker from "$lib/components/date-picker.svelte";
 	import { toast } from "svelte-sonner";
+	import { t } from "svelte-i18n";
 	import { depositRefund, isValidContractDates } from "$lib/logic/contracts";
 	import { dueDateFor, formatIDR } from "$lib/logic/bills";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";

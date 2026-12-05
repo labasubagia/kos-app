@@ -27,6 +27,7 @@
 	import { Button } from "$lib/components/ui/button/index.js";
 
 	import { toast } from "svelte-sonner";
+	import { t } from "svelte-i18n";
 	import { formatIDR, periodLabel } from "$lib/logic/bills";
 	import { buildRenterChoices, contractOutstanding, payableBills, type ContractOutstanding } from "$lib/logic/payments";
 	import { type SortState } from "$lib/sorting";

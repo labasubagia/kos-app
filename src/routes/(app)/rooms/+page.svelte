@@ -11,6 +11,7 @@
 	} from "$lib/db";
 	import { existingRoomRunNames, ROOM_RUN_MAX, ROOM_RUN_MIN, roomRunNames } from "$lib/logic/room-run";
 	import { toast } from "svelte-sonner";
+	import { t } from "svelte-i18n";
 	import { tenant } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Input } from "$lib/components/ui/input/index.js";
