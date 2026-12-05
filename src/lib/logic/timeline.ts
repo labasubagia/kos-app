@@ -239,6 +239,10 @@ export type TimelineBar = {
 	state: TimelineBarState;
 	/** The contract has no end date (the hover card labels it "Indefinite"). */
 	indefinite: boolean;
+	/** The stay began before the visible window, so the bar is cut on the left. */
+	continues_start: boolean;
+	/** The stay runs past the visible window (indefinite or later checkout). */
+	continues_end: boolean;
 };
 
 export type TimelineRow = {
@@ -362,7 +366,8 @@ export function barSegments(
 		if (bill.status === "paid" || paid_pct >= 100) {
 			raw.push({ from: fromClipped, to, kind: "paid", paid_pct: 100 });
 		} else if (bill.due_date > today) {
-			// Not due yet: whatever has been paid shows green, the rest waits (white).
+			// Not due yet: whatever has been paid toward the bill shows as a green
+			// fraction over white; a bill with no payment waits entirely in white.
 			raw.push({ from: fromClipped, to, kind: "pending", paid_pct });
 		} else {
 			// Arrears: the paid fraction green, the tunggakan red.
@@ -424,6 +429,8 @@ export function timelineRows(rooms: TimelineRoom[], window: TimelineWindow, toda
 						width_pct: geometry?.width_pct ?? 0,
 						state: barState(c, today),
 						indefinite: c.end_date === null,
+						continues_start: c.start_date < window.from,
+						continues_end: c.end_date === null || c.end_date > window.to,
 					};
 				})
 				.filter((bar) => bar !== null)

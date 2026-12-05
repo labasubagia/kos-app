@@ -226,7 +226,9 @@
 											<Tooltip.Trigger
 												class="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded border-2 px-1.5 whitespace-nowrap text-xs {barClass[
 													bar.state
-												]} {segments.some((seg) => seg.kind !== 'paid') ? 'text-foreground' : 'text-white'}"
+												]} {bar.continues_start ? 'rounded-l-none border-l-0' : ''} {bar.continues_end
+													? 'rounded-r-none border-r-0'
+													: ''} {segments.some((seg) => seg.kind !== 'paid') ? 'text-foreground' : 'text-white'}"
 												style={`left:${bar.left_pct}%;width:${bar.width_pct}%;min-width:2px`}
 												data-testid="occupancy-bar"
 												data-renter={bar.renter_name}

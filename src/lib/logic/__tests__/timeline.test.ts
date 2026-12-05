@@ -363,12 +363,24 @@ describe("barSegments", () => {
 		expect(segments[0].left_pct).toBeCloseTo(0, 6);
 		expect(segments[0].width_pct).toBeCloseTo((30 / 64) * 100, 6); // Nov 29 – Dec 29
 		// The December cycle (Dec 29 – Jan 29) reads the December bill: 200k of
-		// 700k paid shows as a green fraction over white (not due yet).
+		// 700k paid shows as a green fraction (28.57%) over white — the bill is
+		// not due yet (Dec 29 > Dec 5), so the green reaches into January.
 		expect(segments[1]).toMatchObject({ kind: "pending", paid_pct: (200000 / 700000) * 100 });
 		expect(segments[1].width_pct).toBeCloseTo((31 / 64) * 100, 6); // Dec 29 – Jan 29
 		// Beyond the last bill's cycle the stay is unbilled: pending.
 		expect(segments[2]).toMatchObject({ kind: "pending", paid_pct: 0 });
 		expect(segments[2].width_pct).toBeCloseTo((3 / 64) * 100, 6); // Jan 29 – Jan 31
+	});
+
+	it("keeps an unpaid not-yet-due bill white, unlike a partially paid one", () => {
+		const segments = barSegments(
+			{ start: "2026-12-01", end: "2027-01-31" },
+			[bill({ period: "2026-12", amount: 700000, balance: 700000, status: "unpaid", due_date: "2026-12-29" })],
+			today,
+		);
+		// Nothing paid toward the running month: it waits (white) until due.
+		expect(segments).toHaveLength(1);
+		expect(segments[0]).toMatchObject({ kind: "pending", paid_pct: 0 });
 	});
 
 	it("clips cycles to the bar's span and paints a prior bill's tail inside the window", () => {
@@ -543,8 +555,52 @@ describe("timelineRows", () => {
 			indefinite: true,
 			start: "2026-12-01",
 			end: "2026-12-31",
+			// The stay began before the visible window and never ends: the bar is
+			// cut on both sides, so its outer borders must not read as an edge.
+			continues_start: true,
+			continues_end: true,
 		});
 		expect(rows[0].bars[0].width_pct).toBeCloseTo(100, 6);
+	});
+
+	it("marks whether a bar's stay really starts and ends inside the window", () => {
+		const rows = timelineRows(
+			[
+				{
+					id: "r1",
+					name: "A-1",
+					building_name: "Gedung A",
+					location_name: "Lokasi A",
+					contracts: [
+						{
+							id: "c-in",
+							renter_name: "Inside",
+							start_date: "2026-12-10",
+							end_date: "2026-12-20",
+							active: true,
+							monthly_rent: 1000000,
+						},
+						{
+							id: "c-out",
+							renter_name: "Ended",
+							start_date: "2026-10-01",
+							end_date: "2026-12-15",
+							active: false,
+							monthly_rent: 1000000,
+						},
+					],
+				},
+			],
+			DEC,
+			"2026-12-05",
+		);
+		expect(rows[0].bars).toHaveLength(2);
+		// Started and ended inside Des: both borders are real edges.
+		const inside = rows[0].bars.find((b) => b.renter_name === "Inside");
+		expect(inside).toMatchObject({ continues_start: false, continues_end: false });
+		// Started before the window and ended inside it: only the left is a cut.
+		const ended = rows[0].bars.find((b) => b.renter_name === "Ended");
+		expect(ended).toMatchObject({ continues_start: true, continues_end: false });
 	});
 
 	it("computes bar geometry and state per contract, sorted by start date", () => {
