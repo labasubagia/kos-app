@@ -256,6 +256,20 @@
 																data-testid="bar-segment"
 																data-kind="paid"
 															></span>
+														{:else if seg.kind === "pending" && seg.paid_pct > 0}
+															<!-- Partially paid but not due yet: the paid fraction green, the rest waits. -->
+															<span
+																class="absolute inset-y-0 left-0 bg-emerald-600/85"
+																style={`left:${seg.left_pct}%;width:${(seg.paid_pct / 100) * seg.width_pct}%`}
+																data-testid="bar-segment"
+																data-kind="paid"
+															></span>
+															<span
+																class="absolute inset-y-0 border-r bg-background"
+																style={`left:${seg.left_pct + (seg.paid_pct / 100) * seg.width_pct}%;width:${((100 - seg.paid_pct) / 100) * seg.width_pct}%`}
+																data-testid="bar-segment"
+																data-kind="pending"
+															></span>
 														{:else}
 															<span
 																class="absolute inset-y-0 border-r bg-background"

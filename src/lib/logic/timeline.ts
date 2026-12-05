@@ -271,15 +271,16 @@ export function roomStatus(row: TimelineRow): RoomStatus {
 export type BarSegmentKind = "paid" | "overdue" | "pending";
 
 /**
- * One slice of a bar, per billing cycle:
- * - `paid`: the cycle's bill is fully paid — green.
+ * One slice of a bar, per bill month:
+ * - `paid`: the month's bill is fully paid — green.
  * - `overdue`: the bill is due and partially open — `paid_pct` green, the
- *   rest red (the tenant's tunggakan for that cycle).
- * - `pending`: no bill yet or one that is not due yet — white.
- * A cycle runs from the previous boundary (the check-in for the first) to
- * the bill's due date, so segment lengths follow the tenant's own billing
- * cycle rather than calendar months. Positions are percentages of the bar's
- * own width, so the segments stack inside the bar element.
+ *   rest red (the tenant's tunggakan for that month).
+ * - `pending`: no bill yet, or one that is not due yet — `paid_pct` green
+ *   (what has been paid in advance) over white.
+ * A bill colors its own period month, so a paid November never paints
+ * December; the first stretch runs from the check-in date. Positions are
+ * percentages of the bar's own width, so the segments stack inside the bar
+ * element.
  */
 export type BarSegment = {
 	left_pct: number;
@@ -297,13 +298,10 @@ function dayAfter(date: string): string {
 	return `${y}-${m}-${day}`;
 }
 
-/** Same day one month later, clamped to the target month's length (Jan 31 → Feb 28). */
-function nextDueDate(date: string): string {
-	const [y, m, d] = date.split("-").map(Number);
-	const ny = m === 12 ? y + 1 : y;
-	const nm = m === 12 ? 1 : m + 1;
-	const day = Math.min(d, new Date(ny, nm, 0).getDate());
-	return `${ny}-${String(nm).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+/** The first day of the month after `period` ("2026-11" → "2026-12-01"). */
+function nextMonthFirst(period: string): string {
+	const [y, m] = period.split("-").map(Number);
+	return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
 }
 
 export function barSegments(
@@ -328,36 +326,35 @@ export function barSegments(
 			raw.push({ from, to: toExcl, kind: "pending", paid_pct: 0 });
 	};
 
-	// Bill cycles are anchored on due dates: bill M is paid around its due date
-	// and covers the stay up to the next bill's due date, so segment k runs from
-	// the previous boundary (the check-in for the first) to bill k's due date —
-	// the length the user reads as "check-in date to due date".
+	// A bill pays for its own period month (that is what the rent is for), so a
+	// day is colored by the bill of the month it falls in. The bar starts at the
+	// check-in, which makes the first stretch run from the check-in date to the
+	// first bill's due date — never a white sliver before it, and never a later
+	// month painted by an earlier bill. Days no bill covers read as pending.
 	let cursor = bar.start;
-	const sorted = [...contractBills].toSorted(
-		(a, b) => a.due_date.localeCompare(b.due_date) || a.period.localeCompare(b.period),
-	);
+	const sorted = [...contractBills].toSorted((a, b) => a.period.localeCompare(b.period));
 	for (const bill of sorted) {
-		if (bill.due_date >= endExcl) break; // its cycle starts outside the bar
-		if (bill.due_date > cursor) pushPending(cursor, bill.due_date);
-		const segStart = bill.due_date > cursor ? bill.due_date : cursor;
-		const covEnd = nextDueDate(bill.due_date) > endExcl ? endExcl : nextDueDate(bill.due_date);
-		if (segStart >= covEnd) continue; // an earlier bill's cycle already covers this
-		let kind: BarSegmentKind;
-		let paid_pct: number;
-		if (bill.status === "paid") {
-			kind = "paid";
-			paid_pct = 100;
+		const covFrom = `${bill.period}-01`;
+		const covToExcl = nextMonthFirst(bill.period);
+		if (covToExcl <= bar.start) continue; // whole month before the bar
+		if (covFrom >= endExcl) break; // whole month after the bar
+		const from = covFrom > cursor ? covFrom : cursor;
+		const to = covToExcl < endExcl ? covToExcl : endExcl;
+		if (from >= to) continue;
+		if (from > cursor) pushPending(cursor, from); // a month without a bill
+		const amount = Number(bill.amount);
+		const balance = Number(bill.balance);
+		const paid_pct = amount > 0 ? Math.max(0, Math.min(100, (1 - balance / amount) * 100)) : 100;
+		if (bill.status === "paid" || paid_pct >= 100) {
+			raw.push({ from, to, kind: "paid", paid_pct: 100 });
 		} else if (bill.due_date > today) {
-			kind = "pending";
-			paid_pct = 0;
+			// Not due yet: whatever has been paid shows green, the rest waits (white).
+			raw.push({ from, to, kind: "pending", paid_pct });
 		} else {
-			const amount = Number(bill.amount);
-			const balance = Number(bill.balance);
-			paid_pct = amount > 0 ? Math.max(0, Math.min(100, (1 - balance / amount) * 100)) : 100;
-			kind = paid_pct >= 100 ? "paid" : "overdue";
+			// Arrears: the paid fraction green, the tunggakan red.
+			raw.push({ from, to, kind: "overdue", paid_pct });
 		}
-		raw.push({ from: segStart, to: covEnd, kind, paid_pct });
-		cursor = covEnd;
+		cursor = to;
 	}
 	pushPending(cursor, endExcl);
 
