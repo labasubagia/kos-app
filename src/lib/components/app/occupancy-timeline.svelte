@@ -9,6 +9,7 @@
 		isVacantNow,
 		monthLabel,
 		nameColumnPx,
+		roomStatus,
 		todayPct,
 		type BillingSummary,
 		type TimelineBill,
@@ -17,7 +18,6 @@
 	} from "$lib/logic/timeline";
 	import { formatIDR, periodLabel } from "$lib/logic/bills";
 	import { Building2, DoorOpen, MapPin } from "@lucide/svelte";
-	import { Badge } from "$lib/components/ui/badge/index.js";
 	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 
 	let {
@@ -43,7 +43,9 @@
 	// months more room. The month tracks grow with the container (flex-grow on a
 	// shared basis), so bars and columns stay aligned at any width and the grid
 	// fills the card instead of leaving a dead strip on the right.
-	const namePx = $derived(nameColumnPx(rows.flatMap((r) => [r.room_name, r.building_name, r.location_name])));
+	const namePx = $derived(
+		nameColumnPx(rows.flatMap((r) => [r.room_name, r.building_name, r.location_name])),
+	);
 	const monthPx = 132;
 
 	type RenderItem =
@@ -84,6 +86,14 @@
 		active: "Active",
 		ended: "Checked out",
 		upcoming: "Upcoming",
+	} as const;
+
+	// The row's left-border strip: green while occupied today, gray once the
+	// last stay in the window checked out, red while the room sits vacant.
+	const statusBorder = {
+		active: "border-l-emerald-600",
+		ended: "border-l-muted-foreground/50",
+		vacant: "border-l-red-500",
 	} as const;
 
 	// The hover card: contract stay + billing state (arrears and the running
@@ -134,11 +144,11 @@
 				</div>
 
 				<div class="relative">
-					<!-- Current-date line, drawn across every row lane -->
+					<!-- Current-date line, drawn across every row lane. A fraction of the
+					     lane's real width: the month tracks flex-grow, so the lane is
+					     wider than months*monthPx on wide screens and a fixed-px offset
+					     would put the line on the wrong date. -->
 					{#if todayPosition !== null}
-						<!-- A fraction of the lane's real width: the month tracks flex-grow, so
-						     the lane is wider than months*monthPx on wide screens and a
-						     fixed-px offset would put the line on the wrong date. -->
 						<div
 							class="pointer-events-none absolute bottom-0 top-0 z-10 w-px bg-red-500/70"
 							style={`left:calc(${namePx}px + (100% - ${namePx}px) * ${todayPosition / 100})`}
@@ -156,7 +166,9 @@
 						{#if item.kind === "location"}
 							<!-- Level 1: a solid band, so one location reads as one block. -->
 							<div class="flex border-b border-t border-t-border bg-muted">
-								<div class="sticky left-0 z-20 flex items-center gap-1.5 bg-muted px-3 py-2 text-sm font-semibold">
+								<div
+									class="sticky left-0 z-20 flex items-center gap-1.5 bg-muted px-3 py-2 text-sm font-semibold"
+								>
 									<MapPin class="size-3.5 text-muted-foreground" />
 									{item.label}
 								</div>
@@ -174,23 +186,21 @@
 							</div>
 						{:else}
 							<!-- Level 3: the deepest indent, regular text, on the card background.
-							     A room with no active stay covering today gets a hatched lane and
-							     a Vacant badge, so empty rooms read at a glance. -->
+							     The left-border strip reads the room's state at a glance (green
+							     occupied, gray checked out, red vacant) and a room with no active
+							     stay covering today also gets a hatched lane. -->
 							<div class="flex border-b hover:bg-muted/30 last:border-b-0">
 								<div
-									class="sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-r bg-card py-2 pr-3 text-sm"
-									style={`width:${namePx}px;padding-left:${namePx >= 180 ? 44 : 28}px`}
+									class="sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-l-4 border-r bg-card py-2 pr-3 text-sm {statusBorder[
+										roomStatus(item.row)
+									]}"
+									style={`width:${namePx}px;padding-left:${(namePx >= 180 ? 44 : 28) - 4}px`}
 									title={item.row.room_name}
+									data-testid="room-row"
+									data-room-status={roomStatus(item.row)}
 								>
 									<DoorOpen class="size-3.5 shrink-0 text-muted-foreground" />
 									<span class="truncate">{item.row.room_name}</span>
-									{#if isVacantNow(item.row)}
-										<Badge
-											variant="outline"
-											class="ml-auto shrink-0 text-[10px] text-muted-foreground"
-											data-testid="vacant-badge">Vacant</Badge
-										>
-									{/if}
 								</div>
 								<div
 									class="relative h-9 flex-1 {isVacantNow(item.row)
@@ -225,10 +235,18 @@
 												<div class="space-y-1.5 p-3 text-xs">
 													<div class="flex items-center justify-between gap-2">
 														<span class="text-sm font-semibold">{bar.renter_name}</span>
-														<span
-															class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-															>{stateLabel[bar.state]}</span
-														>
+														<span class="flex items-center gap-1">
+															{#if bar.indefinite}
+																<span
+																	class="rounded-sm border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
+																	>Indefinite</span
+																>
+															{/if}
+															<span
+																class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+																>{stateLabel[bar.state]}</span
+															>
+														</span>
 													</div>
 													<div class="text-muted-foreground">
 														{bar.start === bar.end

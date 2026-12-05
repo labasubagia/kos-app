@@ -150,19 +150,31 @@ function daysInclusive(from: string, to: string): number {
 }
 
 /**
- * The stay clamped to the window, with an indefinite stay (`end_date` null)
- * capped at `today`: the known occupancy ends now, and projecting it to the
- * window end would read as a confirmed stay. Null when nothing is left to
- * draw (no overlap, or an indefinite stay that has not started yet).
+ * The stay clamped to the window. An indefinite stay (`end_date` null) is
+ * capped at `today` while the window reaches today — the known occupancy ends
+ * now, and projecting it further would read as a confirmed stay — but an
+ * active indefinite contract projects across a window that lies entirely
+ * after today, because the tenant keeps occupying the room until checkout.
+ * Null when nothing is left to draw.
  */
 function clampedSpan(
-	contract: { start_date: string; end_date: string | null },
+	contract: { start_date: string; end_date: string | null; active: boolean },
 	window: TimelineWindow,
 	today: string,
 ): { start: string; end: string } | null {
 	if (!overlapsWindow(contract, window.from, window.to)) return null;
 	const start = contract.start_date < window.from ? window.from : contract.start_date;
-	const rawEnd = contract.end_date ?? (today < window.to ? today : window.to);
+	let rawEnd: string;
+	if (contract.end_date !== null) {
+		rawEnd = contract.end_date;
+	} else if (contract.active && today < window.from) {
+		// An active contract without an end date keeps occupying the room: in a
+		// window entirely after today it projects across the window instead of
+		// vanishing (which would wrongly show the room as vacant).
+		rawEnd = window.to;
+	} else {
+		rawEnd = today < window.to ? today : window.to;
+	}
 	const end = rawEnd > window.to ? window.to : rawEnd;
 	if (start > end) return null;
 	return { start, end };
@@ -173,7 +185,7 @@ function clampedSpan(
  * Returns null when there is nothing to draw.
  */
 export function barGeometry(
-	contract: { start_date: string; end_date: string | null },
+	contract: { start_date: string; end_date: string | null; active: boolean },
 	window: TimelineWindow,
 	today: string,
 ): { left_pct: number; width_pct: number } | null {
@@ -205,6 +217,8 @@ export type TimelineBar = {
 	left_pct: number;
 	width_pct: number;
 	state: TimelineBarState;
+	/** The contract has no end date (the hover card labels it "Indefinite"). */
+	indefinite: boolean;
 };
 
 export type TimelineRow = {
@@ -218,6 +232,20 @@ export type TimelineRow = {
 /** A room is vacant now when no rendered bar covers today (none is active). */
 export function isVacantNow(row: TimelineRow): boolean {
 	return !row.bars.some((bar) => bar.state === "active");
+}
+
+export type RoomStatus = "active" | "ended" | "vacant";
+
+/**
+ * The room's status today, for the row's left-border strip: occupied (any
+ * active bar), checked out (its last stay in the window ended), or vacant
+ * (nothing active — never occupied in the window or only booked for later,
+ * which is still an empty room today).
+ */
+export function roomStatus(row: TimelineRow): RoomStatus {
+	if (row.bars.some((bar) => bar.state === "active")) return "active";
+	if (row.bars.some((bar) => bar.state === "ended")) return "ended";
+	return "vacant";
 }
 
 /**
@@ -247,6 +275,7 @@ export function timelineRows(rooms: TimelineRoom[], window: TimelineWindow, toda
 						left_pct: geometry?.left_pct ?? 0,
 						width_pct: geometry?.width_pct ?? 0,
 						state: barState(c, today),
+						indefinite: c.end_date === null,
 					};
 				})
 				.filter((bar) => bar !== null)

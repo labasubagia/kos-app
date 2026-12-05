@@ -8,6 +8,7 @@ import {
 	monthLabel,
 	monthWindow,
 	nameColumnPx,
+	roomStatus,
 	overlapsWindow,
 	shiftMonth,
 	timelineRows,
@@ -87,40 +88,67 @@ describe("overlapsWindow", () => {
 
 describe("barGeometry", () => {
 	it("spans the full window for a stay covering the whole month", () => {
-		const bar = barGeometry({ start_date: "2026-12-01", end_date: "2026-12-31" }, DEC, "2026-12-05");
+		const bar = barGeometry({ start_date: "2026-12-01", end_date: "2026-12-31", active: true }, DEC, "2026-12-05");
 		expect(bar).toEqual({ left_pct: 0, width_pct: 100 });
 	});
 
 	it("positions a mid-month stay by day offsets", () => {
-		const bar = barGeometry({ start_date: "2026-12-10", end_date: "2026-12-19" }, DEC, "2026-12-05");
+		const bar = barGeometry({ start_date: "2026-12-10", end_date: "2026-12-19", active: true }, DEC, "2026-12-05");
 		expect(bar?.left_pct).toBeCloseTo((9 / 31) * 100, 6);
 		expect(bar?.width_pct).toBeCloseTo((10 / 31) * 100, 6);
 	});
 
 	it("caps an indefinite stay at today, not the window end", () => {
-		const bar = barGeometry({ start_date: "2026-11-01", end_date: null }, DEC, "2026-12-05");
+		const bar = barGeometry({ start_date: "2026-11-01", end_date: null, active: true }, DEC, "2026-12-05");
 		expect(bar).toEqual({ left_pct: 0, width_pct: (5 / 31) * 100 });
 	});
 
 	it("renders nothing for an indefinite stay that has not started yet", () => {
 		// An open-ended booking that begins after today has no known occupancy to
 		// draw; projecting it to the window end would read as a confirmed stay.
-		expect(barGeometry({ start_date: "2026-12-15", end_date: null }, DEC, "2026-12-05")).toBeNull();
+		expect(barGeometry({ start_date: "2026-12-15", end_date: null, active: true }, DEC, "2026-12-05")).toBeNull();
 	});
 
 	it("clamps a bounded stay that started before the window", () => {
-		const bar = barGeometry({ start_date: "2026-10-01", end_date: "2026-12-10" }, DEC, "2026-12-05");
+		const bar = barGeometry({ start_date: "2026-10-01", end_date: "2026-12-10", active: true }, DEC, "2026-12-05");
 		expect(bar).toEqual({ left_pct: 0, width_pct: (10 / 31) * 100 });
 	});
 
 	it("ignores today for a bounded stay that ends after it", () => {
-		const bar = barGeometry({ start_date: "2026-12-01", end_date: "2027-02-28" }, DEC, "2026-12-05");
+		const bar = barGeometry({ start_date: "2026-12-01", end_date: "2027-02-28", active: true }, DEC, "2026-12-05");
 		expect(bar).toEqual({ left_pct: 0, width_pct: 100 });
 	});
 
 	it("returns null for a stay entirely outside the window", () => {
-		expect(barGeometry({ start_date: "2026-01-01", end_date: "2026-11-30" }, DEC, "2026-12-05")).toBeNull();
-		expect(barGeometry({ start_date: "2027-02-01", end_date: null }, DEC, "2026-12-05")).toBeNull();
+		expect(barGeometry({ start_date: "2026-01-01", end_date: "2026-11-30", active: true }, DEC, "2026-12-05")).toBeNull();
+		expect(barGeometry({ start_date: "2027-02-01", end_date: null, active: true }, DEC, "2026-12-05")).toBeNull();
+	});
+});
+
+describe("barGeometry — indefinite projection", () => {
+	// A window entirely after today: an active contract without an end date keeps
+	// occupying the room, so it must project across the window instead of
+	// disappearing (which wrongly showed the room as vacant).
+	const FEB = monthWindow("2027-02", 0, 0);
+
+	it("projects an active indefinite stay across a fully-future window", () => {
+		const bar = barGeometry({ start_date: "2026-11-01", end_date: null, active: true }, FEB, "2026-12-05");
+		expect(bar).toEqual({ left_pct: 0, width_pct: 100 });
+	});
+
+	it("still caps at today when the window contains today", () => {
+		const bar = barGeometry({ start_date: "2026-11-01", end_date: null, active: true }, DEC, "2026-12-05");
+		expect(bar).toEqual({ left_pct: 0, width_pct: (5 / 31) * 100 });
+	});
+
+	it("never projects a checked-out indefinite stay", () => {
+		expect(barGeometry({ start_date: "2026-11-01", end_date: null, active: false }, FEB, "2026-12-05")).toBeNull();
+	});
+
+	it("renders a future indefinite booking from its start date", () => {
+		const bar = barGeometry({ start_date: "2027-02-10", end_date: null, active: true }, FEB, "2026-12-05");
+		expect(bar?.left_pct).toBeCloseTo((9 / 28) * 100, 6);
+		expect(bar?.width_pct).toBeCloseTo((19 / 28) * 100, 6);
 	});
 });
 
@@ -243,6 +271,18 @@ describe("isVacantNow", () => {
 	});
 });
 
+describe("roomStatus", () => {
+	it("classifies the room row for the left-border strip", () => {
+		expect(roomStatus(row([]))).toBe("vacant");
+		expect(roomStatus(row([{ state: "upcoming" } as TimelineBar]))).toBe("vacant");
+		expect(roomStatus(row([{ state: "ended" } as TimelineBar]))).toBe("ended");
+		expect(roomStatus(row([{ state: "active" } as TimelineBar]))).toBe("active");
+		expect(
+			roomStatus(row([{ state: "ended" } as TimelineBar, { state: "active" } as TimelineBar])),
+		).toBe("active");
+	});
+});
+
 describe("nameColumnPx", () => {
 	it("grows with the longest label and shrinks for short ones", () => {
 		const wide = nameColumnPx(["A-".repeat(40)]);
@@ -307,7 +347,12 @@ describe("timelineRows", () => {
 			"2026-12-05",
 		);
 		expect(rows[0].bars).toHaveLength(1);
-		expect(rows[0].bars[0]).toMatchObject({ state: "active", start: "2026-12-01", end: "2026-12-05" });
+		expect(rows[0].bars[0]).toMatchObject({
+			state: "active",
+			indefinite: true,
+			start: "2026-12-01",
+			end: "2026-12-05",
+		});
 		expect(rows[0].bars[0].width_pct).toBeCloseTo((5 / 31) * 100, 6);
 	});
 
@@ -346,6 +391,7 @@ describe("timelineRows", () => {
 		expect(rows[0].bars[0]).toMatchObject({
 			state: "ended",
 			left_pct: 0,
+			indefinite: false,
 			// Clamped to the window: the stay began in November.
 			start: "2026-12-01",
 			end: "2026-12-05",

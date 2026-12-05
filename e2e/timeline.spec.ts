@@ -69,9 +69,12 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 	await expect(page.getByText(vacant)).toBeVisible();
 	await expect(page.getByText(endedRoom)).toBeVisible();
 
-	// Rooms without an active stay covering today are marked Vacant (the ended
-	// room counts too: its renter left last month).
-	await expect(page.getByTestId("vacant-badge").first()).toBeVisible();
+	// Rooms carry a status strip: the occupied room is active, the ended room
+	// reads checked out, and the never-occupied one reads vacant.
+	const roomRow = (name: string) => page.locator('[data-testid="room-row"]', { hasText: name });
+	await expect(roomRow(occupied)).toHaveAttribute("data-room-status", "active");
+	await expect(roomRow(endedRoom)).toHaveAttribute("data-room-status", "ended");
+	await expect(roomRow(vacant)).toHaveAttribute("data-room-status", "vacant");
 
 	// Bars carry the renter name and state as data attributes; the hover card
 	// (tooltip) names the stay and the billing state.
@@ -117,6 +120,17 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 	const before = await firstMonth.textContent();
 	await page.getByRole("button", { name: "Next month" }).click();
 	await expect(firstMonth).not.toHaveText(before ?? "");
+
+	// Navigating past today must not blank the indefinite contract out: an
+	// active stay with no end date projects across a fully-future window
+	// instead of leaving the room looking vacant.
+	for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Next month" }).click();
+	await expect(activeBar).toBeVisible();
+	await expect(activeBar).toHaveAttribute("data-bar-state", "active");
+	await expect(roomRow(occupied)).toHaveAttribute("data-room-status", "active");
+	// The today line only exists while the window contains today.
+	await expect(page.getByTestId("today-marker")).toHaveCount(0);
+
 	await page.getByRole("button", { name: "Today" }).click();
 	await expect(firstMonth).toHaveText(before ?? "");
 });
