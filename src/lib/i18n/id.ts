@@ -16,6 +16,7 @@ export const id: Messages = {
 		closeMenu: "Tutup menu",
 		signOut: "Keluar",
 		loading: "Memuat…",
+		redirecting: "Mengalihkan…",
 		nav: {
 			dashboard: "Dasbor",
 			finance: "Keuangan",
@@ -207,6 +208,8 @@ export const id: Messages = {
 		due: "Jatuh tempo",
 		paid: "Dibayar",
 		balance: "Sisa",
+		dueDate: "Tanggal jatuh tempo",
+		category: "Kategori",
 		lastPayment: "Pembayaran terakhir",
 		payment: "Pembayaran",
 		openEnded: "Tanpa batas",
@@ -499,6 +502,7 @@ export const id: Messages = {
 		detailHeading: "Tagihan {period} — {renter}",
 		deleteTitle: "Hapus tagihan?",
 		deleteBody: "Hapus tagihan {period}? Pembayarannya juga akan dihapus.",
+		deleteAria: "Hapus tagihan {period}",
 		errors: {
 			load: "Gagal memuat tagihan",
 			loadArrears: "Gagal memuat tunggakan",

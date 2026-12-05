@@ -13,6 +13,7 @@ export const en = {
 		closeMenu: "Close menu",
 		signOut: "Sign out",
 		loading: "Loading…",
+		redirecting: "Redirecting…",
 		nav: {
 			dashboard: "Dashboard",
 			finance: "Finance",
@@ -204,6 +205,8 @@ export const en = {
 		due: "Due",
 		paid: "Paid",
 		balance: "Balance",
+		dueDate: "Due date",
+		category: "Category",
 		lastPayment: "Last payment",
 		payment: "Payment",
 		openEnded: "Open-ended",
@@ -495,6 +498,7 @@ export const en = {
 		detailHeading: "Bill {period} — {renter}",
 		deleteTitle: "Delete bill?",
 		deleteBody: "Delete bill for {period}? Its payments will also be removed.",
+		deleteAria: "Delete bill {period}",
 		errors: {
 			load: "Failed to load bills",
 			loadArrears: "Failed to load arrears",

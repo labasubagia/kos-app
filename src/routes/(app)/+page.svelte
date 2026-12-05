@@ -3,6 +3,7 @@
 	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { refresh, tenant, init } from "$lib/stores/auth.svelte";
+	import { t } from "svelte-i18n";
 
 	onMount(async () => {
 		await init();
@@ -11,4 +12,4 @@
 	});
 </script>
 
-<div class="flex min-h-screen items-center justify-center text-muted-foreground">Redirecting…</div>
+<div class="flex min-h-screen items-center justify-center text-muted-foreground">{$t("app.redirecting")}</div>

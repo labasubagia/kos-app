@@ -5,6 +5,14 @@ today, what adding Bahasa Indonesia (`id`) would actually cost, which approach
 fits a prerendered SvelteKit static app, and in what order the work should land.
 It is an assessment, not a plan that has been approved.
 
+> **Implemented (#254).** Option A below shipped: `svelte-i18n` with 680 keys in
+> `src/lib/i18n/en.ts` and `id.ts`, a per-device switch in the sidebar and in
+> Settings, `id` as the default locale, and locale-aware month/day/date
+> formatting. The 33 files in the work list are extracted, the e2e suite pins
+> `en` through `playwright.config.ts` and `e2e/i18n.spec.ts` covers the switch,
+> and `tests/unit/i18n.test.ts` keeps the catalogs in step. The decisions at the
+> end resolved to: default `id`, per-device preference, public screens included.
+
 ## Finding in one line
 
 There is **no i18n layer at all** and the UI is **100% English** today, so this is
