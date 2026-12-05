@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { t } from "svelte-i18n";
+	import { t, locale } from "svelte-i18n";
 	import {
 		getCashflowBefore,
 		listContractsForOverview,
@@ -87,11 +87,18 @@
 	const todayIso = $derived($businessToday ?? "");
 	const thisMonth = $derived(todayIso.slice(0, 7));
 
+	// The month name in the active language, with "All months" from the catalog.
+	const periodText = (p: string) => periodLabel(p, $locale, $t("common.allMonths"));
+
 	// Month driving every widget; "" means all months (all-time / current state).
 	let month = $state(($businessToday ?? "").slice(0, 7));
 	const today = $derived(todayIso);
 	const incomeLabel = $derived(
-		!month ? "Income (all time)" : month === thisMonth ? "Income this month" : `Income ${periodLabel(month)}`,
+		!month
+			? $t("dashboard.incomeAllTime")
+			: month === thisMonth
+				? $t("dashboard.incomeThisMonth")
+				: $t("dashboard.incomeForPeriod", { values: { period: periodText(month) } }),
 	);
 
 	// Cash flow, expenses and arrears are bound to the selected month; occupancy
@@ -217,7 +224,12 @@
 	);
 
 	const flagVariant = { 30: "destructive", 60: "secondary", ended: "outline", indefinite: "outline" } as const;
-	const flagLabel = { 30: "30d", 60: "60d", ended: "ended", indefinite: "indefinite" } as const;
+	const flagLabel = $derived({
+		30: $t("dashboard.flag30"),
+		60: $t("dashboard.flag60"),
+		ended: $t("dashboard.flagEnded"),
+		indefinite: $t("dashboard.flagIndefinite"),
+	});
 
 	// Both lists cap at DASHBOARD_LIST_ROWS visible rows and scroll inside the
 	// card; only then is the list a keyboard tab stop. The height is computed
@@ -229,13 +241,13 @@
 	const hiddenContractCount = $derived(overflowRowCount(contractRows.length));
 </script>
 
-<svelte:head><title>Dashboard</title></svelte:head>
+<svelte:head><title>{$t("dashboard.title")}</title></svelte:head>
 
 <div class="space-y-6">
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
-			<h1 class="text-3xl font-bold tracking-tight">Dashboard</h1>
-			<p class="text-sm text-muted-foreground">Overview of rooms, income, arrears, and contracts</p>
+			<h1 class="text-3xl font-bold tracking-tight">{$t("dashboard.title")}</h1>
+			<p class="text-sm text-muted-foreground">{$t("dashboard.subtitle")}</p>
 		</div>
 		<MonthFilter bind:value={month} onchange={changeMonth} class="h-8" />
 	</div>
@@ -245,17 +257,14 @@
 	{#if !loading && totalRooms === 0}
 		<Card.Root data-testid="dashboard-empty">
 			<Card.Header>
-				<Card.Title>Set up your boarding house</Card.Title>
-				<Card.Description>
-					Nothing is registered yet. Start with a location, then add its buildings and rooms — renters and contracts
-					come after that.
-				</Card.Description>
+				<Card.Title>{$t("dashboard.setupTitle")}</Card.Title>
+				<Card.Description>{$t("dashboard.setupBody")}</Card.Description>
 			</Card.Header>
 			<Card.Content>
 				<a href={resolve("locations")}>
 					<Button>
 						<MapPin class="h-4 w-4" />
-						Add your first location
+						{$t("dashboard.setupAction")}
 					</Button>
 				</a>
 			</Card.Content>
@@ -270,7 +279,7 @@
 					<BedDouble class="h-5 w-5" />
 				</div>
 				<div class="min-w-0">
-					<p class="text-xs font-medium text-muted-foreground">Occupied rooms</p>
+					<p class="text-xs font-medium text-muted-foreground">{$t("dashboard.occupiedRooms")}</p>
 					{#if loading}
 						<Skeleton class="mt-1 h-5 w-16" />
 					{:else}
@@ -304,7 +313,7 @@
 					<AlertTriangle class="h-5 w-5" />
 				</div>
 				<div class="min-w-0">
-					<p class="text-xs font-medium text-muted-foreground">Arrears</p>
+					<p class="text-xs font-medium text-muted-foreground">{$t("billing.arrears")}</p>
 					{#if loading}
 						<Skeleton class="mt-1 h-5 w-20" />
 					{:else}
@@ -320,7 +329,9 @@
 					<CalendarClock class="h-5 w-5" />
 				</div>
 				<div class="min-w-0">
-					<p class="text-xs font-medium text-muted-foreground">{month ? "Contracts" : "Active contracts"}</p>
+					<p class="text-xs font-medium text-muted-foreground">
+						{month ? $t("dashboard.contractsFor") : $t("dashboard.activeContracts")}
+					</p>
 					{#if loading}
 						<Skeleton class="mt-1 h-5 w-12" />
 					{:else}
@@ -336,9 +347,13 @@
 		<!-- Occupancy -->
 		<Card.Root class="lg:col-span-8">
 			<Card.Header>
-				<Card.Title class="flex items-center gap-2"><BedDouble class="h-4 w-4" /> Occupancy</Card.Title>
+				<Card.Title class="flex items-center gap-2"
+					><BedDouble class="h-4 w-4" /> {$t("dashboard.occupancy")}</Card.Title
+				>
 				<Card.Description>
-					{month ? `Rooms with a contract in ${periodLabel(month)}` : "Current room status"}
+					{month
+						? $t("dashboard.roomsWithContract", { values: { period: periodText(month) } })
+						: $t("dashboard.currentRoomStatus")}
 				</Card.Description>
 			</Card.Header>
 			<Card.Content>
@@ -347,7 +362,9 @@
 				{:else}
 					<div class="flex items-baseline gap-2">
 						<span class="text-4xl font-bold tracking-tight">{occupancyPct}%</span>
-						<span class="text-sm text-muted-foreground">{occupiedRooms} / {totalRooms} rooms occupied</span>
+						<span class="text-sm text-muted-foreground">
+							{$t("dashboard.roomsOccupied", { values: { occupied: occupiedRooms, total: totalRooms } })}
+						</span>
 					</div>
 					{#if totalRooms > 0}
 						<div class="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-muted">
@@ -356,9 +373,11 @@
 					{/if}
 					<div class="mt-5 grid gap-5 sm:grid-cols-2">
 						<div>
-							<p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">By location</p>
+							<p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+								{$t("dashboard.byLocation")}
+							</p>
 							{#if locationBreakdown.length === 0}
-								<p class="mt-1 text-xs text-muted-foreground">No locations</p>
+								<p class="mt-1 text-xs text-muted-foreground">{$t("dashboard.noLocations")}</p>
 							{:else}
 								<ul class="mt-2 space-y-1.5 text-sm">
 									{#each locationBreakdown as g (g.name)}
@@ -371,9 +390,11 @@
 							{/if}
 						</div>
 						<div>
-							<p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">By building</p>
+							<p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+								{$t("dashboard.byBuilding")}
+							</p>
 							{#if buildingBreakdown.length === 0}
-								<p class="mt-1 text-xs text-muted-foreground">No buildings</p>
+								<p class="mt-1 text-xs text-muted-foreground">{$t("dashboard.noBuildings")}</p>
 							{:else}
 								<ul class="mt-2 space-y-1.5 text-sm">
 									{#each buildingBreakdown as g (g.name)}
@@ -394,7 +415,10 @@
 		<Card.Root class="lg:col-span-4">
 			<Card.Header>
 				<Card.Title class="flex items-center gap-2"
-					><Wallet class="h-4 w-4" /> Cash Flow · {periodLabel(month)}</Card.Title
+					><Wallet class="h-4 w-4" />
+					{month
+						? $t("dashboard.cashFlow", { values: { period: periodText(month) } })
+						: $t("dashboard.cashFlowAll")}</Card.Title
 				>
 			</Card.Header>
 			<Card.Content>
@@ -404,18 +428,20 @@
 					<div class="space-y-3">
 						<div class="flex items-center justify-between">
 							<span class="flex items-center gap-2 text-sm text-muted-foreground"
-								><CircleDollarSign class="h-4 w-4 text-chart-2" /> Income</span
+								><CircleDollarSign class="h-4 w-4 text-chart-2" /> {$t("dashboard.income")}</span
+							>
 							>
 							<span class="font-semibold">{idr(monthIncome)}</span>
 						</div>
 						<div class="flex items-center justify-between">
 							<span class="flex items-center gap-2 text-sm text-muted-foreground"
-								><Wallet class="h-4 w-4 text-destructive" /> Expenses</span
+								><Wallet class="h-4 w-4 text-destructive" /> {$t("dashboard.expenses")}</span
+							>
 							>
 							<span class="font-semibold">{idr(monthExpense)}</span>
 						</div>
 						<div class="flex items-center justify-between border-t pt-3">
-							<span class="text-sm font-medium">Net</span>
+							<span class="text-sm font-medium">{$t("dashboard.net")}</span>
 							<span
 								class="text-2xl font-bold {net < 0 ? 'text-destructive' : 'text-chart-2'}"
 								data-testid="cashflow-net">{idr(net)}</span
@@ -426,13 +452,13 @@
 						{#if month}
 							<div class="space-y-2 border-t pt-3" data-testid="cashflow-balances">
 								<div class="flex items-center justify-between">
-									<span class="text-sm text-muted-foreground">Previous Balance</span>
+									<span class="text-sm text-muted-foreground">{$t("dashboard.previousBalance")}</span>
 									<span class="font-semibold {previous < 0 ? 'text-destructive' : ''}" data-testid="cashflow-previous"
 										>{idr(previous)}</span
 									>
 								</div>
 								<div class="flex items-center justify-between">
-									<span class="text-sm font-medium">Balance</span>
+									<span class="text-sm font-medium">{$t("dashboard.balance")}</span>
 									<span class="text-lg font-bold {balance < 0 ? 'text-destructive' : ''}" data-testid="cashflow-balance"
 										>{idr(balance)}</span
 									>
@@ -447,10 +473,13 @@
 		<!-- Arrears -->
 		<Card.Root class="lg:col-span-7" data-testid="dashboard-arrears-card">
 			<Card.Header>
-				<Card.Title class="flex items-center gap-2"><AlertTriangle class="h-4 w-4" /> Arrears</Card.Title>
+				<Card.Title class="flex items-center gap-2"
+					><AlertTriangle class="h-4 w-4" /> {$t("dashboard.arrearsTitle")}</Card.Title
+				>
 				<Card.Description>
-					{month ? `Bills past due on or before ${periodLabel(month)}` : "All bills past due"}
-					· bills not due yet are marked incoming
+					{month
+						? $t("dashboard.arrearsPastDueBefore", { values: { period: periodText(month) } })
+						: $t("dashboard.arrearsAllPastDue")}{$t("dashboard.arrearsIncomingNote")}
 				</Card.Description>
 			</Card.Header>
 			<Card.Content>
@@ -469,13 +498,13 @@
 					</div>
 					<Skeleton class="mt-1.5 h-4 w-24" />
 				{:else if dueRows.length === 0}
-					<p class="text-sm text-muted-foreground">No outstanding bills.</p>
+					<p class="text-sm text-muted-foreground">{$t("dashboard.noOutstanding")}</p>
 				{:else}
 					<div class="flex items-baseline gap-2 overflow-hidden">
 						<span class="text-2xl font-bold whitespace-nowrap">{idr(totalArrears)}</span>
-						<span class="min-w-0 truncate text-xs text-muted-foreground"
-							>arrears ({arrearsRows.length} {arrearsRows.length === 1 ? "bill" : "bills"})</span
-						>
+						<span class="min-w-0 truncate text-xs text-muted-foreground">
+							{$t("dashboard.arrearsCount", { values: { count: arrearsRows.length } })}
+						</span>
 					</div>
 					<!-- A scrollable region must be focusable for keyboard scrolling. -->
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -483,7 +512,7 @@
 						class={listShell}
 						style="max-height: {listCap}"
 						role="region"
-						aria-label="Arrears bills"
+						aria-label={$t("dashboard.arrearsBillsAria")}
 						tabindex={dueRows.length > DASHBOARD_LIST_ROWS ? 0 : undefined}
 					>
 						<ul class="divide-y text-sm">
@@ -493,7 +522,9 @@
 										<p class="truncate font-medium {r.stage === 'incoming' ? 'text-muted-foreground' : ''}">
 											{r.renter}
 										</p>
-										<p class="truncate text-xs text-muted-foreground">{r.room} · {r.period} · due {r.due_date}</p>
+										<p class="truncate text-xs text-muted-foreground">
+											{r.room} · {r.period} · {$t("billing.dueOn", { values: { date: r.due_date } })}
+										</p>
 									</div>
 									<div class="flex shrink-0 items-center gap-2">
 										{#if r.stage === "incoming"}
@@ -509,10 +540,10 @@
 					     total (never part of the arrears total) on the right. -->
 					<div class="mt-1.5 flex h-4 items-center justify-between gap-2 text-xs text-muted-foreground">
 						<span class="min-w-0 truncate">
-							{hiddenDueCount > 0 ? `+${hiddenDueCount} more ${hiddenDueCount === 1 ? "bill" : "bills"} · scroll` : ""}
+							{hiddenDueCount > 0 ? $t("dashboard.moreHidden", { values: { count: hiddenDueCount } }) : ""}
 						</span>
 						{#if incomingRows.length > 0}
-							<span class="shrink-0">{idr(totalIncoming)} incoming</span>
+							<span class="shrink-0">{$t("dashboard.incomingTotal", { values: { amount: idr(totalIncoming) } })}</span>
 						{/if}
 					</div>
 				{/if}
@@ -522,10 +553,13 @@
 		<!-- Contracts -->
 		<Card.Root class="lg:col-span-5" data-testid="dashboard-contracts-card">
 			<Card.Header>
-				<Card.Title class="flex items-center gap-2"><CalendarClock class="h-4 w-4" /> Contracts</Card.Title>
+				<Card.Title class="flex items-center gap-2"
+					><CalendarClock class="h-4 w-4" /> {$t("dashboard.contractsTitle")}</Card.Title
+				>
 				<Card.Description>
-					{month ? `Contracts covering ${periodLabel(month)}` : "Currently active contracts"}
-					· amounts are arrears (past due)
+					{month
+						? $t("dashboard.contractsCovering", { values: { period: periodText(month) } })
+						: $t("dashboard.currentlyActive")}{$t("dashboard.amountsAreArrears")}
 				</Card.Description>
 			</Card.Header>
 			<Card.Content>
@@ -544,7 +578,9 @@
 					<Skeleton class="mt-1.5 h-4 w-24" />
 				{:else if contractRows.length === 0}
 					<p class="text-sm text-muted-foreground">
-						{month ? `No contracts in ${periodLabel(month)}.` : "No active contracts."}
+						{month
+							? $t("dashboard.noContractsIn", { values: { period: periodText(month) } })
+							: $t("dashboard.noActiveContracts")}
 					</p>
 				{:else}
 					<!-- A scrollable region must be focusable for keyboard scrolling. -->
@@ -553,7 +589,7 @@
 						class={listShell}
 						style="max-height: {listCap}"
 						role="region"
-						aria-label="Contracts"
+						aria-label={$t("dashboard.contractsTitle")}
 						tabindex={contractRows.length > DASHBOARD_LIST_ROWS ? 0 : undefined}
 					>
 						<ul class="divide-y text-sm">
@@ -562,13 +598,13 @@
 									<div class="min-w-0">
 										<p class="truncate font-medium">{c.renter}</p>
 										<p class="truncate text-xs text-muted-foreground">
-											{c.room} · {c.end_date ?? "Indefinite"}
+											{c.room} · {c.end_date ?? $t("dashboard.indefinite")}
 										</p>
 									</div>
 									<div class="flex shrink-0 items-center gap-2">
 										<span
 											class="font-medium {c.arrears > 0 ? 'text-destructive' : 'text-muted-foreground'}"
-											title="Arrears">{idr(c.arrears)}</span
+											title={$t("billing.arrears")}>{idr(c.arrears)}</span
 										>
 										{#if c.flag}
 											<Badge variant={flagVariant[c.flag]} class="shrink-0">
