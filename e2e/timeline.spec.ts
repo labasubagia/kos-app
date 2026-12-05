@@ -82,6 +82,9 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 	await expect(activeBar).toBeVisible();
 	await expect(activeBar).toContainText(renter);
 	await expect(activeBar).toHaveAttribute("data-bar-state", "active");
+	// Bars are colored by payment state: this tenant has an unpaid bill and no
+	// paid ones, so the fill is the unpaid red.
+	await expect(activeBar).toHaveAttribute("data-billing", "unpaid");
 	// The ended bar carries the checkout marker at its right edge.
 	const endedBar = page.locator(`[data-renter="${past}"]`);
 	await expect(endedBar).toBeVisible();
@@ -95,6 +98,7 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 	await expect(card).toBeVisible();
 	await expect(card).toContainText("Arrears");
 	await expect(card).toContainText("750.000");
+	await expect(card).toContainText("Nothing paid yet");
 	await expect(card).toContainText("Not issued yet");
 
 	// The current-date line is drawn at today's position: with the default

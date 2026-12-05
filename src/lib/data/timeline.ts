@@ -39,15 +39,14 @@ export async function listTimelineRooms(): Promise<TimelineRoom[]> {
 }
 
 /**
- * The bills the hover cards need: every open (unpaid/partial) bill — the
- * arrears — plus whatever exists for the running period, paid or not. Older
- * paid bills are irrelevant to the timeline and stay out of the payload.
+ * Every bill of the tenant, for the timeline's billing colors and hover
+ * cards: the fill color needs the paid history ("paid through <period>"),
+ * not just the open bills. Bounded by months × contracts; RLS scopes it.
  */
-export async function listTimelineBills(currentPeriod: string): Promise<TimelineBill[]> {
+export async function listTimelineBills(): Promise<TimelineBill[]> {
 	const { data, error } = await supabase
 		.from("v_bills_list")
 		.select("contract_id, period, amount, balance, status")
-		.or(`status.neq.paid,period.eq.${currentPeriod}`)
 		.order("period");
 	if (error) throw error;
 	return (data ?? []).map((row) => ({

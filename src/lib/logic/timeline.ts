@@ -97,6 +97,10 @@ export type BillingSummary = {
 	arrears_count: number;
 	/** The current period's bill, whatever its state; null when none exists yet. */
 	current_bill: CurrentBill | null;
+	/** How many of the contract's bills are fully paid. */
+	paid_count: number;
+	/** The last period with a fully paid bill; null while nothing is paid. */
+	paid_through: string | null;
 };
 
 /**
@@ -106,8 +110,10 @@ export type BillingSummary = {
  * two lines never double-count the same money.
  */
 export function billingSummary(bills: TimelineBill[], contractId: string, currentPeriod: string): BillingSummary {
-	const open = bills.filter((b) => b.contract_id === contractId && b.status !== "paid" && b.period < currentPeriod);
-	const current = bills.find((b) => b.contract_id === contractId && b.period === currentPeriod);
+	const mine = bills.filter((b) => b.contract_id === contractId);
+	const open = mine.filter((b) => b.status !== "paid" && b.period < currentPeriod);
+	const paid = mine.filter((b) => b.status === "paid");
+	const current = mine.find((b) => b.period === currentPeriod);
 	return {
 		arrears_total: open.reduce((sum, b) => sum + Number(b.balance), 0),
 		arrears_count: open.length,
@@ -119,7 +125,28 @@ export function billingSummary(bills: TimelineBill[], contractId: string, curren
 					status: current.status,
 				}
 			: null,
+		paid_count: paid.length,
+		paid_through:
+			paid.length > 0
+				? (paid
+						.map((b) => b.period)
+						.toSorted()
+						.at(-1) ?? null)
+				: null,
 	};
+}
+
+export type PaymentState = "paid" | "partial" | "unpaid";
+
+/**
+ * Whether the tenant is paid up, behind after paying some bills, or has never
+ * paid — the bar's fill color. Open money is arrears plus an unsettled bill
+ * for the running month; a paid running bill keeps the state green.
+ */
+export function paymentState(summary: BillingSummary): PaymentState {
+	const currentOpen = summary.current_bill !== null && summary.current_bill.status !== "paid";
+	if (summary.arrears_count === 0 && !currentOpen) return "paid";
+	return summary.paid_count > 0 ? "partial" : "unpaid";
 }
 
 /** The name column's fixed width, derived from the longest label it must hold. */
@@ -150,31 +177,22 @@ function daysInclusive(from: string, to: string): number {
 }
 
 /**
- * The stay clamped to the window. An indefinite stay (`end_date` null) is
- * capped at `today` while the window reaches today — the known occupancy ends
- * now, and projecting it further would read as a confirmed stay — but an
- * active indefinite contract projects across a window that lies entirely
- * after today, because the tenant keeps occupying the room until checkout.
- * Null when nothing is left to draw.
+ * The stay clamped to the window. An indefinite stay (`end_date` null)
+ * continues through the whole window — user decision, round five: the tenant
+ * keeps occupying the room until an actual checkout, so the bar never breaks
+ * (which used to read as a vacant room when navigating past today). Null when
+ * the stay does not overlap the window at all.
  */
 function clampedSpan(
 	contract: { start_date: string; end_date: string | null; active: boolean },
 	window: TimelineWindow,
-	today: string,
+	// Kept in the signature for the public barGeometry API; since round five an
+	// indefinite stay continues regardless of today, so this is unused.
+	_today: string,
 ): { start: string; end: string } | null {
 	if (!overlapsWindow(contract, window.from, window.to)) return null;
 	const start = contract.start_date < window.from ? window.from : contract.start_date;
-	let rawEnd: string;
-	if (contract.end_date !== null) {
-		rawEnd = contract.end_date;
-	} else if (contract.active && today < window.from) {
-		// An active contract without an end date keeps occupying the room: in a
-		// window entirely after today it projects across the window instead of
-		// vanishing (which would wrongly show the room as vacant).
-		rawEnd = window.to;
-	} else {
-		rawEnd = today < window.to ? today : window.to;
-	}
+	const rawEnd = contract.end_date ?? window.to;
 	const end = rawEnd > window.to ? window.to : rawEnd;
 	if (start > end) return null;
 	return { start, end };

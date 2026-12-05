@@ -9,6 +9,7 @@
 		isVacantNow,
 		monthLabel,
 		nameColumnPx,
+		paymentState,
 		roomStatus,
 		todayPct,
 		type BillingSummary,
@@ -74,10 +75,21 @@
 
 	const todayPosition = $derived(todayPct(range, today));
 
+	// Bars are colored by the tenant's payment state, not by the stay's state:
+	// green paid up, amber behind after paying some bills, red never paid. A
+	// checked-out stay keeps its billing color at reduced opacity; a stay that
+	// has not started yet keeps the dashed outline (no bills exist for it).
 	const barClass = {
-		active: "bg-emerald-600/85 text-white border-emerald-700/40",
-		ended: "bg-muted-foreground/25 text-muted-foreground border-muted-foreground/30",
+		active: "text-white border-transparent",
+		ended: "text-white/90 border-transparent opacity-60",
 		upcoming: "bg-background text-foreground border-primary/50 border-dashed",
+	} as const;
+
+	// Fill color by payment state (the legend's Paid/Partial/Unpaid entries).
+	const billingClass = {
+		paid: "bg-emerald-600/85 border-emerald-700/40",
+		partial: "bg-amber-500/90 border-amber-600/40",
+		unpaid: "bg-red-500/90 border-red-600/40",
 	} as const;
 
 	const stateLabel = {
@@ -110,10 +122,13 @@
 		<!-- Legend above the chart: with many rooms it must not live below the scroll. -->
 		<p class="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
 			<span class="inline-flex items-center gap-1.5">
-				<span class="inline-block size-2.5 rounded-sm bg-emerald-600/85"></span> Active
+				<span class="inline-block size-2.5 rounded-sm bg-emerald-600/85"></span> Paid
 			</span>
 			<span class="inline-flex items-center gap-1.5">
-				<span class="inline-block size-2.5 rounded-sm bg-muted-foreground/25"></span> Checked out
+				<span class="inline-block size-2.5 rounded-sm bg-amber-500/90"></span> Partial
+			</span>
+			<span class="inline-flex items-center gap-1.5">
+				<span class="inline-block size-2.5 rounded-sm bg-red-500/90"></span> Unpaid
 			</span>
 			<span class="inline-flex items-center gap-1.5">
 				<span class="inline-block size-2.5 rounded-sm border border-dashed border-primary/50"></span> Upcoming
@@ -211,11 +226,12 @@
 											<Tooltip.Trigger
 												class="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded border px-1.5 whitespace-nowrap text-xs {barClass[
 													bar.state
-												]}"
+												]} {bar.state === 'upcoming' ? '' : billingClass[paymentState(summary)]}"
 												style={`left:${bar.left_pct}%;width:${bar.width_pct}%;min-width:2px`}
 												data-testid="occupancy-bar"
 												data-renter={bar.renter_name}
 												data-bar-state={bar.state}
+												data-billing={bar.state === "upcoming" ? "none" : paymentState(summary)}
 											>
 												{bar.renter_name}
 												{#if bar.state === "ended"}
@@ -245,6 +261,11 @@
 														</span>
 													</div>
 													<div class="text-muted-foreground">
+														{#if summary.paid_through}
+															Paid through {periodLabel(summary.paid_through)} ·
+														{:else if summary.paid_count === 0}
+															Nothing paid yet ·
+														{/if}
 														{bar.start === bar.end
 															? dateLabel(bar.start)
 															: `${dateLabel(bar.start)} – ${dateLabel(bar.end)}`}

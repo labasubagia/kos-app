@@ -37,7 +37,7 @@
 		loading = true;
 		error = "";
 		try {
-			const [roomList, billList] = await Promise.all([listTimelineRooms(), listTimelineBills(currentPeriod)]);
+			const [roomList, billList] = await Promise.all([listTimelineRooms(), listTimelineBills()]);
 			rooms = roomList;
 			bills = billList;
 		} catch {
