@@ -4,6 +4,7 @@
 	// pagination footer. Pages supply the skeleton and the table markup.
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { X } from "@lucide/svelte";
+	import { t } from "svelte-i18n";
 	import type { Snippet } from "svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
 	import { DEFAULT_PAGE_SIZE } from "$lib/list-query";
@@ -12,8 +13,8 @@
 		loading = false,
 		total,
 		filtered = false,
-		filteredTitle = "Nothing matches your filters",
-		filteredText = "Try adjusting or clearing the filters.",
+		filteredTitle,
+		filteredText,
 		emptyTitle,
 		emptyText,
 		onClear,
@@ -57,12 +58,11 @@
 	{#if filtered && !loading && total > 0}
 		<div class="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5 text-xs text-muted-foreground">
 			<span data-testid="filtered-note">
-				{total}
-				{total === 1 ? "row matches" : "rows match"} the current filters
+				{$t("list.filteredNote", { values: { count: total } })}
 			</span>
 			{#if onClear}
 				<button type="button" class="underline underline-offset-2 hover:text-foreground" onclick={onClear}>
-					Clear filters
+					{$t("list.clearFilters")}
 				</button>
 			{/if}
 		</div>
@@ -71,11 +71,12 @@
 		{@render skeleton()}
 	{:else if total === 0 && filtered}
 		<div class="flex flex-col items-center gap-1 p-10 text-center">
-			<p class="text-sm font-medium">{filteredTitle}</p>
-			<p class="text-sm text-muted-foreground">{filteredText}</p>
+			<p class="text-sm font-medium">{filteredTitle ?? $t("list.filteredTitle")}</p>
+			<p class="text-sm text-muted-foreground">{filteredText ?? $t("list.filteredText")}</p>
 			{#if onClear}
 				<Button variant="outline" size="sm" class="mt-2" onclick={onClear}>
-					<X class="mr-2 h-4 w-4" /> Clear filters
+					<X class="mr-2 h-4 w-4" />
+					{$t("list.clearFilters")}
 				</Button>
 			{/if}
 		</div>

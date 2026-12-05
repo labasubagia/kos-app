@@ -19,6 +19,7 @@
 
 <script lang="ts">
 	import { formatIDR } from "$lib/logic/bills";
+	import { t } from "svelte-i18n";
 	import { axisScale, formatCompactIDR, signPieces, signRuns, xAxisLayout, type SignTone } from "$lib/logic/finance";
 
 	// Self-contained inline SVG line chart: no charting dependency and no canvas,
@@ -28,7 +29,7 @@
 		series,
 		formatAxis = formatCompactIDR,
 		formatValue = formatIDR,
-		ariaLabel = "Monthly cash flow",
+		ariaLabel,
 	}: {
 		labels: string[];
 		series: ChartSeries[];
@@ -36,6 +37,8 @@
 		formatValue?: (value: number) => string;
 		ariaLabel?: string;
 	} = $props();
+
+	const chartLabel = $derived(ariaLabel ?? $t("chart.cashFlow"));
 
 	let containerWidth = $state(0);
 	// 16:9 plot area at the measured container width; the fallback only covers
@@ -235,7 +238,7 @@
 	const tooltipLeft = $derived(active === null ? 0 : Math.min(Math.max(xAt(active), 88), chartWidth - 88));
 	// Screen readers get the same exact values as the tooltip, announced politely.
 	const announcement = $derived.by(() => {
-		if (active === null) return ariaLabel;
+		if (active === null) return chartLabel;
 		const index = active;
 		const values = series.map((s) => `${s.label} ${formatValue(s.values[index] ?? 0)}`).join(", ");
 		return `${activeLabel}: ${values}`;
@@ -253,12 +256,12 @@
 				{s.label}
 			</span>
 		{/each}
-		<span class="ml-auto hidden sm:inline">Hover, click or focus the chart for exact values</span>
+		<span class="ml-auto hidden sm:inline">{$t("chart.hint")}</span>
 	</div>
 
 	{#if count === 0 || series.length === 0}
 		<div class="flex h-40 items-center justify-center border border-dashed text-sm text-muted-foreground">
-			No months to plot
+			{$t("chart.empty")}
 		</div>
 	{:else}
 		<div class="relative">
@@ -272,7 +275,7 @@
 				viewBox="0 0 {chartWidth} {chartHeight}"
 				class="block w-full touch-pan-y overflow-visible"
 				role="group"
-				aria-label={ariaLabel}
+				aria-label={chartLabel}
 				data-testid="line-chart"
 				tabindex="0"
 				onpointermove={handlePointer}

@@ -3,11 +3,13 @@
 	import * as Popover from "$lib/components/ui/popover";
 	import { Calendar } from "$lib/components/ui/calendar";
 	import { businessToday } from "$lib/stores/auth.svelte";
+	import { locale, t } from "svelte-i18n";
+	import { intlTag } from "$lib/i18n";
 	import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
 
 	let {
 		value = $bindable(""),
-		placeholder = "Pick a date",
+		placeholder,
 		class: klass = "",
 	}: { value?: string; placeholder?: string; class?: string } = $props();
 
@@ -26,11 +28,13 @@
 		value = d ? `${d.year}-${ym(d.month)}-${ym(d.day)}` : "";
 	}
 
-	const fmt = new Intl.DateTimeFormat("en-GB", {
-		day: "2-digit",
-		month: "short",
-		year: "numeric",
-	});
+	const fmt = $derived(
+		new Intl.DateTimeFormat(intlTag($locale), {
+			day: "2-digit",
+			month: "short",
+			year: "numeric",
+		}),
+	);
 </script>
 
 <Popover.Root>
@@ -40,10 +44,16 @@
 	>
 		<CalendarDaysIcon class="size-4 opacity-50" />
 		<span class={selected ? "" : "text-muted-foreground"}>
-			{selected ? fmt.format(selected.toDate(getLocalTimeZone())) : placeholder}
+			{selected ? fmt.format(selected.toDate(getLocalTimeZone())) : (placeholder ?? $t("picker.pickDate"))}
 		</span>
 	</Popover.Trigger>
 	<Popover.Content align="start" class="w-auto p-0">
-		<Calendar type="single" value={selected} onValueChange={choose} placeholder={selected ?? businessDate} />
+		<Calendar
+			type="single"
+			value={selected}
+			onValueChange={choose}
+			placeholder={selected ?? businessDate}
+			locale={intlTag($locale)}
+		/>
 	</Popover.Content>
 </Popover.Root>

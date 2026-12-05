@@ -134,12 +134,3 @@ export function totalPages(total: number, pageSize: number): number {
 export function clampPage(page: number, total: number, pageSize: number): number {
 	return Math.min(Math.max(1, page), totalPages(total, pageSize));
 }
-
-/** "1–25 of 134" for the pagination control. */
-export function pageSummary(page: number, pageSize: number, total: number): string {
-	if (total === 0) return "No rows";
-	const { from } = pageRange(page, pageSize);
-	const first = from + 1;
-	const last = Math.min(from + pageSize, total);
-	return `${first}–${last} of ${total}`;
-}

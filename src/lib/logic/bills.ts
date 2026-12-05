@@ -94,11 +94,51 @@ export const MONTH_SHORT = [
 	"Dec",
 ] as const;
 
-/** Human-readable period label: "2026-01" → "January 2026"; empty → "All months". */
-export function periodLabel(period: string): string {
-	if (!period) return "All months";
+const MONTH_NAMES_ID = [
+	"Januari",
+	"Februari",
+	"Maret",
+	"April",
+	"Mei",
+	"Juni",
+	"Juli",
+	"Agustus",
+	"September",
+	"Oktober",
+	"November",
+	"Desember",
+] as const;
+
+export const MONTH_SHORT_ID = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"Mei",
+	"Jun",
+	"Jul",
+	"Agu",
+	"Sep",
+	"Okt",
+	"Nov",
+	"Des",
+] as const;
+
+/** True for an Indonesian locale tag, so callers can pick the right month names. */
+export function isIndonesian(locale: string | null | undefined): boolean {
+	return !!locale && locale.toLowerCase().startsWith("id");
+}
+
+/**
+ * Human-readable period label: "2026-01" → "January 2026" / "Januari 2026".
+ * `locale` follows the UI language; `allLabel` is the catalog's "All months",
+ * because an empty period means that rather than a date.
+ */
+export function periodLabel(period: string, locale: string | null = "en", allLabel = "All months"): string {
+	if (!period) return allLabel;
 	const [y, m] = period.split("-").map(Number);
-	return `${MONTH_NAMES[m - 1] ?? period} ${y}`;
+	const names = isIndonesian(locale) ? MONTH_NAMES_ID : MONTH_NAMES;
+	return `${names[m - 1] ?? period} ${y}`;
 }
 
 /** Half-open date range [start, endExclusive) in YYYY-MM-DD for a YYYY-MM period. */

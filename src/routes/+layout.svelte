@@ -1,10 +1,22 @@
 <script lang="ts">
 	import "../app.css";
+	// Side-effect import: installs the catalogs and picks the language before any
+	// page renders its first string.
+	import "$lib/i18n";
 	import { ModeWatcher } from "mode-watcher";
+	import { locale } from "svelte-i18n";
+	import { DEFAULT_LOCALE } from "$lib/i18n";
 	import { Toaster } from "$lib/components/ui/sonner";
 	import type { LayoutProps } from "./$types";
 
 	let { children }: LayoutProps = $props();
+
+	// Keep <html lang> in step with the UI language: screen readers, spellcheck and
+	// hyphenation read it, and the prerendered shell can only ship one. The default
+	// is in app.html, so this only has to follow a switch.
+	$effect(() => {
+		document.documentElement.lang = $locale ?? DEFAULT_LOCALE;
+	});
 </script>
 
 <!-- Two jobs: it injects the pre-paint script that sets the `dark` class before the

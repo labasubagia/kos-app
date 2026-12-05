@@ -9,7 +9,9 @@
 	import { toast } from "svelte-sonner";
 	import { resolve } from "$app/paths";
 	import { Save, Loader2 } from "@lucide/svelte";
+	import { t } from "svelte-i18n";
 	import ThemeSwitcher from "$lib/components/theme-switcher.svelte";
+	import LanguageSwitcher from "$lib/components/language-switcher.svelte";
 
 	const MAX_NAME_LENGTH = 255;
 	// Mirrors the tenants.invoice_incoming_days check constraint.
@@ -81,26 +83,26 @@
 	async function save() {
 		const name = formName.trim();
 		if (!name) {
-			toast.error("Name required");
+			toast.error($t("common.nameRequired"));
 			return;
 		}
 		if (name.length > MAX_NAME_LENGTH) {
-			toast.error(`Name too long (max ${MAX_NAME_LENGTH} characters)`);
+			toast.error($t("settings.errors.nameTooLong", { values: { max: MAX_NAME_LENGTH } }));
 			return;
 		}
 		const days = incomingDays;
 		// An empty field binds as null; Number(null) is 0, which would silently
 		// mean "no incoming window" instead of "not filled in".
 		if (incomingAvailable && (days === null || !Number.isInteger(days) || days < 0 || days > MAX_INCOMING_DAYS)) {
-			toast.error(`Incoming window must be a whole number between 0 and ${MAX_INCOMING_DAYS}`);
+			toast.error($t("settings.errors.incomingWindow", { values: { max: MAX_INCOMING_DAYS } }));
 			return;
 		}
 		if (graceDays === null || !Number.isInteger(graceDays) || graceDays < 0 || graceDays > MAX_GRACE_DAYS) {
-			toast.error(`Grace days must be a whole number between 0 and ${MAX_GRACE_DAYS}`);
+			toast.error($t("settings.errors.graceDays", { values: { max: MAX_GRACE_DAYS } }));
 			return;
 		}
 		if (lateFee === null || !Number.isFinite(lateFee) || lateFee < 0) {
-			toast.error("Late fee must be zero or more");
+			toast.error($t("settings.errors.lateFee"));
 			return;
 		}
 
@@ -115,7 +117,7 @@
 		if (graceDays !== savedGraceDays) payload.grace_days = graceDays;
 		if (lateFee !== savedLateFee) payload.late_fee_per_period = lateFee;
 		if (Object.keys(payload).length === 0) {
-			toast.info("No changes");
+			toast.info($t("common.noChanges"));
 			return;
 		}
 		if (!$tenant?.tenantId) return;
@@ -127,7 +129,7 @@
 				toast.error(error.message);
 				return;
 			}
-			toast.success("Boarding house updated");
+			toast.success($t("settings.errors.updated"));
 			await refresh();
 			await loadSettings($tenant.tenantId, payload.name ?? savedName);
 		} finally {
@@ -137,27 +139,27 @@
 </script>
 
 <svelte:head>
-	<title>Settings</title>
+	<title>{$t("settings.title")}</title>
 </svelte:head>
 
 <div class="mx-auto max-w-2xl space-y-6">
 	<div>
-		<h1 class="text-3xl font-bold tracking-tight">Settings</h1>
-		<p class="text-sm text-muted-foreground">Manage your boarding house settings</p>
+		<h1 class="text-3xl font-bold tracking-tight">{$t("settings.title")}</h1>
+		<p class="text-sm text-muted-foreground">{$t("settings.subtitle")}</p>
 	</div>
 
 	<Card.Root>
 		<Card.Header>
-			<Card.Title>Boarding house</Card.Title>
-			<Card.Description>Boarding house name and billing rules</Card.Description>
+			<Card.Title>{$t("settings.boardingHouse.title")}</Card.Title>
+			<Card.Description>{$t("settings.boardingHouse.description")}</Card.Description>
 		</Card.Header>
 		<Card.Content class="space-y-4">
 			<div class="grid gap-2">
-				<Label.Root for="name">Boarding house name</Label.Root>
+				<Label.Root for="name">{$t("settings.boardingHouse.name")}</Label.Root>
 				<Input.Root
 					id="name"
 					bind:value={formName}
-					placeholder="Enter boarding house name"
+					placeholder={$t("settings.boardingHouse.namePlaceholder")}
 					disabled={saving || !isOwner}
 					maxlength={MAX_NAME_LENGTH}
 				/>
@@ -166,7 +168,7 @@
 			<Separator.Root />
 
 			<div class="grid gap-2">
-				<Label.Root for="incoming-days">Incoming window (days)</Label.Root>
+				<Label.Root for="incoming-days">{$t("settings.incoming.label")}</Label.Root>
 				<Input.Root
 					id="incoming-days"
 					type="number"
@@ -176,14 +178,9 @@
 					disabled={saving || !isOwner || !incomingAvailable}
 				/>
 				{#if incomingAvailable}
-					<p class="text-xs text-muted-foreground">
-						A bill shows as <span class="font-medium">incoming</span> this many days before its due date. It becomes an arrear
-						on the due date itself.
-					</p>
+					<p class="text-xs text-muted-foreground">{$t("settings.incoming.note")}</p>
 				{:else}
-					<p class="text-xs text-muted-foreground">
-						Not available for this boarding house yet — it appears after the next database update.
-					</p>
+					<p class="text-xs text-muted-foreground">{$t("settings.incoming.unavailable")}</p>
 				{/if}
 			</div>
 
@@ -191,7 +188,7 @@
 
 			<div class="grid grid-cols-2 gap-4">
 				<div class="grid gap-2">
-					<Label.Root for="grace-days">Grace days</Label.Root>
+					<Label.Root for="grace-days">{$t("settings.grace.label")}</Label.Root>
 					<Input.Root
 						id="grace-days"
 						type="number"
@@ -200,10 +197,10 @@
 						bind:value={graceDays}
 						disabled={saving || !isOwner}
 					/>
-					<p class="text-xs text-muted-foreground">Days after the due date before a late fee applies.</p>
+					<p class="text-xs text-muted-foreground">{$t("settings.grace.note")}</p>
 				</div>
 				<div class="grid gap-2">
-					<Label.Root for="late-fee">Late fee per period (IDR)</Label.Root>
+					<Label.Root for="late-fee">{$t("settings.lateFee.label")}</Label.Root>
 					<Input.Root
 						id="late-fee"
 						type="number"
@@ -212,9 +209,7 @@
 						bind:value={lateFee}
 						disabled={saving || !isOwner}
 					/>
-					<p class="text-xs text-muted-foreground">
-						Added to a bill when the previous period is past its grace window.
-					</p>
+					<p class="text-xs text-muted-foreground">{$t("settings.lateFee.note")}</p>
 				</div>
 			</div>
 
@@ -222,14 +217,14 @@
 				<Button onclick={save} disabled={saving}>
 					{#if saving}
 						<Loader2 class="mr-2 h-4 w-4 animate-spin" />
-						Saving…
+						{$t("common.saving")}
 					{:else}
 						<Save class="mr-2 h-4 w-4" />
-						Save changes
+						{$t("common.saveChanges")}
 					{/if}
 				</Button>
 			{:else}
-				<p class="text-sm text-muted-foreground">Only the owner can change boarding house settings.</p>
+				<p class="text-sm text-muted-foreground">{$t("settings.ownerOnly")}</p>
 			{/if}
 		</Card.Content>
 	</Card.Root>
@@ -237,30 +232,36 @@
 	{#if isOwner}
 		<Card.Root>
 			<Card.Header>
-				<Card.Title>Members</Card.Title>
-				<Card.Description>Invite or remove the admins who share this boarding house</Card.Description>
+				<Card.Title>{$t("settings.members.title")}</Card.Title>
+				<Card.Description>{$t("settings.members.description")}</Card.Description>
 			</Card.Header>
 			<Card.Content>
 				<a href={resolve("members")} class="text-sm font-medium text-primary underline-offset-4 hover:underline"
-					>Manage members</a
+					>{$t("settings.members.manage")}</a
 				>
 			</Card.Content>
 		</Card.Root>
 	{/if}
 
-	<!-- Available to every member, not just the owner: the choice is a per-device
-	     display preference, stored in localStorage by mode-watcher, so it describes
-	     this browser rather than the boarding house. -->
+	<!-- Available to every member, not just the owner: both choices are per-device
+	     display preferences, stored in localStorage by mode-watcher and the i18n
+	     module, so they describe this browser rather than the boarding house. -->
 	<Card.Root>
 		<Card.Header>
-			<Card.Title>Appearance</Card.Title>
-			<Card.Description>Theme for this browser, on every page of the app</Card.Description>
+			<Card.Title>{$t("settings.appearance.title")}</Card.Title>
+			<Card.Description>{$t("settings.appearance.description")}</Card.Description>
 		</Card.Header>
 		<Card.Content class="space-y-3">
-			<ThemeSwitcher variant="buttons" />
-			<p class="text-xs text-muted-foreground">
-				System follows this device's light or dark setting and changes with it.
-			</p>
+			<div class="grid gap-2">
+				<p class="text-sm font-medium">{$t("language.label")}</p>
+				<LanguageSwitcher variant="buttons" />
+				<p class="text-xs text-muted-foreground">{$t("language.description")}</p>
+			</div>
+			<div class="grid gap-2">
+				<p class="text-sm font-medium">{$t("theme.label")}</p>
+				<ThemeSwitcher variant="buttons" />
+				<p class="text-xs text-muted-foreground">{$t("settings.appearance.systemNote")}</p>
+			</div>
 		</Card.Content>
 	</Card.Root>
 </div>

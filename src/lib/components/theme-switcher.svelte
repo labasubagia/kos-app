@@ -6,6 +6,7 @@
 	import SunIcon from "@lucide/svelte/icons/sun";
 	import type { LucideIcon } from "@lucide/svelte";
 	import { resetMode, setMode, userPrefersMode } from "mode-watcher";
+	import { t } from "svelte-i18n";
 	import { Button } from "$lib/components/ui/button";
 	import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
 
@@ -20,10 +21,10 @@
 	// while the OS happens to be dark, otherwise the menu could never offer it back.
 	type ThemeChoice = "system" | "light" | "dark";
 
-	const modes: { value: ThemeChoice; label: string; icon: LucideIcon }[] = [
-		{ value: "system", label: "System", icon: MonitorIcon },
-		{ value: "light", label: "Light", icon: SunIcon },
-		{ value: "dark", label: "Dark", icon: MoonIcon },
+	const modes: { value: ThemeChoice; labelKey: string; icon: LucideIcon }[] = [
+		{ value: "system", labelKey: "theme.system", icon: MonitorIcon },
+		{ value: "light", labelKey: "theme.light", icon: SunIcon },
+		{ value: "dark", labelKey: "theme.dark", icon: MoonIcon },
 	];
 
 	// Every route is prerendered, so the server renders "System" and a browser with a
@@ -56,32 +57,32 @@
 				<button
 					{...props}
 					class="flex w-full items-center gap-3 px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-					aria-label="Theme: {active.label}"
+					aria-label={$t("theme.rowAria", { values: { name: $t(active.labelKey) } })}
 				>
 					<active.icon class="h-4 w-4 shrink-0 opacity-70" />
-					Theme
-					<span class="ml-auto truncate text-xs">{active.label}</span>
+					{$t("theme.label")}
+					<span class="ml-auto truncate text-xs">{$t(active.labelKey)}</span>
 					<ChevronDownIcon class="h-3.5 w-3.5 shrink-0 opacity-70" />
 				</button>
 			{/snippet}
 		</DropdownMenu.Trigger>
 		<DropdownMenu.Content align="start" class="w-44">
 			<DropdownMenu.RadioGroup
-				aria-label="Theme"
+				aria-label={$t("theme.label")}
 				value={preference}
 				onValueChange={(value) => choose(value as ThemeChoice)}
 			>
 				{#each modes as item}
 					<DropdownMenu.RadioItem value={item.value} closeOnSelect>
 						<item.icon class="h-4 w-4" />
-						{item.label}
+						{$t(item.labelKey)}
 					</DropdownMenu.RadioItem>
 				{/each}
 			</DropdownMenu.RadioGroup>
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
 {:else}
-	<div class="flex flex-wrap gap-2" role="group" aria-label="Theme">
+	<div class="flex flex-wrap gap-2" role="group" aria-label={$t("theme.label")}>
 		{#each modes as item}
 			{@const selected = preference === item.value}
 			<!-- The selected choice fills with `primary`, the same mark the sidebar uses
@@ -93,7 +94,7 @@
 				onclick={() => choose(item.value)}
 			>
 				<item.icon class="h-4 w-4" />
-				{item.label}
+				{$t(item.labelKey)}
 			</Button>
 		{/each}
 	</div>

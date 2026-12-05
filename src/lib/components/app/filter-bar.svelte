@@ -8,6 +8,7 @@
 	import { Label } from "$lib/components/ui/label/index.js";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { Filter, X } from "@lucide/svelte";
+	import { t } from "svelte-i18n";
 	import type { Snippet } from "svelte";
 	import type { SortState } from "$lib/sorting";
 	import SortMenu from "$lib/components/app/sort-menu.svelte";
@@ -65,7 +66,7 @@
 					{#snippet child({ props })}
 						<Button variant="outline" size="sm" {...props} class="gap-2">
 							<Filter class="h-4 w-4" />
-							Filter
+							{$t("list.filter")}
 							{#if activeFilters}
 								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">{activeCount}</Badge>
 							{/if}
@@ -82,7 +83,7 @@
 							class="text-destructive flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-destructive/10"
 							onclick={onClear}
 						>
-							<span>Clear all filters</span>
+							<span>{$t("list.clearAllFilters")}</span>
 							<X class="h-3.5 w-3.5" />
 						</button>
 					</div>

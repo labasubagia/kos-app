@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ChevronUp, ChevronDown, ArrowUpDown, ArrowUp, ArrowDown, X, Plus } from "@lucide/svelte";
+	import { t } from "svelte-i18n";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { Button } from "$lib/components/ui/button/index.js";
@@ -26,7 +27,7 @@
 		{#snippet child({ props })}
 			<Button variant="outline" size="sm" {...props} class="gap-2">
 				<ArrowUpDown class="h-4 w-4" />
-				Sort
+				{$t("list.sort.button")}
 				{#if sorts.length > 0}
 					<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">{sorts.length}</Badge>
 				{/if}
@@ -38,7 +39,7 @@
 			<!-- Active sorts (priority order) -->
 			<div>
 				<p class="px-2 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-					Applied sorts (priority order)
+					{$t("list.sort.applied")}
 				</p>
 				{#each sorts as s, i (s.key)}
 					<div class="flex items-center gap-2 px-2 py-1.5">
@@ -48,7 +49,7 @@
 							class="h-6 w-6 p-0 cursor-pointer opacity-50 hover:opacity-100 disabled:opacity-20 disabled:cursor-not-allowed"
 							onclick={() => (sorts = moveSort(sorts, i, -1))}
 							disabled={i === 0}
-							aria-label="Move up"
+							aria-label={$t("list.sort.moveUp")}
 						>
 							<ChevronUp class="h-3.5 w-3.5" />
 						</Button>
@@ -58,7 +59,7 @@
 							class="h-6 w-6 p-0 cursor-pointer opacity-50 hover:opacity-100 disabled:opacity-20 disabled:cursor-not-allowed"
 							onclick={() => (sorts = moveSort(sorts, i, 1))}
 							disabled={i === sorts.length - 1}
-							aria-label="Move down"
+							aria-label={$t("list.sort.moveDown")}
 						>
 							<ChevronDown class="h-3.5 w-3.5" />
 						</Button>
@@ -81,7 +82,7 @@
 							size="icon-sm"
 							class="h-6 w-6 p-0 text-destructive hover:bg-destructive/10"
 							onclick={() => (sorts = removeSort(sorts, s.key))}
-							aria-label="Remove sort"
+							aria-label={$t("list.sort.remove")}
 						>
 							<X class="h-3.5 w-3.5" />
 						</Button>
@@ -92,7 +93,7 @@
 		{/if}
 		<!-- Available columns to add -->
 		<div>
-			<p class="px-2 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Add sort column</p>
+			<p class="px-2 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{$t("list.sort.add")}</p>
 			{#each options as opt (opt.key)}
 				{#if !sorts.some((s) => s.key === opt.key)}
 					<button
@@ -113,7 +114,7 @@
 				class="text-destructive flex items-center justify-between gap-2 w-full px-2 py-1.5 text-sm hover:bg-destructive/10 rounded"
 				onclick={() => (sorts = clearSorts())}
 			>
-				<span>Clear all sorts</span>
+				<span>{$t("list.sort.clear")}</span>
 				<X class="h-3.5 w-3.5" />
 			</button>
 		</div>

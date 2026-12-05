@@ -28,7 +28,8 @@
 	},
 	"dependencies": {
 		"@supabase/supabase-js": "^2.119.2",
-		"mode-watcher": "^1.1.0"
+		"mode-watcher": "^1.1.0",
+		"svelte-i18n": "^4.0.1"
 	},
 	"devDependencies": {
 		"@billpeet/oxvelte": "^0.4.0",

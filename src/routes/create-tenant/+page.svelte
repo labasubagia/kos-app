@@ -5,6 +5,7 @@
 	import { safeRedirect } from "$lib/redirect";
 	import { resolve } from "$app/paths";
 	import { refresh } from "$lib/stores/auth.svelte";
+	import { t } from "svelte-i18n";
 	import * as Card from "$lib/components/ui/card";
 	import * as Input from "$lib/components/ui/input";
 	import * as Label from "$lib/components/ui/label";
@@ -16,7 +17,7 @@
 
 	async function createTenant() {
 		if (!name.trim()) {
-			toast.error("Boarding house name required");
+			toast.error($t("auth.errors.boardingHouseRequired"));
 			return;
 		}
 		loading = true;
@@ -36,8 +37,8 @@
 <div class="flex min-h-screen items-center justify-center p-4">
 	<Card.Root class="w-full max-w-sm">
 		<Card.Header>
-			<Card.Title>Create your boarding house</Card.Title>
-			<Card.Description>Name the boarding house you manage</Card.Description>
+			<Card.Title>{$t("auth.createTenant.title")}</Card.Title>
+			<Card.Description>{$t("auth.createTenant.description")}</Card.Description>
 		</Card.Header>
 		<Card.Content>
 			<form
@@ -48,11 +49,11 @@
 				class="space-y-4"
 			>
 				<div class="space-y-2">
-					<Label.Root for="name">Boarding house name</Label.Root>
-					<Input.Root id="name" bind:value={name} placeholder="e.g. Pondok Sejahtera" required />
+					<Label.Root for="name">{$t("auth.boardingHouse")}</Label.Root>
+					<Input.Root id="name" bind:value={name} placeholder={$t("auth.boardingHousePlaceholder")} required />
 				</div>
 				<Button type="submit" class="w-full" disabled={loading}>
-					{loading ? "Creating…" : "Create boarding house"}
+					{loading ? $t("auth.createTenant.submitting") : $t("auth.createTenant.submit")}
 				</Button>
 			</form>
 		</Card.Content>
