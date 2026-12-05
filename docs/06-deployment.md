@@ -142,6 +142,28 @@ drift onto different paths and there is no `:podman` twin to remember. Neither u
   busy 'build'`) and because `build/` is shared with the host through the bind mount,
   where a host `npm run build` inlines `.env` — the hosted project. `dev:up` keeps
   `vite dev` for HMR.
+- **Local iteration runs targeted specs against a dev-mode app, not the full suite.**
+  The full suite is CI's gate (it runs on every push); the inner loop should not pay
+  for forty-nine other specs. The loop is:
+
+  ```sh
+  npm run e2e:up        # the stack, once — it stays up until e2e:down
+  npm run dev:e2e       # terminal 1: host vite dev on 5173 against the e2e stack
+  npm run e2e:here -- e2e/timeline.spec.ts   # terminal 2: just the spec at hand
+  ```
+
+  `dev:e2e` (`scripts/dev-e2e.sh`) runs the app in **dev mode — not the container's
+  preview build** — so edits hot-reload while specs run; it points
+  `PUBLIC_SUPABASE_URL` at the e2e stack's gateway (the `API_PORT` from
+  `compose.e2e.env`) and reads the public local demo anon key from
+  `tests/support/local-env.ts` rather than copying it into a third file. Port 5173
+  is not arbitrary: kong's CORS allowlist (`supabase/local/kong.yml`) covers only
+  5173 and 5175, so a browser on any other origin cannot call the stack.
+  `e2e:here` (`scripts/e2e-here.sh`) exports the same URL for the test process's
+  PostgREST fixtures, refuses to run without a spec argument (the full suite is
+  `test:e2e`'s job), and fails with a hint when nothing answers on 5173.
+  Targeted runs inside the container also work when the host dev server is out of
+  the picture: `npm run e2e:test -- npx playwright test e2e/<spec>.spec.ts`.
 - **The app container listens on the port it publishes** (`${APP_PORT}` in and out),
   so vite's HMR websocket points at the origin the browser is on; the dev project
   uses 5173, the e2e project 5175. `src/lib/supabase.ts` still splits the browser
