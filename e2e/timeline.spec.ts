@@ -89,7 +89,7 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 	const endedBar = page.locator(`[data-renter="${past}"]`);
 	await expect(endedBar).toBeVisible();
 	await expect(endedBar).toHaveAttribute("data-bar-state", "ended");
-	await expect(endedBar.locator("span")).toBeVisible();
+	await expect(endedBar.locator("span").first()).toBeVisible();
 
 	// Hovering the active bar opens the contract card: stay, rent, the unpaid
 	// bill from last month as arrears, and no bill issued for this month yet.
