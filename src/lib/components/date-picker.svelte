@@ -4,7 +4,7 @@
 	import { Calendar } from "$lib/components/ui/calendar";
 	import { businessToday } from "$lib/stores/auth.svelte";
 	import { locale, t } from "svelte-i18n";
-	import { intlTag } from "$lib/i18n";
+	import { calendarTag, intlTag } from "$lib/i18n";
 	import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
 
 	let {
@@ -53,7 +53,7 @@
 			value={selected}
 			onValueChange={choose}
 			placeholder={selected ?? businessDate}
-			locale={intlTag($locale)}
+			locale={calendarTag($locale)}
 		/>
 	</Popover.Content>
 </Popover.Root>

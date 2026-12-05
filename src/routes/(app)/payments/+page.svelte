@@ -791,7 +791,7 @@
 							values: {
 								value: payBill
 									? $t("payments.periodOnly", { values: { period: payBill.period } })
-									: $t("payments.oldestFirst"),
+									: $t("payments.oldestFirstInline"),
 							},
 						})}
 					</summary>

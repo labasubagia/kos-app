@@ -43,6 +43,17 @@ export function intlTag(current: string | null | undefined): string {
 }
 
 /**
+ * BCP-47 tag for the calendar widget, which names each day cell for assistive
+ * tech. English stays `en-US` because that is what the component rendered before
+ * localization — the e2e suite matches "December 5, 2026" in those cells.
+ */
+export const CALENDAR_TAGS: Record<AppLocale, string> = { id: "id-ID", en: "en-US" };
+
+export function calendarTag(current: string | null | undefined): string {
+	return isAppLocale(current) ? CALENDAR_TAGS[current] : CALENDAR_TAGS[DEFAULT_LOCALE];
+}
+
+/**
  * The locale to start with. Reads the stored preference in the browser; during
  * prerender (Node, no localStorage) this is `DEFAULT_LOCALE`, so the static HTML
  * ships in the default language.

@@ -4,7 +4,7 @@
 	import { RangeCalendar } from "$lib/components/ui/range-calendar";
 	import { businessToday } from "$lib/stores/auth.svelte";
 	import { locale, t } from "svelte-i18n";
-	import { intlTag } from "$lib/i18n";
+	import { calendarTag, intlTag } from "$lib/i18n";
 	import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
 
 	// Two-ended date range in one calendar: the first click starts the range, the
@@ -83,7 +83,7 @@
 			class="[--cell-size:--spacing(8)]"
 			captionLayout="dropdown"
 			placeholder={isoToCal(from) ?? businessDate}
-			locale={intlTag($locale)}
+			locale={calendarTag($locale)}
 		/>
 	</Popover.Content>
 </Popover.Root>

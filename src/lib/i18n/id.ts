@@ -553,6 +553,7 @@ export const id: Messages = {
 		applyTo: "Terapkan ke",
 		renterHolds: "Penyewa ini punya {count} kontrak — pilih yang sedang dibayar.",
 		oldestFirst: "Tagihan terlama dulu",
+		oldestFirstInline: "tagihan terlama dulu",
 		allocation: "Alokasi: {value}",
 		periodOnly: "{period} saja",
 		paysPeriodOnly: "Hanya membayar {period} — sisa {amount}",
