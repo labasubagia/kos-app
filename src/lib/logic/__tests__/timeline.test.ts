@@ -9,7 +9,8 @@ import {
 	monthLabel,
 	monthWindow,
 	nameColumnPx,
-	occupancyPct,
+	occupancy,
+	segmentZones,
 	paymentState,
 	roomStatus,
 	overlapsWindow,
@@ -555,18 +556,54 @@ describe("roomStatus", () => {
 	});
 });
 
-describe("occupancyPct", () => {
-	it("shares occupied rooms over the group's rooms", () => {
-		expect(occupancyPct([])).toBe(0);
-		expect(occupancyPct([row([{ state: "active" } as TimelineBar])])).toBe(100);
+describe("occupancy", () => {
+	it("counts occupied rooms over the group's rooms", () => {
+		expect(occupancy([])).toEqual({ occupied: 0, total: 0, pct: 0 });
+		expect(occupancy([row([{ state: "active" } as TimelineBar])])).toEqual({
+			occupied: 1,
+			total: 1,
+			pct: 100,
+		});
 		expect(
-			occupancyPct([
+			occupancy([
 				row([{ state: "active" } as TimelineBar]),
 				row([{ state: "ended" } as TimelineBar]), // checked out = empty today
 				row([]),
 				row([{ state: "upcoming" } as TimelineBar]),
 			]),
-		).toBe(25);
+		).toEqual({ occupied: 1, total: 4, pct: 25 });
+	});
+});
+
+describe("segmentZones", () => {
+	// The mockup example: 6 pieces (Oct paid, Nov paid + tunggakan, the
+	// unbilled December gap, Jan pending, the unbilled Feb tail).
+	const BAR = { start: "2026-10-01", end: "2027-02-28" };
+	const pieces = barSegments(
+		BAR,
+		[
+			bill({ period: "2026-10", amount: 500000, balance: 0, status: "paid", due_date: "2026-10-01" }),
+			bill({ period: "2026-11", amount: 500000, balance: 200000, status: "partial", due_date: "2026-11-01" }),
+			bill({ period: "2027-01", amount: 500000, balance: 500000, status: "unpaid", due_date: "2027-01-01" }),
+		],
+		"2026-12-05",
+	);
+
+	it("merges a bill's color slices into one hover zone", () => {
+		const zones = segmentZones(pieces);
+		expect(zones).toHaveLength(5);
+		expect(zones[1]).toMatchObject({
+			kind: "paid",
+			cycle_start: "2026-11-01",
+			cycle_end: "2026-12-01",
+			bill: { period: "2026-11" },
+		});
+		expect(zones[1].pieces[0]).toMatchObject({ kind: "paid", left: 0 });
+		expect(zones[1].pieces[0].width).toBeCloseTo(60, 6);
+		expect(zones[1].pieces[1]).toEqual({ kind: "overdue", left: 60, width: 40 });
+		// The single-bill zones keep their slice as the only piece.
+		expect(zones[0].pieces).toEqual([{ kind: "paid", left: 0, width: 100 }]);
+		expect(zones[4]).toMatchObject({ kind: "pending", bill: null });
 	});
 });
 

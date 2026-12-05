@@ -272,13 +272,53 @@ export function roomStatus(row: TimelineRow): RoomStatus {
 }
 
 /**
- * Share of the group's rooms with a contract running today, rounded to a
- * whole percent — shown on the location and building header rows.
+ * Share of the group's rooms with a contract running today — shown on the
+ * location and building header rows as "pct (occupied/total)".
  */
-export function occupancyPct(rows: TimelineRow[]): number {
-	if (rows.length === 0) return 0;
+export function occupancy(rows: TimelineRow[]): { occupied: number; total: number; pct: number } {
+	const total = rows.length;
 	const occupied = rows.filter((row) => roomStatus(row) === "active").length;
-	return Math.round((occupied / rows.length) * 100);
+	return { occupied, total, pct: total === 0 ? 0 : Math.round((occupied / total) * 100) };
+}
+
+/** One hover target per billing: consecutive slices of the same bill merged,
+ * with each color slice's offset/width re-based to percentages of the zone. */
+export type BarSegmentZone = {
+	left_pct: number;
+	width_pct: number;
+	kind: BarSegmentKind;
+	cycle_start: string;
+	cycle_end: string;
+	bill: BarSegmentBill | null;
+	pieces: { kind: BarSegmentKind; left: number; width: number }[];
+};
+
+export function segmentZones(segments: BarSegment[]): BarSegmentZone[] {
+	const groups: BarSegment[][] = [];
+	for (const seg of segments) {
+		const last = groups.at(-1);
+		if (last && last[0].bill?.period === seg.bill?.period) last.push(seg);
+		else groups.push([seg]);
+	}
+	return groups.map((group) => {
+		const first = group[0];
+		const lastSlice = group.at(-1);
+		const left = first.left_pct;
+		const width = lastSlice === undefined ? first.width_pct : lastSlice.left_pct + lastSlice.width_pct - left;
+		return {
+			left_pct: left,
+			width_pct: width,
+			kind: first.kind,
+			cycle_start: first.cycle_start,
+			cycle_end: first.cycle_end,
+			bill: first.bill,
+			pieces: group.map((seg) => ({
+				kind: seg.kind,
+				left: width > 0 ? ((seg.left_pct - left) / width) * 100 : 0,
+				width: width > 0 ? (seg.width_pct / width) * 100 : 0,
+			})),
+		};
+	});
 }
 
 export type BarSegmentKind = "paid" | "overdue" | "pending";

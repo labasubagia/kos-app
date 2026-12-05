@@ -10,9 +10,10 @@
 		isVacantNow,
 		monthLabel,
 		nameColumnPx,
-		occupancyPct,
+		occupancy,
 		paymentState,
 		roomStatus,
+		segmentZones,
 		todayPct,
 		type BillingSummary,
 		type TimelineBar,
@@ -21,6 +22,12 @@
 		type TimelineWindow,
 	} from "$lib/logic/timeline";
 	import { formatIDR, periodLabel } from "$lib/logic/bills";
+
+	// The arrow must match the bordered card: card fill, with a border on
+	// only the two edges that face the anchor (per arrow side) so it reads
+	// as part of the card instead of a floating dark square.
+	const tooltipArrow =
+		"bg-card fill-card border-border data-[side=top]:border-b data-[side=top]:border-r data-[side=bottom]:border-t data-[side=bottom]:border-l";
 	import { Building2, DoorOpen, MapPin } from "@lucide/svelte";
 	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 
@@ -51,8 +58,8 @@
 	const monthPx = 132;
 
 	type RenderItem =
-		| { kind: "location"; label: string; key: string; occupancy: number }
-		| { kind: "building"; label: string; key: string; occupancy: number }
+		| { kind: "location"; label: string; key: string; occupancy: { occupied: number; total: number; pct: number } }
+		| { kind: "building"; label: string; key: string; occupancy: { occupied: number; total: number; pct: number } }
 		| { kind: "room"; row: TimelineRow; key: string };
 
 	// Flatten rows into render items, emitting a location header and a building
@@ -71,7 +78,7 @@
 				kind: "location",
 				label: location,
 				key: `loc:${location}`,
-				occupancy: occupancyPct(locationRows),
+				occupancy: occupancy(locationRows),
 			});
 			const byBuilding = new Map<string, TimelineRow[]>();
 			for (const row of locationRows) {
@@ -84,7 +91,7 @@
 					kind: "building",
 					label: building,
 					key: `bld:${location}/${building}`,
-					occupancy: occupancyPct(buildingRows),
+					occupancy: occupancy(buildingRows),
 				});
 				for (const row of buildingRows) out.push({ kind: "room", row, key: row.room_id });
 			}
@@ -198,7 +205,9 @@
 								<div class="sticky left-0 z-20 flex items-center gap-1.5 bg-muted px-3 py-2 text-sm font-semibold">
 									<MapPin class="size-3.5 text-muted-foreground" />
 									{item.label}
-									<span class="text-xs font-normal text-muted-foreground">{item.occupancy}% occupied</span>
+									<span class="text-xs font-normal text-muted-foreground">
+										{item.occupancy.pct}% ({item.occupancy.occupied}/{item.occupancy.total})
+									</span>
 								</div>
 							</div>
 						{:else if item.kind === "building"}
@@ -210,7 +219,9 @@
 								>
 									<Building2 class="size-3.5" />
 									{item.label}
-									<span class="font-normal">{item.occupancy}% occupied</span>
+									<span class="font-normal"
+										>{item.occupancy.pct}% ({item.occupancy.occupied}/{item.occupancy.total})</span
+									>
 								</div>
 							</div>
 						{:else}
@@ -242,6 +253,7 @@
 									{#each item.row.bars as bar (bar.contract_id)}
 										{@const summary = billingFor(bar.contract_id)}
 										{@const segments = barSegments(bar, contractBills(bar.contract_id), today)}
+										{@const zones = segmentZones(segments)}
 										{#if bar.state === "upcoming"}
 											<Tooltip.Root>
 												<Tooltip.Trigger
@@ -256,7 +268,7 @@
 												></Tooltip.Trigger>
 												<Tooltip.Content
 													class="w-56 border bg-card text-left text-foreground shadow-md"
-													arrowClasses="bg-card fill-card"
+													arrowClasses={tooltipArrow}
 												>
 													<div class="space-y-1.5 p-3 text-xs">
 														<div class="flex items-center justify-between gap-2">
@@ -283,64 +295,64 @@
 												data-bar-state={bar.state}
 												data-billing={paymentState(summary)}
 											>
-												<!-- One tooltip per segment: that cycle's bill and the dates it covers.
-														A piece that opens a different bill draws a boundary line so each
-														billing's span reads at a glance. -->
-												{#each segments as seg, i (seg.left_pct)}
+												<!-- One hover zone per billing: a bill's slices share a single card,
+												so hovering any color of that billing tells one story. A zone that
+												starts after the bar's opening draws a thicker boundary line between
+												billings. -->
+												{#each zones as zone (zone.left_pct)}
 													<Tooltip.Root>
 														<Tooltip.Trigger
-															class="absolute inset-y-0 {i > 0 &&
-															seg.left_pct > 0 &&
-															seg.bill?.period !== segments[i - 1].bill?.period
-																? 'border-l border-foreground/40'
-																: ''}"
-															style={`left:${seg.left_pct}%;width:${seg.width_pct}%`}
+															class="absolute inset-y-0 {zone.left_pct > 0 ? 'border-l-2 border-foreground/50' : ''}"
+															style={`left:${zone.left_pct}%;width:${zone.width_pct}%`}
 															data-testid="bar-segment"
-															data-kind={seg.kind}
+															data-kind={zone.kind}
 														>
-															<span
-																class="absolute inset-y-0 left-0 right-0 {seg.kind === 'paid'
-																	? 'bg-emerald-600/85'
-																	: seg.kind === 'overdue'
-																		? 'bg-red-500/90'
-																		: 'bg-background'}"
-																aria-hidden="true"
-															></span>
+															{#each zone.pieces as piece (piece.left)}
+																<span
+																	class="absolute inset-y-0 {piece.kind === 'paid'
+																		? 'bg-emerald-600/85'
+																		: piece.kind === 'overdue'
+																			? 'bg-red-500/90'
+																			: 'bg-background'}"
+																	style={`left:${piece.left}%;width:${piece.width}%`}
+																	aria-hidden="true"
+																></span>
+															{/each}
 														</Tooltip.Trigger>
 														<Tooltip.Content
 															class="w-56 border bg-card text-left text-foreground shadow-md"
-															arrowClasses="bg-card fill-card"
+															arrowClasses={tooltipArrow}
 														>
 															<div class="space-y-1.5 p-3 text-xs">
 																<div class="flex items-center justify-between gap-2">
 																	<span class="text-sm font-semibold">
-																		{seg.bill ? `Bill ${periodLabel(seg.bill.period)}` : "No bill yet"}
+																		{zone.bill ? `Bill ${periodLabel(zone.bill.period)}` : "No bill yet"}
 																	</span>
-																	{#if seg.bill}
+																	{#if zone.bill}
 																		<span
 																			class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-																			>{seg.bill.status}</span
+																			>{zone.bill.status}</span
 																		>
 																	{/if}
 																</div>
 																<!-- The dates the bill covers: its billing cycle, per the review. -->
 																<div class="text-muted-foreground">
-																	{dateLabel(seg.cycle_start)} – {dateLabel(seg.cycle_end)}
+																	{dateLabel(zone.cycle_start)} – {dateLabel(zone.cycle_end)}
 																</div>
-																{#if seg.bill}
+																{#if zone.bill}
 																	<div class="space-y-1 border-t pt-1.5">
 																		<div class="flex justify-between gap-2">
 																			<span class="text-muted-foreground">Amount</span>
-																			<span class="font-medium">{formatIDR(seg.bill.amount)}</span>
+																			<span class="font-medium">{formatIDR(zone.bill.amount)}</span>
 																		</div>
 																		<div class="flex justify-between gap-2">
 																			<span class="text-muted-foreground">Due</span>
-																			<span>{dateLabel(seg.bill.due_date)}</span>
+																			<span>{dateLabel(zone.bill.due_date)}</span>
 																		</div>
 																		<div class="flex justify-between gap-2">
 																			<span class="text-muted-foreground">Balance</span>
-																			<span class="font-medium {seg.bill.balance > 0 ? 'text-destructive' : ''}">
-																				{formatIDR(seg.bill.balance)}
+																			<span class="font-medium {zone.bill.balance > 0 ? 'text-destructive' : ''}">
+																				{formatIDR(zone.bill.balance)}
 																			</span>
 																		</div>
 																	</div>
