@@ -69,11 +69,12 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 	await expect(page.getByText(vacant)).toBeVisible();
 	await expect(page.getByText(endedRoom)).toBeVisible();
 
-	// Rooms carry a status strip: the occupied room is active, the ended room
-	// reads checked out, and the never-occupied one reads vacant.
+	// Rooms carry a status strip that mirrors today: the occupied room is
+	// active; a checked-out stay leaves the room vacant, like the never-
+	// occupied one.
 	const roomRow = (name: string) => page.locator('[data-testid="room-row"]', { hasText: name });
 	await expect(roomRow(occupied)).toHaveAttribute("data-room-status", "active");
-	await expect(roomRow(endedRoom)).toHaveAttribute("data-room-status", "ended");
+	await expect(roomRow(endedRoom)).toHaveAttribute("data-room-status", "vacant");
 	await expect(roomRow(vacant)).toHaveAttribute("data-room-status", "vacant");
 
 	// Bars carry the renter name and state as data attributes; the hover card
@@ -91,15 +92,25 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 	await expect(endedBar).toHaveAttribute("data-bar-state", "ended");
 	await expect(endedBar.locator("span").first()).toBeVisible();
 
-	// Hovering the active bar opens the contract card: stay, rent, the unpaid
-	// bill from last month as arrears, and no bill issued for this month yet.
-	await activeBar.hover();
+	// Hovering the renter label opens the contract card: stay, rent, the
+	// unpaid bill from last month as arrears, and no bill issued for this
+	// month yet. (The bar's segments each carry their own billing card.)
+	await activeBar.getByText(active).hover();
 	const card = page.locator("[data-slot=tooltip-content]");
 	await expect(card).toBeVisible();
 	await expect(card).toContainText("Arrears");
 	await expect(card).toContainText("750.000");
 	await expect(card).toContainText("Nothing paid yet");
 	await expect(card).toContainText("Not issued yet");
+
+	// Hovering a segment opens that cycle's billing card with the dates the
+	// bill covers: last month's unpaid bill runs from its due date to this
+	// month's (the next billing date).
+	const segment = activeBar.locator('[data-testid="bar-segment"][data-kind="overdue"]');
+	await expect(segment).toBeVisible();
+	await segment.hover();
+	await expect(card).toContainText("750.000");
+	await expect(card).toContainText("Due");
 
 	// The current-date line is drawn at today's position: with the default
 	// window ending at the current month, it must fall inside the last month

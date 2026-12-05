@@ -258,17 +258,16 @@ export function isVacantNow(row: TimelineRow): boolean {
 	return !row.bars.some((bar) => bar.state === "active");
 }
 
-export type RoomStatus = "active" | "ended" | "vacant";
+export type RoomStatus = "active" | "vacant";
 
 /**
- * The room's status today, for the row's left-border strip: occupied (any
- * active bar), checked out (its last stay in the window ended), or vacant
- * (nothing active — never occupied in the window or only booked for later,
- * which is still an empty room today).
+ * The room's status today, for the row's left-border strip: occupied while a
+ * contract is running today, otherwise vacant — a stay that already ended
+ * leaves the room empty today, and a room only booked for later is still
+ * empty too.
  */
 export function roomStatus(row: TimelineRow): RoomStatus {
 	if (row.bars.some((bar) => bar.state === "active")) return "active";
-	if (row.bars.some((bar) => bar.state === "ended")) return "ended";
 	return "vacant";
 }
 
@@ -287,11 +286,19 @@ export type BarSegmentKind = "paid" | "overdue" | "pending";
  * rather than calendar months. Positions are percentages of the bar's own
  * width, so the segments stack inside the bar element.
  */
+/** The bill a cycle's slice belongs to, for the slice's hover card. */
+export type BarSegmentBill = Pick<TimelineBill, "period" | "status" | "amount" | "balance" | "due_date">;
+
 export type BarSegment = {
 	left_pct: number;
 	width_pct: number;
 	kind: BarSegmentKind;
 	paid_pct: number;
+	/** The dates this cycle's bill covers, shown on hover ("10 Nov – 10 Des"). */
+	cycle_start: string;
+	cycle_end: string;
+	/** The cycle's bill, or null for a stretch no bill covers yet. */
+	bill: BarSegmentBill | null;
 };
 
 /** Same day one month later, clamped to the target month's length (Jan 31 → Feb 28). */
@@ -333,13 +340,43 @@ export function barSegments(
 	const widthPct = (from: string, toExcl: string) =>
 		((Date.parse(`${toExcl}T00:00:00`) - Date.parse(`${from}T00:00:00`)) / spanMs) * 100;
 
-	type Raw = { from: string; to: string; kind: BarSegmentKind; paid_pct: number };
-	const raw: Raw[] = [];
-	const push = (from: string, toExcl: string, kind: BarSegmentKind, paid_pct: number) => {
-		if (Date.parse(`${toExcl}T00:00:00`) > Date.parse(`${from}T00:00:00`))
-			raw.push({ from, to: toExcl, kind, paid_pct });
+	type Raw = {
+		from: string;
+		to: string;
+		kind: BarSegmentKind;
+		paid_pct: number;
+		cycle_start: string;
+		cycle_end: string;
+		bill: BarSegmentBill | null;
 	};
-	const pushPending = (from: string, toExcl: string) => push(from, toExcl, "pending", 0);
+	const raw: Raw[] = [];
+	const push = (
+		from: string,
+		toExcl: string,
+		kind: BarSegmentKind,
+		paid_pct: number,
+		cycle: { start: string; end: string; bill: BarSegmentBill | null },
+	) => {
+		if (Date.parse(`${toExcl}T00:00:00`) > Date.parse(`${from}T00:00:00`))
+			raw.push({
+				from,
+				to: toExcl,
+				kind,
+				paid_pct,
+				cycle_start: cycle.start,
+				cycle_end: cycle.end,
+				bill: cycle.bill,
+			});
+	};
+	const pushPending = (
+		from: string,
+		toExcl: string,
+		cycle: { start: string; end: string; bill: BarSegmentBill | null } = {
+			start: from,
+			end: toExcl,
+			bill: null,
+		},
+	) => push(from, toExcl, "pending", 0, cycle);
 
 	// A payment covers the stay from its billing date to the next one: the bill
 	// of month M (due on the check-in's anchor day inside M) runs from that due
@@ -367,8 +404,19 @@ export function barSegments(
 		const amount = Number(bill.amount);
 		const balance = Number(bill.balance);
 		const paid_pct = amount > 0 ? Math.max(0, Math.min(100, (1 - balance / amount) * 100)) : 100;
+		const cycle = {
+			start: cycleStart,
+			end: cycleEnd,
+			bill: {
+				period: bill.period,
+				status: bill.status,
+				amount: Number(bill.amount),
+				balance: Number(bill.balance),
+				due_date: bill.due_date,
+			},
+		};
 		if (bill.status === "paid" || paid_pct >= 100) {
-			raw.push({ from, to, kind: "paid", paid_pct: 100 });
+			push(from, to, "paid", 100, cycle);
 		} else {
 			// The paid share opens the cycle; the tunggakan (already due) or the
 			// waiting stretch (not due yet) follows. Place the boundary on the
@@ -378,20 +426,29 @@ export function barSegments(
 			const greenDays = Math.round((paid_pct / 100) * cycleDays);
 			const boundary = new Date(Date.parse(`${cycleStart}T00:00:00`) + greenDays * DAY);
 			const greenEnd = `${boundary.getFullYear()}-${String(boundary.getMonth() + 1).padStart(2, "0")}-${String(boundary.getDate()).padStart(2, "0")}`;
-			push(from, greenEnd < to ? greenEnd : to, "paid", 100);
+			push(from, greenEnd < to ? greenEnd : to, "paid", 100, cycle);
 			const restFrom = greenEnd > from ? greenEnd : from;
-			push(restFrom, to, bill.due_date > today ? "pending" : "overdue", 0);
+			push(restFrom, to, bill.due_date > today ? "pending" : "overdue", 0, cycle);
 		}
 		cursor = to;
 	}
 	pushPending(cursor, endExcl);
 
-	// Merge adjacent stretches of the same color: a paid cycle flows into the
-	// next cycle's paid opening, and unbilled white reads as one stretch.
+	// Merge adjacent stretches of the same color within ONE bill's cycle (a
+	// cycle clipped by the bar edges), never across bills: every slice keeps
+	// naming its own bill and coverage range on hover. Pieces of different
+	// bills butt together seamlessly (paid carries no divider).
 	const merged: Raw[] = [];
 	for (const r of raw) {
 		const last = merged.at(-1);
-		if (last && last.kind === r.kind && last.paid_pct === r.paid_pct && last.to === r.from) last.to = r.to;
+		if (
+			last &&
+			last.kind === r.kind &&
+			last.paid_pct === r.paid_pct &&
+			last.bill?.period === r.bill?.period &&
+			last.to === r.from
+		)
+			last.to = r.to;
 		else merged.push(r);
 	}
 	return merged.map((r) => ({
@@ -399,6 +456,9 @@ export function barSegments(
 		width_pct: widthPct(r.from, r.to),
 		kind: r.kind,
 		paid_pct: r.paid_pct,
+		cycle_start: r.cycle_start,
+		cycle_end: r.cycle_end,
+		bill: r.bill,
 	}));
 }
 

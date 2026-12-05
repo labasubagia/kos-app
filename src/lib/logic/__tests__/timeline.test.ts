@@ -300,19 +300,53 @@ describe("barSegments", () => {
 			],
 			today,
 		);
-		// Exactly the mockup's three colors. October's paid cycle flows into the
-		// paid opening of November's 60%-paid cycle, so the green runs until the
-		// tunggakan starts (Nov 19 = Nov 1 + 60% of the 30-day cycle).
-		expect(segments).toHaveLength(3);
-		expect(segments[0]).toMatchObject({ kind: "paid", paid_pct: 100 });
-		expect(segments[0].width_pct).toBeCloseTo((49 / 151) * 100, 6); // Oct 1 – Nov 19
-		// The tunggakan of the November bill: red until its cycle ends Dec 1.
-		expect(segments[1]).toMatchObject({ kind: "overdue", paid_pct: 0 });
-		expect(segments[1].width_pct).toBeCloseTo((12 / 151) * 100, 6); // Nov 19 – Dec 1
-		// The January bill is not due yet and the unbilled Feb tail is pending
-		// too — one white stretch to the window end.
-		expect(segments[2]).toMatchObject({ kind: "pending", paid_pct: 0 });
-		expect(segments[2].width_pct).toBeCloseTo((90 / 151) * 100, 6); // Dec 1 – Feb 28
+		// Pieces stay per bill (hovers name the cycle's own bill): October's
+		// paid cycle, November's paid opening + tunggakan (60% of 30 days puts
+		// the boundary on Nov 19), the unbilled December gap, January's pending
+		// cycle and the unbilled Feb tail.
+		expect(segments).toHaveLength(6);
+		expect(segments[0]).toMatchObject({
+			kind: "paid",
+			paid_pct: 100,
+			cycle_start: "2026-10-01",
+			cycle_end: "2026-11-01",
+			bill: { period: "2026-10", status: "paid", amount: 500000, balance: 0 },
+		});
+		expect(segments[0].width_pct).toBeCloseTo((31 / 151) * 100, 6);
+		expect(segments[1]).toMatchObject({
+			kind: "paid",
+			paid_pct: 100,
+			cycle_start: "2026-11-01",
+			cycle_end: "2026-12-01",
+			bill: { period: "2026-11", status: "partial" },
+		});
+		expect(segments[1].width_pct).toBeCloseTo((18 / 151) * 100, 6); // Nov 1 – 19
+		expect(segments[2]).toMatchObject({ kind: "overdue", paid_pct: 0, bill: { period: "2026-11" } });
+		expect(segments[2].width_pct).toBeCloseTo((12 / 151) * 100, 6); // Nov 19 – Dec 1
+		expect(segments[3]).toMatchObject({
+			kind: "pending",
+			paid_pct: 0,
+			cycle_start: "2026-12-01",
+			cycle_end: "2027-01-01",
+			bill: null,
+		});
+		expect(segments[3].width_pct).toBeCloseTo((31 / 151) * 100, 6);
+		expect(segments[4]).toMatchObject({
+			kind: "pending",
+			paid_pct: 0,
+			cycle_start: "2027-01-01",
+			cycle_end: "2027-02-01",
+			bill: { period: "2027-01" },
+		});
+		expect(segments[4].width_pct).toBeCloseTo((31 / 151) * 100, 6);
+		expect(segments[5]).toMatchObject({
+			kind: "pending",
+			paid_pct: 0,
+			cycle_start: "2027-02-01",
+			cycle_end: "2027-03-01",
+			bill: null,
+		});
+		expect(segments[5].width_pct).toBeCloseTo((28 / 151) * 100, 6);
 		const total = segments.reduce((sum, seg) => sum + seg.width_pct, 0);
 		expect(total).toBeCloseTo(100, 6);
 	});
@@ -330,17 +364,37 @@ describe("barSegments", () => {
 			],
 			today,
 		);
-		expect(segments).toHaveLength(2);
+		expect(segments).toHaveLength(3);
 		const total = segments.reduce((sum, seg) => sum + seg.width_pct, 0);
 		expect(total).toBeCloseTo(100, 6);
 		// Paid cycle: check-in Nov 10 to the next billing date, Dec 10.
-		expect(segments[0]).toMatchObject({ kind: "paid", paid_pct: 100 });
-		expect(segments[0].left_pct).toBeCloseTo(0, 6);
+		expect(segments[0]).toMatchObject({
+			kind: "paid",
+			paid_pct: 100,
+			left_pct: 0,
+			cycle_start: "2026-11-10",
+			cycle_end: "2026-12-10",
+			bill: { period: "2026-11", status: "paid", amount: 700000, balance: 0, due_date: "2026-11-10" },
+		});
 		expect(segments[0].width_pct).toBeCloseTo((30 / 83) * 100, 6);
 		// The December and January bills are not due yet (Dec 10 / Jan 10 are
-		// after Dec 5): one white stretch to the window end.
-		expect(segments[1]).toMatchObject({ kind: "pending", paid_pct: 0 });
-		expect(segments[1].width_pct).toBeCloseTo((53 / 83) * 100, 6); // Dec 10 – Jan 31
+		// after Dec 5): white cycles, each naming its own bill.
+		expect(segments[1]).toMatchObject({
+			kind: "pending",
+			paid_pct: 0,
+			cycle_start: "2026-12-10",
+			cycle_end: "2027-01-10",
+			bill: { period: "2026-12", status: "unpaid", due_date: "2026-12-10" },
+		});
+		expect(segments[1].width_pct).toBeCloseTo((31 / 83) * 100, 6);
+		expect(segments[2]).toMatchObject({
+			kind: "pending",
+			paid_pct: 0,
+			cycle_start: "2027-01-10",
+			cycle_end: "2027-02-10",
+			bill: { period: "2027-01" },
+		});
+		expect(segments[2].width_pct).toBeCloseTo((22 / 83) * 100, 6); // Jan 10 – 31
 	});
 
 	it("starts the first cycle at the check-in when the first due date is later", () => {
@@ -354,18 +408,46 @@ describe("barSegments", () => {
 			],
 			today,
 		);
-		expect(segments).toHaveLength(2);
+		expect(segments).toHaveLength(4);
 		const total = segments.reduce((sum, seg) => sum + seg.width_pct, 0);
 		expect(total).toBeCloseTo(100, 6);
-		// The paid November cycle (Nov 29 – Dec 29) flows into the paid opening
-		// of the December cycle: 200k of 700k = 28.57% of 31 days ≈ 9 days, so
-		// the green runs Nov 29 – Jan 7 — no white sliver before it.
-		expect(segments[0]).toMatchObject({ kind: "paid", paid_pct: 100 });
-		expect(segments[0].left_pct).toBeCloseTo(0, 6);
-		expect(segments[0].width_pct).toBeCloseTo((39 / 64) * 100, 6); // Nov 29 – Jan 7
-		// The rest of the December cycle is unpaid but not due yet: white.
-		expect(segments[1]).toMatchObject({ kind: "pending", paid_pct: 0 });
-		expect(segments[1].width_pct).toBeCloseTo((25 / 64) * 100, 6); // Jan 7 – Jan 31
+		// The paid November cycle runs from the check-in (Nov 29) to the next
+		// billing date (Dec 29) — no white sliver before it.
+		expect(segments[0]).toMatchObject({
+			kind: "paid",
+			paid_pct: 100,
+			left_pct: 0,
+			cycle_start: "2026-11-29",
+			cycle_end: "2026-12-29",
+			bill: { period: "2026-11" },
+		});
+		expect(segments[0].width_pct).toBeCloseTo((30 / 64) * 100, 6);
+		// The December cycle's paid share: 200k of 700k = 28.57% of 31 days
+		// ≈ 9 days from the cycle start (Dec 29 – Jan 7).
+		expect(segments[1]).toMatchObject({
+			kind: "paid",
+			paid_pct: 100,
+			cycle_start: "2026-12-29",
+			cycle_end: "2027-01-29",
+			bill: { period: "2026-12", balance: 500000 },
+		});
+		expect(segments[1].width_pct).toBeCloseTo((9 / 64) * 100, 6);
+		// The rest of the December cycle is unpaid but not due yet: white…
+		expect(segments[2]).toMatchObject({
+			kind: "pending",
+			paid_pct: 0,
+			bill: { period: "2026-12" },
+		});
+		expect(segments[2].width_pct).toBeCloseTo((22 / 64) * 100, 6); // Jan 7 – 29
+		// —and beyond the last cycle the stay is unbilled: pending without a bill.
+		expect(segments[3]).toMatchObject({
+			kind: "pending",
+			paid_pct: 0,
+			cycle_start: "2027-01-29",
+			cycle_end: "2027-02-01",
+			bill: null,
+		});
+		expect(segments[3].width_pct).toBeCloseTo((3 / 64) * 100, 6);
 	});
 
 	it("paints a cycle's paid share past the window edge instead of cutting it", () => {
@@ -381,9 +463,19 @@ describe("barSegments", () => {
 			],
 			today,
 		);
-		expect(segments).toHaveLength(1);
-		expect(segments[0]).toMatchObject({ kind: "paid", paid_pct: 100, left_pct: 0 });
-		expect(segments[0].width_pct).toBeCloseTo(100, 6);
+		expect(segments).toHaveLength(2);
+		// Both visible pieces are paid: the November cycle in full, and the
+		// December cycle's first days (its paid share reaches past the edge).
+		expect(segments[0]).toMatchObject({ kind: "paid", paid_pct: 100, left_pct: 0, bill: { period: "2026-11" } });
+		expect(segments[0].width_pct).toBeCloseTo((30 / 33) * 100, 6);
+		expect(segments[1]).toMatchObject({
+			kind: "paid",
+			paid_pct: 100,
+			cycle_start: "2026-12-29",
+			cycle_end: "2027-01-29",
+			bill: { period: "2026-12" },
+		});
+		expect(segments[1].width_pct).toBeCloseTo((3 / 33) * 100, 6);
 	});
 
 	it("keeps an unpaid not-yet-due bill white, unlike a partially paid one", () => {
@@ -393,8 +485,17 @@ describe("barSegments", () => {
 			today,
 		);
 		// Nothing paid toward the running month: it waits (white) until due.
-		expect(segments).toHaveLength(1);
-		expect(segments[0]).toMatchObject({ kind: "pending", paid_pct: 0 });
+		expect(segments).toHaveLength(2);
+		expect(segments[0]).toMatchObject({
+			kind: "pending",
+			paid_pct: 0,
+			cycle_start: "2026-12-01",
+			cycle_end: "2027-01-29",
+			bill: { period: "2026-12" },
+		});
+		expect(segments[0].width_pct).toBeCloseTo((59 / 62) * 100, 6);
+		expect(segments[1]).toMatchObject({ kind: "pending", paid_pct: 0, bill: null });
+		expect(segments[1].width_pct).toBeCloseTo((3 / 62) * 100, 6);
 	});
 
 	it("clips cycles to the bar's span and paints a prior bill's tail inside the window", () => {
@@ -412,9 +513,9 @@ describe("barSegments", () => {
 		// Cycles chain on due dates: the October bill runs from the bar start to
 		// the November due date (Oct 15 – Nov 10); November's bill is unpaid and
 		// already due, so its cycle reads red to the bar end.
-		expect(segments[0]).toMatchObject({ kind: "paid", paid_pct: 100 });
+		expect(segments[0]).toMatchObject({ kind: "paid", paid_pct: 100, bill: { period: "2026-10" } });
 		expect(segments[0].width_pct).toBeCloseTo((26 / 37) * 100, 6); // Oct 15 – Nov 10
-		expect(segments[1]).toMatchObject({ kind: "overdue", paid_pct: 0 });
+		expect(segments[1]).toMatchObject({ kind: "overdue", paid_pct: 0, bill: { period: "2026-11" } });
 		expect(segments[1].width_pct).toBeCloseTo((11 / 37) * 100, 6); // Nov 10–20
 	});
 
@@ -432,11 +533,11 @@ describe("barSegments", () => {
 		expect(total).toBeCloseTo(100, 6);
 		// The zero-amount October bill is settled and its cycle runs from the
 		// check-in to the next billing date (Nov 30).
-		expect(segments[0]).toMatchObject({ kind: "paid", paid_pct: 100 }); // nothing to pay
+		expect(segments[0]).toMatchObject({ kind: "paid", paid_pct: 100, bill: { period: "2026-10" } });
 		expect(segments[0].width_pct).toBeCloseTo((60 / 90) * 100, 6); // Oct 1 – Nov 30
 		// The November bill, due Nov 30 (before today), is fully overdue for its
 		// own cycle (Nov 30 – Dec 30, clipped to the bar).
-		expect(segments[1]).toMatchObject({ kind: "overdue", paid_pct: 0 });
+		expect(segments[1]).toMatchObject({ kind: "overdue", paid_pct: 0, bill: { period: "2026-11" } });
 		expect(segments[1].width_pct).toBeCloseTo((30 / 90) * 100, 6); // Nov 30 – Dec 29
 	});
 });
@@ -445,7 +546,9 @@ describe("roomStatus", () => {
 	it("classifies the room row for the left-border strip", () => {
 		expect(roomStatus(row([]))).toBe("vacant");
 		expect(roomStatus(row([{ state: "upcoming" } as TimelineBar]))).toBe("vacant");
-		expect(roomStatus(row([{ state: "ended" } as TimelineBar]))).toBe("ended");
+		// A stay that already checked out leaves the room empty today (the
+		// reported bug: room 106/L2B1 read "ended" instead of vacant).
+		expect(roomStatus(row([{ state: "ended" } as TimelineBar]))).toBe("vacant");
 		expect(roomStatus(row([{ state: "active" } as TimelineBar]))).toBe("active");
 		expect(roomStatus(row([{ state: "ended" } as TimelineBar, { state: "active" } as TimelineBar]))).toBe("active");
 	});

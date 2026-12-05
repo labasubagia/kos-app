@@ -14,6 +14,7 @@
 		roomStatus,
 		todayPct,
 		type BillingSummary,
+		type TimelineBar,
 		type TimelineBill,
 		type TimelineRow,
 		type TimelineWindow,
@@ -97,11 +98,10 @@
 		upcoming: "Upcoming",
 	} as const;
 
-	// The row's left-border strip: green while occupied today, gray once the
-	// last stay in the window checked out, red while the room sits vacant.
+	// The row's left-border strip: green while a contract runs today, red once
+	// the room sits empty — a checked-out stay leaves the room vacant.
 	const statusBorder = {
 		active: "border-l-emerald-600",
-		ended: "border-l-muted-foreground/50",
 		vacant: "border-l-red-500",
 	} as const;
 
@@ -197,8 +197,10 @@
 						{:else}
 							<!-- Level 3: the deepest indent, regular text, on the card background.
 							     The left-border strip reads the room's state at a glance (green
-							     occupied, gray checked out, red vacant) and a room with no active
-							     stay covering today also gets a hatched lane. -->
+							     The left-border strip reads the room's state at a glance (green
+							     occupied while a contract runs today, red vacant otherwise —
+							     a checked-out stay leaves the room empty) and a room with no
+							     active stay covering today also gets a hatched lane. -->
 							<div class="flex border-b hover:bg-muted/30 last:border-b-0">
 								<div
 									class="sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-l-4 border-r bg-card py-2 pr-3 text-sm {statusBorder[
@@ -219,11 +221,83 @@
 									role="img"
 									aria-label={`${item.row.room_name} occupancy`}
 								>
+									{#snippet contractCard(bar: TimelineBar, summary: BillingSummary)}
+										<Tooltip.Content class="w-64 border bg-card text-left text-foreground shadow-md">
+											<div class="space-y-1.5 p-3 text-xs">
+												<div class="flex items-center justify-between gap-2">
+													<span class="text-sm font-semibold">{bar.renter_name}</span>
+													<span class="flex items-center gap-1">
+														{#if bar.indefinite}
+															<span
+																class="rounded-sm border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
+																>Indefinite</span
+															>
+														{/if}
+														<span
+															class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+															>{stateLabel[bar.state]}</span
+														>
+													</span>
+												</div>
+												<div class="text-muted-foreground">
+													{#if summary.paid_through}
+														Paid through {periodLabel(summary.paid_through)} ·
+													{:else if summary.paid_count === 0}
+														Nothing paid yet ·
+													{/if}
+													{bar.start === bar.end
+														? dateLabel(bar.start)
+														: `${dateLabel(bar.start)} – ${dateLabel(bar.end)}`}
+													· {formatIDR(bar.monthly_rent)}/month
+												</div>
+												<div class="space-y-1 border-t pt-1.5">
+													<div class="flex justify-between gap-2">
+														<span class="text-muted-foreground">Arrears</span>
+														{#if summary.arrears_count > 0}
+															<span class="font-medium text-destructive">
+																{formatIDR(summary.arrears_total)} · {summary.arrears_count}
+																{summary.arrears_count === 1 ? "bill" : "bills"}
+															</span>
+														{:else}
+															<span>None</span>
+														{/if}
+													</div>
+													<div class="flex justify-between gap-2">
+														<span class="text-muted-foreground">{periodLabel(currentPeriod)} bill</span>
+														{#if summary.current_bill}
+															<span class="font-medium">
+																{formatIDR(summary.current_bill.amount)}
+																<span class="text-muted-foreground">
+																	({summary.current_bill.status})
+																</span>
+															</span>
+														{:else}
+															<span class="text-muted-foreground">Not issued yet</span>
+														{/if}
+													</div>
+												</div>
+											</div>
+										</Tooltip.Content>
+									{/snippet}
 									{#each item.row.bars as bar (bar.contract_id)}
 										{@const summary = billingFor(bar.contract_id)}
 										{@const segments = barSegments(bar, contractBills(bar.contract_id), today)}
-										<Tooltip.Root>
-											<Tooltip.Trigger
+										{#if bar.state === "upcoming"}
+											<Tooltip.Root>
+												<Tooltip.Trigger
+													class="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded border-2 px-1.5 whitespace-nowrap text-xs {barClass[
+														bar.state
+													]}"
+													style={`left:${bar.left_pct}%;width:${bar.width_pct}%;min-width:2px`}
+													data-testid="occupancy-bar"
+													data-renter={bar.renter_name}
+													data-bar-state={bar.state}
+													data-billing="none"
+												></Tooltip.Trigger>
+												{@render contractCard(bar, summary)}
+											</Tooltip.Root>
+										{:else}
+											<div
 												class="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded border-2 px-1.5 whitespace-nowrap text-xs {barClass[
 													bar.state
 												]} {bar.continues_start ? 'rounded-l-none border-l-0' : ''} {bar.continues_end
@@ -233,108 +307,80 @@
 												data-testid="occupancy-bar"
 												data-renter={bar.renter_name}
 												data-bar-state={bar.state}
-												data-billing={bar.state === "upcoming" ? "none" : paymentState(summary)}
+												data-billing={paymentState(summary)}
 											>
-												{#if bar.state !== "upcoming"}
-													<!-- One slice per bill month: green paid, red overdue remainder, white pending. -->
-													{#each segments as seg, i (seg.left_pct)}
-														{#if seg.kind === "overdue"}
+												<!-- One tooltip per segment: that cycle's bill and the dates it covers. -->
+												{#each segments as seg (seg.left_pct)}
+													<Tooltip.Root>
+														<Tooltip.Trigger
+															class="absolute inset-y-0"
+															style={`left:${seg.left_pct}%;width:${seg.width_pct}%`}
+															data-testid="bar-segment"
+															data-kind={seg.kind}
+														>
 															<span
-																class="absolute inset-y-0 left-0 bg-emerald-600/85"
-																style={`left:${seg.left_pct}%;width:${(seg.paid_pct / 100) * seg.width_pct}%`}
-																data-testid="bar-segment"
-																data-kind="paid"
+																class="absolute inset-y-0 left-0 right-0 {seg.kind === 'paid'
+																	? 'bg-emerald-600/85'
+																	: seg.kind === 'overdue'
+																		? 'bg-red-500/90'
+																		: 'bg-background border-r'}"
+																aria-hidden="true"
 															></span>
-															<span
-																class="absolute inset-y-0 bg-red-500/90"
-																style={`left:${seg.left_pct + (seg.paid_pct / 100) * seg.width_pct}%;width:${((100 - seg.paid_pct) / 100) * seg.width_pct}%`}
-																data-testid="bar-segment"
-																data-kind="overdue"
-															></span>
-														{:else if seg.kind === "paid"}
-															<span
-																class="absolute inset-y-0 bg-emerald-600/85"
-																style={`left:${seg.left_pct}%;width:${seg.width_pct}%`}
-																data-testid="bar-segment"
-																data-kind="paid"
-															></span>
-														{:else}
-															<span
-																class="absolute inset-y-0 bg-background {i < segments.length - 1 ? 'border-r' : ''}"
-																style={`left:${seg.left_pct}%;width:${seg.width_pct}%`}
-																data-testid="bar-segment"
-																data-kind="pending"
-															></span>
-														{/if}
-													{/each}
-												{/if}
-												<span class="relative z-10 truncate">{bar.renter_name}</span>
+														</Tooltip.Trigger>
+														<Tooltip.Content class="w-56 border bg-card text-left text-foreground shadow-md">
+															<div class="space-y-1.5 p-3 text-xs">
+																<div class="flex items-center justify-between gap-2">
+																	<span class="text-sm font-semibold">
+																		{seg.bill ? `Bill ${periodLabel(seg.bill.period)}` : "No bill yet"}
+																	</span>
+																	{#if seg.bill}
+																		<span
+																			class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+																			>{seg.bill.status}</span
+																		>
+																	{/if}
+																</div>
+																<!-- The dates the bill covers: its billing cycle, per the review. -->
+																<div class="text-muted-foreground">
+																	{dateLabel(seg.cycle_start)} – {dateLabel(seg.cycle_end)}
+																</div>
+																{#if seg.bill}
+																	<div class="space-y-1 border-t pt-1.5">
+																		<div class="flex justify-between gap-2">
+																			<span class="text-muted-foreground">Amount</span>
+																			<span class="font-medium">{formatIDR(seg.bill.amount)}</span>
+																		</div>
+																		<div class="flex justify-between gap-2">
+																			<span class="text-muted-foreground">Due</span>
+																			<span>{dateLabel(seg.bill.due_date)}</span>
+																		</div>
+																		<div class="flex justify-between gap-2">
+																			<span class="text-muted-foreground">Balance</span>
+																			<span class="font-medium {seg.bill.balance > 0 ? 'text-destructive' : ''}">
+																				{formatIDR(seg.bill.balance)}
+																			</span>
+																		</div>
+																	</div>
+																{/if}
+															</div>
+														</Tooltip.Content>
+													</Tooltip.Root>
+												{/each}
+												<!-- The renter label keeps the contract card: stay, rent, arrears summary. -->
+												<Tooltip.Root>
+													<Tooltip.Trigger class="relative z-10 truncate">{bar.renter_name}</Tooltip.Trigger>
+													{@render contractCard(bar, summary)}
+												</Tooltip.Root>
 												{#if bar.state === "ended"}
 													<!-- Checkout marker: a darker tick at the bar's right edge,
-													which for an ended bar is the checkout date. -->
+												which for an ended bar is the checkout date. -->
 													<span
 														class="absolute inset-y-0 right-0 w-1 rounded-r-[inherit] bg-current opacity-50"
 														aria-hidden="true"
 													></span>
 												{/if}
-											</Tooltip.Trigger>
-											<Tooltip.Content class="w-64 border bg-card text-left text-foreground shadow-md">
-												<div class="space-y-1.5 p-3 text-xs">
-													<div class="flex items-center justify-between gap-2">
-														<span class="text-sm font-semibold">{bar.renter_name}</span>
-														<span class="flex items-center gap-1">
-															{#if bar.indefinite}
-																<span
-																	class="rounded-sm border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
-																	>Indefinite</span
-																>
-															{/if}
-															<span
-																class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-																>{stateLabel[bar.state]}</span
-															>
-														</span>
-													</div>
-													<div class="text-muted-foreground">
-														{#if summary.paid_through}
-															Paid through {periodLabel(summary.paid_through)} ·
-														{:else if summary.paid_count === 0}
-															Nothing paid yet ·
-														{/if}
-														{bar.start === bar.end
-															? dateLabel(bar.start)
-															: `${dateLabel(bar.start)} – ${dateLabel(bar.end)}`}
-														· {formatIDR(bar.monthly_rent)}/month
-													</div>
-													<div class="space-y-1 border-t pt-1.5">
-														<div class="flex justify-between gap-2">
-															<span class="text-muted-foreground">Arrears</span>
-															{#if summary.arrears_count > 0}
-																<span class="font-medium text-destructive">
-																	{formatIDR(summary.arrears_total)} · {summary.arrears_count}
-																	{summary.arrears_count === 1 ? "bill" : "bills"}
-																</span>
-															{:else}
-																<span>None</span>
-															{/if}
-														</div>
-														<div class="flex justify-between gap-2">
-															<span class="text-muted-foreground">{periodLabel(currentPeriod)} bill</span>
-															{#if summary.current_bill}
-																<span class="font-medium">
-																	{formatIDR(summary.current_bill.amount)}
-																	<span class="text-muted-foreground">
-																		({summary.current_bill.status})
-																	</span>
-																</span>
-															{:else}
-																<span class="text-muted-foreground">Not issued yet</span>
-															{/if}
-														</div>
-													</div>
-												</div>
-											</Tooltip.Content>
-										</Tooltip.Root>
+											</div>
+										{/if}
 									{/each}
 								</div>
 							</div>
