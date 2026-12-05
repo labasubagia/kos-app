@@ -5,7 +5,7 @@
 	import "$lib/i18n";
 	import { ModeWatcher } from "mode-watcher";
 	import { locale } from "svelte-i18n";
-	import { DEFAULT_LOCALE } from "$lib/i18n";
+	import { FALLBACK_LOCALE } from "$lib/i18n";
 	import { Toaster } from "$lib/components/ui/sonner";
 	import type { LayoutProps } from "./$types";
 
@@ -15,7 +15,7 @@
 	// hyphenation read it, and the prerendered shell can only ship one. The default
 	// is in app.html, so this only has to follow a switch.
 	$effect(() => {
-		document.documentElement.lang = $locale ?? DEFAULT_LOCALE;
+		document.documentElement.lang = $locale ?? FALLBACK_LOCALE;
 	});
 </script>
 

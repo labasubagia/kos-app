@@ -7,11 +7,13 @@ It is an assessment, not a plan that has been approved.
 
 > **Implemented (#254).** Option A below shipped: `svelte-i18n` with 680 keys in
 > `src/lib/i18n/en.ts` and `id.ts`, a per-device switch in the sidebar and in
-> Settings, `id` as the default locale, and locale-aware month/day/date
-> formatting. The 33 files in the work list are extracted, the e2e suite pins
+> Settings, the device's own language as the first guess (English when it is
+> neither), and locale-aware month/day/date formatting. The 33 files in the work list are extracted, the e2e suite pins
 > `en` through `playwright.config.ts` and `e2e/i18n.spec.ts` covers the switch,
 > and `tests/unit/i18n.test.ts` keeps the catalogs in step. The decisions at the
-> end resolved to: default `id`, per-device preference, public screens included.
+> end resolved to: per-device preference, public screens included, and — after
+> review — **device language first, English as the fallback** instead of a fixed
+> `id` default.
 
 ## Finding in one line
 
@@ -140,8 +142,10 @@ src/lib/i18n/id.json           Bahasa Indonesia
   footer next to `ThemeSwitcher`.
 - `<html lang>`: set from the active locale in the root layout (keeps `en` for
   the prerendered shell, updated on mount).
-- Default locale: **`id`** for new visitors (product is Indonesian), with `en`
-  still selectable. This is the one decision that changes the e2e suite (below).
+- Default locale: **the device's language** (`navigator.languages`), `id` when the
+  device asks for Indonesian and `en` for anything else; `en` also stays the
+  prerender value, so the static HTML never has to change. This is the one
+  decision that changes the e2e suite (below).
 
 ## Risk register
 
@@ -183,7 +187,7 @@ only one that needs a fluent reviewer.
 
 ## Decisions needed before starting
 
-1. Default locale for new visitors: `id` (recommended) or `en`?
+1. Default locale for new visitors: `id`, `en`, or the device language (chosen)?
 2. Locale scope: per device (localStorage, recommended) or per workspace
    (`tenants.settings` + migration)?
 3. Also localize the marketing-ish public screens (`login`, `signup`,

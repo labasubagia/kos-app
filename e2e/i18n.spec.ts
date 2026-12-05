@@ -34,3 +34,33 @@ test("switching the language translates the app and is remembered", async ({ pag
 	await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
 	await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
+
+// A reader who has never touched the switch gets their device's language, and
+// English when the device speaks neither. `playwright.config.ts` stores a choice
+// for every context, so these tests clear it on each navigation to look like a
+// first visit; `locale` overrides what `navigator.languages` reports.
+const clearStoredChoice = () => localStorage.removeItem("kos.locale");
+
+test.describe("a first visit with no stored choice", () => {
+	test.use({ locale: "id-ID" });
+
+	test("opens in Indonesian on an Indonesian device", async ({ page }) => {
+		await page.addInitScript(clearStoredChoice);
+		await gotoApp(page, "/rooms");
+
+		await expect(page.getByRole("heading", { name: "Kamar", level: 1 })).toBeVisible();
+		await expect(page.locator("html")).toHaveAttribute("lang", "id");
+	});
+});
+
+test.describe("a first visit from a device speaking neither language", () => {
+	test.use({ locale: "de-DE" });
+
+	test("falls back to English", async ({ page }) => {
+		await page.addInitScript(clearStoredChoice);
+		await gotoApp(page, "/rooms");
+
+		await expect(page.getByRole("heading", { name: "Rooms", level: 1 })).toBeVisible();
+		await expect(page.locator("html")).toHaveAttribute("lang", "en");
+	});
+});

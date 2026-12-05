@@ -4,7 +4,7 @@
 	import LanguagesIcon from "@lucide/svelte/icons/languages";
 	import { Button } from "$lib/components/ui/button";
 	import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
-	import { DEFAULT_LOCALE, LOCALES, LOCALE_LABELS, applyLocale, isAppLocale, type AppLocale } from "$lib/i18n";
+	import { FALLBACK_LOCALE, LOCALES, LOCALE_LABELS, applyLocale, isAppLocale, type AppLocale } from "$lib/i18n";
 
 	/**
 	 * The language switch, in the same two places as the theme switch: a row above
@@ -15,7 +15,7 @@
 
 	// `$locale` is null until a catalog is parsed; fall back to the default so the
 	// row never renders an empty label.
-	const active = $derived(isAppLocale($locale) ? $locale : DEFAULT_LOCALE);
+	const active = $derived(isAppLocale($locale) ? $locale : FALLBACK_LOCALE);
 
 	function choose(next: AppLocale) {
 		applyLocale(next);
