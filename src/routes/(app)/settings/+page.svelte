@@ -9,6 +9,7 @@
 	import { toast } from "svelte-sonner";
 	import { resolve } from "$app/paths";
 	import { Save, Loader2 } from "@lucide/svelte";
+	import ThemeSwitcher from "$lib/components/theme-switcher.svelte";
 
 	const MAX_NAME_LENGTH = 255;
 	// Mirrors the tenants.invoice_incoming_days check constraint.
@@ -246,4 +247,20 @@
 			</Card.Content>
 		</Card.Root>
 	{/if}
+
+	<!-- Best available to every member and not gated on the owner: the choice is a
+	     per-device display preference, stored in localStorage by mode-watcher, so it
+	     names this browser rather than the boarding house. -->
+	<Card.Root>
+		<Card.Header>
+			<Card.Title>Appearance</Card.Title>
+			<Card.Description>Theme for this browser, on every page of the app</Card.Description>
+		</Card.Header>
+		<Card.Content class="space-y-3">
+			<ThemeSwitcher variant="buttons" />
+			<p class="text-xs text-muted-foreground">
+				System follows this device's light or dark setting and changes with it.
+			</p>
+		</Card.Content>
+	</Card.Root>
 </div>

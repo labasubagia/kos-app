@@ -21,6 +21,7 @@
 	import { page } from "$app/state";
 	import { tenant, user, businessToday, requireAuth, refresh, signOut } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button";
+	import ThemeSwitcher from "$lib/components/theme-switcher.svelte";
 	import { Avatar, AvatarFallback } from "$lib/components/ui/avatar";
 	import * as Separator from "$lib/components/ui/separator";
 	import type { LayoutProps } from "./$types";
@@ -206,6 +207,10 @@
 				{/if}
 			{/each}
 		</nav>
+		<Separator.Root />
+		<div class="p-3">
+			<ThemeSwitcher />
+		</div>
 		<Separator.Root />
 		<div class="flex items-center gap-3 p-4">
 			<Avatar class="h-9 w-9">
