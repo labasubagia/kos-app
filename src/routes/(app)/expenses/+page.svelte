@@ -505,7 +505,7 @@
 				id="exp-location"
 				bind:value={form.location_id}
 				items={[{ value: "none", label: "None" }, ...locations.map((l) => ({ value: l.id, label: l.name }))]}
-				placeholder="None"
+				placeholder={$t("expenses.none")}
 				searchPlaceholder="Search locations..."
 			/>
 		</div>
@@ -519,7 +519,7 @@
 					{ value: "none", label: "None" },
 					...formBuildings.map((b) => ({ value: b.id, label: b.name, hint: b.locations?.name })),
 				]}
-				placeholder="None"
+				placeholder={$t("expenses.none")}
 				searchPlaceholder="Search buildings..."
 			/>
 		</div>
