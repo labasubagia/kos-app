@@ -95,7 +95,7 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 	// Hovering the renter label opens the contract card: stay, rent, the
 	// unpaid bill from last month as arrears, and no bill issued for this
 	// month yet. (The bar's segments each carry their own billing card.)
-	await activeBar.getByText(active).hover();
+	await activeBar.getByText(renter).hover();
 	const card = page.locator("[data-slot=tooltip-content]");
 	await expect(card).toBeVisible();
 	await expect(card).toContainText("Arrears");
