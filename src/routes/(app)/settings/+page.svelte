@@ -248,9 +248,9 @@
 		</Card.Root>
 	{/if}
 
-	<!-- Best available to every member and not gated on the owner: the choice is a
-	     per-device display preference, stored in localStorage by mode-watcher, so it
-	     names this browser rather than the boarding house. -->
+	<!-- Available to every member, not just the owner: the choice is a per-device
+	     display preference, stored in localStorage by mode-watcher, so it describes
+	     this browser rather than the boarding house. -->
 	<Card.Root>
 		<Card.Header>
 			<Card.Title>Appearance</Card.Title>
