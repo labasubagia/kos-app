@@ -9,6 +9,7 @@ import {
 	monthLabel,
 	monthWindow,
 	nameColumnPx,
+	occupancyPct,
 	paymentState,
 	roomStatus,
 	overlapsWindow,
@@ -551,6 +552,21 @@ describe("roomStatus", () => {
 		expect(roomStatus(row([{ state: "ended" } as TimelineBar]))).toBe("vacant");
 		expect(roomStatus(row([{ state: "active" } as TimelineBar]))).toBe("active");
 		expect(roomStatus(row([{ state: "ended" } as TimelineBar, { state: "active" } as TimelineBar]))).toBe("active");
+	});
+});
+
+describe("occupancyPct", () => {
+	it("shares occupied rooms over the group's rooms", () => {
+		expect(occupancyPct([])).toBe(0);
+		expect(occupancyPct([row([{ state: "active" } as TimelineBar])])).toBe(100);
+		expect(
+			occupancyPct([
+				row([{ state: "active" } as TimelineBar]),
+				row([{ state: "ended" } as TimelineBar]), // checked out = empty today
+				row([]),
+				row([{ state: "upcoming" } as TimelineBar]),
+			]),
+		).toBe(25);
 	});
 });
 

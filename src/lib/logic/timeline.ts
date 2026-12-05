@@ -271,6 +271,16 @@ export function roomStatus(row: TimelineRow): RoomStatus {
 	return "vacant";
 }
 
+/**
+ * Share of the group's rooms with a contract running today, rounded to a
+ * whole percent — shown on the location and building header rows.
+ */
+export function occupancyPct(rows: TimelineRow[]): number {
+	if (rows.length === 0) return 0;
+	const occupied = rows.filter((row) => roomStatus(row) === "active").length;
+	return Math.round((occupied / rows.length) * 100);
+}
+
 export type BarSegmentKind = "paid" | "overdue" | "pending";
 
 /**

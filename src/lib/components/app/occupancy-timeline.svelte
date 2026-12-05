@@ -10,6 +10,7 @@
 		isVacantNow,
 		monthLabel,
 		nameColumnPx,
+		occupancyPct,
 		paymentState,
 		roomStatus,
 		todayPct,
@@ -50,27 +51,43 @@
 	const monthPx = 132;
 
 	type RenderItem =
-		| { kind: "location"; label: string; key: string }
-		| { kind: "building"; label: string; key: string }
+		| { kind: "location"; label: string; key: string; occupancy: number }
+		| { kind: "building"; label: string; key: string; occupancy: number }
 		| { kind: "room"; row: TimelineRow; key: string };
 
 	// Flatten rows into render items, emitting a location header and a building
-	// header whenever the group changes while walking the sorted rows.
+	// header (with each group's occupancy share) whenever the group changes
+	// while walking the sorted rows.
 	const items = $derived.by(() => {
 		const out: RenderItem[] = [];
-		let location = "";
-		let building = "";
+		const byLocation = new Map<string, TimelineRow[]>();
 		for (const row of rows) {
-			if (row.location_name !== location) {
-				location = row.location_name;
-				building = "";
-				out.push({ kind: "location", label: location, key: `loc:${location}` });
+			const list = byLocation.get(row.location_name) ?? [];
+			list.push(row);
+			byLocation.set(row.location_name, list);
+		}
+		for (const [location, locationRows] of byLocation) {
+			out.push({
+				kind: "location",
+				label: location,
+				key: `loc:${location}`,
+				occupancy: occupancyPct(locationRows),
+			});
+			const byBuilding = new Map<string, TimelineRow[]>();
+			for (const row of locationRows) {
+				const list = byBuilding.get(row.building_name) ?? [];
+				list.push(row);
+				byBuilding.set(row.building_name, list);
 			}
-			if (row.building_name !== building) {
-				building = row.building_name;
-				out.push({ kind: "building", label: building, key: `bld:${location}/${building}` });
+			for (const [building, buildingRows] of byBuilding) {
+				out.push({
+					kind: "building",
+					label: building,
+					key: `bld:${location}/${building}`,
+					occupancy: occupancyPct(buildingRows),
+				});
+				for (const row of buildingRows) out.push({ kind: "room", row, key: row.room_id });
 			}
-			out.push({ kind: "room", row, key: row.room_id });
 		}
 		return out;
 	});
@@ -181,6 +198,7 @@
 								<div class="sticky left-0 z-20 flex items-center gap-1.5 bg-muted px-3 py-2 text-sm font-semibold">
 									<MapPin class="size-3.5 text-muted-foreground" />
 									{item.label}
+									<span class="text-xs font-normal text-muted-foreground">{item.occupancy}% occupied</span>
 								</div>
 							</div>
 						{:else if item.kind === "building"}
@@ -192,11 +210,11 @@
 								>
 									<Building2 class="size-3.5" />
 									{item.label}
+									<span class="font-normal">{item.occupancy}% occupied</span>
 								</div>
 							</div>
 						{:else}
 							<!-- Level 3: the deepest indent, regular text, on the card background.
-							     The left-border strip reads the room's state at a glance (green
 							     The left-border strip reads the room's state at a glance (green
 							     occupied while a contract runs today, red vacant otherwise —
 							     a checked-out stay leaves the room empty) and a room with no
@@ -221,64 +239,6 @@
 									role="img"
 									aria-label={`${item.row.room_name} occupancy`}
 								>
-									{#snippet contractCard(bar: TimelineBar, summary: BillingSummary)}
-										<Tooltip.Content class="w-64 border bg-card text-left text-foreground shadow-md">
-											<div class="space-y-1.5 p-3 text-xs">
-												<div class="flex items-center justify-between gap-2">
-													<span class="text-sm font-semibold">{bar.renter_name}</span>
-													<span class="flex items-center gap-1">
-														{#if bar.indefinite}
-															<span
-																class="rounded-sm border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
-																>Indefinite</span
-															>
-														{/if}
-														<span
-															class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-															>{stateLabel[bar.state]}</span
-														>
-													</span>
-												</div>
-												<div class="text-muted-foreground">
-													{#if summary.paid_through}
-														Paid through {periodLabel(summary.paid_through)} ·
-													{:else if summary.paid_count === 0}
-														Nothing paid yet ·
-													{/if}
-													{bar.start === bar.end
-														? dateLabel(bar.start)
-														: `${dateLabel(bar.start)} – ${dateLabel(bar.end)}`}
-													· {formatIDR(bar.monthly_rent)}/month
-												</div>
-												<div class="space-y-1 border-t pt-1.5">
-													<div class="flex justify-between gap-2">
-														<span class="text-muted-foreground">Arrears</span>
-														{#if summary.arrears_count > 0}
-															<span class="font-medium text-destructive">
-																{formatIDR(summary.arrears_total)} · {summary.arrears_count}
-																{summary.arrears_count === 1 ? "bill" : "bills"}
-															</span>
-														{:else}
-															<span>None</span>
-														{/if}
-													</div>
-													<div class="flex justify-between gap-2">
-														<span class="text-muted-foreground">{periodLabel(currentPeriod)} bill</span>
-														{#if summary.current_bill}
-															<span class="font-medium">
-																{formatIDR(summary.current_bill.amount)}
-																<span class="text-muted-foreground">
-																	({summary.current_bill.status})
-																</span>
-															</span>
-														{:else}
-															<span class="text-muted-foreground">Not issued yet</span>
-														{/if}
-													</div>
-												</div>
-											</div>
-										</Tooltip.Content>
-									{/snippet}
 									{#each item.row.bars as bar (bar.contract_id)}
 										{@const summary = billingFor(bar.contract_id)}
 										{@const segments = barSegments(bar, contractBills(bar.contract_id), today)}
@@ -294,7 +254,21 @@
 													data-bar-state={bar.state}
 													data-billing="none"
 												></Tooltip.Trigger>
-												{@render contractCard(bar, summary)}
+												<Tooltip.Content
+													class="w-56 border bg-card text-left text-foreground shadow-md"
+													arrowClasses="bg-card fill-card"
+												>
+													<div class="space-y-1.5 p-3 text-xs">
+														<div class="flex items-center justify-between gap-2">
+															<span class="text-sm font-semibold">{bar.renter_name}</span>
+															<span
+																class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+																>{stateLabel[bar.state]}</span
+															>
+														</div>
+														<div class="text-muted-foreground">Check-in {dateLabel(bar.start)}</div>
+													</div>
+												</Tooltip.Content>
 											</Tooltip.Root>
 										{:else}
 											<div
@@ -302,18 +276,24 @@
 													bar.state
 												]} {bar.continues_start ? 'rounded-l-none border-l-0' : ''} {bar.continues_end
 													? 'rounded-r-none border-r-0'
-													: ''} {segments.some((seg) => seg.kind !== 'paid') ? 'text-foreground' : 'text-white'}"
+													: ''}"
 												style={`left:${bar.left_pct}%;width:${bar.width_pct}%;min-width:2px`}
 												data-testid="occupancy-bar"
 												data-renter={bar.renter_name}
 												data-bar-state={bar.state}
 												data-billing={paymentState(summary)}
 											>
-												<!-- One tooltip per segment: that cycle's bill and the dates it covers. -->
-												{#each segments as seg (seg.left_pct)}
+												<!-- One tooltip per segment: that cycle's bill and the dates it covers.
+														A piece that opens a different bill draws a boundary line so each
+														billing's span reads at a glance. -->
+												{#each segments as seg, i (seg.left_pct)}
 													<Tooltip.Root>
 														<Tooltip.Trigger
-															class="absolute inset-y-0"
+															class="absolute inset-y-0 {i > 0 &&
+															seg.left_pct > 0 &&
+															seg.bill?.period !== segments[i - 1].bill?.period
+																? 'border-l border-foreground/40'
+																: ''}"
 															style={`left:${seg.left_pct}%;width:${seg.width_pct}%`}
 															data-testid="bar-segment"
 															data-kind={seg.kind}
@@ -323,11 +303,14 @@
 																	? 'bg-emerald-600/85'
 																	: seg.kind === 'overdue'
 																		? 'bg-red-500/90'
-																		: 'bg-background border-r'}"
+																		: 'bg-background'}"
 																aria-hidden="true"
 															></span>
 														</Tooltip.Trigger>
-														<Tooltip.Content class="w-56 border bg-card text-left text-foreground shadow-md">
+														<Tooltip.Content
+															class="w-56 border bg-card text-left text-foreground shadow-md"
+															arrowClasses="bg-card fill-card"
+														>
 															<div class="space-y-1.5 p-3 text-xs">
 																<div class="flex items-center justify-between gap-2">
 																	<span class="text-sm font-semibold">
@@ -366,11 +349,15 @@
 														</Tooltip.Content>
 													</Tooltip.Root>
 												{/each}
-												<!-- The renter label keeps the contract card: stay, rent, arrears summary. -->
-												<Tooltip.Root>
-													<Tooltip.Trigger class="relative z-10 truncate">{bar.renter_name}</Tooltip.Trigger>
-													{@render contractCard(bar, summary)}
-												</Tooltip.Root>
+												<!-- The renter label: white over the bar's colored opening, dark over
+												white pending; pointer-events-none so segment hovers work
+												everywhere (the e2e hang was a label intercepting them). -->
+												<span
+													class="pointer-events-none relative z-10 truncate {segments[0] &&
+													segments[0].kind !== 'pending'
+														? 'text-white'
+														: 'text-foreground'}">{bar.renter_name}</span
+												>
 												{#if bar.state === "ended"}
 													<!-- Checkout marker: a darker tick at the bar's right edge,
 												which for an ended bar is the checkout date. -->

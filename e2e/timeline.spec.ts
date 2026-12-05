@@ -92,23 +92,13 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 	await expect(endedBar).toHaveAttribute("data-bar-state", "ended");
 	await expect(endedBar.locator("span").first()).toBeVisible();
 
-	// Hovering the renter label opens the contract card: stay, rent, the
-	// unpaid bill from last month as arrears, and no bill issued for this
-	// month yet. (The bar's segments each carry their own billing card.)
-	await activeBar.getByText(renter).hover();
-	const card = page.locator("[data-slot=tooltip-content]");
-	await expect(card).toBeVisible();
-	await expect(card).toContainText("Arrears");
-	await expect(card).toContainText("750.000");
-	await expect(card).toContainText("Nothing paid yet");
-	await expect(card).toContainText("Not issued yet");
-
-	// Hovering a segment opens that cycle's billing card with the dates the
-	// bill covers: last month's unpaid bill runs from its due date to this
-	// month's (the next billing date).
+	// Hovering a bar segment opens that cycle's billing card: the seeded bill
+	// (750.000, unpaid, due last month) with the dates it covers.
 	const segment = activeBar.locator('[data-testid="bar-segment"][data-kind="overdue"]');
 	await expect(segment).toBeVisible();
 	await segment.hover();
+	const card = page.locator("[data-slot=tooltip-content]");
+	await expect(card).toBeVisible();
 	await expect(card).toContainText("750.000");
 	await expect(card).toContainText("Due");
 
