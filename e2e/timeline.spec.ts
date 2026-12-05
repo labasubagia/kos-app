@@ -101,21 +101,22 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 	await expect(card).toContainText("Nothing paid yet");
 	await expect(card).toContainText("Not issued yet");
 
-	// The current-date line is drawn at today's position: with the default
-	// window ending at the current month, it must fall inside the last month
-	// column — a fixed-px offset used to place it on a different date.
+	// The current-date line is drawn at today's position: the default window is
+	// centered on the current month (prev, current, next), so today must fall
+	// inside the middle month column — a fixed-px offset would place it
+	// elsewhere.
 	const marker = page.getByTestId("today-marker");
 	await expect(marker).toBeVisible();
 	const markerX = (await marker.boundingBox())?.x;
 	const monthCells = page.locator("div.border-l");
-	const lastMonth = monthCells.last();
-	const lastBox = await lastMonth.boundingBox();
+	expect(await monthCells.count()).toBe(3);
+	const middleBox = await monthCells.nth(1).boundingBox();
 	const firstBox = await monthCells.first().boundingBox();
 	expect(markerX).toBeDefined();
-	expect(lastBox).toBeDefined();
+	expect(middleBox).toBeDefined();
 	expect(firstBox).toBeDefined();
-	expect(markerX!).toBeGreaterThanOrEqual(lastBox!.x);
-	expect(markerX!).toBeLessThanOrEqual(lastBox!.x + lastBox!.width);
+	expect(markerX!).toBeGreaterThanOrEqual(middleBox!.x);
+	expect(markerX!).toBeLessThanOrEqual(middleBox!.x + middleBox!.width);
 	// And the columns must span the same width as the lanes (no dead strip).
 	expect(firstBox!.x).toBeCloseTo((await page.locator("[role=img]").first().boundingBox())!.x, 0);
 

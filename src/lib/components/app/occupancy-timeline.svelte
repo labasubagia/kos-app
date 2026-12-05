@@ -237,7 +237,7 @@
 											>
 												{#if bar.state !== "upcoming"}
 													<!-- One slice per bill month: green paid, red overdue remainder, white pending. -->
-													{#each segments as seg (seg.left_pct)}
+													{#each segments as seg, i (seg.left_pct)}
 														{#if seg.kind === "overdue"}
 															<span
 																class="absolute inset-y-0 left-0 bg-emerald-600/85"
@@ -267,14 +267,14 @@
 																data-kind="paid"
 															></span>
 															<span
-																class="absolute inset-y-0 border-r bg-background"
+																class="absolute inset-y-0 bg-background {i < segments.length - 1 ? 'border-r' : ''}"
 																style={`left:${seg.left_pct + (seg.paid_pct / 100) * seg.width_pct}%;width:${((100 - seg.paid_pct) / 100) * seg.width_pct}%`}
 																data-testid="bar-segment"
 																data-kind="pending"
 															></span>
 														{:else}
 															<span
-																class="absolute inset-y-0 border-r bg-background"
+																class="absolute inset-y-0 bg-background {i < segments.length - 1 ? 'border-r' : ''}"
 																style={`left:${seg.left_pct}%;width:${seg.width_pct}%`}
 																data-testid="bar-segment"
 																data-kind="pending"

@@ -14,9 +14,10 @@
 	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "$lib/components/ui/select";
 	import OccupancyTimeline from "$lib/components/app/occupancy-timeline.svelte";
 
-	// Window spans the chart offers, in months, ending at the anchor month. Three
-	// is the default: close enough to read day-level detail, wide enough to see
-	// turns of occupancy.
+	// Window spans the chart offers, in months, centered on the anchor month so
+	// future cycles stay visible (the review mockup showed Oct–Feb with today
+	// mid-chart). Three is the default: close enough to read day-level detail,
+	// wide enough to see turns of occupancy.
 	const SPAN_OPTIONS = [3, 6, 12] as const;
 
 	let rooms: TimelineRoom[] = $state([]);
@@ -29,7 +30,9 @@
 	let anchor = $state(($businessToday ?? "").slice(0, 7));
 
 	const spanMonths = $derived(Number(spanPicker));
-	const range = $derived(monthWindow(anchor, spanMonths - 1, 0));
+	const back = $derived(Math.ceil((spanMonths - 1) / 2));
+	const forward = $derived(Math.floor((spanMonths - 1) / 2));
+	const range = $derived(monthWindow(anchor, back, forward));
 	const rows = $derived($businessToday ? timelineRows(rooms, range, $businessToday) : []);
 	const currentPeriod = $derived(($businessToday ?? "").slice(0, 7));
 
