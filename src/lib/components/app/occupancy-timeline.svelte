@@ -81,11 +81,11 @@
 	// checked-out stay keeps its billing color at reduced opacity; a stay that
 	// has not started yet keeps the dashed outline (no bills exist for it).
 	const barClass = {
-		// The bar keeps a visible border around its payment segments; the fill
-		// itself comes from the segments.
-		active: "border-border",
-		ended: "border-border opacity-60",
-		upcoming: "bg-background text-foreground border-primary/50 border-dashed",
+		// The bar keeps a clearly visible border around its payment segments; the
+		// fill itself comes from the segments.
+		active: "border-2 border-foreground/30",
+		ended: "border-2 border-foreground/30 opacity-60",
+		upcoming: "bg-background text-foreground border-2 border-primary/50 border-dashed",
 	} as const;
 
 	// The bills of one contract, for that bar's month segments.
@@ -224,7 +224,7 @@
 										{@const segments = barSegments(bar, contractBills(bar.contract_id), today)}
 										<Tooltip.Root>
 											<Tooltip.Trigger
-												class="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded border px-1.5 whitespace-nowrap text-xs {barClass[
+												class="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded border-2 px-1.5 whitespace-nowrap text-xs {barClass[
 													bar.state
 												]} {segments.some((seg) => seg.kind !== 'paid') ? 'text-foreground' : 'text-white'}"
 												style={`left:${bar.left_pct}%;width:${bar.width_pct}%;min-width:2px`}
