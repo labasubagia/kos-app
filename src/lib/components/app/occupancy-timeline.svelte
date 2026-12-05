@@ -4,6 +4,7 @@
 	// as a positioned bar. Pure positioning math lives in `$lib/logic/timeline`;
 	// this component only lays it out.
 	import {
+		barSegments,
 		billingSummary,
 		dateLabel,
 		isVacantNow,
@@ -80,17 +81,15 @@
 	// checked-out stay keeps its billing color at reduced opacity; a stay that
 	// has not started yet keeps the dashed outline (no bills exist for it).
 	const barClass = {
-		active: "text-white border-transparent",
-		ended: "text-white/90 border-transparent opacity-60",
+		// The bar keeps a visible border around its payment segments; the fill
+		// itself comes from the segments.
+		active: "border-border",
+		ended: "border-border opacity-60",
 		upcoming: "bg-background text-foreground border-primary/50 border-dashed",
 	} as const;
 
-	// Fill color by payment state (the legend's Paid/Partial/Unpaid entries).
-	const billingClass = {
-		paid: "bg-emerald-600/85 border-emerald-700/40",
-		partial: "bg-amber-500/90 border-amber-600/40",
-		unpaid: "bg-red-500/90 border-red-600/40",
-	} as const;
+	// The bills of one contract, for that bar's month segments.
+	const contractBills = (contractId: string) => bills.filter((b) => b.contract_id === contractId);
 
 	const stateLabel = {
 		active: "Active",
@@ -125,10 +124,10 @@
 				<span class="inline-block size-2.5 rounded-sm bg-emerald-600/85"></span> Paid
 			</span>
 			<span class="inline-flex items-center gap-1.5">
-				<span class="inline-block size-2.5 rounded-sm bg-amber-500/90"></span> Partial
+				<span class="inline-block size-2.5 rounded-sm bg-red-500/90"></span> Overdue
 			</span>
 			<span class="inline-flex items-center gap-1.5">
-				<span class="inline-block size-2.5 rounded-sm bg-red-500/90"></span> Unpaid
+				<span class="inline-block size-2.5 rounded-sm border bg-background"></span> Pending
 			</span>
 			<span class="inline-flex items-center gap-1.5">
 				<span class="inline-block size-2.5 rounded-sm border border-dashed border-primary/50"></span> Upcoming
@@ -222,18 +221,52 @@
 								>
 									{#each item.row.bars as bar (bar.contract_id)}
 										{@const summary = billingFor(bar.contract_id)}
+										{@const segments = barSegments(bar, contractBills(bar.contract_id), today)}
 										<Tooltip.Root>
 											<Tooltip.Trigger
 												class="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded border px-1.5 whitespace-nowrap text-xs {barClass[
 													bar.state
-												]} {bar.state === 'upcoming' ? '' : billingClass[paymentState(summary)]}"
+												]} {segments.some((seg) => seg.kind !== 'paid') ? 'text-foreground' : 'text-white'}"
 												style={`left:${bar.left_pct}%;width:${bar.width_pct}%;min-width:2px`}
 												data-testid="occupancy-bar"
 												data-renter={bar.renter_name}
 												data-bar-state={bar.state}
 												data-billing={bar.state === "upcoming" ? "none" : paymentState(summary)}
 											>
-												{bar.renter_name}
+												{#if bar.state !== "upcoming"}
+													<!-- One slice per bill month: green paid, red overdue remainder, white pending. -->
+													{#each segments as seg (seg.left_pct)}
+														{#if seg.kind === "overdue"}
+															<span
+																class="absolute inset-y-0 left-0 bg-emerald-600/85"
+																style={`left:${seg.left_pct}%;width:${(seg.paid_pct / 100) * seg.width_pct}%`}
+																data-testid="bar-segment"
+																data-kind="paid"
+															></span>
+															<span
+																class="absolute inset-y-0 bg-red-500/90"
+																style={`left:${seg.left_pct + (seg.paid_pct / 100) * seg.width_pct}%;width:${((100 - seg.paid_pct) / 100) * seg.width_pct}%`}
+																data-testid="bar-segment"
+																data-kind="overdue"
+															></span>
+														{:else if seg.kind === "paid"}
+															<span
+																class="absolute inset-y-0 bg-emerald-600/85"
+																style={`left:${seg.left_pct}%;width:${seg.width_pct}%`}
+																data-testid="bar-segment"
+																data-kind="paid"
+															></span>
+														{:else}
+															<span
+																class="absolute inset-y-0 border-r bg-background"
+																style={`left:${seg.left_pct}%;width:${seg.width_pct}%`}
+																data-testid="bar-segment"
+																data-kind="pending"
+															></span>
+														{/if}
+													{/each}
+												{/if}
+												<span class="relative z-10 truncate">{bar.renter_name}</span>
 												{#if bar.state === "ended"}
 													<!-- Checkout marker: a darker tick at the bar's right edge,
 													which for an ended bar is the checkout date. -->

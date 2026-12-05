@@ -46,7 +46,7 @@ export async function listTimelineRooms(): Promise<TimelineRoom[]> {
 export async function listTimelineBills(): Promise<TimelineBill[]> {
 	const { data, error } = await supabase
 		.from("v_bills_list")
-		.select("contract_id, period, amount, balance, status")
+		.select("contract_id, period, amount, balance, status, due_date")
 		.order("period");
 	if (error) throw error;
 	return (data ?? []).map((row) => ({
@@ -55,5 +55,6 @@ export async function listTimelineBills(): Promise<TimelineBill[]> {
 		amount: Number(row.amount),
 		balance: Number(row.balance),
 		status: row.status as TimelineBill["status"],
+		due_date: row.due_date,
 	}));
 }

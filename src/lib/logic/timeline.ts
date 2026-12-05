@@ -86,6 +86,8 @@ export type TimelineBill = {
 	amount: number;
 	balance: number;
 	status: "unpaid" | "partial" | "paid";
+	/** When the bill became collectible; drives the bar's pending vs overdue split. */
+	due_date: string;
 };
 
 export type CurrentBill = { period: string; amount: number; balance: number; status: TimelineBill["status"] };
@@ -264,6 +266,115 @@ export function roomStatus(row: TimelineRow): RoomStatus {
 	if (row.bars.some((bar) => bar.state === "active")) return "active";
 	if (row.bars.some((bar) => bar.state === "ended")) return "ended";
 	return "vacant";
+}
+
+export type BarSegmentKind = "paid" | "overdue" | "pending";
+
+/**
+ * One slice of a bar, per billing cycle:
+ * - `paid`: the cycle's bill is fully paid — green.
+ * - `overdue`: the bill is due and partially open — `paid_pct` green, the
+ *   rest red (the tenant's tunggakan for that cycle).
+ * - `pending`: no bill yet or one that is not due yet — white.
+ * A cycle runs from the previous boundary (the check-in for the first) to
+ * the bill's due date, so segment lengths follow the tenant's own billing
+ * cycle rather than calendar months. Positions are percentages of the bar's
+ * own width, so the segments stack inside the bar element.
+ */
+export type BarSegment = {
+	left_pct: number;
+	width_pct: number;
+	kind: BarSegmentKind;
+	paid_pct: number;
+};
+
+/** Same day one month later, clamped to the target month's length (Jan 31 → Feb 28). */
+function dayAfter(date: string): string {
+	const d = new Date(Date.parse(`${date}T00:00:00`) + 86_400_000);
+	const y = d.getFullYear();
+	const m = String(d.getMonth() + 1).padStart(2, "0");
+	const day = String(d.getDate()).padStart(2, "0");
+	return `${y}-${m}-${day}`;
+}
+
+/** Same day one month later, clamped to the target month's length (Jan 31 → Feb 28). */
+function nextDueDate(date: string): string {
+	const [y, m, d] = date.split("-").map(Number);
+	const ny = m === 12 ? y + 1 : y;
+	const nm = m === 12 ? 1 : m + 1;
+	const day = Math.min(d, new Date(ny, nm, 0).getDate());
+	return `${ny}-${String(nm).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+export function barSegments(
+	bar: { start: string; end: string },
+	/** The one contract's bills — filter by contract_id before calling. */
+	contractBills: TimelineBill[],
+	today: string,
+): BarSegment[] {
+	// Segments are half-open [from, to): widths come from date differences, so
+	// adjacent cycles never overlap by a day.
+	const startMs = Date.parse(`${bar.start}T00:00:00`);
+	const endExcl = dayAfter(bar.end);
+	const spanMs = Date.parse(`${endExcl}T00:00:00`) - startMs;
+	const leftPct = (date: string) => ((Date.parse(`${date}T00:00:00`) - startMs) / spanMs) * 100;
+	const widthPct = (from: string, toExcl: string) =>
+		((Date.parse(`${toExcl}T00:00:00`) - Date.parse(`${from}T00:00:00`)) / spanMs) * 100;
+
+	type Raw = { from: string; to: string; kind: BarSegmentKind; paid_pct: number };
+	const raw: Raw[] = [];
+	const pushPending = (from: string, toExcl: string) => {
+		if (Date.parse(`${toExcl}T00:00:00`) > Date.parse(`${from}T00:00:00`))
+			raw.push({ from, to: toExcl, kind: "pending", paid_pct: 0 });
+	};
+
+	// Bill cycles are anchored on due dates: bill M is paid around its due date
+	// and covers the stay up to the next bill's due date, so segment k runs from
+	// the previous boundary (the check-in for the first) to bill k's due date —
+	// the length the user reads as "check-in date to due date".
+	let cursor = bar.start;
+	const sorted = [...contractBills].toSorted(
+		(a, b) => a.due_date.localeCompare(b.due_date) || a.period.localeCompare(b.period),
+	);
+	for (const bill of sorted) {
+		if (bill.due_date >= endExcl) break; // its cycle starts outside the bar
+		if (bill.due_date > cursor) pushPending(cursor, bill.due_date);
+		const segStart = bill.due_date > cursor ? bill.due_date : cursor;
+		const covEnd = nextDueDate(bill.due_date) > endExcl ? endExcl : nextDueDate(bill.due_date);
+		if (segStart >= covEnd) continue; // an earlier bill's cycle already covers this
+		let kind: BarSegmentKind;
+		let paid_pct: number;
+		if (bill.status === "paid") {
+			kind = "paid";
+			paid_pct = 100;
+		} else if (bill.due_date > today) {
+			kind = "pending";
+			paid_pct = 0;
+		} else {
+			const amount = Number(bill.amount);
+			const balance = Number(bill.balance);
+			paid_pct = amount > 0 ? Math.max(0, Math.min(100, (1 - balance / amount) * 100)) : 100;
+			kind = paid_pct >= 100 ? "paid" : "overdue";
+		}
+		raw.push({ from: segStart, to: covEnd, kind, paid_pct });
+		cursor = covEnd;
+	}
+	pushPending(cursor, endExcl);
+
+	// Merge adjacent pending slices: a not-yet-due bill's cycle and the unbilled
+	// tail read as one white stretch.
+	const merged: Raw[] = [];
+	for (const r of raw) {
+		const last = merged.at(-1);
+		if (last && last.kind === "pending" && r.kind === "pending" && last.to === r.from) last.to = r.to;
+		else merged.push(r);
+	}
+	return merged.map((r) => ({
+		left_pct: leftPct(r.from),
+		width_pct: widthPct(r.from, r.to),
+		kind: r.kind,
+		paid_pct: r.paid_pct,
+	}));
 }
 
 /**
