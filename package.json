@@ -27,7 +27,8 @@
 		"e2e:down": "sh scripts/compose.sh e2e down"
 	},
 	"dependencies": {
-		"@supabase/supabase-js": "^2.119.2"
+		"@supabase/supabase-js": "^2.119.2",
+		"mode-watcher": "^1.1.0"
 	},
 	"devDependencies": {
 		"@billpeet/oxvelte": "^0.4.0",
@@ -44,7 +45,6 @@
 		"cn": "^0.5.2",
 		"husky": "^9.1.7",
 		"lint-staged": "^17.6.3",
-		"mode-watcher": "^1.1.0",
 		"oxfmt": "^0.80.0",
 		"oxlint": "^1.95.0",
 		"shadcn-svelte": "^1.8.2",

@@ -39,5 +39,6 @@ Decision: the app keeps `adapter-static` + client-side Supabase reads; list page
 
 ## Notes
 - `shadcn-svelte` depends on **Tailwind CSS** + bits-ui → include `@tailwindcss/vite` in the Vite setup.
+- **Theme** is a per-device preference, not workspace data: `mode-watcher` stores `system` / `light` / `dark` in `localStorage` and `<ModeWatcher track />` in `src/routes/+layout.svelte` puts the `dark` class on `<html>` from a pre-paint script, so a prerendered page never flashes the wrong theme. The switch lives in the sidebar (above the account block) and in the Settings card; both render `src/lib/components/theme-switcher.svelte`. The `.dark` tokens in `src/app.css` are the only place a colour for the dark theme is defined.
 - Code in Indonesian (IDR, dates `Y-m-d`).
 - Env vars from Supabase (URL + anon key) stored as secrets in GitHub Secrets, never in code.
