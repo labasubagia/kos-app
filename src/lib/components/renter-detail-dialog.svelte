@@ -137,7 +137,9 @@
 				<Tabs.Trigger value="summary" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm"
 					>{$t("renters.detail.tabSummary")}</Tabs.Trigger
 				>
-				<Tabs.Trigger value="info" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm">{$t("action.details")}</Tabs.Trigger>
+				<Tabs.Trigger value="info" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm"
+					>{$t("renters.detail.tabInfo")}</Tabs.Trigger
+				>
 				<Tabs.Trigger value="arrears" class="min-w-0 px-1 text-xs sm:px-2 sm:text-sm">
 					{$t("billing.arrears")}
 					{#if detail && detail.arrears_count > 0}

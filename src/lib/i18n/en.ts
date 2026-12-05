@@ -156,7 +156,7 @@ export const en = {
 	},
 	status: {
 		bill: { unpaid: "Unpaid", partial: "Partial", paid: "Paid" },
-		due: { paid: "Paid", upcoming: "Not due yet", incoming: "Incoming", arrears: "Arrears" },
+		due: { paid: "paid", upcoming: "not due yet", incoming: "incoming", arrears: "arrears" },
 		room: { available: "available", reserved: "reserved", occupied: "occupied", maintenance: "maintenance" },
 		contract: { active: "Active", closed: "Closed" },
 		method: { cash: "Cash", transfer: "Transfer" },
@@ -300,6 +300,7 @@ export const en = {
 			nothingGenerated: "Nothing has been generated for this month yet.",
 			loadFailed: "Failed to load renter details",
 			tabSummary: "Summary",
+			tabInfo: "Info",
 		},
 		searchPlaceholder: "Search renters...",
 		searchAria: "Search renters",

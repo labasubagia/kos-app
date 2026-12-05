@@ -303,6 +303,7 @@ export const id: Messages = {
 			nothingGenerated: "Belum ada yang dibuat untuk bulan ini.",
 			loadFailed: "Gagal memuat detail penyewa",
 			tabSummary: "Ringkasan",
+			tabInfo: "Info",
 		},
 		searchPlaceholder: "Cari penyewa...",
 		searchAria: "Cari penyewa",
