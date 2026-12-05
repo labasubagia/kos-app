@@ -160,9 +160,9 @@
 				<span class="inline-block h-3 w-px bg-red-600"></span> Today
 			</span>
 			<span class="inline-flex items-center gap-1.5">
-				<span
-					class="inline-block size-2.5 rounded-sm bg-[repeating-linear-gradient(45deg,transparent,transparent_2px,var(--color-muted)_2px,var(--color-muted)_4px)]"
-				></span>
+				<!-- Bordered like Pending and Upcoming: without an outline the hatch read as
+				     an empty gap rather than a swatch. -->
+				<span class="inline-block size-2.5 rounded-sm border vacant-hatch-sm"></span>
 				Vacant now
 			</span>
 		</p>
@@ -243,9 +243,7 @@
 									<span class="truncate">{item.row.room_name}</span>
 								</div>
 								<div
-									class="relative h-9 flex-1 {isVacantNow(item.row)
-										? 'bg-[repeating-linear-gradient(45deg,transparent,transparent_8px,var(--color-muted)_8px,var(--color-muted)_14px)]'
-										: ''}"
+									class="relative h-9 flex-1 {isVacantNow(item.row) ? 'vacant-hatch' : ''}"
 									role="img"
 									aria-label={`${item.row.room_name} occupancy`}
 								>

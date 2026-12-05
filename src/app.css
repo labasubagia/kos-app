@@ -46,6 +46,11 @@
 	--sidebar-border: oklch(0.88 0.02 258);
 	--sidebar-ring: oklch(0.45 0.18 258);
 
+	/* The vacant-now hatch on the occupancy timeline. Its own token rather than
+	--muted: muted measured 1.02:1 against the card, so the stripes read as an empty
+	cell instead of a pattern. */
+	--vacant-stripe: oklch(0.72 0.02 258);
+
 	/* In-card scrollbars: square, low contrast at rest, stronger on hover. */
 	--scrollbar-thumb: oklch(0.45 0.02 258 / 0.3);
 	--scrollbar-thumb-strong: oklch(0.45 0.02 258 / 0.55);
@@ -105,6 +110,8 @@
 	--sidebar-accent-foreground: oklch(0.9 0.02 258);
 	--sidebar-border: oklch(0.25 0.03 258);
 	--sidebar-ring: oklch(0.65 0.2 258);
+
+	--vacant-stripe: oklch(0.42 0.03 258);
 
 	--scrollbar-thumb: oklch(0.65 0.02 258 / 0.35);
 	--scrollbar-thumb-strong: oklch(0.65 0.02 258 / 0.6);
@@ -229,6 +236,16 @@
 	*::-webkit-scrollbar-thumb:hover {
 		background: var(--scrollbar-thumb-strong);
 	}
+}
+
+/* The vacant-now hatch, in the two scales the timeline draws it: the legend swatch
+   and the chart row. Defined here so both use the same token and spacing. */
+@utility vacant-hatch {
+	background-image: repeating-linear-gradient(45deg, transparent 0 8px, var(--vacant-stripe) 8px 14px);
+}
+
+@utility vacant-hatch-sm {
+	background-image: repeating-linear-gradient(45deg, transparent 0 2px, var(--vacant-stripe) 2px 4px);
 }
 
 /* In-card list scrollbar (dashboard arrears / contracts): thin and square to
