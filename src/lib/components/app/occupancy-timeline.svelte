@@ -157,12 +157,12 @@
 				<span class="inline-block size-2.5 rounded-sm border border-dashed border-primary/50"></span> Upcoming
 			</span>
 			<span class="inline-flex items-center gap-1.5">
-				<span class="inline-block h-3 w-px bg-red-500/70"></span> Today
+				<span class="inline-block h-3 w-px bg-red-600"></span> Today
 			</span>
 			<span class="inline-flex items-center gap-1.5">
-				<span
-					class="inline-block size-2.5 rounded-sm bg-[repeating-linear-gradient(45deg,transparent,transparent_2px,var(--color-muted)_2px,var(--color-muted)_4px)]"
-				></span>
+				<!-- Bordered like Pending and Upcoming: without an outline the hatch read as
+				     an empty gap rather than a swatch. -->
+				<span class="inline-block size-2.5 rounded-sm border vacant-hatch-sm"></span>
 				Vacant now
 			</span>
 		</p>
@@ -186,13 +186,12 @@
 					     would put the line on the wrong date. -->
 					{#if todayPosition !== null}
 						<div
-							class="pointer-events-none absolute bottom-0 top-0 z-10 w-px bg-red-500/70"
+							class="pointer-events-none absolute bottom-0 top-0 z-10 w-px bg-red-600"
 							style={`left:calc(${namePx}px + (100% - ${namePx}px) * ${todayPosition / 100})`}
 							aria-hidden="true"
 							data-testid="today-marker"
 						>
-							<span
-								class="absolute left-1 top-0 rounded-b bg-red-500/70 px-1 text-[10px] font-medium leading-4 text-white"
+							<span class="absolute left-1 top-0 rounded-b bg-red-600 px-1 text-[10px] font-medium leading-4 text-white"
 								>Today</span
 							>
 						</div>
@@ -244,9 +243,7 @@
 									<span class="truncate">{item.row.room_name}</span>
 								</div>
 								<div
-									class="relative h-9 flex-1 {isVacantNow(item.row)
-										? 'bg-[repeating-linear-gradient(45deg,transparent,transparent_8px,var(--color-muted)_8px,var(--color-muted)_14px)]'
-										: ''}"
+									class="relative h-9 flex-1 {isVacantNow(item.row) ? 'vacant-hatch' : ''}"
 									role="img"
 									aria-label={`${item.row.room_name} occupancy`}
 								>
@@ -361,14 +358,16 @@
 														</Tooltip.Content>
 													</Tooltip.Root>
 												{/each}
-												<!-- The renter label: white over the bar's colored opening, dark over
-												white pending; pointer-events-none so segment hovers work
-												everywhere (the e2e hang was a label intercepting them). -->
+												<!-- The renter name gets its own surface instead of white text over
+												whatever the segments happen to paint: white on the paid fill measured
+												3.07:1, and where a name outran its last segment it sat on the light
+												card at 1:1 — invisible. A chip of the page surface under the theme's
+												own foreground measures 20:1 in both themes. pointer-events-none so
+												segment hovers work everywhere (the e2e hang was a label intercepting
+												them). -->
 												<span
-													class="pointer-events-none relative z-10 truncate {segments[0] &&
-													segments[0].kind !== 'pending'
-														? 'text-white'
-														: 'text-foreground'}">{bar.renter_name}</span
+													class="pointer-events-none relative z-10 max-w-full truncate bg-background px-1 text-foreground"
+													>{bar.renter_name}</span
 												>
 												{#if bar.state === "ended"}
 													<!-- Checkout marker: a darker tick at the bar's right edge,
