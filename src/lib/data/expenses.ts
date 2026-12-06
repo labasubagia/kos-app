@@ -32,7 +32,11 @@ export const listExpensesPage = (
 			],
 		},
 		EXPENSE_SORTS,
-		[{ key: "date", dir: "desc" }],
+		[
+			{ key: "date", dir: "desc" },
+			{ key: "location", dir: "asc" },
+			{ key: "building", dir: "asc" },
+		],
 	);
 };
 

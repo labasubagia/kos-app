@@ -32,7 +32,10 @@ export const listRentersPage = (
 			],
 		},
 		RENTER_SORTS,
-		[{ key: "name", dir: "asc" }],
+		[
+			{ key: "arrears", dir: "desc" },
+			{ key: "name", dir: "asc" },
+		],
 	);
 
 /** One bill of a renter, as the detail dialog lists it. */

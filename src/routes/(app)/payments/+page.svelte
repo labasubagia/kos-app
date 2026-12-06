@@ -673,6 +673,8 @@
 					<Table.Row>
 						{#if visible.date !== false}<Table.Head>{$t("field.date")}</Table.Head>{/if}
 						{#if visible.renter !== false}<Table.Head>{$t("field.renter")}</Table.Head>{/if}
+						{#if visible.location !== false}<Table.Head>{$t("field.location")}</Table.Head>{/if}
+						{#if visible.building !== false}<Table.Head>{$t("field.building")}</Table.Head>{/if}
 						{#if visible.room !== false}<Table.Head>{$t("field.room")}</Table.Head>{/if}
 						{#if visible.period !== false}<Table.Head>{$t("field.period")}</Table.Head>{/if}
 						{#if visible.method !== false}<Table.Head>{$t("payments.method")}</Table.Head>{/if}
@@ -705,6 +707,8 @@
 							<Table.Row>
 								{#if visible.date !== false}<Table.Cell>{pm.date}</Table.Cell>{/if}
 								{#if visible.renter !== false}<Table.Cell>{pm.renter_name}</Table.Cell>{/if}
+								{#if visible.location !== false}<Table.Cell>{pm.location_name}</Table.Cell>{/if}
+								{#if visible.building !== false}<Table.Cell>{pm.building_name}</Table.Cell>{/if}
 								{#if visible.room !== false}<Table.Cell>{pm.room_name}</Table.Cell>{/if}
 								{#if visible.period !== false}<Table.Cell>{pm.bill_period}</Table.Cell>{/if}
 								{#if visible.method !== false}<Table.Cell>{$t(`status.method.${pm.method}`)}</Table.Cell>{/if}

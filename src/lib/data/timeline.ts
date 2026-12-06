@@ -6,7 +6,12 @@ import type { TimelineBill, TimelineContract, TimelineRoom } from "$lib/logic/ti
 
 export async function listTimelineRooms(): Promise<TimelineRoom[]> {
 	const [roomsResult, contractsResult] = await Promise.all([
-		supabase.from("v_rooms_list").select("id, name, building_name, location_name").order("name"),
+		supabase
+			.from("v_rooms_list")
+			.select("id, name, building_name, location_name")
+			.order("location_name")
+			.order("building_name")
+			.order("name"),
 		supabase
 			.from("v_contracts_list")
 			.select("id, renter_name, room_id, start_date, end_date, active, monthly_rent")

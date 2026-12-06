@@ -25,7 +25,11 @@ export const listRoomsPage = (args: PageArgs & { name?: string; location?: strin
 			],
 		},
 		ROOM_SORTS,
-		[{ key: "name", dir: "asc" }],
+		[
+			{ key: "location", dir: "asc" },
+			{ key: "building", dir: "asc" },
+			{ key: "name", dir: "asc" },
+		],
 	);
 
 // Flat room/building/location options for the filter menus (bounded per tenant).
