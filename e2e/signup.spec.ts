@@ -32,9 +32,8 @@ test("a signed-out visitor lands on one screen that creates the account", async 
 });
 
 test("one submit creates the account and the boarding house", async ({ page }) => {
-	// One real signup in the whole suite, on purpose: every `auth.signUp` sends an
-	// email, and Supabase rate-limits sends (429 `over_email_send_rate_limit` once a
-	// few accounts exist). The other cases reach their screens without one.
+	// The one real form signup in the suite: every other case reaches its screen
+	// through the `own` fixture, so this is the only coverage the form itself gets.
 	const stamp = Date.now();
 	const email = `signup-${stamp}@test.dev`;
 	const house = `Pondok ${stamp}`;
@@ -46,25 +45,12 @@ test("one submit creates the account and the boarding house", async ({ page }) =
 	await fillField(page, "#password", "test-pass-123");
 	await page.getByRole("button", { name: "Create account" }).click();
 
-	// Two outcomes are legitimate here and they must not be confused. A rate-limited
-	// project (a hosted one allows a couple of auth emails an hour) says so in a toast
-	// and leaves the visitor on /signup - that is the environment's budget, not a
-	// broken flow, so the case skips and names the reason. Anything else that keeps us
-	// off the dashboard is a real failure.
-	const dashboard = page.waitForURL(/dashboard/, { timeout: 60_000 });
-	const refusal = page.locator("[data-sonner-toast]").filter({ hasText: /rate limit|429/i });
-	const outcome = await Promise.race([
-		dashboard.then(() => "dashboard" as const),
-		refusal.waitFor({ timeout: 60_000 }).then(() => "rate-limited" as const),
-	]).catch(() => "timeout" as const);
-	if (outcome === "rate-limited") {
-		test.skip(true, "project auth-email budget exhausted; run against local Supabase to exercise this");
-	}
-	if (outcome === "timeout")
-		expect(outcome, "neither the dashboard nor a rate-limit refusal appeared").toBe("dashboard");
-
 	// Straight to the dashboard, already owning the boarding house it just named: no
 	// "create your workspace" detour in between.
+	//
+	// No rate-limit escape hatch: the suite runs against the local stack (GoTrue on a
+	// mail catcher), and an auth email budget is a property of a hosted project, not of
+	// this flow. A refusal here is a failure, which is the point of the suite.
 	await expect(page).toHaveURL(/dashboard/, { timeout: 60_000 });
 	await expect(page.getByText(house).first()).toBeVisible();
 });
