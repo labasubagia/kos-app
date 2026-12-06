@@ -715,6 +715,7 @@ export const en = {
 		legendPaid: "Paid",
 		legendOverdue: "Overdue",
 		legendPending: "Pending",
+		legendNoBill: "No bill yet",
 		legendUpcoming: "Upcoming",
 		legendVacant: "Vacant now",
 		stateActive: "Active",

@@ -170,6 +170,10 @@
 			{$t("timeline.legendPending")}
 		</span>
 		<span class="inline-flex items-center gap-1.5">
+			<span class="inline-block size-2.5 rounded-sm border border-dashed border-foreground/40"></span>
+			{$t("timeline.legendNoBill")}
+		</span>
+		<span class="inline-flex items-center gap-1.5">
 			<span class="inline-block size-2.5 rounded-sm border border-dashed border-primary/50"></span>
 			{$t("timeline.legendUpcoming")}
 		</span>
