@@ -21,6 +21,7 @@
 	import { RangeCalendar } from "$lib/components/ui/range-calendar/index.js";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
+	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 	import DatePicker from "$lib/components/date-picker.svelte";
 	import { toast } from "svelte-sonner";
 	import { t } from "svelte-i18n";
@@ -38,7 +39,7 @@
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
 	import RowActions, { actionsColumnClass } from "$lib/components/app/row-actions.svelte";
 	import RowActionsSkeleton from "$lib/components/app/row-actions-skeleton.svelte";
-	import { CalendarPlus, CalendarRange, Info, LogOut } from "@lucide/svelte";
+	import { CalendarPlus, CalendarRange, Check, Info, LogOut, Pencil, SlidersHorizontal } from "@lucide/svelte";
 
 	type Building = { name: string; locations: { name: string } };
 	type Room = {
@@ -659,7 +660,11 @@
 					{#each contracts as c (c.id)}
 						<Table.Row>
 							{#if visible.renter !== false}<Table.Cell class="font-medium">{c.renter_name}</Table.Cell>{/if}
-							{#if visible.room !== false}<Table.Cell>{contractPlace(c)}</Table.Cell>{/if}
+							{#if visible.room !== false}
+								<!-- Room name only, like every other table; the full
+											     location - building - room path stays on hover. -->
+								<Table.Cell title={contractPlace(c)}>{c.room_name}</Table.Cell>
+							{/if}
 							{#if visible.start !== false}<Table.Cell>{c.start_date}</Table.Cell>{/if}
 							{#if visible.end !== false}<Table.Cell>{c.end_date ?? "—"}</Table.Cell>{/if}
 							{#if visible.rent !== false}<Table.Cell class="text-right">{idr(c.monthly_rent)}</Table.Cell>{/if}
@@ -844,9 +849,24 @@
 								values: { rent: idr(ciRent ?? 0), deposit: idr(ciDeposit ?? 0) },
 							})}</span
 						>
-						<Button variant="ghost" size="sm" onclick={() => (ciTermsOpen = true)}
-							>{$t("contracts.changeRentDeposit")}</Button
-						>
+						<!-- A bordered icon button, not bare text: at first open this read as
+						     plain copy, not a control. The tooltip carries the label. -->
+						<Tooltip.Root>
+							<Tooltip.Trigger>
+								{#snippet child({ props })}
+									<Button
+										{...props}
+										variant="outline"
+										size="icon-sm"
+										aria-label={$t("contracts.changeRentDeposit")}
+										onclick={() => (ciTermsOpen = true)}
+									>
+										<Pencil class="h-4 w-4" />
+									</Button>
+								{/snippet}
+							</Tooltip.Trigger>
+							<Tooltip.Content>{$t("contracts.changeRentDeposit")}</Tooltip.Content>
+						</Tooltip.Root>
 					</div>
 				{:else}
 					<div class="grid grid-cols-2 gap-4">
@@ -859,7 +879,8 @@
 							<Input.Root id="ci-deposit" type="number" min="0" bind:value={ciDeposit} placeholder="0" />
 						</div>
 					</div>
-					<Button variant="ghost" size="sm" class="self-start" onclick={() => (ciTermsOpen = false)}>
+					<Button variant="outline" size="sm" class="self-start gap-1.5" onclick={() => (ciTermsOpen = false)}>
+						<Check class="h-4 w-4" />
 						{$t("contracts.doneEditingTerms")}
 					</Button>
 				{/if}
@@ -868,9 +889,30 @@
 						<span>
 							{$t("contracts.graceSummary", { values: { days: ciGrace, fee: idr(Number(ciLateFee ?? 0)) } })}
 						</span>
-						<Button variant="ghost" size="sm" onclick={() => (ciPolicyOpen = !ciPolicyOpen)}
-							>{$t("contracts.change")}</Button
-						>
+						<!-- Same treatment as the rent/deposit edit: an icon that reads as a
+						     button, flipping to a check while the fields are open. -->
+						<Tooltip.Root>
+							<Tooltip.Trigger>
+								{#snippet child({ props })}
+									<Button
+										{...props}
+										variant="outline"
+										size="icon-sm"
+										aria-label={$t(ciPolicyOpen ? "contracts.doneEditingTerms" : "contracts.change")}
+										onclick={() => (ciPolicyOpen = !ciPolicyOpen)}
+									>
+										{#if ciPolicyOpen}
+											<Check class="h-4 w-4" />
+										{:else}
+											<SlidersHorizontal class="h-4 w-4" />
+										{/if}
+									</Button>
+								{/snippet}
+							</Tooltip.Trigger>
+							<Tooltip.Content>
+								{$t(ciPolicyOpen ? "contracts.doneEditingTerms" : "contracts.change")}
+							</Tooltip.Content>
+						</Tooltip.Root>
 					</div>
 					{#if ciPolicyOpen}
 						<div class="mt-3 grid grid-cols-2 gap-4">

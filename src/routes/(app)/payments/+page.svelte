@@ -706,7 +706,7 @@
 								{#if visible.date !== false}<Table.Cell>{pm.date}</Table.Cell>{/if}
 								{#if visible.renter !== false}<Table.Cell>{pm.renter_name}</Table.Cell>{/if}
 								{#if visible.room !== false}<Table.Cell>{pm.room_name}</Table.Cell>{/if}
-								{#if visible.period !== false}<Table.Cell class="font-mono">{pm.bill_period}</Table.Cell>{/if}
+								{#if visible.period !== false}<Table.Cell>{pm.bill_period}</Table.Cell>{/if}
 								{#if visible.method !== false}<Table.Cell>{$t(`status.method.${pm.method}`)}</Table.Cell>{/if}
 								{#if visible.amount !== false}<Table.Cell class="text-right">{idr(pm.amount)}</Table.Cell>{/if}
 								<Table.Cell>

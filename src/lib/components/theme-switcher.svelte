@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount } from "svelte";
-	import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
 	import MonitorIcon from "@lucide/svelte/icons/monitor";
 	import MoonIcon from "@lucide/svelte/icons/moon";
 	import SunIcon from "@lucide/svelte/icons/sun";
@@ -11,14 +10,15 @@
 	import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
 
 	/**
-	 * The theme switch, in the two places the app offers it: a row above the account
-	 * block in the sidebar (reachable from every page) and a row of buttons in the
-	 * Settings card. Both write through `mode-watcher`, so they always agree.
+	 * The theme switch, in the two places the app offers it: an icon toggle above
+	 * the account block in the sidebar (reachable from every page) and a row of
+	 * buttons in the Settings card. Both write through `mode-watcher`, so they
+	 * always agree.
 	 */
 	let { variant = "row" }: { variant?: "row" | "buttons" } = $props();
 
 	// The stored preference, not the resolved theme: "System" stays its own answer
-	// while the OS happens to be dark, otherwise the menu could never offer it back.
+	// while the OS happens to be dark, otherwise the switch could never offer it back.
 	type ThemeChoice = "system" | "light" | "dark";
 
 	const modes: { value: ThemeChoice; labelKey: string; icon: LucideIcon }[] = [
@@ -38,6 +38,7 @@
 
 	const preference = $derived(mounted ? userPrefersMode.current : "system");
 	const active = $derived(modes.find((item) => item.value === preference) ?? modes[0]);
+	const next = $derived(modes[(modes.indexOf(active) + 1) % modes.length]);
 
 	function choose(value: ThemeChoice) {
 		// `resetMode` is how mode-watcher stores "follow the OS"; `setMode("system")`
@@ -48,42 +49,22 @@
 </script>
 
 {#if variant === "row"}
-	<DropdownMenu.Root>
-		<DropdownMenu.Trigger>
-			{#snippet child({ props })}
-				<!-- A full-width row rather than a 32px icon in the header: the sidebar is
-				     256px wide and every inline control there truncates the boarding-house
-				     name or the signed-in email. A row costs height, which the nav has. -->
-				<button
-					{...props}
-					class="flex w-full items-center gap-3 px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-					aria-label={$t("theme.rowAria", { values: { name: $t(active.labelKey) } })}
-				>
-					<active.icon class="h-4 w-4 shrink-0 opacity-70" />
-					{$t("theme.label")}
-					<span class="ml-auto truncate text-xs">{$t(active.labelKey)}</span>
-					<ChevronDownIcon class="h-3.5 w-3.5 shrink-0 opacity-70" />
-				</button>
-			{/snippet}
-		</DropdownMenu.Trigger>
-		<DropdownMenu.Content align="start" class="w-44">
-			<DropdownMenu.RadioGroup
-				aria-label={$t("theme.label")}
-				value={preference}
-				onValueChange={(value) => choose(value as ThemeChoice)}
-			>
-				{#each modes as item}
-					<DropdownMenu.RadioItem value={item.value} closeOnSelect>
-						<item.icon class="h-4 w-4" />
-						{$t(item.labelKey)}
-					</DropdownMenu.RadioItem>
-				{/each}
-			</DropdownMenu.RadioGroup>
-		</DropdownMenu.Content>
-	</DropdownMenu.Root>
+	<!-- One icon toggle instead of a menu: the icon shows the current preference,
+	     one click cycles to the next (system → light → dark → system), and the
+	     title/aria label names both. -->
+	<Button
+		variant="ghost"
+		size="icon-sm"
+		class="text-muted-foreground hover:text-foreground"
+		title={$t("theme.label") + ": " + $t(active.labelKey) + " → " + $t(next.labelKey)}
+		aria-label={$t("theme.rowAria", { values: { name: $t(active.labelKey) } })}
+		onclick={() => choose(next.value)}
+	>
+		<active.icon class="h-4 w-4" />
+	</Button>
 {:else}
 	<div class="flex flex-wrap gap-2" role="group" aria-label={$t("theme.label")}>
-		{#each modes as item}
+		{#each modes as item (item.value)}
 			{@const selected = preference === item.value}
 			<!-- The selected choice fills with `primary`, the same mark the sidebar uses
 			     for the active page: outline-vs-secondary was too faint to read in dark. -->

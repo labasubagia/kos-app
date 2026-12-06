@@ -4,6 +4,7 @@
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { Button } from "$lib/components/ui/button/index.js";
+	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 	import { moveSort, addSort, removeSort, toggleSortDir, clearSorts, type SortDir, type SortState } from "$lib/sorting";
 
 	interface SortOption {
@@ -25,13 +26,23 @@
 <Popover>
 	<PopoverTrigger>
 		{#snippet child({ props })}
-			<Button variant="outline" size="sm" {...props} class="gap-2">
-				<ArrowUpDown class="h-4 w-4" />
-				{$t("list.sort.button")}
-				{#if sorts.length > 0}
-					<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">{sorts.length}</Badge>
-				{/if}
-			</Button>
+			<Tooltip.Root>
+				<Tooltip.Trigger>
+					{#snippet child({ props })}
+						<!-- Icon-only with a hover tooltip, like the row actions; the
+						     active sort count rides as a small superscript badge. -->
+						<Button variant="outline" size="icon-sm" {...props} class="relative" aria-label={$t("list.sort.button")}>
+							<ArrowUpDown class="h-4 w-4" />
+							{#if sorts.length > 0}
+								<Badge variant="secondary" class="absolute -top-1 -right-1 h-4 min-w-4 px-1 text-[10px] leading-none">
+									{sorts.length}
+								</Badge>
+							{/if}
+						</Button>
+					{/snippet}
+				</Tooltip.Trigger>
+				<Tooltip.Content>{$t("list.sort.button")}</Tooltip.Content>
+			</Tooltip.Root>
 		{/snippet}
 	</PopoverTrigger>
 	<PopoverContent class="w-80 p-4" side="bottom" align="end">

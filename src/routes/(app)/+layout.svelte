@@ -268,7 +268,7 @@
 			{/each}
 		</nav>
 		<Separator.Root />
-		<div class="space-y-1 p-3">
+		<div class="flex items-center gap-1 px-3 py-2">
 			<LanguageSwitcher />
 			<ThemeSwitcher />
 		</div>

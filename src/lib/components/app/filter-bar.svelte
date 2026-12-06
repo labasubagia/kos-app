@@ -5,9 +5,10 @@
 	// active filter count; only the shell moves here.
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { Button } from "$lib/components/ui/button/index.js";
+	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 	import { Label } from "$lib/components/ui/label/index.js";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
-	import { Filter, X } from "@lucide/svelte";
+	import { Filter, Search, X } from "@lucide/svelte";
 	import { t } from "svelte-i18n";
 	import type { Snippet } from "svelte";
 	import type { SortState } from "$lib/sorting";
@@ -55,22 +56,43 @@
 		{@render leading?.()}
 
 		{#if searchField}
-			<!-- Dense row: the Filter/Sort/Columns buttons are size="sm" (h-8), so the
-			     search field matches rather than sitting at the default h-10. -->
-			<div class="w-full sm:w-56 [&_input]:h-8">{@render searchField()}</div>
+			<!-- Dense row: the Filter/Sort/Columns buttons are size="icon-sm" (h-8), so the
+			     search field matches rather than sitting at the default h-10. The search
+			     icon sits inside the field on the right; `[&_input]` beats the input's
+			     own px-3 so the placeholder text never runs under it. -->
+			<div class="relative w-full sm:w-56 [&_input]:h-8 [&_input]:pr-9">
+				{@render searchField()}
+				<Search
+					class="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+					aria-hidden="true"
+				/>
+			</div>
 		{/if}
 
 		{#if fields}
 			<Popover>
 				<PopoverTrigger>
 					{#snippet child({ props })}
-						<Button variant="outline" size="sm" {...props} class="gap-2">
-							<Filter class="h-4 w-4" />
-							{$t("list.filter")}
-							{#if activeFilters}
-								<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">{activeCount}</Badge>
-							{/if}
-						</Button>
+						<!-- Icon-only with a hover tooltip, like the row actions; the active
+						     count rides as a small superscript badge. -->
+						<Tooltip.Root>
+							<Tooltip.Trigger>
+								{#snippet child({ props })}
+									<Button variant="outline" size="icon-sm" {...props} class="relative" aria-label={$t("list.filter")}>
+										<Filter class="h-4 w-4" />
+										{#if activeFilters && activeCount > 0}
+											<Badge
+												variant="secondary"
+												class="absolute -top-1 -right-1 h-4 min-w-4 px-1 text-[10px] leading-none"
+											>
+												{activeCount}
+											</Badge>
+										{/if}
+									</Button>
+								{/snippet}
+							</Tooltip.Trigger>
+							<Tooltip.Content>{$t("list.filter")}</Tooltip.Content>
+						</Tooltip.Root>
 					{/snippet}
 				</PopoverTrigger>
 				<PopoverContent class="w-80 p-4" side="bottom" align="end">

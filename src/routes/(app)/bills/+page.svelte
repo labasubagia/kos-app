@@ -663,9 +663,9 @@
 	{/snippet}
 
 	{#snippet billRow(b: Bill)}
-		{#if visible.period !== false}<Table.Cell class="px-1.5 py-2 font-mono tabular-nums">{b.period}</Table.Cell>{/if}
+		{#if visible.period !== false}<Table.Cell class="px-1.5 py-3 tabular-nums">{b.period}</Table.Cell>{/if}
 		{#if visible.renter !== false}
-			<Table.Cell class="px-1.5 py-2">
+			<Table.Cell class="px-1.5 py-3">
 				<p class="truncate font-medium" title={b.renter_name}>{b.renter_name}</p>
 				<p class="truncate text-xs text-muted-foreground sm:hidden" title={`${b.room_name} · due ${b.due_date}`}>
 					{b.room_name} · due {b.due_date}
@@ -673,35 +673,35 @@
 			</Table.Cell>
 		{/if}
 		{#if visible.location !== false}<Table.Cell
-				class="hidden truncate px-1.5 py-2 xl:table-cell"
+				class="hidden truncate px-1.5 py-3 xl:table-cell"
 				title={b.location_name || "-"}>{b.location_name || "-"}</Table.Cell
 			>{/if}
 		{#if visible.building !== false}<Table.Cell
-				class="hidden truncate px-1.5 py-2 xl:table-cell"
+				class="hidden truncate px-1.5 py-3 xl:table-cell"
 				title={b.building_name || "-"}>{b.building_name || "-"}</Table.Cell
 			>{/if}
-		{#if visible.room !== false}<Table.Cell class="hidden truncate px-1.5 py-2 sm:table-cell" title={b.room_name}
+		{#if visible.room !== false}<Table.Cell class="hidden truncate px-1.5 py-3 sm:table-cell" title={b.room_name}
 				>{b.room_name}</Table.Cell
 			>{/if}
-		{#if visible.due !== false}<Table.Cell class="hidden px-1.5 py-2 tabular-nums md:table-cell"
+		{#if visible.due !== false}<Table.Cell class="hidden px-1.5 py-3 tabular-nums md:table-cell"
 				>{b.due_date}</Table.Cell
 			>{/if}
-		{#if visible.amount !== false}<Table.Cell class="hidden px-1.5 py-2 text-right tabular-nums md:table-cell"
+		{#if visible.amount !== false}<Table.Cell class="hidden px-1.5 py-3 text-right tabular-nums md:table-cell"
 				>{formatIDR(b.amount)}</Table.Cell
 			>{/if}
 		{#if visible.paid !== false}<Table.Cell
-				class="hidden px-1.5 py-2 text-right tabular-nums text-muted-foreground xl:table-cell"
+				class="hidden px-1.5 py-3 text-right tabular-nums text-muted-foreground xl:table-cell"
 				>{formatIDR(b.paid)}</Table.Cell
 			>{/if}
-		{#if visible.balance !== false}<Table.Cell class="px-1.5 py-2 text-right font-medium tabular-nums"
+		{#if visible.balance !== false}<Table.Cell class="px-1.5 py-3 text-right font-medium tabular-nums"
 				>{formatIDR(b.balance)}</Table.Cell
 			>{/if}
 		{#if visible.status !== false}
-			<Table.Cell class="hidden px-1.5 py-2 sm:table-cell">
+			<Table.Cell class="hidden px-1.5 py-3 sm:table-cell">
 				<Badge variant={statusVariant[b.status]} class="capitalize">{$t(`status.bill.${b.status}`)}</Badge>
 			</Table.Cell>
 		{/if}
-		<Table.Cell class="px-1.5 py-2">
+		<Table.Cell class="px-1.5 py-3">
 			<RowActions
 				actions={[
 					{
@@ -748,12 +748,12 @@
 						<Table.Row>
 							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
 								<Table.Cell
-									class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 py-2 text-right" : "px-1.5 py-2"}
+									class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 py-3 text-right" : "px-1.5 py-3"}
 								>
 									<Skeleton class="h-4 w-16" />
 								</Table.Cell>
 							{/each}
-							<Table.Cell class="px-1.5 py-2"><RowActionsSkeleton count={2} /></Table.Cell>
+							<Table.Cell class="px-1.5 py-3"><RowActionsSkeleton count={2} /></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>
@@ -801,12 +801,12 @@
 						<Table.Row>
 							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
 								<Table.Cell
-									class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 py-2 text-right" : "px-1.5 py-2"}
+									class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 py-3 text-right" : "px-1.5 py-3"}
 								>
 									<Skeleton class="h-4 w-16" />
 								</Table.Cell>
 							{/each}
-							<Table.Cell class="px-1.5 py-2"><RowActionsSkeleton count={2} /></Table.Cell>
+							<Table.Cell class="px-1.5 py-3"><RowActionsSkeleton count={2} /></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>
