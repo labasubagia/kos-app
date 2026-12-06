@@ -15,7 +15,7 @@ deploy.
 |---|---|---|---|---|---|
 | **Unit** | `tests/unit/**` | nothing | pure functions in `src/lib/logic/**`, `src/lib/list-*.ts`, catalogs, formatters | Postgres, a browser, `$lib/data/**`, `src/routes/**` | `list-page.test.ts` — paging state machine |
 | **Integration** | `tests/integration/**` | local Supabase (SQL + RPC, no browser) | tables, views, constraints, RLS, RPCs | a browser, `@playwright/test` | `rls-isolation.test.ts` — cross-tenant reads |
-| **E2E** | `e2e/**` | the built app + local Supabase in Chromium | everything a visitor can do: hydration, dialogs, navigation, `localStorage`, ARIA | mocks of our own backend, sleeps, geometry | `stale-response.spec.ts` — the last-request-wins wiring |
+| **E2E** | `e2e/**` | the app (CI serves the prerendered `build/`, a local run uses `vite dev`) + local Supabase, in Chromium | everything a visitor can do: hydration, dialogs, navigation, `localStorage`, ARIA | mocks of our own backend, sleeps, geometry | `stale-response.spec.ts` — the last-request-wins wiring |
 
 Two extra kinds of unit test are deliberately unusual: `e2e-image-pin.test.ts` and
 `test-conventions.test.ts` read repository files instead of importing modules.
@@ -94,7 +94,10 @@ Tiered on purpose — the cheaper selector is also the accessibility assertion.
 3. **Never**: a CSS class, `nth-child`, XPath outside `e2e/support/harness.ts`, or
    a success toast as proof a write happened — the toast auto-dismisses and its
    copy changes. Wait for the RPC response or the durable row instead.
-4. Every `data-testid` a spec references must exist in `src/`. A dead test id is a
+4. A bare element selector (`tbody tr`) is tolerated for table structure, where no
+   role distinguishes one row's content from another's — but never combined with a
+   class or an index.
+5. Every `data-testid` a spec references must exist in `src/`. A dead test id is a
    test that will fail for the wrong reason after a rename. The id is also required
    to be a literal: an interpolated `data-testid={…}` cannot be checked and looks
    covered when it is not. ⚙
