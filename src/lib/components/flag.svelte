@@ -13,7 +13,7 @@
      never from the graphic itself. -->
 {#if locale === "id"}
 	<span
-		class="ring-border inline-flex shrink-0 overflow-hidden rounded-[2px] ring-1 [&_svg]:block [&_svg]:h-full [&_svg]:w-full {className}"
+		class="inline-flex shrink-0 overflow-hidden rounded-[2px] [&_svg]:block [&_svg]:h-full [&_svg]:w-full {className}"
 		aria-hidden="true"
 	>
 		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40">
@@ -23,7 +23,7 @@
 	</span>
 {:else if locale === "en"}
 	<span
-		class="ring-border inline-flex shrink-0 overflow-hidden rounded-[2px] ring-1 [&_svg]:block [&_svg]:h-full [&_svg]:w-full {className}"
+		class="inline-flex shrink-0 overflow-hidden rounded-[2px] [&_svg]:block [&_svg]:h-full [&_svg]:w-full {className}"
 		aria-hidden="true"
 	>
 		<!-- Simplified Union Jack: the usual three-cross layout at small sizes. -->
