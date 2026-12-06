@@ -70,6 +70,9 @@
 		<span class="text-sm whitespace-nowrap text-muted-foreground tabular-nums" data-testid="pagination-page">
 			{$t("list.pagination.pageOf", { values: { page, pages } })}
 		</span>
+		<!-- Prev/next are icon-only with the app tooltip; a disabled control
+		     fires no pointer events, so the native `title` covers that case and
+		     is dropped everywhere else to avoid two hints at once. -->
 		<Tooltip.Root>
 			<Tooltip.Trigger>
 				{#snippet child({ props })}
@@ -80,6 +83,7 @@
 						onclick={() => go(page - 1)}
 						disabled={disabled || page <= 1}
 						aria-label={$t("list.pagination.previousPage")}
+						title={disabled || page <= 1 ? $t("list.pagination.previousPage") : undefined}
 					>
 						<ChevronLeft class="h-4 w-4" />
 					</Button>
@@ -97,6 +101,7 @@
 						onclick={() => go(page + 1)}
 						disabled={disabled || page >= pages}
 						aria-label={$t("list.pagination.nextPage")}
+						title={disabled || page >= pages ? $t("list.pagination.nextPage") : undefined}
 					>
 						<ChevronRight class="h-4 w-4" />
 					</Button>

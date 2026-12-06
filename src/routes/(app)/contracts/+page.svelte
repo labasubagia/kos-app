@@ -662,7 +662,7 @@
 							{#if visible.renter !== false}<Table.Cell class="font-medium">{c.renter_name}</Table.Cell>{/if}
 							{#if visible.room !== false}
 								<!-- Room name only, like every other table; the full
-											     location - building - room path stays on hover. -->
+											     location – building – room path stays on hover. -->
 								<Table.Cell title={contractPlace(c)}>{c.room_name}</Table.Cell>
 							{/if}
 							{#if visible.start !== false}<Table.Cell>{c.start_date}</Table.Cell>{/if}
