@@ -56,6 +56,7 @@
 | Event | Suite |
 |---|---|
 | `pull_request` push (`opened`, `synchronize`, `reopened`, `ready_for_review`) | full suite — the verdict on every head |
+| docs-only PR (nothing outside `**/*.md`, `docs/`, `.github/ISSUE_TEMPLATE/`, `supabase/seed-demo.mjs`) | suite skipped — the workflow still starts, so the required `e2e` check reports `success` instead of hanging pending |
 | `push` to `main` | full suite — the same check the PR passed, re-run on the deployed tree |
 | label `e2e-debug` | full suite with `DEBUG=pw:api` |
 | `merge_group` (merge queue) | full suite — the gate that actually blocks a merge |
@@ -64,7 +65,15 @@
 
 There is no smoke subset. The suite is ~2 min of a ~3.5 min job on a warm
 stack; the stack, not the tests, is the rest, so a grep split hid coverage
-without buying time. Draft and docs-only changes run nothing (`paths-ignore`).
+without buying time. Draft changes run nothing.
+
+**Docs-only changes skip the suite, they do not skip the workflow.** `e2e` is a
+required check, and a workflow filtered out by `paths-ignore` never creates its
+check, which leaves the PR blocked forever (#262, seen on #259). So the
+`pull_request` trigger has no path filter: a `changes` job diffs the PR range
+against the same ignore list and the `e2e` job is skipped by `if` when nothing
+outside it changed. A job skipped that way reports `success`, and the run summary
+says why. Keep `push: main` filtered — a docs-only commit there gates nothing.
 
 ### Local stacks: dev, and e2e that cannot touch it
 
