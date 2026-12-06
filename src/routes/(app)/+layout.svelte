@@ -46,22 +46,64 @@
 	});
 
 	// `labelKey` rather than `label`: the name is looked up per render, so the
-	// sidebar follows a language switch without a reload.
-	const nav: { route: Path; labelKey: string; icon: LucideIcon; ownerOnly?: boolean }[] = [
-		{ route: "dashboard", labelKey: "app.nav.dashboard", icon: LayoutDashboard },
-		{ route: "finance", labelKey: "app.nav.finance", icon: ChartLine },
-		{ route: "locations", labelKey: "app.nav.locations", icon: MapPin },
-		{ route: "buildings", labelKey: "app.nav.buildings", icon: Building2 },
-		{ route: "rooms", labelKey: "app.nav.rooms", icon: DoorOpen },
-		{ route: "timeline", labelKey: "app.nav.timeline", icon: ChartGantt },
-		{ route: "renters", labelKey: "app.nav.renters", icon: Users },
-		{ route: "contracts", labelKey: "app.nav.contracts", icon: FileText },
-		{ route: "bills", labelKey: "app.nav.bills", icon: Receipt },
-		{ route: "payments", labelKey: "app.nav.payments", icon: Wallet },
-		{ route: "expenses", labelKey: "app.nav.expenses", icon: CircleDollarSign },
-		{ route: "members", labelKey: "app.nav.members", icon: UserCog, ownerOnly: true },
-		{ route: "settings", labelKey: "app.nav.settings", icon: Settings, ownerOnly: true },
+	// sidebar follows a language switch without a reload. The groups follow the
+	// data model the pages share: what the workspace reports, what it owns,
+	// who lives in it, what money moves, and the workspace itself. Each group holds
+	// at most four items, so no heading costs more than one line of scanning.
+	type NavItem = { route: Path; labelKey: string; icon: LucideIcon; ownerOnly?: boolean };
+	type NavGroup = { labelKey: string; items: NavItem[] };
+
+	const navGroups: NavGroup[] = [
+		{
+			labelKey: "app.nav.group.overview",
+			items: [
+				{ route: "dashboard", labelKey: "app.nav.dashboard", icon: LayoutDashboard },
+				{ route: "finance", labelKey: "app.nav.finance", icon: ChartLine },
+			],
+		},
+		{
+			labelKey: "app.nav.group.property",
+			items: [
+				{ route: "locations", labelKey: "app.nav.locations", icon: MapPin },
+				{ route: "buildings", labelKey: "app.nav.buildings", icon: Building2 },
+				{ route: "rooms", labelKey: "app.nav.rooms", icon: DoorOpen },
+				{ route: "timeline", labelKey: "app.nav.timeline", icon: ChartGantt },
+			],
+		},
+		{
+			labelKey: "app.nav.group.people",
+			items: [
+				{ route: "renters", labelKey: "app.nav.renters", icon: Users },
+				{ route: "contracts", labelKey: "app.nav.contracts", icon: FileText },
+			],
+		},
+		{
+			labelKey: "app.nav.group.money",
+			items: [
+				{ route: "bills", labelKey: "app.nav.bills", icon: Receipt },
+				{ route: "payments", labelKey: "app.nav.payments", icon: Wallet },
+				{ route: "expenses", labelKey: "app.nav.expenses", icon: CircleDollarSign },
+			],
+		},
+		{
+			labelKey: "app.nav.group.workspace",
+			items: [
+				{ route: "members", labelKey: "app.nav.members", icon: UserCog, ownerOnly: true },
+				{ route: "settings", labelKey: "app.nav.settings", icon: Settings, ownerOnly: true },
+			],
+		},
 	];
+
+	// An admin sees the workspace group empty, and a heading over nothing is a dead
+	// end in the list, so drop empty groups instead of rendering them.
+	const visibleNavGroups = $derived(
+		navGroups
+			.map((group) => ({
+				...group,
+				items: group.items.filter((item) => !item.ownerOnly || $tenant?.role === "owner"),
+			}))
+			.filter((group) => group.items.length > 0),
+	);
 
 	// Tag <html> while the app shell is mounted: app.css then stops the document
 	// from scrolling on desktop, so only the shell's <main> scrolls and a tall
@@ -192,23 +234,37 @@
 			</button>
 		</div>
 		<Separator.Root />
-		<nav class="soft-scrollbar flex-1 space-y-1 overflow-y-auto p-3">
-			{#each nav as item}
-				{#if !item.ownerOnly || $tenant?.role === "owner"}
-					<a
-						href={resolve(item.route)}
-						onclick={closeMobileSidebar}
-						aria-current={isActive(item.route) ? "page" : undefined}
-						class="group flex items-center gap-3 px-3 py-2 text-sm font-medium transition-all duration-150 {isActive(
-							item.route,
-						)
-							? 'bg-primary text-primary-foreground'
-							: 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}"
+		<nav class="soft-scrollbar flex-1 overflow-y-auto p-3">
+			{#each visibleNavGroups as group, index (group.labelKey)}
+				<div class="pb-3 last:pb-0">
+					<p
+						id="nav-group-{index}"
+						class="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
 					>
-						<item.icon class="h-4 w-4 shrink-0 {isActive(item.route) ? '' : 'opacity-70 group-hover:opacity-100'}" />
-						{item.labelKey ? $t(item.labelKey) : item.route}
-					</a>
-				{/if}
+						{$t(group.labelKey)}
+					</p>
+					<ul class="space-y-1" aria-labelledby="nav-group-{index}">
+						{#each group.items as item (item.route)}
+							<li>
+								<a
+									href={resolve(item.route)}
+									onclick={closeMobileSidebar}
+									aria-current={isActive(item.route) ? "page" : undefined}
+									class="group flex items-center gap-3 px-3 py-2 text-sm font-medium transition-all duration-150 {isActive(
+										item.route,
+									)
+										? 'bg-primary text-primary-foreground'
+										: 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}"
+								>
+									<item.icon
+										class="h-4 w-4 shrink-0 {isActive(item.route) ? '' : 'opacity-70 group-hover:opacity-100'}"
+									/>
+									{$t(item.labelKey)}
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</div>
 			{/each}
 		</nav>
 		<Separator.Root />

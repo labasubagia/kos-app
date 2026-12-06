@@ -28,6 +28,13 @@ export const en = {
 			expenses: "Expenses",
 			members: "Members",
 			settings: "Settings",
+			group: {
+				overview: "Overview",
+				property: "Property",
+				people: "People",
+				money: "Money",
+				workspace: "Workspace",
+			},
 		},
 		businessDate: {
 			title: "Could not load the business date",

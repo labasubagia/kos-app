@@ -31,6 +31,13 @@ export const id: Messages = {
 			expenses: "Pengeluaran",
 			members: "Anggota",
 			settings: "Pengaturan",
+			group: {
+				overview: "Ringkasan",
+				property: "Properti",
+				people: "Penghuni",
+				money: "Transaksi",
+				workspace: "Ruang kerja",
+			},
 		},
 		businessDate: {
 			title: "Tanggal bisnis gagal dimuat",
