@@ -10,8 +10,7 @@ ensureCreds();
 // month's own income must move `Balance` without touching the carried-in figure.
 test("cash flow carries the previous balance into the selected month", async ({ page, own }) => {
 	const c = own.client;
-	const { data: member } = await c.from("memberships").select("tenant_id").limit(1).single();
-	const tenantId = member!.tenant_id as string;
+	const tenantId = own.tenantId;
 
 	const start = monthDate(-2);
 	const month = isoPeriod(start);
