@@ -132,7 +132,7 @@ Tiered on purpose — the cheaper selector is also the accessibility assertion.
 
 - `e2e/timeline.spec.ts`, `e2e/finance.spec.ts` — geometry assertions
   (`boundingBox`) that belong to a visual test.
-- `e2e/timeline.spec.ts`, `e2e/dashboard-period.spec.ts`,
+- `e2e/timeline.spec.ts`, `e2e/finance.spec.ts`, `e2e/dashboard-period.spec.ts`,
   `e2e/dashboard-cashflow.spec.ts`, `e2e/pagination.spec.ts`,
   `e2e/payments-contract-card.spec.ts`, `e2e/user-paid-billing-*.spec.ts` —
   assertions a lower level can decide, in the order of the decision rule above.
