@@ -26,4 +26,4 @@
 - [x] End-to-end test of check-in → bill → pay → check-out: `e2e/user-paid-billing-full.spec.ts` / `user-paid-billing-partial.spec.ts` (Playwright, local Supabase in CI) plus the vitest DB flows in `tests/integration/`.
 
 ## After release
-- P2 (optional): reminders, then multi-property.
+- P2 (optional): reminders, then multi-property — reopening the one-workspace-per-user rule has four preconditions, listed in `docs/02-business-rules.md` → *Workspace model*.
