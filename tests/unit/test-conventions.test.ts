@@ -28,11 +28,17 @@ const read = (file: string): string => readFileSync(file, "utf8");
 
 const suite = files(E2E, ".ts").map(read).join("\n");
 
-/** `getByTestId("x")`, `data-testid="x"` and `[data-testid=x]` in the suite. */
+/**
+ * `getByTestId("x")`, `data-testid="x"` and `[data-testid=x]` in the suite.
+ *
+ * The charset is deliberately wide (`[^"'\]\s]+`): matching only kebab-case would
+ * drop a badly named id before either check below could report it, and the
+ * kebab-case test could then never fail.
+ */
 function referencedTestIds(): string[] {
 	const ids = new Set<string>();
-	for (const match of suite.matchAll(/getByTestId\(\s*["']([a-z0-9-]+)["']\s*\)/g)) ids.add(match[1]);
-	for (const match of suite.matchAll(/data-testid=(?:"|\[)?"?([a-z0-9-]+)/g)) ids.add(match[1]);
+	for (const match of suite.matchAll(/getByTestId\(\s*["']([^"']+)["']\s*\)/g)) ids.add(match[1]);
+	for (const match of suite.matchAll(/data-testid=(?:"|\[)?"?([^"'\]\s]+)/g)) ids.add(match[1]);
 	return [...ids].toSorted();
 }
 
@@ -40,7 +46,7 @@ describe("e2e test ids", () => {
 	it("spells them literally", () => {
 		// `data-testid={` + template literal would slip past the scan below and look
 		// covered while it is not.
-		const dynamic = files(E2E, ".ts").filter((file) => /data-testid=[$`{]/.test(read(file)));
+		const dynamic = files(E2E, ".ts").filter((file) => /data-testid=[$`{]|getByTestId\(\s*`/.test(read(file)));
 		expect(dynamic, "write the id as a literal so this check can see it").toEqual([]);
 	});
 
