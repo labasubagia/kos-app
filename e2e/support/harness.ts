@@ -82,20 +82,28 @@ export async function expectAppShell(page: Page): Promise<void> {
  * first request of a session, which a sign-in would report as a credential error.
  * The probe is retried because it only asks the host a question; the form below is
  * not retried, because a click that has to be clicked twice is the flake this file
- * exists to keep out of the specs.
+ * exists to keep out of the specs. The retries have to be spaced: the hand-rolled
+ * loop this replaces fired five fetches in the same millisecond, so "retried" only
+ * meant "asked five times before the network was up".
  */
 async function warmAuthPath(page: Page): Promise<void> {
-	for (let attempt = 0; attempt < 5; attempt += 1) {
-		const reachable = await page.evaluate(
-			(url) =>
-				fetch(`${url}/auth/v1/health`)
-					.then((r) => r.ok)
-					.catch(() => false),
-			SUPABASE_URL,
-		);
-		if (reachable) return;
-	}
-	throw new Error("auth host never answered its health check");
+	await expect
+		.poll(
+			() =>
+				page.evaluate(
+					(url) =>
+						fetch(`${url}/auth/v1/health`)
+							.then((r) => r.ok)
+							.catch(() => false),
+					SUPABASE_URL,
+				),
+			{
+				message: "auth host never answered /auth/v1/health",
+				timeout: 15_000,
+				intervals: [100, 250, 500, 1_000, 2_000],
+			},
+		)
+		.toBe(true);
 }
 
 /**
