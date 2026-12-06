@@ -247,8 +247,9 @@
 		{/snippet}
 		{#snippet fields()}
 			<div>
-				<Label class="text-sm font-medium">{$t("field.location")}</Label>
+				<Label for="bd-location" class="text-sm font-medium">{$t("field.location")}</Label>
 				<FilterCombobox
+					id="bd-location"
 					bind:value={filterLocation}
 					items={[
 						{ value: "", label: $t("common.allLocations") },

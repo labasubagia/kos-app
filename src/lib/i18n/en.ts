@@ -468,6 +468,8 @@ export const en = {
 			required: "Renter, room, start date and rent are required",
 			endAfterStart: "End date must be after start date",
 			newEndRequired: "New end date required",
+			graceDays: "Grace days must be a whole number between 0 and {max}",
+			lateFee: "Late fee must be zero or more",
 		},
 		checkedIn: "Checked in",
 		extended: "Contract extended",

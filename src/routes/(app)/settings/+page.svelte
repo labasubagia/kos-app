@@ -12,12 +12,10 @@
 	import { t } from "svelte-i18n";
 	import ThemeSwitcher from "$lib/components/theme-switcher.svelte";
 	import LanguageSwitcher from "$lib/components/language-switcher.svelte";
+	import { MAX_GRACE_DAYS, MAX_INCOMING_DAYS, MAX_NAME_LENGTH } from "$lib/logic/limits";
 
-	const MAX_NAME_LENGTH = 255;
-	// Mirrors the tenants.invoice_incoming_days check constraint.
-	const MAX_INCOMING_DAYS = 90;
+	// MAX_INCOMING_DAYS mirrors the tenants.invoice_incoming_days check constraint.
 	const DEFAULT_INCOMING_DAYS = 7;
-	const MAX_GRACE_DAYS = 365;
 
 	let formName = $state("");
 	let incomingDays = $state<number | null>(DEFAULT_INCOMING_DAYS);
@@ -187,7 +185,7 @@
 			<Separator.Root />
 
 			<div class="grid grid-cols-2 gap-4">
-				<div class="grid gap-2">
+				<div class="grid content-start gap-2">
 					<Label.Root for="grace-days">{$t("settings.grace.label")}</Label.Root>
 					<Input.Root
 						id="grace-days"
@@ -199,7 +197,7 @@
 					/>
 					<p class="text-xs text-muted-foreground">{$t("settings.grace.note")}</p>
 				</div>
-				<div class="grid gap-2">
+				<div class="grid content-start gap-2">
 					<Label.Root for="late-fee">{$t("settings.lateFee.label")}</Label.Root>
 					<Input.Root
 						id="late-fee"

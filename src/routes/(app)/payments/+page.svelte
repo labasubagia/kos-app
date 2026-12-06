@@ -546,20 +546,22 @@
 		{/snippet}
 		{#snippet fields()}
 			<div>
-				<Label class="text-sm font-medium">{$t("field.month")}</Label>
-				<MonthFilter bind:value={month} onchange={() => list.resetPage()} class="w-full" />
+				<Label for="pay-f-month" class="text-sm font-medium">{$t("field.month")}</Label>
+				<MonthFilter id="pay-f-month" bind:value={month} onchange={() => list.resetPage()} class="w-full" />
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("field.renter")}</Label>
+				<Label for="pay-f-renter" class="text-sm font-medium">{$t("field.renter")}</Label>
 				<FilterCombobox
+					id="pay-f-renter"
 					bind:value={filterRenter}
 					items={[{ value: "", label: $t("common.allRenters") }, ...renterNames.map((n) => ({ value: n, label: n }))]}
 					placeholder={$t("common.allRenters")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("field.location")}</Label>
+				<Label for="pay-f-location" class="text-sm font-medium">{$t("field.location")}</Label>
 				<FilterCombobox
+					id="pay-f-location"
 					bind:value={filterLocation}
 					items={[
 						{ value: "", label: $t("common.allLocations") },
@@ -569,8 +571,9 @@
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("field.building")}</Label>
+				<Label for="pay-f-building" class="text-sm font-medium">{$t("field.building")}</Label>
 				<FilterCombobox
+					id="pay-f-building"
 					bind:value={filterBuilding}
 					items={[
 						{ value: "", label: $t("common.allBuildings") },
@@ -580,16 +583,18 @@
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("field.room")}</Label>
+				<Label for="pay-f-room" class="text-sm font-medium">{$t("field.room")}</Label>
 				<FilterCombobox
+					id="pay-f-room"
 					bind:value={filterRoom}
 					items={[{ value: "", label: $t("common.allRooms") }, ...paymentRooms.map((r) => ({ value: r, label: r }))]}
 					placeholder={$t("common.allRooms")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("field.period")}</Label>
+				<Label for="pay-f-period" class="text-sm font-medium">{$t("field.period")}</Label>
 				<FilterCombobox
+					id="pay-f-period"
 					bind:value={filterPeriod}
 					items={[
 						{ value: "", label: $t("payments.allPeriods") },
@@ -599,8 +604,9 @@
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("payments.method")}</Label>
+				<Label for="pay-f-method" class="text-sm font-medium">{$t("payments.method")}</Label>
 				<FilterCombobox
+					id="pay-f-method"
 					bind:value={filterMethod}
 					items={[
 						{ value: "", label: $t("payments.allMethods") },
@@ -825,23 +831,8 @@
 					</div>
 				</details>
 				<div class="grid grid-cols-2 gap-4">
-					<div class="grid gap-2">
-						<div class="flex flex-wrap items-baseline justify-between gap-2">
-							<Label for="pay-amount">{$t("payments.amountIdr")}</Label>
-							{#if payFull > 0 && Number(payAmount ?? 0) !== payFull}
-								<button
-									type="button"
-									class="text-muted-foreground text-xs underline underline-offset-2 hover:text-foreground"
-									data-testid="pay-full"
-									onclick={() => {
-										payAmount = payFull;
-										payAmountDirty = false;
-									}}
-								>
-									{$t("payments.useFull", { values: { amount: idr(payFull) } })}
-								</button>
-							{/if}
-						</div>
+					<div class="grid content-start gap-2">
+						<Label for="pay-amount">{$t("payments.amountIdr")}</Label>
 						<Input.Root
 							id="pay-amount"
 							type="number"
@@ -850,9 +841,22 @@
 							oninput={() => (payAmountDirty = true)}
 							placeholder="0"
 						/>
+						{#if payFull > 0 && Number(payAmount ?? 0) !== payFull}
+							<button
+								type="button"
+								class="justify-self-start text-muted-foreground text-xs underline underline-offset-2 hover:text-foreground"
+								data-testid="pay-full"
+								onclick={() => {
+									payAmount = payFull;
+									payAmountDirty = false;
+								}}
+							>
+								{$t("payments.useFull", { values: { amount: idr(payFull) } })}
+							</button>
+						{/if}
 					</div>
-					<div class="grid gap-2">
-						<Label>{$t("payments.method")}</Label>
+					<div class="grid content-start gap-2">
+						<Label for="pay-method">{$t("payments.method")}</Label>
 						<Select
 							type="single"
 							bind:value={payMethod}
@@ -861,7 +865,7 @@
 								{ value: "transfer", label: $t("status.method.transfer") },
 							]}
 						>
-							<SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
+							<SelectTrigger id="pay-method" class="w-full"><SelectValue /></SelectTrigger>
 							<SelectContent>
 								<SelectItem value="cash" label={$t("status.method.cash")}>{$t("status.method.cash")}</SelectItem>
 								<SelectItem value="transfer" label={$t("status.method.transfer")}
@@ -872,13 +876,13 @@
 					</div>
 				</div>
 				<div class="grid grid-cols-2 gap-4">
-					<div class="grid gap-2">
-						<Label>{$t("field.date")}</Label>
-						<DatePicker bind:value={payDate} placeholder={$t("payments.selectPaymentDate")} />
+					<div class="grid content-start gap-2">
+						<Label for="pay-date">{$t("field.date")}</Label>
+						<DatePicker id="pay-date" bind:value={payDate} placeholder={$t("payments.selectPaymentDate")} />
 					</div>
-					<div class="grid gap-2">
-						<Label>{$t("payments.notesOptional")}</Label>
-						<Input.Root type="text" bind:value={payNotes} />
+					<div class="grid content-start gap-2">
+						<Label for="pay-notes">{$t("payments.notesOptional")}</Label>
+						<Input.Root id="pay-notes" type="text" bind:value={payNotes} />
 					</div>
 				</div>
 				{#if payBlockedReason}

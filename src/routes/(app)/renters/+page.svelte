@@ -286,16 +286,18 @@
 		{/snippet}
 		{#snippet fields()}
 			<div>
-				<Label.Root class="text-sm font-medium">{$t("field.email")}</Label.Root>
+				<Label.Root for="rn-email" class="text-sm font-medium">{$t("field.email")}</Label.Root>
 				<FilterCombobox
+					id="rn-email"
 					bind:value={filterEmail}
 					items={[{ value: "", label: $t("renters.allEmails") }, ...emailOptions.map((e) => ({ value: e, label: e }))]}
 					placeholder={$t("renters.allEmails")}
 				/>
 			</div>
 			<div>
-				<Label.Root class="text-sm font-medium">{$t("field.nik")}</Label.Root>
+				<Label.Root for="rn-nik" class="text-sm font-medium">{$t("field.nik")}</Label.Root>
 				<FilterCombobox
+					id="rn-nik"
 					bind:value={filterNik}
 					items={[{ value: "", label: $t("renters.allNik") }, ...nikOptions.map((n) => ({ value: n, label: n }))]}
 					placeholder={$t("renters.allNik")}
@@ -306,8 +308,9 @@
 				<Input.Root id="filter-notes" bind:value={notesInput} placeholder={$t("renters.notesContainPlaceholder")} />
 			</div>
 			<div>
-				<Label.Root class="text-sm font-medium">{$t("field.arrears")}</Label.Root>
+				<Label.Root for="rn-arrears" class="text-sm font-medium">{$t("field.arrears")}</Label.Root>
 				<FilterCombobox
+					id="rn-arrears"
 					bind:value={filterArrears}
 					items={[
 						{ value: "", label: $t("common.allRenters") },

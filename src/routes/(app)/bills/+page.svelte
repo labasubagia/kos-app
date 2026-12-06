@@ -534,16 +534,18 @@
 		{/snippet}
 		{#snippet fields()}
 			<div>
-				<Label class="text-sm font-medium">{$t("field.renter")}</Label>
+				<Label for="bl-renter" class="text-sm font-medium">{$t("field.renter")}</Label>
 				<FilterCombobox
+					id="bl-renter"
 					bind:value={filterRenter}
 					items={[{ value: "", label: $t("common.allRenters") }, ...renterNames.map((n) => ({ value: n, label: n }))]}
 					placeholder={$t("common.allRenters")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("field.location")}</Label>
+				<Label for="bl-location" class="text-sm font-medium">{$t("field.location")}</Label>
 				<FilterCombobox
+					id="bl-location"
 					bind:value={filterLocation}
 					items={[
 						{ value: "", label: $t("common.allLocations") },
@@ -553,8 +555,9 @@
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("field.building")}</Label>
+				<Label for="bl-building" class="text-sm font-medium">{$t("field.building")}</Label>
 				<FilterCombobox
+					id="bl-building"
 					bind:value={filterBuilding}
 					items={[
 						{ value: "", label: $t("common.allBuildings") },
@@ -564,16 +567,18 @@
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("field.room")}</Label>
+				<Label for="bl-room" class="text-sm font-medium">{$t("field.room")}</Label>
 				<FilterCombobox
+					id="bl-room"
 					bind:value={filterRoom}
 					items={[{ value: "", label: $t("common.allRooms") }, ...billRooms.map((r) => ({ value: r, label: r }))]}
 					placeholder={$t("common.allRooms")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("field.status")}</Label>
+				<Label for="bl-status" class="text-sm font-medium">{$t("field.status")}</Label>
 				<FilterCombobox
+					id="bl-status"
 					bind:value={filterStatus}
 					items={[
 						{ value: "", label: $t("common.allStatuses") },

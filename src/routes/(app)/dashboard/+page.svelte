@@ -430,13 +430,11 @@
 							<span class="flex items-center gap-2 text-sm text-muted-foreground"
 								><CircleDollarSign class="h-4 w-4 text-chart-2" /> {$t("dashboard.income")}</span
 							>
-							>
 							<span class="font-semibold">{idr(monthIncome)}</span>
 						</div>
 						<div class="flex items-center justify-between">
 							<span class="flex items-center gap-2 text-sm text-muted-foreground"
 								><Wallet class="h-4 w-4 text-destructive" /> {$t("dashboard.expenses")}</span
-							>
 							>
 							<span class="font-semibold">{idr(monthExpense)}</span>
 						</div>

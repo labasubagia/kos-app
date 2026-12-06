@@ -15,12 +15,14 @@
 		to = $bindable(""),
 		open = $bindable(false),
 		class: klass = "",
+		id = undefined,
 	}: {
 		from?: string;
 		to?: string;
 		/** Lets the page open the calendar from another control (the range menu). */
 		open?: boolean;
 		class?: string;
+		id?: string;
 	} = $props();
 
 	function isoToCal(iso: string): CalendarDate | undefined {

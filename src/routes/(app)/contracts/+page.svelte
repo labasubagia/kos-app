@@ -25,6 +25,7 @@
 	import { toast } from "svelte-sonner";
 	import { t } from "svelte-i18n";
 	import { depositRefund, isValidContractDates } from "$lib/logic/contracts";
+	import { MAX_GRACE_DAYS } from "$lib/logic/limits";
 	import { dueDateFor, formatIDR } from "$lib/logic/bills";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { type SortState } from "$lib/sorting";
@@ -375,6 +376,17 @@
 			toast.error($t("contracts.errors.newRenterRequired"));
 			return;
 		}
+		if (ciPolicyOverride) {
+			// Same range Settings enforces: the override must never widen it.
+			if (!Number.isInteger(ciGrace) || ciGrace < 0 || ciGrace > MAX_GRACE_DAYS) {
+				toast.error($t("contracts.errors.graceDays", { values: { max: MAX_GRACE_DAYS } }));
+				return;
+			}
+			if (ciLateFee === null || !Number.isFinite(ciLateFee) || ciLateFee < 0) {
+				toast.error($t("contracts.errors.lateFee"));
+				return;
+			}
+		}
 		if ((!ciNewRenter && !ciRenter) || !ciRoom || !ciStart || !ciRent) {
 			toast.error($t("contracts.errors.required"));
 			return;
@@ -520,16 +532,18 @@
 		{/snippet}
 		{#snippet fields()}
 			<div>
-				<Label class="text-sm font-medium">{$t("field.renter")}</Label>
+				<Label for="cf-renter" class="text-sm font-medium">{$t("field.renter")}</Label>
 				<FilterCombobox
+					id="cf-renter"
 					bind:value={filterRenter}
 					items={[{ value: "", label: $t("common.allRenters") }, ...renterNames.map((n) => ({ value: n, label: n }))]}
 					placeholder={$t("common.allRenters")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("field.location")}</Label>
+				<Label for="cf-location" class="text-sm font-medium">{$t("field.location")}</Label>
 				<FilterCombobox
+					id="cf-location"
 					bind:value={filterLocation}
 					items={[
 						{ value: "", label: $t("common.allLocations") },
@@ -539,8 +553,9 @@
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("field.building")}</Label>
+				<Label for="cf-building" class="text-sm font-medium">{$t("field.building")}</Label>
 				<FilterCombobox
+					id="cf-building"
 					bind:value={filterBuilding}
 					items={[
 						{ value: "", label: $t("common.allBuildings") },
@@ -550,17 +565,18 @@
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("field.room")}</Label>
+				<Label for="cf-room" class="text-sm font-medium">{$t("field.room")}</Label>
 				<FilterCombobox
+					id="cf-room"
 					bind:value={filterRoom}
 					items={[{ value: "", label: $t("common.allRooms") }, ...contractRooms.map((r) => ({ value: r, label: r }))]}
 					placeholder={$t("common.allRooms")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("contracts.startDateRange")}</Label>
+				<Label for="cf-startDateRange" class="text-sm font-medium">{$t("contracts.startDateRange")}</Label>
 				<Popover bind:open={rangeOpen}>
-					<PopoverTrigger>
+					<PopoverTrigger id="cf-startDateRange">
 						{#snippet child({ props })}
 							<Button variant="outline" {...props} class="h-10 w-full justify-start gap-2 font-normal">
 								<CalendarRange class="h-4 w-4 shrink-0 opacity-60" />
@@ -729,6 +745,7 @@
 							<Label for="ci-renter-name">{$t("contracts.newRenterName")}</Label>
 							<Input.Root
 								id="ci-renter-name"
+								autocomplete="name"
 								bind:value={ciRenterName}
 								placeholder={$t("contracts.fullNamePlaceholder")}
 							/>
@@ -737,22 +754,21 @@
 							<Label for="ci-renter-phone">{$t("contracts.newRenterPhone")}</Label>
 							<Input.Root
 								id="ci-renter-phone"
+								autocomplete="tel"
 								bind:value={ciRenterPhone}
 								placeholder={$t("contracts.phonePlaceholder")}
 							/>
 						</div>
 						<div class="grid grid-cols-2 gap-4">
-							<div class="grid gap-2">
+							<div class="grid content-start gap-2">
 								<Label for="ci-renter-email"
 									>{$t("field.email")} <span class="text-muted-foreground">{$t("common.optional")}</span></Label
 								>
-								>
-								<Input.Root id="ci-renter-email" type="email" bind:value={ciRenterEmail} />
+								<Input.Root id="ci-renter-email" type="email" autocomplete="email" bind:value={ciRenterEmail} />
 							</div>
-							<div class="grid gap-2">
+							<div class="grid content-start gap-2">
 								<Label for="ci-renter-nik"
 									>{$t("field.nik")} <span class="text-muted-foreground">{$t("common.optional")}</span></Label
-								>
 								>
 								<Input.Root id="ci-renter-nik" bind:value={ciRenterNik} />
 							</div>
@@ -763,7 +779,7 @@
 					{/if}
 				</div>
 				<div class="grid grid-cols-2 gap-4">
-					<div class="grid gap-2">
+					<div class="grid content-start gap-2">
 						<Label for="ci-location">{$t("field.location")}</Label>
 						<FieldCombobox
 							id="ci-location"
@@ -776,7 +792,7 @@
 							searchPlaceholder={$t("buildings.searchLocations")}
 						/>
 					</div>
-					<div class="grid gap-2">
+					<div class="grid content-start gap-2">
 						<Label for="ci-building">{$t("field.building")}</Label>
 						<FieldCombobox
 							id="ci-building"
@@ -807,18 +823,18 @@
 					/>
 				</div>
 				<div class="grid grid-cols-2 gap-4">
-					<div class="grid gap-2">
-						<Label>{$t("field.startDate")}</Label>
-						<DatePicker bind:value={ciStart} placeholder={$t("contracts.selectStartDate")} />
+					<div class="grid content-start gap-2">
+						<Label for="ci-start">{$t("field.startDate")}</Label>
+						<DatePicker id="ci-start" bind:value={ciStart} placeholder={$t("contracts.selectStartDate")} />
 						{#if ciStart}
 							<p class="text-muted-foreground text-xs">
 								{$t("contracts.firstBillDue", { values: { date: ciFirstDue, day: ciDueDay } })}
 							</p>
 						{/if}
 					</div>
-					<div class="grid gap-2">
-						<Label>{$t("contracts.endDateOptional")}</Label>
-						<DatePicker bind:value={ciEnd} placeholder={$t("contracts.selectEndDate")} />
+					<div class="grid content-start gap-2">
+						<Label for="ci-end">{$t("contracts.endDateOptional")}</Label>
+						<DatePicker id="ci-end" bind:value={ciEnd} placeholder={$t("contracts.selectEndDate")} />
 					</div>
 				</div>
 				{#if !ciTermsOpen}
@@ -834,11 +850,11 @@
 					</div>
 				{:else}
 					<div class="grid grid-cols-2 gap-4">
-						<div class="grid gap-2">
+						<div class="grid content-start gap-2">
 							<Label for="ci-rent">{$t("contracts.monthlyRentIdr")}</Label>
 							<Input.Root id="ci-rent" type="number" min="0" bind:value={ciRent} placeholder="0" />
 						</div>
-						<div class="grid gap-2">
+						<div class="grid content-start gap-2">
 							<Label for="ci-deposit">{$t("contracts.depositIdr")}</Label>
 							<Input.Root id="ci-deposit" type="number" min="0" bind:value={ciDeposit} placeholder="0" />
 						</div>
@@ -858,17 +874,18 @@
 					</div>
 					{#if ciPolicyOpen}
 						<div class="mt-3 grid grid-cols-2 gap-4">
-							<div class="grid gap-2">
+							<div class="grid content-start gap-2">
 								<Label for="ci-grace">{$t("contracts.graceDays")}</Label>
 								<Input.Root
 									id="ci-grace"
 									type="number"
 									min="0"
+									max={MAX_GRACE_DAYS}
 									bind:value={ciGrace}
 									oninput={() => (ciPolicyOverride = true)}
 								/>
 							</div>
-							<div class="grid gap-2">
+							<div class="grid content-start gap-2">
 								<Label for="ci-late-fee">{$t("contracts.lateFeeIdr")}</Label>
 								<Input.Root
 									id="ci-late-fee"
@@ -904,8 +921,8 @@
 				<Dialog.Description>{$t("contracts.extendDescription")}</Dialog.Description>
 			</Dialog.Header>
 			<div class="grid gap-2 py-4">
-				<Label>{$t("contracts.newEndDate")}</Label>
-				<DatePicker bind:value={extEnd} placeholder={$t("contracts.selectNewEndDate")} />
+				<Label for="ext-end">{$t("contracts.newEndDate")}</Label>
+				<DatePicker id="ext-end" bind:value={extEnd} placeholder={$t("contracts.selectNewEndDate")} />
 			</div>
 			<Dialog.Footer>
 				<Button
@@ -940,8 +957,8 @@
 						>
 					</div>
 					<div class="grid gap-2 pt-2">
-						<Label>{$t("contracts.deductions")}</Label>
-						<Input.Root type="number" min="0" bind:value={coDeductions} placeholder="0" />
+						<Label for="co-deductions">{$t("contracts.deductions")}</Label>
+						<Input.Root id="co-deductions" type="number" min="0" bind:value={coDeductions} placeholder="0" />
 					</div>
 				</div>
 			{/if}

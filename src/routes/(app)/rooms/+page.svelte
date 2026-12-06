@@ -470,16 +470,18 @@
 		{/snippet}
 		{#snippet fields()}
 			<div>
-				<Label class="text-sm font-medium">{$t("field.location")}</Label>
+				<Label for="rm-location" class="text-sm font-medium">{$t("field.location")}</Label>
 				<FilterCombobox
+					id="rm-location"
 					bind:value={filterLocation}
 					items={[{ value: "", label: $t("common.allLocations") }, ...locations.map((l) => ({ value: l, label: l }))]}
 					placeholder={$t("common.allLocations")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("field.building")}</Label>
+				<Label for="rm-building" class="text-sm font-medium">{$t("field.building")}</Label>
 				<FilterCombobox
+					id="rm-building"
 					bind:value={filterBuilding}
 					items={[
 						{ value: "", label: $t("common.allBuildings") },
@@ -689,7 +691,7 @@
 		{/if}
 
 		<div class="grid grid-cols-2 gap-4">
-			<div class="grid gap-2">
+			<div class="grid content-start gap-2">
 				<Label for="room-type">{$t("rooms.typeLabel")}</Label>
 				<Select type="single" bind:value={form.type} items={[...ROOM_TYPES]} disabled={submitting}>
 					<SelectTrigger id="room-type" class="w-full">
@@ -702,7 +704,7 @@
 					</SelectContent>
 				</Select>
 			</div>
-			<div class="grid gap-2">
+			<div class="grid content-start gap-2">
 				<Label for="room-status">{$t("rooms.statusLabel")}</Label>
 				<Select type="single" bind:value={form.status} items={[...ROOM_STATUSES]} disabled={submitting}>
 					<SelectTrigger id="room-status" class="w-full">
@@ -718,18 +720,18 @@
 		</div>
 
 		<div class="grid grid-cols-2 gap-4">
-			<div class="grid gap-2">
+			<div class="grid content-start gap-2">
 				<Label for="room-capacity">{$t("rooms.capacityLabel")}</Label>
 				<Input
 					id="room-capacity"
 					type="number"
 					min="1"
 					bind:value={form.capacity}
-					placeholder="0"
+					placeholder="1"
 					disabled={submitting}
 				/>
 			</div>
-			<div class="grid gap-2">
+			<div class="grid content-start gap-2">
 				<Label for="room-rent">{$t("rooms.rentLabel")}</Label>
 				<Input
 					id="room-rent"

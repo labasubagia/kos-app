@@ -16,12 +16,14 @@
 		placeholder = "Select...",
 		class: className = "",
 		disabled = false,
+		id = undefined,
 	}: {
 		value?: string;
 		items?: { value: string; label: string }[];
 		placeholder?: string;
 		class?: string;
 		disabled?: boolean;
+		id?: string;
 	} = $props();
 
 	let open = $state(false);
@@ -37,7 +39,7 @@
 </script>
 
 <Popover.Root bind:open>
-	<Popover.Trigger bind:ref={triggerRef} {disabled}>
+	<Popover.Trigger bind:ref={triggerRef} {disabled} {id}>
 		{#snippet child({ props })}
 			<button
 				{...props}

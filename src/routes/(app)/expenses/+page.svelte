@@ -528,8 +528,8 @@
 		</div>
 
 		<div class="grid gap-2">
-			<Label>{$t("field.date")}</Label>
-			<DatePicker bind:value={form.date} />
+			<Label for="expense-date">{$t("field.date")}</Label>
+			<DatePicker id="expense-date" bind:value={form.date} />
 		</div>
 
 		<div class="grid gap-2">
