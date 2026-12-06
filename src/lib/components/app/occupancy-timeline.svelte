@@ -142,267 +142,264 @@
 		No rooms yet. Add a location, building and room first.
 	</div>
 {:else}
-	<Tooltip.Provider delayDuration={150}>
-		<!-- Legend above the chart: with many rooms it must not live below the scroll. -->
-		<p class="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-			<span class="inline-flex items-center gap-1.5">
-				<span class="inline-block size-2.5 rounded-sm bg-emerald-600/85"></span>
-				{$t("timeline.legendPaid")}
-			</span>
-			<span class="inline-flex items-center gap-1.5">
-				<span class="inline-block size-2.5 rounded-sm bg-red-500/90"></span>
-				{$t("timeline.legendOverdue")}
-			</span>
-			<span class="inline-flex items-center gap-1.5">
-				<span class="inline-block size-2.5 rounded-sm border bg-background"></span>
-				{$t("timeline.legendPending")}
-			</span>
-			<span class="inline-flex items-center gap-1.5">
-				<span class="inline-block size-2.5 rounded-sm border border-dashed border-primary/50"></span>
-				{$t("timeline.legendUpcoming")}
-			</span>
-			<span class="inline-flex items-center gap-1.5">
-				<span class="inline-block h-3 w-px bg-red-600"></span>
-				{$t("timeline.today")}
-			</span>
-			<span class="inline-flex items-center gap-1.5">
-				<!-- Bordered like Pending and Upcoming: without an outline the hatch read as
-				     an empty gap rather than a swatch. -->
-				<span class="inline-block size-2.5 rounded-sm border vacant-hatch-sm"></span>
-				{$t("timeline.legendVacant")}
-			</span>
-		</p>
+	<!-- Legend above the chart: with many rooms it must not live below the scroll. -->
+	<p class="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+		<span class="inline-flex items-center gap-1.5">
+			<span class="inline-block size-2.5 rounded-sm bg-emerald-600/85"></span>
+			{$t("timeline.legendPaid")}
+		</span>
+		<span class="inline-flex items-center gap-1.5">
+			<span class="inline-block size-2.5 rounded-sm bg-red-500/90"></span>
+			{$t("timeline.legendOverdue")}
+		</span>
+		<span class="inline-flex items-center gap-1.5">
+			<span class="inline-block size-2.5 rounded-sm border bg-background"></span>
+			{$t("timeline.legendPending")}
+		</span>
+		<span class="inline-flex items-center gap-1.5">
+			<span class="inline-block size-2.5 rounded-sm border border-dashed border-primary/50"></span>
+			{$t("timeline.legendUpcoming")}
+		</span>
+		<span class="inline-flex items-center gap-1.5">
+			<span class="inline-block h-3 w-px bg-red-600"></span>
+			{$t("timeline.today")}
+		</span>
+		<span class="inline-flex items-center gap-1.5">
+			<!-- Bordered like Pending and Upcoming: without an outline the hatch read as
+			     an empty gap rather than a swatch. -->
+			<span class="inline-block size-2.5 rounded-sm border vacant-hatch-sm"></span>
+			{$t("timeline.legendVacant")}
+		</span>
+	</p>
 
-		<div class="overflow-x-auto rounded-lg border bg-card">
-			<div class="min-w-fit" style={`min-width:${namePx + range.months.length * monthPx}px`}>
-				<!-- Month header -->
-				<div class="flex border-b bg-muted/40 text-xs font-medium text-muted-foreground">
-					<div class="sticky left-0 z-20 shrink-0 bg-muted px-3 py-2" style={`width:${namePx}px`}>
-						{$t("timeline.room")}
-					</div>
-					{#each range.months as month (month)}
-						<div class="min-w-[132px] grow border-l px-2 py-2 text-center" style={`flex-basis:${monthPx}px`}>
-							{monthLabel(month, $locale)}
-						</div>
-					{/each}
+	<div class="overflow-x-auto rounded-lg border bg-card">
+		<div class="min-w-fit" style={`min-width:${namePx + range.months.length * monthPx}px`}>
+			<!-- Month header -->
+			<div class="flex border-b bg-muted/40 text-xs font-medium text-muted-foreground">
+				<div class="sticky left-0 z-20 shrink-0 bg-muted px-3 py-2" style={`width:${namePx}px`}>
+					{$t("timeline.room")}
 				</div>
+				{#each range.months as month (month)}
+					<div class="min-w-[132px] grow border-l px-2 py-2 text-center" style={`flex-basis:${monthPx}px`}>
+						{monthLabel(month, $locale)}
+					</div>
+				{/each}
+			</div>
 
-				<div class="relative">
-					<!-- Current-date line, drawn across every row lane. A fraction of the
-					     lane's real width: the month tracks flex-grow, so the lane is
-					     wider than months*monthPx on wide screens and a fixed-px offset
-					     would put the line on the wrong date. -->
-					{#if todayPosition !== null}
-						<div
-							class="pointer-events-none absolute bottom-0 top-0 z-10 w-px bg-red-600"
-							style={`left:calc(${namePx}px + (100% - ${namePx}px) * ${todayPosition / 100})`}
-							aria-hidden="true"
-							data-testid="today-marker"
+			<div class="relative">
+				<!-- Current-date line, drawn across every row lane. A fraction of the
+				     lane's real width: the month tracks flex-grow, so the lane is
+				     wider than months*monthPx on wide screens and a fixed-px offset
+				     would put the line on the wrong date. -->
+				{#if todayPosition !== null}
+					<div
+						class="pointer-events-none absolute bottom-0 top-0 z-10 w-px bg-red-600"
+						style={`left:calc(${namePx}px + (100% - ${namePx}px) * ${todayPosition / 100})`}
+						aria-hidden="true"
+						data-testid="today-marker"
+					>
+						<span class="absolute left-1 top-0 rounded-b bg-red-600 px-1 text-[10px] font-medium leading-4 text-white"
+							>{$t("timeline.today")}</span
 						>
-							<span class="absolute left-1 top-0 rounded-b bg-red-600 px-1 text-[10px] font-medium leading-4 text-white"
-								>{$t("timeline.today")}</span
-							>
-						</div>
-					{/if}
+					</div>
+				{/if}
 
-					{#each items as item (item.key)}
-						{#if item.kind === "location"}
-							<!-- Level 1: a solid band, so one location reads as one block. -->
-							<div class="flex border-b border-t border-t-border bg-muted">
-								<div class="sticky left-0 z-20 flex items-center gap-1.5 bg-muted px-3 py-2 text-sm font-semibold">
-									<MapPin class="size-3.5 text-muted-foreground" />
-									{item.label}
-									<span class="text-xs font-normal text-muted-foreground">
-										{item.occupancy.pct}% ({item.occupancy.occupied}/{item.occupancy.total})
-									</span>
-								</div>
+				{#each items as item (item.key)}
+					{#if item.kind === "location"}
+						<!-- Level 1: a solid band, so one location reads as one block. -->
+						<div class="flex border-b border-t border-t-border bg-muted">
+							<div class="sticky left-0 z-20 flex items-center gap-1.5 bg-muted px-3 py-2 text-sm font-semibold">
+								<MapPin class="size-3.5 text-muted-foreground" />
+								{item.label}
+								<span class="text-xs font-normal text-muted-foreground">
+									{item.occupancy.pct}% ({item.occupancy.occupied}/{item.occupancy.total})
+								</span>
 							</div>
-						{:else if item.kind === "building"}
-							<!-- Level 2: indented under its location, lighter than the band. -->
-							<div class="flex border-b bg-muted/40">
-								<div
-									class="sticky left-0 z-20 flex items-center gap-1.5 bg-muted/40 py-1.5 pr-3 text-xs font-medium text-muted-foreground"
-									style={`padding-left:${namePx >= 180 ? 36 : 20}px`}
+						</div>
+					{:else if item.kind === "building"}
+						<!-- Level 2: indented under its location, lighter than the band. -->
+						<div class="flex border-b bg-muted/40">
+							<div
+								class="sticky left-0 z-20 flex items-center gap-1.5 bg-muted/40 py-1.5 pr-3 text-xs font-medium text-muted-foreground"
+								style={`padding-left:${namePx >= 180 ? 36 : 20}px`}
+							>
+								<Building2 class="size-3.5" />
+								{item.label}
+								<span class="font-normal">{item.occupancy.pct}% ({item.occupancy.occupied}/{item.occupancy.total})</span
 								>
-									<Building2 class="size-3.5" />
-									{item.label}
-									<span class="font-normal"
-										>{item.occupancy.pct}% ({item.occupancy.occupied}/{item.occupancy.total})</span
-									>
-								</div>
 							</div>
-						{:else}
-							<!-- Level 3: the deepest indent, regular text, on the card background.
-							     The left-border strip reads the room's state at a glance (green
-							     occupied while a contract runs today, red vacant otherwise —
-							     a checked-out stay leaves the room empty) and a room with no
-							     active stay covering today also gets a hatched lane. -->
-							<div class="flex border-b hover:bg-muted/30 last:border-b-0">
-								<div
-									class="sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-l-4 border-r bg-card py-2 pr-3 text-sm {statusBorder[
-										roomStatus(item.row)
-									]}"
-									style={`width:${namePx}px;padding-left:${(namePx >= 180 ? 44 : 28) - 4}px`}
-									title={item.row.room_name}
-									data-testid="room-row"
-									data-room-status={roomStatus(item.row)}
-								>
-									<DoorOpen class="size-3.5 shrink-0 text-muted-foreground" />
-									<span class="truncate">{item.row.room_name}</span>
-								</div>
-								<div
-									class="relative h-9 flex-1 {isVacantNow(item.row) ? 'vacant-hatch' : ''}"
-									role="img"
-									aria-label={`${item.row.room_name} occupancy`}
-								>
-									{#each item.row.bars as bar (bar.contract_id)}
-										{@const summary = billingFor(bar.contract_id)}
-										{@const segments = barSegments(bar, contractBills(bar.contract_id), today)}
-										{@const zones = segmentZones(segments)}
-										{#if bar.state === "upcoming"}
-											<Tooltip.Root>
-												<Tooltip.Trigger
-													class="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded border-2 px-1.5 whitespace-nowrap text-xs {barClass[
-														bar.state
-													]}"
-													style={`left:${bar.left_pct}%;width:${bar.width_pct}%;min-width:2px`}
-													data-testid="occupancy-bar"
-													data-renter={bar.renter_name}
-													data-bar-state={bar.state}
-													data-billing="none"
-												></Tooltip.Trigger>
-												<Tooltip.Content
-													class="w-56 border bg-card text-left text-foreground shadow-md"
-													arrowClasses={tooltipArrow}
-												>
-													<div class="space-y-1.5 p-3 text-xs">
-														<div class="flex items-center justify-between gap-2">
-															<span class="text-sm font-semibold">{bar.renter_name}</span>
-															<span
-																class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-																>{stateLabel[bar.state]}</span
-															>
-														</div>
-														<div class="text-muted-foreground">
-															{$t("timeline.checkIn", { values: { date: dateLabel(bar.start, $locale) } })}
-														</div>
-													</div>
-												</Tooltip.Content>
-											</Tooltip.Root>
-										{:else}
-											<div
+						</div>
+					{:else}
+						<!-- Level 3: the deepest indent, regular text, on the card background.
+						     The left-border strip reads the room's state at a glance (green
+						     occupied while a contract runs today, red vacant otherwise —
+						     a checked-out stay leaves the room empty) and a room with no
+						     active stay covering today also gets a hatched lane. -->
+						<div class="flex border-b hover:bg-muted/30 last:border-b-0">
+							<div
+								class="sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-l-4 border-r bg-card py-2 pr-3 text-sm {statusBorder[
+									roomStatus(item.row)
+								]}"
+								style={`width:${namePx}px;padding-left:${(namePx >= 180 ? 44 : 28) - 4}px`}
+								title={item.row.room_name}
+								data-testid="room-row"
+								data-room-status={roomStatus(item.row)}
+							>
+								<DoorOpen class="size-3.5 shrink-0 text-muted-foreground" />
+								<span class="truncate">{item.row.room_name}</span>
+							</div>
+							<div
+								class="relative h-9 flex-1 {isVacantNow(item.row) ? 'vacant-hatch' : ''}"
+								role="img"
+								aria-label={`${item.row.room_name} occupancy`}
+							>
+								{#each item.row.bars as bar (bar.contract_id)}
+									{@const summary = billingFor(bar.contract_id)}
+									{@const segments = barSegments(bar, contractBills(bar.contract_id), today)}
+									{@const zones = segmentZones(segments)}
+									{#if bar.state === "upcoming"}
+										<Tooltip.Root>
+											<Tooltip.Trigger
 												class="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded border-2 px-1.5 whitespace-nowrap text-xs {barClass[
 													bar.state
-												]} {bar.continues_start ? 'rounded-l-none border-l-0' : ''} {bar.continues_end
-													? 'rounded-r-none border-r-0'
-													: ''}"
+												]}"
 												style={`left:${bar.left_pct}%;width:${bar.width_pct}%;min-width:2px`}
 												data-testid="occupancy-bar"
 												data-renter={bar.renter_name}
 												data-bar-state={bar.state}
-												data-billing={paymentState(summary)}
+												data-billing="none"
+											></Tooltip.Trigger>
+											<Tooltip.Content
+												class="w-56 border bg-card text-left text-foreground shadow-md"
+												arrowClasses={tooltipArrow}
 											>
-												<!-- One hover zone per billing: a bill's slices share a single card,
-												so hovering any color of that billing tells one story. A zone that
-												starts after the bar's opening draws a thicker boundary line between
-												billings. -->
-												{#each zones as zone (zone.left_pct)}
-													<Tooltip.Root>
-														<Tooltip.Trigger
-															class="absolute inset-y-0 {zone.left_pct > 0 ? 'border-l-2 border-foreground/50' : ''}"
-															style={`left:${zone.left_pct}%;width:${zone.width_pct}%`}
-															data-testid="bar-segment"
-															data-kind={zone.kind}
+												<div class="space-y-1.5 p-3 text-xs">
+													<div class="flex items-center justify-between gap-2">
+														<span class="text-sm font-semibold">{bar.renter_name}</span>
+														<span
+															class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+															>{stateLabel[bar.state]}</span
 														>
-															{#each zone.pieces as piece (piece.left)}
-																<span
-																	class="absolute inset-y-0 {piece.kind === 'paid'
-																		? 'bg-emerald-600/85'
-																		: piece.kind === 'overdue'
-																			? 'bg-red-500/90'
-																			: 'bg-background'}"
-																	style={`left:${piece.left}%;width:${piece.width}%`}
-																	aria-hidden="true"
-																></span>
-															{/each}
-														</Tooltip.Trigger>
-														<Tooltip.Content
-															class="w-56 border bg-card text-left text-foreground shadow-md"
-															arrowClasses={tooltipArrow}
-														>
-															<div class="space-y-1.5 p-3 text-xs">
-																<div class="flex items-center justify-between gap-2">
-																	<span class="text-sm font-semibold">
-																		{zone.bill
-																			? $t("timeline.billFor", {
-																					values: {
-																						period: periodLabel(zone.bill.period, $locale, $t("common.allMonths")),
-																					},
-																				})
-																			: $t("timeline.noBillYet")}
-																	</span>
-																	{#if zone.bill}
-																		<span
-																			class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-																			>{$t(`status.bill.${zone.bill.status}`)}</span
-																		>
-																		>
-																	{/if}
-																</div>
-																<!-- The dates the bill covers: its billing cycle, per the review. -->
-																<div class="text-muted-foreground">
-																	{dateLabel(zone.cycle_start, $locale)} – {dateLabel(zone.cycle_end, $locale)}
-																</div>
+													</div>
+													<div class="text-muted-foreground">
+														{$t("timeline.checkIn", { values: { date: dateLabel(bar.start, $locale) } })}
+													</div>
+												</div>
+											</Tooltip.Content>
+										</Tooltip.Root>
+									{:else}
+										<div
+											class="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded border-2 px-1.5 whitespace-nowrap text-xs {barClass[
+												bar.state
+											]} {bar.continues_start ? 'rounded-l-none border-l-0' : ''} {bar.continues_end
+												? 'rounded-r-none border-r-0'
+												: ''}"
+											style={`left:${bar.left_pct}%;width:${bar.width_pct}%;min-width:2px`}
+											data-testid="occupancy-bar"
+											data-renter={bar.renter_name}
+											data-bar-state={bar.state}
+											data-billing={paymentState(summary)}
+										>
+											<!-- One hover zone per billing: a bill's slices share a single card,
+											so hovering any color of that billing tells one story. A zone that
+											starts after the bar's opening draws a thicker boundary line between
+											billings. -->
+											{#each zones as zone (zone.left_pct)}
+												<Tooltip.Root>
+													<Tooltip.Trigger
+														class="absolute inset-y-0 {zone.left_pct > 0 ? 'border-l-2 border-foreground/50' : ''}"
+														style={`left:${zone.left_pct}%;width:${zone.width_pct}%`}
+														data-testid="bar-segment"
+														data-kind={zone.kind}
+													>
+														{#each zone.pieces as piece (piece.left)}
+															<span
+																class="absolute inset-y-0 {piece.kind === 'paid'
+																	? 'bg-emerald-600/85'
+																	: piece.kind === 'overdue'
+																		? 'bg-red-500/90'
+																		: 'bg-background'}"
+																style={`left:${piece.left}%;width:${piece.width}%`}
+																aria-hidden="true"
+															></span>
+														{/each}
+													</Tooltip.Trigger>
+													<Tooltip.Content
+														class="w-56 border bg-card text-left text-foreground shadow-md"
+														arrowClasses={tooltipArrow}
+													>
+														<div class="space-y-1.5 p-3 text-xs">
+															<div class="flex items-center justify-between gap-2">
+																<span class="text-sm font-semibold">
+																	{zone.bill
+																		? $t("timeline.billFor", {
+																				values: {
+																					period: periodLabel(zone.bill.period, $locale, $t("common.allMonths")),
+																				},
+																			})
+																		: $t("timeline.noBillYet")}
+																</span>
 																{#if zone.bill}
-																	<div class="space-y-1 border-t pt-1.5">
-																		<div class="flex justify-between gap-2">
-																			<span class="text-muted-foreground">{$t("field.amount")}</span>
-																			<span class="font-medium">{formatIDR(zone.bill.amount)}</span>
-																		</div>
-																		<div class="flex justify-between gap-2">
-																			<span class="text-muted-foreground">{$t("field.due")}</span>
-																			<span>{dateLabel(zone.bill.due_date, $locale)}</span>
-																		</div>
-																		<div class="flex justify-between gap-2">
-																			<span class="text-muted-foreground">{$t("field.balance")}</span>
-																			<span class="font-medium {zone.bill.balance > 0 ? 'text-destructive' : ''}">
-																				{formatIDR(zone.bill.balance)}
-																			</span>
-																		</div>
-																	</div>
+																	<span
+																		class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+																		>{$t(`status.bill.${zone.bill.status}`)}</span
+																	>
+																	>
 																{/if}
 															</div>
-														</Tooltip.Content>
-													</Tooltip.Root>
-												{/each}
-												<!-- The renter name gets its own surface instead of white text over
-												whatever the segments happen to paint: white on the paid fill measured
-												3.07:1, and where a name outran its last segment it sat on the light
-												card at 1:1 — invisible. A chip of the page surface under the theme's
-												own foreground measures 20:1 in both themes. pointer-events-none so
-												segment hovers work everywhere (the e2e hang was a label intercepting
-												them). -->
+															<!-- The dates the bill covers: its billing cycle, per the review. -->
+															<div class="text-muted-foreground">
+																{dateLabel(zone.cycle_start, $locale)} – {dateLabel(zone.cycle_end, $locale)}
+															</div>
+															{#if zone.bill}
+																<div class="space-y-1 border-t pt-1.5">
+																	<div class="flex justify-between gap-2">
+																		<span class="text-muted-foreground">{$t("field.amount")}</span>
+																		<span class="font-medium">{formatIDR(zone.bill.amount)}</span>
+																	</div>
+																	<div class="flex justify-between gap-2">
+																		<span class="text-muted-foreground">{$t("field.due")}</span>
+																		<span>{dateLabel(zone.bill.due_date, $locale)}</span>
+																	</div>
+																	<div class="flex justify-between gap-2">
+																		<span class="text-muted-foreground">{$t("field.balance")}</span>
+																		<span class="font-medium {zone.bill.balance > 0 ? 'text-destructive' : ''}">
+																			{formatIDR(zone.bill.balance)}
+																		</span>
+																	</div>
+																</div>
+															{/if}
+														</div>
+													</Tooltip.Content>
+												</Tooltip.Root>
+											{/each}
+											<!-- The renter name gets its own surface instead of white text over
+											whatever the segments happen to paint: white on the paid fill measured
+											3.07:1, and where a name outran its last segment it sat on the light
+											card at 1:1 — invisible. A chip of the page surface under the theme's
+											own foreground measures 20:1 in both themes. pointer-events-none so
+											segment hovers work everywhere (the e2e hang was a label intercepting
+											them). -->
+											<span
+												class="pointer-events-none relative z-10 max-w-full truncate bg-background px-1 text-foreground"
+												>{bar.renter_name}</span
+											>
+											{#if bar.state === "ended"}
+												<!-- Checkout marker: a darker tick at the bar's right edge,
+											which for an ended bar is the checkout date. -->
 												<span
-													class="pointer-events-none relative z-10 max-w-full truncate bg-background px-1 text-foreground"
-													>{bar.renter_name}</span
-												>
-												{#if bar.state === "ended"}
-													<!-- Checkout marker: a darker tick at the bar's right edge,
-												which for an ended bar is the checkout date. -->
-													<span
-														class="absolute inset-y-0 right-0 w-1 rounded-r-[inherit] bg-current opacity-50"
-														aria-hidden="true"
-													></span>
-												{/if}
-											</div>
-										{/if}
-									{/each}
-								</div>
+													class="absolute inset-y-0 right-0 w-1 rounded-r-[inherit] bg-current opacity-50"
+													aria-hidden="true"
+												></span>
+											{/if}
+										</div>
+									{/if}
+								{/each}
 							</div>
-						{/if}
-					{/each}
-				</div>
+						</div>
+					{/if}
+				{/each}
 			</div>
 		</div>
-	</Tooltip.Provider>
+	</div>
 {/if}

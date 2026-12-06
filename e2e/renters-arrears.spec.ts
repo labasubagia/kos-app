@@ -95,7 +95,7 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 	await page.keyboard.press("Escape");
 	await expect(rows).toHaveCount(2);
 
-	await rowOf(bigOwed).getByTitle("Details").click();
+	await rowOf(bigOwed).getByRole("button", { name: "Details", exact: true }).click();
 	const dlg = dialog(page);
 	await expect(dlg.getByRole("heading", { name: bigOwed })).toBeVisible();
 	// Summary: arrears are the overdue bill; nothing is billed for the current month.
@@ -124,7 +124,7 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 	});
 	expect(billError).toBeNull();
 
-	await rowOf(bigOwed).getByTitle("Details").click();
+	await rowOf(bigOwed).getByRole("button", { name: "Details", exact: true }).click();
 	await dlg.getByRole("tab", { name: "Payment", exact: true }).click();
 	const paymentTable = dlg.getByTestId("detail-payment-table");
 	await expect(paymentTable).toContainText("incoming");

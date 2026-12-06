@@ -5,6 +5,8 @@
 	import { createRenter, listRenterFilterOptions, listRentersPage, removeRenter, updateRenter } from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
 	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
+	import RowActions, { actionsColumnClass } from "$lib/components/app/row-actions.svelte";
+	import RowActionsSkeleton from "$lib/components/app/row-actions-skeleton.svelte";
 	import * as Dialog from "$lib/components/ui/dialog";
 	import * as Input from "$lib/components/ui/input";
 	import * as Label from "$lib/components/ui/label";
@@ -331,7 +333,7 @@
 					{#if visible.email !== false}<Table.Head>{$t("field.email")}</Table.Head>{/if}
 					{#if visible.nik !== false}<Table.Head>{$t("field.nik")}</Table.Head>{/if}
 					{#if visible.notes !== false}<Table.Head>{$t("field.notes")}</Table.Head>{/if}
-					<Table.Head class="w-32 text-right">{$t("field.actions")}</Table.Head>
+					<Table.Head class={actionsColumnClass(3)}>{$t("field.actions")}</Table.Head>
 				</Table.Row>
 			</Table.Header>
 			<Table.Body>
@@ -341,7 +343,7 @@
 							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
 								<Table.Cell><Skeleton class="h-4 w-20" /></Table.Cell>
 							{/each}
-							<Table.Cell class="text-right"><Skeleton class="ml-auto h-4 w-16" /></Table.Cell>
+							<Table.Cell><RowActionsSkeleton count={3} /></Table.Cell>
 						</Table.Row>
 					{/each}
 				{:else if total === 0 && hasActiveFilters()}
@@ -394,24 +396,19 @@
 							{#if visible.email !== false}<Table.Cell>{r.email ?? "—"}</Table.Cell>{/if}
 							{#if visible.nik !== false}<Table.Cell>{r.nik ?? "—"}</Table.Cell>{/if}
 							{#if visible.notes !== false}<Table.Cell class="max-w-xs truncate">{r.notes ?? "—"}</Table.Cell>{/if}
-							<Table.Cell class="text-right">
-								<div class="flex justify-end gap-1">
-									<Button variant="ghost" size="sm" onclick={() => (detail = r)} title={$t("action.details")}>
-										<Info class="h-4 w-4" />
-									</Button>
-									<Button variant="ghost" size="sm" onclick={() => openEdit(r)} title={$t("action.edit")}>
-										<Pencil class="h-4 w-4" />
-									</Button>
-									<Button
-										variant="ghost"
-										size="sm"
-										onclick={() => (deleting = r)}
-										title={$t("action.delete")}
-										class="text-destructive hover:text-destructive"
-									>
-										<Trash2 class="h-4 w-4" />
-									</Button>
-								</div>
+							<Table.Cell>
+								<RowActions
+									actions={[
+										{ label: $t("action.details"), icon: Info, onclick: () => (detail = r) },
+										{ label: $t("action.edit"), icon: Pencil, onclick: () => openEdit(r) },
+										{
+											label: $t("action.delete"),
+											icon: Trash2,
+											tone: "destructive",
+											onclick: () => (deleting = r),
+										},
+									]}
+								/>
 							</Table.Cell>
 						</Table.Row>
 					{/each}

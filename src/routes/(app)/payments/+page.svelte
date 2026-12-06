@@ -36,6 +36,8 @@
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
 	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
+	import RowActions, { actionsColumnClass } from "$lib/components/app/row-actions.svelte";
+	import RowActionsSkeleton from "$lib/components/app/row-actions-skeleton.svelte";
 
 	type Payment = {
 		id: string;
@@ -654,7 +656,7 @@
 									<Skeleton class="ml-auto h-4 w-20" />
 								</Table.Cell>
 							{/each}
-							<Table.Cell class="w-24 text-right"><Skeleton class="ml-auto h-4 w-14" /></Table.Cell>
+							<Table.Cell><RowActionsSkeleton count={2} /></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>
@@ -669,7 +671,7 @@
 						{#if visible.period !== false}<Table.Head>{$t("field.period")}</Table.Head>{/if}
 						{#if visible.method !== false}<Table.Head>{$t("payments.method")}</Table.Head>{/if}
 						{#if visible.amount !== false}<Table.Head class="text-right">{$t("field.amount")}</Table.Head>{/if}
-						<Table.Head class="w-24 text-right">{$t("field.actions")}</Table.Head>
+						<Table.Head class={actionsColumnClass(2)}>{$t("field.actions")}</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
@@ -701,19 +703,18 @@
 								{#if visible.period !== false}<Table.Cell class="font-mono">{pm.bill_period}</Table.Cell>{/if}
 								{#if visible.method !== false}<Table.Cell>{$t(`status.method.${pm.method}`)}</Table.Cell>{/if}
 								{#if visible.amount !== false}<Table.Cell class="text-right">{idr(pm.amount)}</Table.Cell>{/if}
-								<Table.Cell class="text-right">
-									<Button
-										variant="ghost"
-										size="sm"
-										onclick={() => (detail = pm)}
-										title={$t("action.details")}
-										aria-label={$t("payments.detailsAria", { values: { name: pm.renter_name } })}
-									>
-										<Info class="h-4 w-4" />
-									</Button>
-									<Button variant="ghost" size="sm" onclick={() => openReceipt(pm)} title={$t("payments.receipt")}>
-										<Receipt class="h-4 w-4" />
-									</Button>
+								<Table.Cell>
+									<RowActions
+										actions={[
+											{
+												label: $t("action.details"),
+												ariaLabel: $t("common.detailsAria", { values: { name: pm.renter_name } }),
+												icon: Info,
+												onclick: () => (detail = pm),
+											},
+											{ label: $t("payments.receipt"), icon: Receipt, onclick: () => openReceipt(pm) },
+										]}
+									/>
 								</Table.Cell>
 							</Table.Row>
 						{/each}

@@ -7,11 +7,13 @@
 	import * as Label from "$lib/components/ui/label";
 	import * as Table from "$lib/components/ui/table";
 	import { Skeleton } from "$lib/components/ui/skeleton";
+	import RowActions, { actionsColumnClass } from "$lib/components/app/row-actions.svelte";
+	import RowActionsSkeleton from "$lib/components/app/row-actions-skeleton.svelte";
 	import { Badge } from "$lib/components/ui/badge";
 	import { Button } from "$lib/components/ui/button";
 	import { toast } from "svelte-sonner";
 	import { t } from "svelte-i18n";
-	import { Trash2, UserPlus } from "@lucide/svelte";
+	import { LoaderCircle, Trash2, UserPlus } from "@lucide/svelte";
 
 	type Member = { user_id: string; email: string; role: "owner" | "admin" };
 
@@ -139,7 +141,7 @@
 							<Table.Head>{$t("field.email")}</Table.Head>
 							<Table.Head>{$t("members.role")}</Table.Head>
 							{#if isOwner}
-								<Table.Head class="w-16 text-right">{$t("field.actions")}</Table.Head>
+								<Table.Head class={actionsColumnClass(1)}>{$t("field.actions")}</Table.Head>
 							{/if}
 						</Table.Row>
 					</Table.Header>
@@ -149,7 +151,7 @@
 								<Table.Cell><Skeleton class="h-4 w-48" /></Table.Cell>
 								<Table.Cell><Skeleton class="h-4 w-20" /></Table.Cell>
 								{#if isOwner}
-									<Table.Cell class="w-16 text-right"><Skeleton class="h-4 w-16" /></Table.Cell>
+									<Table.Cell><RowActionsSkeleton count={1} /></Table.Cell>
 								{/if}
 							</Table.Row>
 						{/each}
@@ -167,7 +169,7 @@
 							<Table.Head>{$t("field.email")}</Table.Head>
 							<Table.Head>{$t("members.role")}</Table.Head>
 							{#if isOwner}
-								<Table.Head class="w-16 text-right">{$t("field.actions")}</Table.Head>
+								<Table.Head class={actionsColumnClass(1)}>{$t("field.actions")}</Table.Head>
 							{/if}
 						</Table.Row>
 					</Table.Header>
@@ -181,22 +183,22 @@
 									</Badge>
 								</Table.Cell>
 								{#if isOwner}
-									<Table.Cell class="text-right">
-										{#if m.role === "admin" && m.user_id !== $user?.id}
-											<Button
-												variant="ghost"
-												size="icon-sm"
-												disabled={removingId === m.user_id}
-												aria-label={$t("members.removeAria", { values: { email: m.email } })}
-												onclick={() => remove(m)}
-											>
-												{#if removingId === m.user_id}
-													{$t("members.removing")}
-												{:else}
-													<Trash2 class="size-4 text-destructive" />
-												{/if}
-											</Button>
-										{/if}
+									<Table.Cell>
+										<RowActions
+											actions={m.role === "admin" && m.user_id !== $user?.id
+												? [
+														{
+															label: $t("members.remove"),
+															ariaLabel: $t("members.removeAria", { values: { email: m.email } }),
+															icon: removingId === m.user_id ? LoaderCircle : Trash2,
+															iconClass: removingId === m.user_id ? "animate-spin" : undefined,
+															tone: "destructive",
+															disabled: removingId === m.user_id,
+															onclick: () => remove(m),
+														},
+													]
+												: []}
+										/>
 									</Table.Cell>
 								{/if}
 							</Table.Row>

@@ -33,6 +33,8 @@
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
 	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
+	import RowActions, { actionsColumnClass } from "$lib/components/app/row-actions.svelte";
+	import RowActionsSkeleton from "$lib/components/app/row-actions-skeleton.svelte";
 
 	import { Filter } from "@lucide/svelte";
 
@@ -694,23 +696,24 @@
 				<Badge variant={statusVariant[b.status]} class="capitalize">{$t(`status.bill.${b.status}`)}</Badge>
 			</Table.Cell>
 		{/if}
-		<Table.Cell class="px-0.5 py-2 text-right">
-			<Button
-				size="icon-sm"
-				variant="ghost"
-				aria-label={$t("locations.detailsAria", { values: { name: b.renter_name } })}
-				onclick={() => (detail = b)}
-			>
-				<Info class="h-4 w-4" />
-			</Button>
-			<Button
-				size="icon-sm"
-				variant="ghost"
-				aria-label={$t("bills.deleteAria", { values: { period: b.period } })}
-				onclick={() => (constBill = b)}
-			>
-				<Trash2 class="h-4 w-4" />
-			</Button>
+		<Table.Cell class="px-1.5 py-2">
+			<RowActions
+				actions={[
+					{
+						label: $t("action.details"),
+						ariaLabel: $t("common.detailsAria", { values: { name: b.renter_name } }),
+						icon: Info,
+						onclick: () => (detail = b),
+					},
+					{
+						label: $t("action.delete"),
+						ariaLabel: $t("bills.deleteAria", { values: { period: b.period } }),
+						icon: Trash2,
+						tone: "destructive",
+						onclick: () => (constBill = b),
+					},
+				]}
+			/>
 		</Table.Cell>
 	{/snippet}
 
@@ -745,7 +748,7 @@
 									<Skeleton class="h-4 w-16" />
 								</Table.Cell>
 							{/each}
-							<Table.Cell class="px-1 py-2 text-right"><Skeleton class="ml-auto h-4 w-14" /></Table.Cell>
+							<Table.Cell class="px-1.5 py-2"><RowActionsSkeleton count={2} /></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>
@@ -759,7 +762,7 @@
 				<Table.Header>
 					<Table.Row>
 						{@render billHeadRow()}
-						<Table.Head class="h-10 w-18 px-0.5 text-right">{$t("field.actions")}</Table.Head>
+						<Table.Head class={`${actionsColumnClass(2, "compact")} h-10 px-1.5`}>{$t("field.actions")}</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
@@ -798,7 +801,7 @@
 									<Skeleton class="h-4 w-16" />
 								</Table.Cell>
 							{/each}
-							<Table.Cell class="px-1 py-2 text-right"><Skeleton class="ml-auto h-4 w-14" /></Table.Cell>
+							<Table.Cell class="px-1.5 py-2"><RowActionsSkeleton count={2} /></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>
@@ -809,7 +812,7 @@
 				<Table.Header>
 					<Table.Row>
 						{@render billHeadRow()}
-						<Table.Head class="h-10 w-18 px-0.5 text-right">{$t("field.actions")}</Table.Head>
+						<Table.Head class={`${actionsColumnClass(2, "compact")} h-10 px-1.5`}>{$t("field.actions")}</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>

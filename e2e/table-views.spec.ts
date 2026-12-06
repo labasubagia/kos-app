@@ -70,7 +70,7 @@ test("columns toggle, persist per table and restore; details dialog shows the re
 
 	// Details action opens the tabbed dialog: the renter's name is the title and
 	// the contact fields live in the Info tab.
-	await row.locator('button[title="Details"]').click();
+	await row.getByRole("button", { name: "Details", exact: true }).click();
 	const dlg = dialog(page);
 	await expect(dlg.getByText("Renter details")).toBeVisible();
 	await expect(dlg.getByRole("tab", { name: "Summary" })).toBeVisible();
@@ -81,7 +81,7 @@ test("columns toggle, persist per table and restore; details dialog shows the re
 	await expect(dlg).toHaveCount(0);
 
 	// Leave the tenant as the other specs expect it.
-	await row.locator('button[title="Delete"]').click();
+	await row.getByRole("button", { name: "Delete", exact: true }).click();
 	await dialog(page)
 		.getByRole("button", { name: /^Delete$/ })
 		.click();

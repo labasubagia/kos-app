@@ -7,6 +7,7 @@
 	import { locale } from "svelte-i18n";
 	import { FALLBACK_LOCALE } from "$lib/i18n";
 	import { Toaster } from "$lib/components/ui/sonner";
+	import * as Tooltip from "$lib/components/ui/tooltip";
 	import type { LayoutProps } from "./$types";
 
 	let { children }: LayoutProps = $props();
@@ -25,6 +26,10 @@
      the app shell, so /login, /signup and /create-tenant follow the theme too. -->
 <ModeWatcher track />
 
-{@render children()}
+<!-- One tooltip provider for the whole app: table row actions and the occupancy
+     timeline both hang tooltips off it, so the delay is a single decision. -->
+<Tooltip.Provider delayDuration={150}>
+	{@render children()}
+</Tooltip.Provider>
 
 <Toaster closeButton richColors />

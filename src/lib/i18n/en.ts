@@ -90,6 +90,7 @@ export const en = {
 	},
 	common: {
 		saveChanges: "Save changes",
+		detailsAria: "Details for {name}",
 		saving: "Saving…",
 		noChanges: "No changes",
 		nameRequired: "Name required",
@@ -244,7 +245,6 @@ export const en = {
 		detailDescription: "Location details",
 		building: "Building",
 		addBuildingAria: "Add building to {name}",
-		detailsAria: "Details for {name}",
 		errors: {
 			nameRequired: "Location name is required.",
 			noTenant: "No boarding house selected.",
@@ -540,7 +540,6 @@ export const en = {
 		noPaymentsIn: "No payments in {period}",
 		pickAnotherMonth: "Pick another month or show all months.",
 		recordFirst: "Record a payment to see it here.",
-		detailsAria: "Details for {name}",
 		receipt: "Receipt",
 		receiptTitle: "Payment receipt",
 		receiptNumber: "Receipt #",
@@ -737,8 +736,8 @@ export const en = {
 		role: "Role",
 		emptyTitle: "No members yet",
 		emptyText: "Invite an admin to collaborate.",
+		remove: "Remove",
 		removeAria: "Remove {email}",
-		removing: "Removing…",
 		emailRequired: "Email required",
 		invited: "Invited {email}",
 		removed: "Removed {email}",
