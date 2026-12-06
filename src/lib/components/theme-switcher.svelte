@@ -8,6 +8,7 @@
 	import { t } from "svelte-i18n";
 	import { Button } from "$lib/components/ui/button";
 	import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
+	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 
 	/**
 	 * The theme switch, in the two places the app offers it: an icon toggle above
@@ -51,17 +52,26 @@
 {#if variant === "row"}
 	<!-- One icon toggle instead of a menu: the icon shows the current preference,
 	     one click cycles to the next (system → light → dark → system), and the
-	     title/aria label names both. -->
-	<Button
-		variant="ghost"
-		size="icon-sm"
-		class="text-muted-foreground hover:text-foreground"
-		title={$t("theme.label") + ": " + $t(active.labelKey) + " → " + $t(next.labelKey)}
-		aria-label={$t("theme.rowAria", { values: { name: $t(active.labelKey) } })}
-		onclick={() => choose(next.value)}
-	>
-		<active.icon class="h-4 w-4" />
-	</Button>
+	     tooltip names both the current and the next mode. -->
+	<Tooltip.Root>
+		<Tooltip.Trigger>
+			{#snippet child({ props })}
+				<Button
+					{...props}
+					variant="ghost"
+					size="icon-sm"
+					class="text-muted-foreground hover:text-foreground"
+					aria-label={$t("theme.rowAria", { values: { name: $t(active.labelKey) } })}
+					onclick={() => choose(next.value)}
+				>
+					<active.icon class="h-4 w-4" />
+				</Button>
+			{/snippet}
+		</Tooltip.Trigger>
+		<Tooltip.Content>
+			{$t("theme.label")}: {$t(active.labelKey)} → {$t(next.labelKey)}
+		</Tooltip.Content>
+	</Tooltip.Root>
 {:else}
 	<div class="flex flex-wrap gap-2" role="group" aria-label={$t("theme.label")}>
 		{#each modes as item (item.value)}

@@ -16,12 +16,14 @@
 		X,
 		ChartLine,
 		UserCog,
+		LogOut,
 	} from "@lucide/svelte";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
 	import { t } from "svelte-i18n";
 	import { tenant, user, businessToday, requireAuth, refresh, signOut } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button";
+	import * as Tooltip from "$lib/components/ui/tooltip";
 	import ThemeSwitcher from "$lib/components/theme-switcher.svelte";
 	import LanguageSwitcher from "$lib/components/language-switcher.svelte";
 	import { Avatar, AvatarFallback } from "$lib/components/ui/avatar";
@@ -268,19 +270,39 @@
 			{/each}
 		</nav>
 		<Separator.Root />
-		<div class="flex items-center gap-1 px-3 py-2">
-			<LanguageSwitcher />
-			<ThemeSwitcher />
-		</div>
-		<Separator.Root />
-		<div class="flex items-center gap-3 p-4">
-			<Avatar class="h-9 w-9">
-				<AvatarFallback>{initials($user?.email)}</AvatarFallback>
-			</Avatar>
-			<div class="min-w-0 flex-1">
-				<p class="truncate text-sm font-medium">{$user?.email}</p>
+		<div class="p-3">
+			<div class="flex items-center gap-3">
+				<Avatar class="h-9 w-9">
+					<AvatarFallback>{initials($user?.email)}</AvatarFallback>
+				</Avatar>
+				<div class="min-w-0 flex-1">
+					<p class="truncate text-sm font-medium">{$user?.email}</p>
+				</div>
 			</div>
-			<Button variant="ghost" size="sm" onclick={handleSignOut} title={$t("app.signOut")}>{$t("app.signOut")}</Button>
+			<!-- The footer controls share one quiet icon row under the account:
+			     workspace preferences on the left, the account action on the right. -->
+			<div class="mt-2 flex items-center gap-1">
+				<LanguageSwitcher />
+				<ThemeSwitcher />
+				<span class="flex-1" aria-hidden="true"></span>
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<Button
+								{...props}
+								variant="ghost"
+								size="icon-sm"
+								class="text-muted-foreground hover:text-foreground"
+								aria-label={$t("app.signOut")}
+								onclick={handleSignOut}
+							>
+								<LogOut class="h-4 w-4" />
+							</Button>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content>{$t("app.signOut")}</Tooltip.Content>
+				</Tooltip.Root>
+			</div>
 		</div>
 	</aside>
 	<div class="flex min-w-0 flex-1 flex-col lg:pl-64">
