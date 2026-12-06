@@ -125,7 +125,7 @@ test("first-time renter can be created inside the check-in dialog", async ({ pag
 		await fillByLabel(page, "New renter name", renter);
 		await fillByLabel(page, "New renter phone", phone);
 		await fillByLabel(page, "Email (optional)", email);
-		await fillByLabel(page, "NIK (optional)", nik);
+		await fillByLabel(page, "National ID (optional)", nik);
 		await selectOption(page, "Room", room);
 		const startTrigger = dlg.locator("[data-slot=date-picker-trigger]").first();
 		const today = isoDate();

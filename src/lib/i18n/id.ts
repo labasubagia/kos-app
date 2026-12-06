@@ -325,7 +325,7 @@ export const id: Messages = {
 		namePlaceholder: "mis. Budi Santoso",
 		phonePlaceholder: "mis. 081234567890",
 		emailPlaceholder: "mis. budi@example.com",
-		nikPlaceholder: "Nomor KTP",
+		nikPlaceholder: "16 digit",
 		notesPlaceholder: "Hal yang perlu diingat",
 		deleteTitle: "Hapus penyewa",
 		deleteBody: "Yakin ingin menghapus {name}? Tindakan ini tidak bisa dibatalkan.",
