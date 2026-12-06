@@ -18,6 +18,7 @@ SaaS multi-tenant web app for boarding-house management (rooms, tenants, contrac
   - `04-tech-stack.md` — free stack
   - `05-roadmap.md` — implementation phases
   - `06-deployment.md` — staging/prod env
+- `docs/development/test-conventions.md` — which test level owns what (unit / integration / e2e), the locator and data rules, and the allowlists; the rules marked ⚙ are enforced by `tests/unit/test-conventions.test.ts`.
 - `docs/ux-flow/`, `docs/ux-paths/`, `docs/screenshots/` — regenerable review artifacts (skill output). Gitignored on purpose: they describe a past commit, so regenerate them with the skill instead of committing them.
 - `src/routes/` — SvelteKit routes (`(app)` pages, login/signup/create-tenant).
 - `src/lib/data/` — data access, one module per domain; `src/lib/db.ts` is the barrel pages import.
@@ -93,6 +94,7 @@ git push origin v1.0.0           # push the tag (release metadata only; no deplo
 - **Tooling**: Supabase CLI for migrations; GitHub Actions for CI/deploy; shadcn-svelte (Tailwind) for UI; oxlint/oxvelte/oxfmt (Rust) for lint/format.
 
 ## Testing & QA
+- **Which level owns a test is not a preference**: read `docs/development/test-conventions.md` before adding one. A rule that can be decided without rendering goes to `tests/unit/`, one that needs Postgres to `tests/integration/`, and only browser wiring belongs in `e2e/`. Each e2e spec takes its own tenant from the `own` fixture and addresses `data-testid` only where no role or label exists.
 - Unit tests include `tests/unit/i18n.test.ts` (catalog parity, unknown `$t` keys, ICU placeholders) and `tests/unit/locale-detect.test.ts` (device-language matching and the English fallback).
 - On implementation: test the end-to-end flow check-in → bill → pay → check-out (see roadmap Phase 5); verify RLS blocks cross-tenant access (test with 2 different-tenant accounts).
 - Static verification: TypeScript (`svelte-check`) + lint after every change.
