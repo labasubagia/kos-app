@@ -542,6 +542,48 @@ describe("barSegments", () => {
 		expect(segments[1]).toMatchObject({ kind: "overdue", paid_pct: 0, bill: { period: "2026-11" } });
 		expect(segments[1].width_pct).toBeCloseTo((30 / 90) * 100, 6); // Nov 30 – Dec 29
 	});
+
+	it("anchors the first cycle on the real check-in when the bar is cut on the left", () => {
+		// Jonan's regression: an 80%-paid bill for the Dec 5 – Jan 5 cycle, seen
+		// through a Jan – Mar window. The visible bar starts Jan 1, but the cycle
+		// still runs from the Dec 5 check-in — its paid share (Dec 5 – Dec 29)
+		// lies entirely before the window, so the visible remainder is all red.
+		// Anchoring on the clipped bar start would instead compute 80% of the
+		// four visible days and paint three of them green.
+		const segments = barSegments(
+			{ start: "2027-01-01", end: "2027-01-05", contract_start: "2026-12-05" },
+			[bill({ period: "2026-12", amount: 500000, balance: 100000, status: "partial", due_date: "2026-12-05" })],
+			"2027-01-10",
+		);
+		// The paid share never reaches the window: all red, plus the one-day
+		// unbilled tail past the cycle's end (the checkout day).
+		expect(segments.map((s) => s.kind)).toEqual(["overdue", "pending"]);
+		expect(segments[0]).toMatchObject({
+			kind: "overdue",
+			paid_pct: 0,
+			left_pct: 0,
+			cycle_start: "2026-12-05",
+			cycle_end: "2027-01-05",
+			bill: { period: "2026-12", balance: 100000 },
+		});
+		expect(segments[0].width_pct).toBeCloseTo((4 / 5) * 100, 6);
+		expect(segments[1].width_pct).toBeCloseTo((1 / 5) * 100, 6);
+	});
+
+	it("keeps the paid share off the window when only the cycle's tail is visible", () => {
+		// Same bill, but the stay continues past the clipped cycle: the visible
+		// remainder of the Dec cycle is red, and the unbilled rest stays white —
+		// no green anywhere in the window.
+		const segments = barSegments(
+			{ start: "2027-01-01", end: "2027-03-31", contract_start: "2026-12-05" },
+			[bill({ period: "2026-12", amount: 500000, balance: 100000, status: "partial", due_date: "2026-12-05" })],
+			"2027-01-10",
+		);
+		expect(segments.map((s) => s.kind)).toEqual(["overdue", "pending"]);
+		// Dec cycle remainder: Jan 1 – 5 of the 90-day bar.
+		expect(segments[0].width_pct).toBeCloseTo((4 / 90) * 100, 6);
+		expect(segments.reduce((sum, seg) => sum + seg.width_pct, 0)).toBeCloseTo(100, 6);
+	});
 });
 
 describe("roomStatus", () => {

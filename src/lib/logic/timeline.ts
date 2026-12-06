@@ -242,6 +242,10 @@ export type TimelineBar = {
 	/** Stay clamped to the window — what the bar actually shows. */
 	start: string;
 	end: string;
+	/** The stay's real start (check-in), even when the bar is cut on the left:
+	 * the first bill's cycle anchors here, so a partial payment's green share
+	 * stays a fraction of the FULL cycle, not of the visible days. */
+	contract_start: string;
 	left_pct: number;
 	width_pct: number;
 	state: TimelineBarState;
@@ -384,7 +388,7 @@ function nextDueDate(date: string): string {
 }
 
 export function barSegments(
-	bar: { start: string; end: string },
+	bar: { start: string; end: string; contract_start?: string },
 	/** The one contract's bills — filter by contract_id before calling. */
 	contractBills: TimelineBill[],
 	today: string,
@@ -442,7 +446,12 @@ export function barSegments(
 	// due date, and the last bill runs one full cycle. The paid share is a
 	// fraction of the FULL cycle; only afterwards is the cycle clipped to the
 	// chart, so a cycle continuing past the window paints its visible part in
-	// the right color instead of reading as cut off at the edge.
+	// the right color instead of reading as cut off at the edge. The first
+	// cycle anchors on the stay's REAL start (`contract_start`), never the
+	// window-clipped `bar.start`: anchoring on the clip would re-apply the
+	// paid percentage to just the visible days (an 80%-paid Dec 5 – Jan 5 bill
+	// shown through a Jan window went 80/20 green/red on its four visible days
+	// instead of all red).
 	const sorted = [...contractBills].toSorted(
 		(a, b) => a.due_date.localeCompare(b.due_date) || a.period.localeCompare(b.period),
 	);
@@ -451,7 +460,7 @@ export function barSegments(
 		const bill = sorted[i];
 		const next = sorted[i + 1];
 		const chained = next !== undefined && next.period === nextPeriodOf(bill.period);
-		const cycleStart = i === 0 ? bar.start : bill.due_date;
+		const cycleStart = i === 0 ? (bar.contract_start ?? bar.start) : bill.due_date;
 		const cycleEnd = chained ? next.due_date : nextDueDate(bill.due_date);
 		if (cycleEnd <= cursor) continue; // cycle entirely covered or before the bar
 		const from = cycleStart > cursor ? cycleStart : cursor;
@@ -544,6 +553,7 @@ export function timelineRows(rooms: TimelineRoom[], window: TimelineWindow, toda
 						monthly_rent: c.monthly_rent,
 						start: span.start,
 						end: span.end,
+						contract_start: c.start_date,
 						left_pct: geometry?.left_pct ?? 0,
 						width_pct: geometry?.width_pct ?? 0,
 						state: barState(c, today),

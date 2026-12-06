@@ -719,6 +719,7 @@ export const id: Messages = {
 		legendPaid: "Lunas",
 		legendOverdue: "Terlambat",
 		legendPending: "Menunggu",
+		legendNoBill: "Belum ada tagihan",
 		legendUpcoming: "Akan datang",
 		legendVacant: "Kosong sekarang",
 		stateActive: "Aktif",
