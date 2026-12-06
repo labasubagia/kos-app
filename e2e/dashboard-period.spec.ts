@@ -1,73 +1,52 @@
 import { test, expect } from "./support/fixtures";
 import { isoDate, isoPeriod, monthDate } from "../tests/support/dates";
 import { ensureCreds, uniqueName } from "./support/harness";
-import { MONTHS, gotoApp, pickPeriod } from "./support/helpers";
+import { MONTHS, gotoApp, pickPeriod, seedFixtures } from "./support/helpers";
 
 ensureCreds();
 
+// The dashboard evaluates occupancy, arrears and contracts "as of" the selected
+// month. The aggregation itself is proved without a browser —
+// tests/integration/occupancy-views.test.ts and renters-arrears.test.ts — so this
+// spec only has to show the page asks for the month it displays and renders the
+// answer: one month with a stay in it, one month before it, and the all-months
+// fallback.
 test("dashboard evaluates occupancy, arrears and contracts as of the selected month", async ({ page, own }) => {
 	const c = own.client;
-	const tenantId = own.tenantId;
-
 	const loc = uniqueName("LocP");
 	const bld = uniqueName("BldP");
 	const room = uniqueName("RmP");
 	const renter = uniqueName("RntP");
 	const start = monthDate(-2, 5);
+	// Ended inside the following month, i.e. within 30 days of the end of `start`'s
+	// month: the contracts card flags it as "30d" rather than "60d" or "ended".
 	const end = monthDate(-1, 20);
 	const billPeriod = isoPeriod(start);
+	const rent = 500000;
 
-	const { data: location } = await c.from("locations").insert({ tenant_id: tenantId, name: loc }).select("id").single();
-	const { data: building } = await c
-		.from("buildings")
-		.insert({ tenant_id: tenantId, location_id: location!.id, name: bld })
-		.select("id")
-		.single();
-	const { data: roomRow } = await c
-		.from("rooms")
-		.insert({
-			tenant_id: tenantId,
-			building_id: building!.id,
-			name: room,
-			monthly_rent: 500000,
-			status: "available",
-		})
-		.select("id")
-		.single();
-	const { data: renterRow, error: renterErr } = await c
-		.from("renters")
-		.insert({ tenant_id: tenantId, name: renter, phone: "081200000002" })
-		.select("id")
-		.single();
-	if (renterErr) throw new Error(`renter: ${renterErr.message}`);
-	const { data: contract, error: contractErr } = await c
-		.from("contracts")
-		.insert({
-			tenant_id: tenantId,
-			renter_id: renterRow!.id,
-			room_id: roomRow!.id,
-			start_date: isoDate(start),
-			end_date: isoDate(end),
-			monthly_rent: 500000,
-			deposit: 0,
-			grace_days: 0,
-			late_fee_per_period: 0,
-			active: false,
-		})
-		.select("id")
-		.single();
-	if (contractErr) throw new Error(`contract: ${contractErr.message}`);
-	await c.from("bills").insert({
-		tenant_id: tenantId,
-		contract_id: contract!.id,
+	const { contractId } = await seedFixtures(c, {
+		location: loc,
+		building: bld,
+		room,
+		renter,
+		rent: String(rent),
+		startDate: isoDate(start),
+		endDate: isoDate(end),
+	});
+	// A stay that ended is not active. `seedFixtures` inserts an open-ended contract,
+	// so the end date is set above and the flag cleared here.
+	const { error: endErr } = await c.from("contracts").update({ active: false }).eq("id", contractId);
+	expect(endErr).toBeNull();
+	const { error: billErr } = await c.from("bills").insert({
+		tenant_id: own.tenantId,
+		contract_id: contractId,
 		period: billPeriod,
-		amount: 500000,
+		amount: rent,
 		due_date: `${billPeriod}-10`,
 		status: "unpaid",
 	});
+	expect(billErr).toBeNull();
 
-	// The same month picker every other list uses, driven from PostgREST's
-	// business month instead of the host clock.
 	const pickMonth = (target: Date) => pickPeriod(page, target.getFullYear(), target.getMonth() + 1);
 
 	await gotoApp(page, "/dashboard");
@@ -75,39 +54,36 @@ test("dashboard evaluates occupancy, arrears and contracts as of the selected mo
 	// rendered only while `loading` is true.
 	await expect(page.locator("[data-slot=skeleton]")).toHaveCount(0);
 
-	// the contract ran in that (past) month → the location counts 1/1
-	await pickMonth(start);
 	const occ = page.locator("[data-slot=card]", { hasText: "Occupancy" });
-	await expect(occ.getByText(loc)).toBeVisible();
-	await expect(occ.locator("li", { hasText: loc })).toContainText("1/1");
-	await expect(
-		occ.getByText(`Rooms with a contract in ${MONTHS[start.getMonth()]} ${start.getFullYear()}`),
-	).toBeVisible();
+	const arrears = page.getByTestId("dashboard-arrears-card");
 
-	// arrears for that month include the bill, with its due date (the card only
-	// lists bills whose due date has passed)
-	const arrears = page.locator("[data-testid=dashboard-arrears-card]");
-	await expect(arrears.locator("li", { hasText: renter })).toBeVisible();
-	await expect(arrears.locator("li", { hasText: renter })).toContainText(`due ${billPeriod}-10`);
-	await expect(
-		arrears.getByText(`Bills past due on or before ${MONTHS[start.getMonth()]} ${start.getFullYear()}`),
-	).toBeVisible();
+	await test.step("the month with the stay counts it, quotes its arrears and flags the contract", async () => {
+		await pickMonth(start);
+		await expect(occ.locator("li", { hasText: loc })).toContainText("1/1");
+		await expect(
+			occ.getByText(`Rooms with a contract in ${MONTHS[start.getMonth()]} ${start.getFullYear()}`),
+		).toBeVisible();
+		// The card lists only bills whose due date has passed, and says so in its own
+		// label as well as on the row.
+		await expect(arrears.locator("li", { hasText: renter })).toContainText(`due ${billPeriod}-10`);
+		await expect(
+			arrears.getByText(`Bills past due on or before ${MONTHS[start.getMonth()]} ${start.getFullYear()}`),
+		).toBeVisible();
 
-	// the month before it: no occupancy, no arrears
-	await pickMonth(monthDate(-3));
-	await expect(occ.locator("li", { hasText: loc })).toContainText("0/1");
-	await expect(arrears.locator("li", { hasText: renter })).toHaveCount(0);
+		const contractCard = page.getByTestId("dashboard-contracts-card");
+		await expect(contractCard.locator("li", { hasText: renter }).getByText("30d")).toBeVisible();
+	});
 
-	// contracts card counts the contract for its month and marks it ended
-	await pickMonth(start);
-	const contractCard = page.locator("[data-testid=dashboard-contracts-card]");
-	await expect(contractCard.locator("li", { hasText: renter })).toBeVisible();
-	// the stay ends within 30 days of that month's end
-	await expect(contractCard.locator("li", { hasText: renter }).getByText("30d")).toBeVisible();
+	await test.step("the month before it counts nothing and owes nothing", async () => {
+		await pickMonth(monthDate(-3));
+		await expect(occ.locator("li", { hasText: loc })).toContainText("0/1");
+		await expect(arrears.locator("li", { hasText: renter })).toHaveCount(0);
+	});
 
-	// all months falls back to the live room status (room is available now)
-	await page.locator("[data-testid=month-filter]").first().click();
-	await page.getByRole("button", { name: "All months" }).click();
-	await expect(occ.locator("li", { hasText: loc })).toContainText("0/1");
-	await expect(occ.getByText("Current room status")).toBeVisible();
+	await test.step("all months falls back to the live room status", async () => {
+		await page.locator("[data-testid=month-filter]").first().click();
+		await page.getByRole("button", { name: "All months" }).click();
+		await expect(occ.locator("li", { hasText: loc })).toContainText("0/1");
+		await expect(occ.getByText("Current room status")).toBeVisible();
+	});
 });
