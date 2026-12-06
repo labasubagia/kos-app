@@ -16,7 +16,7 @@
 		class="inline-flex shrink-0 overflow-hidden rounded-[2px] [&_svg]:block [&_svg]:h-full [&_svg]:w-full {className}"
 		aria-hidden="true"
 	>
-		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40">
+		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40" class="size-full">
 			<rect width="60" height="20" fill="#CE1126" />
 			<rect y="20" width="60" height="20" fill="#fff" />
 		</svg>
@@ -27,7 +27,7 @@
 		aria-hidden="true"
 	>
 		<!-- Simplified Union Jack: the usual three-cross layout at small sizes. -->
-		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40">
+		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40" class="size-full">
 			<rect width="60" height="40" fill="#012169" />
 			<path d="M0,0 60,40M60,0 0,40" stroke="#fff" stroke-width="8" />
 			<path d="M0,0 60,40M60,0 0,40" stroke="#C8102E" stroke-width="4" />

@@ -49,6 +49,11 @@
 		/** Right-hand side controls, e.g. the "Add …" button. */
 		actions: Snippet;
 	} = $props();
+
+	// The filter tooltip and its popover share the trigger button; both are
+	// controlled so one layer closes before the other opens (see the markup).
+	let filterTipOpen = $state(false);
+	let filterMenuOpen = $state(false);
 </script>
 
 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -70,15 +75,16 @@
 		{/if}
 
 		{#if fields}
-			<Popover>
+			<!-- Tooltip and popover share one trigger, so both are controlled: the
+			     tooltip is suppressed while the popover is open and closed on click,
+			     otherwise the two layers stack and fight over the same hover. -->
+			<Popover bind:open={filterMenuOpen} onOpenChange={() => (filterTipOpen = false)}>
 				<PopoverTrigger>
-					{#snippet child({ props })}
-						<!-- Icon-only with a hover tooltip, like the row actions; the active
-						     count rides as a small superscript badge. -->
-						<Tooltip.Root>
+					{#snippet child({ props: popoverProps })}
+						<Tooltip.Root bind:open={filterTipOpen}>
 							<Tooltip.Trigger>
-								{#snippet child({ props })}
-									<Button variant="outline" size="icon-sm" {...props} class="relative" aria-label={$t("list.filter")}>
+								{#snippet child({ props: tooltipProps })}
+									<Button {...tooltipProps} {...popoverProps} class="relative" aria-label={$t("list.filter")}>
 										<Filter class="h-4 w-4" />
 										{#if activeFilters && activeCount > 0}
 											<Badge
@@ -91,7 +97,9 @@
 									</Button>
 								{/snippet}
 							</Tooltip.Trigger>
-							<Tooltip.Content>{$t("list.filter")}</Tooltip.Content>
+							{#if !filterMenuOpen}
+								<Tooltip.Content>{$t("list.filter")}</Tooltip.Content>
+							{/if}
 						</Tooltip.Root>
 					{/snippet}
 				</PopoverTrigger>

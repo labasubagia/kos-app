@@ -28,6 +28,11 @@
 		storageKey?: string;
 	} = $props();
 
+	// The columns tooltip and its popover share the trigger button; both are
+	// controlled so one layer closes before the other opens (see the markup).
+	let tipOpen = $state(false);
+	let menuOpen = $state(false);
+
 	const hiddenCount = $derived(options.filter((o) => !o.locked && visible[o.key] === false).length);
 	const isShown = (key: string) => visible[key] !== false;
 
@@ -78,13 +83,21 @@
 
 <Popover>
 	<PopoverTrigger>
-		{#snippet child({ props })}
+		{#snippet child({ props: popoverProps })}
 			<Tooltip.Root>
 				<Tooltip.Trigger>
-					{#snippet child({ props })}
+					{#snippet child({ props: tooltipProps })}
 						<!-- Icon-only with a hover tooltip, like the row actions; the
-						     hidden column count rides as a small superscript badge. -->
-						<Button variant="outline" size="icon-sm" {...props} class="relative" aria-label={$t("list.columns.button")}>
+						     hidden column count rides as a small superscript badge. The
+						     popover trigger owns the click, so its props spread last. -->
+						<Button
+							variant="outline"
+							size="icon-sm"
+							{...tooltipProps}
+							{...popoverProps}
+							class="relative"
+							aria-label={$t("list.columns.button")}
+						>
 							<Columns3 class="h-4 w-4" />
 							{#if hiddenCount > 0}
 								<Badge variant="secondary" class="absolute -top-1 -right-1 h-4 min-w-4 px-1 text-[10px] leading-none">
@@ -94,7 +107,9 @@
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content>{$t("list.columns.button")}</Tooltip.Content>
+				{#if !menuOpen}
+					<Tooltip.Content>{$t("list.columns.button")}</Tooltip.Content>
+				{/if}
 			</Tooltip.Root>
 		{/snippet}
 	</PopoverTrigger>

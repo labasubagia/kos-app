@@ -21,17 +21,30 @@
 		sorts: SortState<string>[];
 		options: SortOption[];
 	} = $props();
+
+	// The sort tooltip and its popover share the trigger button; both are
+	// controlled so one layer closes before the other opens (see the markup).
+	let tipOpen = $state(false);
+	let menuOpen = $state(false);
 </script>
 
 <Popover>
 	<PopoverTrigger>
-		{#snippet child({ props })}
+		{#snippet child({ props: popoverProps })}
 			<Tooltip.Root>
 				<Tooltip.Trigger>
-					{#snippet child({ props })}
+					{#snippet child({ props: tooltipProps })}
 						<!-- Icon-only with a hover tooltip, like the row actions; the
-						     active sort count rides as a small superscript badge. -->
-						<Button variant="outline" size="icon-sm" {...props} class="relative" aria-label={$t("list.sort.button")}>
+						     active sort count rides as a small superscript badge. The
+						     popover trigger owns the click, so its props spread last. -->
+						<Button
+							variant="outline"
+							size="icon-sm"
+							{...tooltipProps}
+							{...popoverProps}
+							class="relative"
+							aria-label={$t("list.sort.button")}
+						>
 							<ArrowUpDown class="h-4 w-4" />
 							{#if sorts.length > 0}
 								<Badge variant="secondary" class="absolute -top-1 -right-1 h-4 min-w-4 px-1 text-[10px] leading-none">
@@ -41,7 +54,9 @@
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content>{$t("list.sort.button")}</Tooltip.Content>
+				{#if !menuOpen}
+					<Tooltip.Content>{$t("list.sort.button")}</Tooltip.Content>
+				{/if}
 			</Tooltip.Root>
 		{/snippet}
 	</PopoverTrigger>
