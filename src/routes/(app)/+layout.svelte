@@ -234,7 +234,7 @@
 			</button>
 		</div>
 		<Separator.Root />
-		<nav class="soft-scrollbar flex-1 overflow-y-auto p-3" aria-label={$t("app.navigation")}>
+		<nav class="soft-scrollbar flex-1 overflow-y-auto p-3">
 			{#each visibleNavGroups as group, index (group.labelKey)}
 				<div class="pb-3 last:pb-0">
 					<p
@@ -259,7 +259,7 @@
 									<item.icon
 										class="h-4 w-4 shrink-0 {isActive(item.route) ? '' : 'opacity-70 group-hover:opacity-100'}"
 									/>
-									{item.labelKey ? $t(item.labelKey) : item.route}
+									{$t(item.labelKey)}
 								</a>
 							</li>
 						{/each}
