@@ -251,8 +251,9 @@ individually-green PRs break together. `main` also requires `strict: true`
 
 **Secret scanning is part of `check (24)`.** `scripts/scan-secrets.sh` downloads
 gitleaks 8.30.1, verifies its SHA-256, and scans the PR range (`origin/<base>..HEAD`),
-`origin/main..HEAD` on the merge queue, or full history on `main`, manual runs and
-the nightly. `.gitleaks.toml` extends the default rules and allowlists only the
+`origin/main..HEAD` on the merge queue, or full history on `main` and manual runs.
+Nothing scans on a timer: `check (24)` is the gate, and the scheduled copy that used to
+sit in `e2e.yml` only added a permanent `skipping` row to every PR's checks. `.gitleaks.toml` extends the default rules and allowlists only the
 published Supabase local demo pair by its `supabase-demo` issuer fragment plus
 `*.env.local`; the scan fails on any other finding. An empty range is a failure,
 not a pass. GitGuardian remains corroboration, not the gate.
