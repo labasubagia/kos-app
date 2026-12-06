@@ -25,11 +25,18 @@
 <Popover>
 	<PopoverTrigger>
 		{#snippet child({ props })}
-			<Button variant="outline" size="sm" {...props} class="gap-2">
+			<!-- Icon-only, matching the filter and columns triggers; the active
+			     sort count rides as a superscript badge with a primary border, the
+			     same blue the active nav item wears. -->
+			<Button variant="outline" size="icon-sm" {...props} class="relative" aria-label={$t("list.sort.button")}>
 				<ArrowUpDown class="h-4 w-4" />
-				{$t("list.sort.button")}
 				{#if sorts.length > 0}
-					<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">{sorts.length}</Badge>
+					<Badge
+						variant="secondary"
+						class="absolute -top-1 -right-1 h-4 min-w-4 border border-primary px-1 text-[10px] leading-none"
+					>
+						{sorts.length}
+					</Badge>
 				{/if}
 			</Button>
 		{/snippet}

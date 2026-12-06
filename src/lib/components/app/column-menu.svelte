@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { Eye, Check, Square, RotateCcw } from "@lucide/svelte";
+	import { Check, Square, RotateCcw, Columns3 } from "@lucide/svelte";
 	import { t } from "svelte-i18n";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
@@ -78,11 +78,18 @@
 <Popover>
 	<PopoverTrigger>
 		{#snippet child({ props })}
-			<Button variant="outline" size="sm" {...props} class="gap-2">
-				<Eye class="h-4 w-4" />
-				{$t("list.columns.button")}
+			<!-- Icon-only, matching the filter and sort triggers; the hidden
+			     column count rides as a superscript badge with a primary border,
+			     the same blue the active nav item wears. -->
+			<Button variant="outline" size="icon-sm" {...props} class="relative" aria-label={$t("list.columns.button")}>
+				<Columns3 class="h-4 w-4" />
 				{#if hiddenCount > 0}
-					<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">{hiddenCount}</Badge>
+					<Badge
+						variant="secondary"
+						class="absolute -top-1 -right-1 h-4 min-w-4 border border-primary px-1 text-[10px] leading-none"
+					>
+						{hiddenCount}
+					</Badge>
 				{/if}
 			</Button>
 		{/snippet}

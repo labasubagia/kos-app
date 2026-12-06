@@ -2,7 +2,8 @@
 	import { ChevronLeft, ChevronRight } from "@lucide/svelte";
 	import { t } from "svelte-i18n";
 	import { Button } from "$lib/components/ui/button/index.js";
-	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "$lib/components/ui/select/index.js";
+	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
+	import { Select, SelectContent, SelectItem, SelectTrigger } from "$lib/components/ui/select/index.js";
 	import { DEFAULT_PAGE_SIZE, PAGE_SIZES, pageRange, totalPages } from "$lib/list-query";
 
 	/**
@@ -46,6 +47,8 @@
 <div class="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2">
 	<p class="text-sm text-muted-foreground" data-testid="pagination-summary">{summary}</p>
 	<div class="flex items-center gap-2">
+		<!-- The trigger shows the bare number; the "N per page" wording lives in the
+		     options, where it explains what the number means. -->
 		<Select
 			type="single"
 			value={String(pageSize)}
@@ -55,8 +58,8 @@
 			}}
 			items={sizeItems}
 		>
-			<SelectTrigger class="h-8 w-[8.5rem]" aria-label={$t("list.pagination.rowsPerPage")}>
-				<SelectValue />
+			<SelectTrigger class="h-8 w-14 px-2" aria-label={$t("list.pagination.rowsPerPage")}>
+				<span class="text-sm tabular-nums">{pageSize}</span>
 			</SelectTrigger>
 			<SelectContent>
 				{#each PAGE_SIZES as size (size)}
@@ -64,30 +67,47 @@
 				{/each}
 			</SelectContent>
 		</Select>
-		<span class="text-sm whitespace-nowrap text-muted-foreground" data-testid="pagination-page">
+		<span class="text-sm whitespace-nowrap text-muted-foreground tabular-nums" data-testid="pagination-page">
 			{$t("list.pagination.pageOf", { values: { page, pages } })}
 		</span>
-		<Button
-			variant="outline"
-			size="sm"
-			class="gap-1"
-			onclick={() => go(page - 1)}
-			disabled={disabled || page <= 1}
-			aria-label={$t("list.pagination.previousPage")}
-		>
-			<ChevronLeft class="h-4 w-4" />
-			{$t("list.pagination.previous")}
-		</Button>
-		<Button
-			variant="outline"
-			size="sm"
-			class="gap-1"
-			onclick={() => go(page + 1)}
-			disabled={disabled || page >= pages}
-			aria-label={$t("list.pagination.nextPage")}
-		>
-			{$t("list.pagination.next")}
-			<ChevronRight class="h-4 w-4" />
-		</Button>
+		<!-- Prev/next are icon-only with the app tooltip; a disabled control
+		     fires no pointer events, so the native `title` covers that case and
+		     is dropped everywhere else to avoid two hints at once. -->
+		<Tooltip.Root>
+			<Tooltip.Trigger>
+				{#snippet child({ props })}
+					<Button
+						{...props}
+						variant="outline"
+						size="icon-sm"
+						onclick={() => go(page - 1)}
+						disabled={disabled || page <= 1}
+						aria-label={$t("list.pagination.previousPage")}
+						title={disabled || page <= 1 ? $t("list.pagination.previousPage") : undefined}
+					>
+						<ChevronLeft class="h-4 w-4" />
+					</Button>
+				{/snippet}
+			</Tooltip.Trigger>
+			<Tooltip.Content>{$t("list.pagination.previousPage")}</Tooltip.Content>
+		</Tooltip.Root>
+		<Tooltip.Root>
+			<Tooltip.Trigger>
+				{#snippet child({ props })}
+					<Button
+						{...props}
+						variant="outline"
+						size="icon-sm"
+						onclick={() => go(page + 1)}
+						disabled={disabled || page >= pages}
+						aria-label={$t("list.pagination.nextPage")}
+						title={disabled || page >= pages ? $t("list.pagination.nextPage") : undefined}
+					>
+						<ChevronRight class="h-4 w-4" />
+					</Button>
+				{/snippet}
+			</Tooltip.Trigger>
+			<Tooltip.Content>{$t("list.pagination.nextPage")}</Tooltip.Content>
+		</Tooltip.Root>
 	</div>
 </div>

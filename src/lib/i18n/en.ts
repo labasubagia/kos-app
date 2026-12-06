@@ -120,9 +120,7 @@ export const en = {
 		pagination: {
 			summary: "{from}–{to} of {total}",
 			noRows: "No rows",
-			pageOf: "Page {page} of {pages}",
-			previous: "Previous",
-			next: "Next",
+			pageOf: "Page {page}/{pages}",
 			previousPage: "Previous page",
 			nextPage: "Next page",
 			rowsPerPage: "Rows per page",

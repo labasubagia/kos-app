@@ -123,9 +123,7 @@ export const id: Messages = {
 		pagination: {
 			summary: "{from}–{to} dari {total}",
 			noRows: "Tidak ada baris",
-			pageOf: "Halaman {page} dari {pages}",
-			previous: "Sebelumnya",
-			next: "Berikutnya",
+			pageOf: "Halaman {page}/{pages}",
 			previousPage: "Halaman sebelumnya",
 			nextPage: "Halaman berikutnya",
 			rowsPerPage: "Baris per halaman",

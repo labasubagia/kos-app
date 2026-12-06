@@ -60,14 +60,14 @@ test("a paged list moves its window, follows the page size and resets on a filte
 
 	await test.step("the first page is one range of the filtered total", async () => {
 		await expect(summary).toHaveText(`1–10 of ${RENTERS}`);
-		await expect(pageLabel).toHaveText("Page 1 of 2");
+		await expect(pageLabel).toHaveText("Page 1/2");
 		await expect(rows).toHaveCount(10);
 	});
 
 	await test.step("next page returns the rows the first one did not", async () => {
 		await page.getByRole("button", { name: "Next page" }).click();
 		await expect(summary).toHaveText(`11–${RENTERS} of ${RENTERS}`);
-		await expect(pageLabel).toHaveText("Page 2 of 2");
+		await expect(pageLabel).toHaveText("Page 2/2");
 		// Counting alone would pass a response that ignored the offset and returned
 		// the same first rows again.
 		await expect(rows).toHaveCount(RENTERS - 10);
@@ -81,7 +81,7 @@ test("a paged list moves its window, follows the page size and resets on a filte
 		await page.getByLabel("Rows per page").click();
 		await page.getByRole("option", { name: "50 per page" }).click();
 		await expect(summary).toHaveText(`1–${RENTERS} of ${RENTERS}`);
-		await expect(pageLabel).toHaveText("Page 1 of 1");
+		await expect(pageLabel).toHaveText("Page 1/1");
 		await expect(rows).toHaveCount(RENTERS);
 	});
 
@@ -90,11 +90,11 @@ test("a paged list moves its window, follows the page size and resets on a filte
 		await page.getByLabel("Rows per page").click();
 		await page.getByRole("option", { name: "10 per page" }).click();
 		await page.getByRole("button", { name: "Next page" }).click();
-		await expect(pageLabel).toHaveText("Page 2 of 2");
+		await expect(pageLabel).toHaveText("Page 2/2");
 
 		await filterByName(page, `${prefix} 1`);
 		const narrower = names.filter((name) => name.includes(" 1")).length;
 		await expect(summary).toHaveText(`1–${narrower} of ${narrower}`);
-		await expect(pageLabel).toHaveText("Page 1 of 1");
+		await expect(pageLabel).toHaveText("Page 1/1");
 	});
 });
