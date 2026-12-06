@@ -15,6 +15,8 @@
 	import { Input } from "$lib/components/ui/input/index.js";
 	import { Label } from "$lib/components/ui/label/index.js";
 	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
+	import RowActions, { actionsColumnClass } from "$lib/components/app/row-actions.svelte";
+	import RowActionsSkeleton from "$lib/components/app/row-actions-skeleton.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
 	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table/index.js";
 	import { Skeleton } from "$lib/components/ui/skeleton";
@@ -396,7 +398,7 @@
 									<Skeleton class="ml-auto h-4 w-20" />
 								</TableCell>
 							{/each}
-							<TableCell class="text-right"><Skeleton class="ml-auto h-4 w-14" /></TableCell>
+							<TableCell><RowActionsSkeleton count={3} /></TableCell>
 						</TableRow>
 					{/each}
 				</TableBody>
@@ -411,7 +413,7 @@
 						{#if visible.place !== false}<TableHead>{$t("expenses.placeLabel")}</TableHead>{/if}
 						{#if visible.amount !== false}<TableHead class="text-right">{$t("field.amount")}</TableHead>{/if}
 						{#if visible.notes !== false}<TableHead>{$t("field.notes")}</TableHead>{/if}
-						<TableHead class="text-right">{$t("field.actions")}</TableHead>
+						<TableHead class={actionsColumnClass(3)}>{$t("field.actions")}</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -434,24 +436,20 @@
 							{/if}
 							{#if visible.amount !== false}<TableCell class="text-right font-medium">{idr(e.amount)}</TableCell>{/if}
 							{#if visible.notes !== false}<TableCell class="text-muted-foreground">{e.notes ?? "-"}</TableCell>{/if}
-							<TableCell class="text-right">
-								<div class="flex justify-end gap-1">
-									<Button variant="ghost" size="sm" onclick={() => (detail = e)} title={$t("action.details")}>
-										<Info class="h-4 w-4" />
-									</Button>
-									<Button variant="ghost" size="sm" onclick={() => openEdit(e)} title={$t("action.edit")}>
-										<Pencil class="h-4 w-4" />
-									</Button>
-									<Button
-										variant="ghost"
-										size="sm"
-										onclick={() => deleteExpense(e)}
-										disabled={deletingId === e.id}
-										title={$t("action.delete")}
-									>
-										<Trash2 class="h-4 w-4" />
-									</Button>
-								</div>
+							<TableCell>
+								<RowActions
+									actions={[
+										{ label: $t("action.details"), icon: Info, onclick: () => (detail = e) },
+										{ label: $t("action.edit"), icon: Pencil, onclick: () => openEdit(e) },
+										{
+											label: $t("action.delete"),
+											icon: Trash2,
+											tone: "destructive",
+											disabled: deletingId === e.id,
+											onclick: () => deleteExpense(e),
+										},
+									]}
+								/>
 							</TableCell>
 						</TableRow>
 					{/each}

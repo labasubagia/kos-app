@@ -19,6 +19,8 @@
 	import { type SortState } from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
+	import RowActions, { actionsColumnClass } from "$lib/components/app/row-actions.svelte";
+	import RowActionsSkeleton from "$lib/components/app/row-actions-skeleton.svelte";
 	import OccupancyCell from "$lib/components/occupancy-cell.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
 	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
@@ -281,7 +283,7 @@
 							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
 								<TableCell><Skeleton class="h-4 w-28" /></TableCell>
 							{/each}
-							<TableCell class="text-right"><Skeleton class="ml-auto h-4 w-16" /></TableCell>
+							<TableCell><RowActionsSkeleton count={4} /></TableCell>
 						</TableRow>
 					{/each}
 				</TableBody>
@@ -295,7 +297,7 @@
 						{#if visible.location !== false}<TableHead>{$t("field.location")}</TableHead>{/if}
 						{#if visible.rooms !== false}<TableHead>{$t("field.rooms")}</TableHead>{/if}
 						{#if visible.occupancy !== false}<TableHead>{$t("field.occupancy")}</TableHead>{/if}
-						<TableHead class="text-right">{$t("field.actions")}</TableHead>
+						<TableHead class={actionsColumnClass(4)}>{$t("field.actions")}</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -313,39 +315,33 @@
 									{/if}
 								</TableCell>
 							{/if}
-							<TableCell class="text-right">
-								<Button
-									variant="ghost"
-									size="sm"
-									onclick={() => (detail = b)}
-									title={$t("action.details")}
-									aria-label={$t("locations.detailsAria", { values: { name: b.name } })}
-								>
-									<Info class="h-4 w-4" />
-								</Button>
-								<Button variant="ghost" size="sm" onclick={() => openEdit(b)} title={$t("action.edit")}>
-									<Pencil class="h-4 w-4" />
-								</Button>
-								<!-- Child action on the parent row: the room dialog opens with this
-								     building already chosen, so twelve rooms cost one visit (#178). -->
-								<a
-									href={`${resolve("rooms")}?building=${encodeURIComponent(b.id)}&new=1`}
-									title={$t("buildings.addRoom")}
-									aria-label={$t("buildings.addRoom") + ": " + b.name}
-									class="hover:bg-muted inline-flex h-8 items-center gap-1 px-2 text-sm"
-								>
-									<DoorOpen class="h-4 w-4" />
-									{$t("field.room")}
-								</a>
-								<Button
-									variant="ghost"
-									size="sm"
-									disabled={deletingId === b.id}
-									onclick={() => deleteBuilding(b)}
-									title={$t("action.delete")}
-								>
-									<Trash2 class="h-4 w-4" />
-								</Button>
+							<TableCell>
+								<RowActions
+									actions={[
+										{
+											label: $t("action.details"),
+											ariaLabel: $t("common.detailsAria", { values: { name: b.name } }),
+											icon: Info,
+											onclick: () => (detail = b),
+										},
+										{ label: $t("action.edit"), icon: Pencil, onclick: () => openEdit(b) },
+										// Child action on the parent row: the room dialog opens with this
+										// building already chosen, so twelve rooms cost one visit (#178).
+										{
+											label: $t("buildings.addRoom"),
+											ariaLabel: `${$t("buildings.addRoom")}: ${b.name}`,
+											icon: DoorOpen,
+											href: `${resolve("rooms")}?building=${encodeURIComponent(b.id)}&new=1`,
+										},
+										{
+											label: $t("action.delete"),
+											icon: Trash2,
+											tone: "destructive",
+											disabled: deletingId === b.id,
+											onclick: () => deleteBuilding(b),
+										},
+									]}
+								/>
 							</TableCell>
 						</TableRow>
 					{/each}

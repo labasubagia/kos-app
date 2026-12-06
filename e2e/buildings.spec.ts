@@ -14,7 +14,7 @@ test("building CRUD round-trip under a fresh location", async ({ page }) => {
 	await expect(page.locator("tbody tr", { hasText: name })).toContainText("No rooms");
 
 	const row = page.locator("tbody tr", { hasText: name });
-	await row.locator('button[title="Delete"]').click();
+	await row.getByRole("button", { name: "Delete", exact: true }).click();
 	// Scope to the table: the success toast also contains the name.
 	await expect(row).toHaveCount(0);
 });

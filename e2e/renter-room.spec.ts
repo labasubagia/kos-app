@@ -24,7 +24,7 @@ test("renter and room create/delete round-trip", async ({ page }) => {
 	await gotoApp(page, "/renters");
 	await setPageSize(page);
 	const renterRow = page.locator("tbody tr", { hasText: renter });
-	await renterRow.locator('button[title="Delete"]').click();
+	await renterRow.getByRole("button", { name: "Delete", exact: true }).click();
 	await page.locator("[data-slot=dialog-content] button", { hasText: /^Delete$/ }).click();
 	await expect(renterRow).toHaveCount(0);
 });

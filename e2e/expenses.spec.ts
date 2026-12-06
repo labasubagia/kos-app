@@ -20,7 +20,7 @@ test("owner adds, edits and deletes an expense", async ({ page }) => {
 
 	await test.step("edit the expense's notes", async () => {
 		const row = page.locator("tbody tr", { hasText: notes });
-		await row.getByTitle("Edit").click();
+		await row.getByRole("button", { name: "Edit", exact: true }).click();
 		await fillByLabel(page, "Notes", editedNotes);
 		await dialog(page).getByRole("button", { name: "Save" }).click();
 		await expect(page.locator("tbody tr", { hasText: editedNotes })).toBeVisible();
@@ -28,7 +28,7 @@ test("owner adds, edits and deletes an expense", async ({ page }) => {
 
 	await test.step("delete the expense", async () => {
 		const edited = page.locator("tbody tr", { hasText: editedNotes });
-		await edited.getByTitle("Delete").click();
+		await edited.getByRole("button", { name: "Delete", exact: true }).click();
 		await expect(edited).toHaveCount(0);
 	});
 });

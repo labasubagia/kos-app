@@ -93,6 +93,7 @@ export const id: Messages = {
 	},
 	common: {
 		saveChanges: "Simpan perubahan",
+		detailsAria: "Detail untuk {name}",
 		saving: "Menyimpan…",
 		noChanges: "Tidak ada perubahan",
 		nameRequired: "Nama wajib diisi",
@@ -247,7 +248,6 @@ export const id: Messages = {
 		detailDescription: "Detail lokasi",
 		building: "Gedung",
 		addBuildingAria: "Tambah gedung di {name}",
-		detailsAria: "Detail untuk {name}",
 		errors: {
 			nameRequired: "Nama lokasi wajib diisi.",
 			noTenant: "Belum ada kos yang dipilih.",
@@ -544,7 +544,6 @@ export const id: Messages = {
 		noPaymentsIn: "Belum ada pembayaran di {period}",
 		pickAnotherMonth: "Pilih bulan lain atau tampilkan semua bulan.",
 		recordFirst: "Catat pembayaran agar muncul di sini.",
-		detailsAria: "Detail untuk {name}",
 		receipt: "Kwitansi",
 		receiptTitle: "Kwitansi pembayaran",
 		receiptNumber: "No. kwitansi",
@@ -741,8 +740,8 @@ export const id: Messages = {
 		role: "Peran",
 		emptyTitle: "Belum ada anggota",
 		emptyText: "Undang admin untuk berkolaborasi.",
+		remove: "Hapus",
 		removeAria: "Hapus {email}",
-		removing: "Menghapus…",
 		emailRequired: "Email wajib diisi",
 		invited: "{email} diundang",
 		removed: "{email} dihapus",

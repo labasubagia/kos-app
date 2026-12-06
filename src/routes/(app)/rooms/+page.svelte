@@ -18,6 +18,8 @@
 	import { Label } from "$lib/components/ui/label/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table/index.js";
+	import RowActions, { actionsColumnClass } from "$lib/components/app/row-actions.svelte";
+	import RowActionsSkeleton from "$lib/components/app/row-actions-skeleton.svelte";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
@@ -512,7 +514,7 @@
 							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
 								<TableCell><Skeleton class="h-4 w-20" /></TableCell>
 							{/each}
-							<TableCell class="text-right"><Skeleton class="ml-auto h-4 w-16" /></TableCell>
+							<TableCell><RowActionsSkeleton count={3} /></TableCell>
 						</TableRow>
 					{/each}
 				</TableBody>
@@ -529,7 +531,7 @@
 						{#if visible.capacity !== false}<TableHead>{$t("field.capacity")}</TableHead>{/if}
 						{#if visible.rent !== false}<TableHead>{$t("field.monthlyRent")}</TableHead>{/if}
 						{#if visible.status !== false}<TableHead>{$t("field.status")}</TableHead>{/if}
-						<TableHead class="text-right">{$t("field.actions")}</TableHead>
+						<TableHead class={actionsColumnClass(3)}>{$t("field.actions")}</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -550,34 +552,31 @@
 									>
 								</TableCell>
 							{/if}
-							<TableCell class="text-right">
-								<div class="flex justify-end gap-1">
-									<Button
-										variant="ghost"
-										size="icon-sm"
-										onclick={() => (detail = room)}
-										aria-label={$t("rooms.detailsAria")}
-									>
-										<Info />
-									</Button>
-									<Button
-										variant="ghost"
-										size="icon-sm"
-										onclick={() => openEdit(room)}
-										aria-label={$t("rooms.editAria")}
-									>
-										<Pencil />
-									</Button>
-									<Button
-										variant="ghost"
-										size="icon-sm"
-										onclick={() => deleteRoom(room)}
-										disabled={deletingId === room.id}
-										aria-label={$t("rooms.deleteAria")}
-									>
-										<Trash2 />
-									</Button>
-								</div>
+							<TableCell>
+								<RowActions
+									actions={[
+										{
+											label: $t("action.details"),
+											ariaLabel: $t("rooms.detailsAria"),
+											icon: Info,
+											onclick: () => (detail = room),
+										},
+										{
+											label: $t("action.edit"),
+											ariaLabel: $t("rooms.editAria"),
+											icon: Pencil,
+											onclick: () => openEdit(room),
+										},
+										{
+											label: $t("action.delete"),
+											ariaLabel: $t("rooms.deleteAria"),
+											icon: Trash2,
+											tone: "destructive",
+											disabled: deletingId === room.id,
+											onclick: () => deleteRoom(room),
+										},
+									]}
+								/>
 							</TableCell>
 						</TableRow>
 					{/each}

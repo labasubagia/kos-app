@@ -14,7 +14,7 @@ test("location CRUD round-trip", async ({ page }) => {
 	await expect(page.getByText(name)).toBeVisible();
 
 	const row = page.locator("tbody tr", { hasText: name });
-	await row.locator('button[title="Delete"]').click();
+	await row.getByRole("button", { name: "Delete", exact: true }).click();
 	// Scope to the table: the success toast also contains the name.
 	await expect(row).toHaveCount(0);
 });

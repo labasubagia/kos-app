@@ -35,7 +35,9 @@
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
 	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
-	import { CalendarRange, Info } from "@lucide/svelte";
+	import RowActions, { actionsColumnClass } from "$lib/components/app/row-actions.svelte";
+	import RowActionsSkeleton from "$lib/components/app/row-actions-skeleton.svelte";
+	import { CalendarPlus, CalendarRange, Info, LogOut } from "@lucide/svelte";
 
 	type Building = { name: string; locations: { name: string } };
 	type Room = {
@@ -617,7 +619,7 @@
 									<Skeleton class="ml-auto h-4 w-20" />
 								</Table.Cell>
 							{/each}
-							<Table.Cell class="text-right"><Skeleton class="ml-auto h-4 w-20" /></Table.Cell>
+							<Table.Cell><RowActionsSkeleton count={3} /></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>
@@ -634,7 +636,7 @@
 						{#if visible.rent !== false}<Table.Head class="text-right">{$t("field.rent")}</Table.Head>{/if}
 						{#if visible.deposit !== false}<Table.Head class="text-right">{$t("field.deposit")}</Table.Head>{/if}
 						{#if visible.status !== false}<Table.Head>{$t("field.status")}</Table.Head>{/if}
-						<Table.Head class="text-right">{$t("field.actions")}</Table.Head>
+						<Table.Head class={actionsColumnClass(3)}>{$t("field.actions")}</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
@@ -655,20 +657,31 @@
 									{/if}
 								</Table.Cell>
 							{/if}
-							<Table.Cell class="text-right">
-								<Button
-									variant="ghost"
-									size="sm"
-									onclick={() => (detail = c)}
-									title={$t("action.details")}
-									aria-label={$t("locations.detailsAria", { values: { name: c.renter_name } })}
-								>
-									<Info class="h-4 w-4" />
-								</Button>
-								{#if c.active}
-									<Button variant="ghost" size="sm" onclick={() => startExtend(c)}>{$t("contracts.extend")}</Button>
-									<Button variant="ghost" size="sm" onclick={() => startCheckout(c)}>{$t("contracts.checkOut")}</Button>
-								{/if}
+							<Table.Cell>
+								<RowActions
+									actions={[
+										{
+											label: $t("action.details"),
+											ariaLabel: $t("common.detailsAria", { values: { name: c.renter_name } }),
+											icon: Info,
+											onclick: () => (detail = c),
+										},
+										...(c.active
+											? [
+													{
+														label: $t("contracts.extend"),
+														icon: CalendarPlus,
+														onclick: () => startExtend(c),
+													},
+													{
+														label: $t("contracts.checkOut"),
+														icon: LogOut,
+														onclick: () => startCheckout(c),
+													},
+												]
+											: []),
+									]}
+								/>
 							</Table.Cell>
 						</Table.Row>
 					{/each}
