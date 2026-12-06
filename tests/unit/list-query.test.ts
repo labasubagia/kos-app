@@ -8,7 +8,6 @@ import {
 	clampPage,
 	likePattern,
 	pageRange,
-	pageSummary,
 	searchFilter,
 	totalPages,
 	type ListBuilder,
@@ -184,11 +183,5 @@ describe("paging helpers", () => {
 	it("clamps the page when a filter shrinks the total", () => {
 		expect(clampPage(5, 30, 25)).toBe(2);
 		expect(clampPage(0, 30, 25)).toBe(1);
-	});
-
-	it("summarises the visible rows", () => {
-		expect(pageSummary(1, 25, 134)).toBe("1–25 of 134");
-		expect(pageSummary(6, 25, 134)).toBe("126–134 of 134");
-		expect(pageSummary(1, 25, 0)).toBe("No rows");
 	});
 });

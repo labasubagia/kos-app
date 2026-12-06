@@ -16,6 +16,7 @@
 		DialogClose,
 	} from "$lib/components/ui/dialog/index.js";
 	import { Button } from "$lib/components/ui/button";
+	import { t } from "svelte-i18n";
 	import type { Snippet } from "svelte";
 
 	let {
@@ -25,8 +26,8 @@
 		error = "",
 		submitting = false,
 		isEdit = false,
-		saveLabel = "Save",
-		createLabel = "Create",
+		saveLabel,
+		createLabel,
 		secondaryLabel = "",
 		secondaryDisabled = false,
 		size = "md",
@@ -57,7 +58,9 @@
 	} = $props();
 
 	const width = $derived(size === "lg" ? "sm:max-w-lg" : "sm:max-w-md");
-	const label = $derived(submitting ? "Saving…" : isEdit ? saveLabel : createLabel);
+	const label = $derived(
+		submitting ? $t("common.saving") : isEdit ? (saveLabel ?? $t("common.save")) : (createLabel ?? $t("common.create")),
+	);
 
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
@@ -81,7 +84,7 @@
 				<DialogFooter>
 					<DialogClose>
 						{#snippet child({ props })}
-							<Button variant="outline" type="button" {...props}>Cancel</Button>
+							<Button variant="outline" type="button" {...props}>{$t("common.cancel")}</Button>
 						{/snippet}
 					</DialogClose>
 					{#if secondaryLabel}
@@ -104,7 +107,7 @@
 				{/if}
 			</div>
 			<DialogFooter>
-				<Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
+				<Button variant="outline" onclick={() => (open = false)}>{$t("common.cancel")}</Button>
 				{#if secondaryLabel}
 					<Button variant="outline" disabled={submitting || secondaryDisabled} onclick={() => onsecondary?.()}
 						>{secondaryLabel}</Button

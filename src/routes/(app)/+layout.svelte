@@ -19,9 +19,11 @@
 	} from "@lucide/svelte";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
+	import { t } from "svelte-i18n";
 	import { tenant, user, businessToday, requireAuth, refresh, signOut } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import ThemeSwitcher from "$lib/components/theme-switcher.svelte";
+	import LanguageSwitcher from "$lib/components/language-switcher.svelte";
 	import { Avatar, AvatarFallback } from "$lib/components/ui/avatar";
 	import * as Separator from "$lib/components/ui/separator";
 	import type { LayoutProps } from "./$types";
@@ -43,20 +45,22 @@
 		});
 	});
 
-	const nav: { route: Path; label: string; icon: LucideIcon; ownerOnly?: boolean }[] = [
-		{ route: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-		{ route: "finance", label: "Finance", icon: ChartLine },
-		{ route: "locations", label: "Locations", icon: MapPin },
-		{ route: "buildings", label: "Buildings", icon: Building2 },
-		{ route: "rooms", label: "Rooms", icon: DoorOpen },
-		{ route: "timeline", label: "Timeline", icon: ChartGantt },
-		{ route: "renters", label: "Renters", icon: Users },
-		{ route: "contracts", label: "Contracts", icon: FileText },
-		{ route: "bills", label: "Bills", icon: Receipt },
-		{ route: "payments", label: "Payments", icon: Wallet },
-		{ route: "expenses", label: "Expenses", icon: CircleDollarSign },
-		{ route: "members", label: "Members", icon: UserCog, ownerOnly: true },
-		{ route: "settings", label: "Settings", icon: Settings, ownerOnly: true },
+	// `labelKey` rather than `label`: the name is looked up per render, so the
+	// sidebar follows a language switch without a reload.
+	const nav: { route: Path; labelKey: string; icon: LucideIcon; ownerOnly?: boolean }[] = [
+		{ route: "dashboard", labelKey: "app.nav.dashboard", icon: LayoutDashboard },
+		{ route: "finance", labelKey: "app.nav.finance", icon: ChartLine },
+		{ route: "locations", labelKey: "app.nav.locations", icon: MapPin },
+		{ route: "buildings", labelKey: "app.nav.buildings", icon: Building2 },
+		{ route: "rooms", labelKey: "app.nav.rooms", icon: DoorOpen },
+		{ route: "timeline", labelKey: "app.nav.timeline", icon: ChartGantt },
+		{ route: "renters", labelKey: "app.nav.renters", icon: Users },
+		{ route: "contracts", labelKey: "app.nav.contracts", icon: FileText },
+		{ route: "bills", labelKey: "app.nav.bills", icon: Receipt },
+		{ route: "payments", labelKey: "app.nav.payments", icon: Wallet },
+		{ route: "expenses", labelKey: "app.nav.expenses", icon: CircleDollarSign },
+		{ route: "members", labelKey: "app.nav.members", icon: UserCog, ownerOnly: true },
+		{ route: "settings", labelKey: "app.nav.settings", icon: Settings, ownerOnly: true },
 	];
 
 	// Tag <html> while the app shell is mounted: app.css then stops the document
@@ -159,7 +163,7 @@
 	<aside
 		id="app-sidebar"
 		bind:this={sidebarEl}
-		aria-label="Navigation"
+		aria-label={$t("app.navigation")}
 		role={mobileSidebarOpen ? "dialog" : undefined}
 		aria-modal={mobileSidebarOpen ? "true" : undefined}
 		class="fixed inset-y-0 left-0 z-40 w-64 flex-col border-r border-sidebar-border bg-sidebar transition-transform duration-200 {mobileSidebarOpen
@@ -173,14 +177,14 @@
 				K
 			</div>
 			<div class="min-w-0 flex-1">
-				<p class="truncate text-sm font-semibold leading-tight">{$tenant?.tenantName ?? "Kos App"}</p>
+				<p class="truncate text-sm font-semibold leading-tight">{$tenant?.tenantName ?? $t("app.name")}</p>
 				<!-- The role alone: "owner workspace" named the schema's word for the customer's
 				     boarding house (#181). The name above already says which one. -->
 				<p class="text-xs text-muted-foreground capitalize">{$tenant?.role ?? ""}</p>
 			</div>
 			<button
 				type="button"
-				aria-label="Close menu"
+				aria-label={$t("app.closeMenu")}
 				class="p-1 text-muted-foreground hover:text-foreground lg:hidden"
 				onclick={closeMobileSidebar}
 			>
@@ -202,13 +206,14 @@
 							: 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}"
 					>
 						<item.icon class="h-4 w-4 shrink-0 {isActive(item.route) ? '' : 'opacity-70 group-hover:opacity-100'}" />
-						{item.label}
+						{item.labelKey ? $t(item.labelKey) : item.route}
 					</a>
 				{/if}
 			{/each}
 		</nav>
 		<Separator.Root />
-		<div class="p-3">
+		<div class="space-y-1 p-3">
+			<LanguageSwitcher />
 			<ThemeSwitcher />
 		</div>
 		<Separator.Root />
@@ -219,14 +224,14 @@
 			<div class="min-w-0 flex-1">
 				<p class="truncate text-sm font-medium">{$user?.email}</p>
 			</div>
-			<Button variant="ghost" size="sm" onclick={handleSignOut} title="Sign out">Sign out</Button>
+			<Button variant="ghost" size="sm" onclick={handleSignOut} title={$t("app.signOut")}>{$t("app.signOut")}</Button>
 		</div>
 	</aside>
 	<div class="flex min-w-0 flex-1 flex-col lg:pl-64">
 		<header class="flex items-center gap-3 border-b bg-background/80 px-4 py-3 backdrop-blur lg:hidden">
 			<button
 				type="button"
-				aria-label="Open menu"
+				aria-label={$t("app.openMenu")}
 				aria-controls="app-sidebar"
 				aria-expanded={mobileSidebarOpen}
 				class="-ml-2 p-2"
@@ -236,7 +241,7 @@
 					><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg
 				>
 			</button>
-			<p class="min-w-0 truncate font-semibold">{$tenant?.tenantName ?? "Kos App"}</p>
+			<p class="min-w-0 truncate font-semibold">{$tenant?.tenantName ?? $t("app.name")}</p>
 		</header>
 		{#if mobileSidebarOpen}
 			<button
@@ -256,15 +261,13 @@
 					<div data-testid="app-ready">{@render children()}</div>
 				{:else}
 					<div class="flex h-full flex-col items-center justify-center gap-2 text-center">
-						<p class="font-medium">Could not load the business date</p>
-						<p class="max-w-md text-sm text-muted-foreground">
-							The server did not answer <span class="font-mono">business_today()</span>, so no page can name this month.
-						</p>
-						<Button variant="outline" size="sm" onclick={() => void refresh()}>Retry</Button>
+						<p class="font-medium">{$t("app.businessDate.title")}</p>
+						<p class="max-w-md text-sm text-muted-foreground">{$t("app.businessDate.body")}</p>
+						<Button variant="outline" size="sm" onclick={() => void refresh()}>{$t("app.businessDate.retry")}</Button>
 					</div>
 				{/if}
 			{:else}
-				<div class="flex h-full items-center justify-center text-muted-foreground">Loading…</div>
+				<div class="flex h-full items-center justify-center text-muted-foreground">{$t("app.loading")}</div>
 			{/if}
 		</main>
 	</div>

@@ -1,7 +1,7 @@
 # Repository Guidelines
 
 ## Project Overview
-SaaS multi-tenant web app for boarding-house management (rooms, tenants, contracts, monthly bills, payments). Each owner (tenant) gets an isolated data area and can add admins (e.g., spouse/children). **Status: implemented** — locations/buildings/rooms, renters, contracts (check-in/out, extend), bills (due-date driven, late fees, arrears), payments (FIFO or per-period), expenses, dashboard, finance, members and settings are live, with vitest DB flows and Playwright e2e suites in CI. **Language: the entire development process is in English** — docs, issues, PRs, commits, code, comments, and discussions. Only end-user-facing UI strings/data are Indonesian.
+SaaS multi-tenant web app for boarding-house management (rooms, tenants, contracts, monthly bills, payments). Each owner (tenant) gets an isolated data area and can add admins (e.g., spouse/children). **Status: implemented** — locations/buildings/rooms, renters, contracts (check-in/out, extend), bills (due-date driven, late fees, arrears), payments (FIFO or per-period), expenses, dashboard, finance, members and settings are live, with vitest DB flows and Playwright e2e suites in CI. **Language: the entire development process is in English** — docs, issues, PRs, commits, code, comments, and discussions. The UI itself is localized (`svelte-i18n`, `en` source catalog + Bahasa Indonesia): a visitor opens in their device language (Indonesian if the device asks for it, English otherwise) and can switch in Settings.
 
 ## Architecture & Data Flow
 - **Frontend**: SvelteKit + `adapter-static` → static artifacts on GitHub Pages (prod) / Netlify (staging). No app server.
@@ -20,9 +20,11 @@ SaaS multi-tenant web app for boarding-house management (rooms, tenants, contrac
   - `06-deployment.md` — staging/prod env
   - `07-list-filter-sort-server-side.md` — paged lists, filtering and sorting in Postgres
   - `08-tenancy-one-workspace-per-user.md` — one tenant per user (accepted); how to reopen it
+  - `09-i18n-assessment.md` — the localization assessment and what shipped
 - `src/routes/` — SvelteKit routes (`(app)` pages, login/signup/create-tenant).
 - `src/lib/data/` — data access, one module per domain; `src/lib/db.ts` is the barrel pages import.
 - `src/lib/components/ui/` — generated shadcn-svelte primitives only; `src/lib/components/app/` — project-owned components (list shells: filter bar, list card, entity dialog, menus, pagination, record detail); `src/lib/components/` — single-purpose feature components (date picker, month filter, contract card, renter detail).
+- `src/lib/i18n/` — the translation layer: `index.ts` (init, stored locale, `Intl` tags), `locales.ts` (the locale list), `detect.ts` (device-language detection), `en.ts` (source catalog, every key), `id.ts` (Bahasa Indonesia, typed against `en`). Components read `$t("key")` / `$locale` from `svelte-i18n`.
 - `src/lib/list-page.svelte.ts` — shared paged-list state (race guard + page clamp).
 - `supabase/migrations/` — SQL migrations (schema source of truth); `supabase/checks/rls-audit.sql`; `supabase/seed-demo.mjs` — local/staging demo data only.
 - `tests/` — vitest unit + DB-flow tests; `e2e/` — Playwright suites; `scripts/` — CI and reset helpers.
@@ -76,7 +78,9 @@ git push origin v1.0.0           # push the tag (release metadata only; no deplo
 - **Async**: SvelteKit `load` functions + `supabase` client; `await` all queries.
 - **State management**: props/events + small stores; avoid complex stores (YAGNI).
 - **Tenant context**: inject `tenant_id` from user session (via `memberships`); never hardcode.
-- **Format & language**: English for every development artifact — code, identifiers, comments, commits, issues, PRs, docs, discussions. Indonesian only in end-user UI strings & data (IDR, `Y-m-d`).
+- **Format & language**: English for every development artifact — code, identifiers, comments, commits, issues, PRs, docs, discussions. User-facing text comes from the catalogs (`IDR`, `Y-m-d` stay as data).
+- **i18n**: no user-visible string literal in `src/routes/**` or `src/lib/components/**` (outside `components/ui/`). Add a key to `src/lib/i18n/en.ts`, translate it in `id.ts` (the type makes a missed key a `svelte-check` error), then use `$t("key")`. `tests/unit/i18n.test.ts` fails on an unknown `$t` key, an empty message, an untranslated key or a dropped `{placeholder}`. Month and day names come from the locale-aware helpers in `src/lib/logic/bills.ts` / `timeline.ts` (`periodLabel(p, $locale, $t("common.allMonths"))`), never from a hardcoded array. Domain acronyms stay Indonesian where they name the thing readers know — `NIK` in `id`, "National ID" in `en` (NIK is issued to any resident, so "citizen ID" is wrong).
+- **Locale is a per-device preference** (`kos.locale` in `localStorage`, like the theme), not workspace data: no migration, and the prerendered HTML ships in the fallback language (`en`). With no stored choice the app reads `navigator.languages` and opens in `id` or `en`, falling back to `en`.
 
 ## Important Files
 - `docs/03-data-model.md` — authoritative schema (tenants, memberships, kamar, penyewa, kontrak, tagihan, pembayaran).
@@ -90,6 +94,6 @@ git push origin v1.0.0           # push the tag (release metadata only; no deplo
 - **Tooling**: Supabase CLI for migrations; GitHub Actions for CI/deploy; shadcn-svelte (Tailwind) for UI; oxlint/oxvelte/oxfmt (Rust) for lint/format.
 
 ## Testing & QA
-- Planning phase: no test suite yet.
+- Unit tests include `tests/unit/i18n.test.ts` (catalog parity, unknown `$t` keys, ICU placeholders) and `tests/unit/locale-detect.test.ts` (device-language matching and the English fallback).
 - On implementation: test the end-to-end flow check-in → bill → pay → check-out (see roadmap Phase 5); verify RLS blocks cross-tenant access (test with 2 different-tenant accounts).
 - Static verification: TypeScript (`svelte-check`) + lint after every change.

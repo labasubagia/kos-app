@@ -2,7 +2,8 @@
 	import * as Popover from "$lib/components/ui/popover";
 	import { Button } from "$lib/components/ui/button";
 	import { cn } from "$lib/utils.js";
-	import { MONTH_SHORT, periodLabel } from "$lib/logic/bills";
+	import { t, locale } from "svelte-i18n";
+	import { MONTH_SHORT, MONTH_SHORT_ID, isIndonesian, periodLabel } from "$lib/logic/bills";
 	import { businessToday } from "$lib/stores/auth.svelte";
 
 	// Month filter used by list pages. `value` is a YYYY-MM period, or "" for
@@ -36,6 +37,7 @@
 	});
 
 	const selectedMonth = $derived(value ? Number(value.slice(5, 7)) : 0);
+	const months = $derived(isIndonesian($locale) ? MONTH_SHORT_ID : MONTH_SHORT);
 
 	function choose(year: number, month: number) {
 		value = `${year}-${String(month).padStart(2, "0")}`;
@@ -59,16 +61,17 @@
 			className,
 		)}
 	>
-		{periodLabel(value)}
+		{periodLabel(value, $locale, $t("common.allMonths"))}
 	</Popover.Trigger>
 	<Popover.Content align="start" class="w-auto p-3">
 		<div class="flex items-center justify-between">
-			<Button size="sm" variant="ghost" onclick={() => (gridYear -= 1)} aria-label="Previous year">‹</Button>
+			<Button size="sm" variant="ghost" onclick={() => (gridYear -= 1)} aria-label={$t("picker.previousYear")}>‹</Button
+			>
 			<span class="text-sm font-medium">{gridYear}</span>
-			<Button size="sm" variant="ghost" onclick={() => (gridYear += 1)} aria-label="Next year">›</Button>
+			<Button size="sm" variant="ghost" onclick={() => (gridYear += 1)} aria-label={$t("picker.nextYear")}>›</Button>
 		</div>
 		<div class="mt-2 grid grid-cols-3 gap-1">
-			{#each MONTH_SHORT as label, i}
+			{#each months as label, i}
 				<Button
 					size="sm"
 					variant={gridYear === Number(firstPeriod.slice(0, 4)) && i + 1 === selectedMonth ? "default" : "ghost"}
@@ -81,7 +84,7 @@
 		</div>
 		{#if allowAll}
 			<div class="mt-2 border-t pt-2">
-				<Button size="sm" variant="ghost" class="w-full" onclick={chooseAll}>All months</Button>
+				<Button size="sm" variant="ghost" class="w-full" onclick={chooseAll}>{$t("common.allMonths")}</Button>
 			</div>
 		{/if}
 	</Popover.Content>

@@ -4,6 +4,7 @@
 	import { page } from "$app/state";
 	import { resolve } from "$app/paths";
 	import { signIn } from "$lib/data/auth";
+	import { t } from "svelte-i18n";
 	import { safeRedirect } from "$lib/redirect";
 	import { refresh, tenant } from "$lib/stores/auth.svelte";
 	import * as Card from "$lib/components/ui/card";
@@ -31,7 +32,7 @@
 
 	async function login() {
 		if (!email || !password) {
-			toast.error("Email and password required");
+			toast.error($t("auth.errors.credentialsRequired"));
 			return;
 		}
 		loading = true;
@@ -54,8 +55,8 @@
 <div class="flex min-h-screen items-center justify-center p-4">
 	<Card.Root class="w-full max-w-sm">
 		<Card.Header>
-			<Card.Title>Sign in</Card.Title>
-			<Card.Description>Access your boarding house</Card.Description>
+			<Card.Title>{$t("auth.signIn.title")}</Card.Title>
+			<Card.Description>{$t("auth.signIn.description")}</Card.Description>
 		</Card.Header>
 		<Card.Content>
 			<form
@@ -67,20 +68,20 @@
 				class="space-y-4"
 			>
 				<div class="space-y-2">
-					<Label.Root for="email">Email</Label.Root>
+					<Label.Root for="email">{$t("auth.email")}</Label.Root>
 					<Input.Root id="email" type="email" bind:value={email} autocomplete="email" required />
 				</div>
 				<div class="space-y-2">
-					<Label.Root for="password">Password</Label.Root>
+					<Label.Root for="password">{$t("auth.password")}</Label.Root>
 					<Input.Root id="password" type="password" bind:value={password} autocomplete="current-password" required />
 				</div>
 				<Button type="submit" class="w-full" disabled={loading || !hydrated}>
-					{loading ? "Signing in…" : "Sign in"}
+					{loading ? $t("auth.signIn.submitting") : $t("auth.signIn.submit")}
 				</Button>
 			</form>
 		</Card.Content>
 		<Card.Footer class="flex-col gap-2">
-			<p class="text-muted-foreground text-xs">New here?</p>
+			<p class="text-muted-foreground text-xs">{$t("auth.signIn.newHere")}</p>
 			<!-- An anchor, not a Button inside one: a button nested in a link is two
 			     interactive controls in one, which is invalid and gives a screen reader
 			     two targets for one action. Styled to the same weight as "Sign in". -->
@@ -90,7 +91,7 @@
 					: resolve("signup")}
 				class="border-input hover:bg-muted inline-flex h-10 w-full items-center justify-center border px-3 text-sm font-medium transition-colors"
 			>
-				Create account
+				{$t("auth.signIn.createAccount")}
 			</a>
 		</Card.Footer>
 	</Card.Root>

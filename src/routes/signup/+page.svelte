@@ -3,6 +3,7 @@
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
 	import { createTenant, signUp } from "$lib/data/auth";
+	import { t } from "svelte-i18n";
 	import { safeRedirect } from "$lib/redirect";
 	import { resolve } from "$app/paths";
 	import { refresh } from "$lib/stores/auth.svelte";
@@ -39,11 +40,11 @@
 
 	async function signup() {
 		if (!email || password.length < 6) {
-			toast.error("Valid email and password (≥6 chars) required");
+			toast.error($t("auth.errors.invalidCredentials"));
 			return;
 		}
 		if (!boardingHouse.trim()) {
-			toast.error("Boarding house name required");
+			toast.error($t("auth.errors.boardingHouseRequired"));
 			return;
 		}
 		loading = true;
@@ -58,7 +59,7 @@
 		// an empty dashboard.
 		if (!data.session) {
 			loading = false;
-			toast.success("Confirm your email, then sign in to name your boarding house");
+			toast.success($t("auth.errors.confirmEmail"));
 			await goto(signInHref);
 			return;
 		}
@@ -67,7 +68,7 @@
 			loading = false;
 			// The account is created and signed in at this point; the boarding house is
 			// not. Say which one failed rather than reporting a failed signup.
-			toast.error(`Account created, but the boarding house failed: ${tenantError.message}`);
+			toast.error($t("auth.errors.tenantFailed", { values: { message: tenantError.message } }));
 			await goto(resolve("create-tenant"));
 			return;
 		}
@@ -77,13 +78,13 @@
 	}
 </script>
 
-<svelte:head><title>Create account</title></svelte:head>
+<svelte:head><title>{$t("auth.signUp.pageTitle")}</title></svelte:head>
 
 <div class="flex min-h-screen items-center justify-center p-4">
 	<Card.Root class="w-full max-w-sm">
 		<Card.Header>
-			<Card.Title>Create your account</Card.Title>
-			<Card.Description>Name your boarding house and start managing it</Card.Description>
+			<Card.Title>{$t("auth.signUp.title")}</Card.Title>
+			<Card.Description>{$t("auth.signUp.description")}</Card.Description>
 		</Card.Header>
 		<Card.Content>
 			<form
@@ -95,30 +96,30 @@
 				class="space-y-4"
 			>
 				<div class="space-y-2">
-					<Label.Root for="boarding-house">Boarding house name</Label.Root>
+					<Label.Root for="boarding-house">{$t("auth.boardingHouse")}</Label.Root>
 					<Input.Root
 						id="boarding-house"
 						bind:value={boardingHouse}
-						placeholder="e.g. Pondok Sejahtera"
+						placeholder={$t("auth.boardingHousePlaceholder")}
 						autocomplete="organization"
 						required
 					/>
 				</div>
 				<div class="space-y-2">
-					<Label.Root for="email">Email</Label.Root>
+					<Label.Root for="email">{$t("auth.email")}</Label.Root>
 					<Input.Root id="email" type="email" bind:value={email} autocomplete="email" required />
 				</div>
 				<div class="space-y-2">
-					<Label.Root for="password">Password</Label.Root>
+					<Label.Root for="password">{$t("auth.password")}</Label.Root>
 					<Input.Root id="password" type="password" bind:value={password} autocomplete="new-password" required />
 				</div>
 				<Button type="submit" class="w-full" disabled={loading || !hydrated}>
-					{loading ? "Creating…" : "Create account"}
+					{loading ? $t("auth.signUp.submitting") : $t("auth.signUp.submit")}
 				</Button>
 			</form>
 		</Card.Content>
 		<Card.Footer class="flex-col gap-2">
-			<a href={signInHref} class="text-sm text-muted-foreground hover:underline">Already have an account? Sign in</a>
+			<a href={signInHref} class="text-sm text-muted-foreground hover:underline">{$t("auth.signUp.haveAccount")}</a>
 		</Card.Footer>
 	</Card.Root>
 </div>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	import { Eye, Check, Square, RotateCcw } from "@lucide/svelte";
+	import { t } from "svelte-i18n";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { Button } from "$lib/components/ui/button/index.js";
@@ -79,7 +80,7 @@
 		{#snippet child({ props })}
 			<Button variant="outline" size="sm" {...props} class="gap-2">
 				<Eye class="h-4 w-4" />
-				Columns
+				{$t("list.columns.button")}
 				{#if hiddenCount > 0}
 					<Badge variant="secondary" class="ml-1 h-5 px-1.5 text-xs">{hiddenCount}</Badge>
 				{/if}
@@ -87,7 +88,7 @@
 		{/snippet}
 	</PopoverTrigger>
 	<PopoverContent class="w-64 p-2" side="bottom" align="end">
-		<p class="px-2 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Show columns</p>
+		<p class="px-2 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{$t("list.columns.show")}</p>
 		<div class="space-y-0.5">
 			{#each options as opt (opt.key)}
 				<button
@@ -95,7 +96,7 @@
 					role="checkbox"
 					aria-checked={isShown(opt.key)}
 					disabled={opt.locked}
-					title={opt.locked ? `${opt.label} is always shown` : undefined}
+					title={opt.locked ? $t("list.columns.alwaysShown", { values: { label: opt.label } }) : undefined}
 					class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent"
 					onclick={() => toggle(opt)}
 				>
@@ -109,7 +110,7 @@
 						<span class="text-xs text-muted-foreground">{opt.hint}</span>
 					{/if}
 					{#if opt.locked}
-						<span class="text-xs text-muted-foreground">fixed</span>
+						<span class="text-xs text-muted-foreground">{$t("list.columns.fixed")}</span>
 					{/if}
 				</button>
 			{/each}
@@ -121,7 +122,7 @@
 					class="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-accent"
 					onclick={showAll}
 				>
-					<span>Show all columns</span>
+					<span>{$t("list.columns.showAll")}</span>
 					<RotateCcw class="h-3.5 w-3.5 text-muted-foreground" />
 				</button>
 			</div>

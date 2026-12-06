@@ -11,6 +11,7 @@
 	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
 	import { Pencil, Trash2, Plus, Info, Building2 } from "@lucide/svelte";
+	import { t } from "svelte-i18n";
 
 	import { type SortState } from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
@@ -31,7 +32,7 @@
 	// The race guard and page clamping live in createListPage; these are the
 	// plain names the markup reads.
 	const list = createListPage<Location>({
-		onError: (message) => toast.error("Failed to load locations", { description: message }),
+		onError: (message) => toast.error($t("locations.errors.load"), { description: message }),
 	});
 	const locations = $derived(list.rows);
 	const total = $derived(list.total);
@@ -44,32 +45,32 @@
 
 	// ---- filter/sort/paging ----
 	type SortKey = "name" | "buildings" | "occupancy";
-	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-		{ key: "name", label: "Name" },
-		{ key: "buildings", label: "Buildings" },
-		{ key: "occupancy", label: "Occupancy" },
-	];
+	const SORT_OPTIONS = $derived<{ key: SortKey; label: string }[]>([
+		{ key: "name", label: $t("field.name") },
+		{ key: "buildings", label: $t("field.buildings") },
+		{ key: "occupancy", label: $t("field.occupancy") },
+	]);
 
 	// ---- column visibility + detail ----
-	const COLUMNS = [
-		{ key: "name", label: "Name", locked: true },
-		{ key: "buildings", label: "Buildings" },
-		{ key: "occupancy", label: "Occupancy" },
-	];
+	const COLUMNS = $derived([
+		{ key: "name", label: $t("field.name"), locked: true },
+		{ key: "buildings", label: $t("field.buildings") },
+		{ key: "occupancy", label: $t("field.occupancy") },
+	]);
 	let visible = $state<Record<string, boolean>>({ name: true, buildings: true, occupancy: true });
 	let detail = $state<Location | null>(null);
 	const detailFields = (l: Location) => [
-		{ label: "Name", value: l.name },
-		{ label: "Buildings", value: l.building_count },
-		{ label: "Rooms", value: l.room_count },
+		{ label: $t("field.name"), value: l.name },
+		{ label: $t("field.buildings"), value: l.building_count },
+		{ label: $t("field.rooms"), value: l.room_count },
 		{
-			label: "Occupancy",
+			label: $t("field.occupancy"),
 			value:
 				l.room_count === 0
 					? "—"
 					: `${Math.round((l.occupied_room_count / l.room_count) * 100)}% (${l.occupied_room_count}/${l.room_count})`,
 		},
-		{ label: "Location ID", value: l.id, mono: true, full: true },
+		{ label: $t("field.locationId"), value: l.id, mono: true, full: true },
 	];
 	let searchInput = $state("");
 	const search = debouncedValue(() => searchInput);
@@ -116,7 +117,7 @@
 
 	function validate(): boolean {
 		if (!form.name.trim()) {
-			formError = "Location name is required.";
+			formError = $t("locations.errors.nameRequired");
 			return false;
 		}
 		return true;
@@ -127,7 +128,7 @@
 		if (!validate()) return;
 		const tenantId = $tenant?.tenantId;
 		if (!form.id && !tenantId) {
-			formError = "No boarding house selected.";
+			formError = $t("locations.errors.noTenant");
 			return;
 		}
 		submitting = true;
@@ -136,10 +137,10 @@
 				const { error } = await updateLocation(form.id, { name: form.name.trim() });
 				if (error) {
 					formError = error.message;
-					toast.error("Failed to update location", { description: error.message });
+					toast.error($t("locations.errors.update"), { description: error.message });
 					return;
 				}
-				toast.success("Location updated");
+				toast.success($t("locations.updated"));
 			} else {
 				const { error } = await createLocation({
 					tenant_id: tenantId as string,
@@ -147,10 +148,10 @@
 				});
 				if (error) {
 					formError = error.message;
-					toast.error("Failed to create location", { description: error.message });
+					toast.error($t("locations.errors.create"), { description: error.message });
 					return;
 				}
-				toast.success("Location created");
+				toast.success($t("locations.created"));
 			}
 			dialogOpen = false;
 			await list.load(loadPage);
@@ -165,27 +166,27 @@
 		deletingId = null;
 		if (error) {
 			if (error.code === "23503") {
-				toast.error("Cannot delete location", {
-					description: `Location "${loc.name}" still has buildings and cannot be removed.`,
+				toast.error($t("locations.errors.deleteBlocked"), {
+					description: $t("locations.errors.deleteBlockedText", { values: { name: loc.name } }),
 				});
 			} else {
-				toast.error("Failed to delete location", { description: error.message });
+				toast.error($t("locations.errors.delete"), { description: error.message });
 			}
 			return;
 		}
-		toast.success(`Location "${loc.name}" deleted`);
+		toast.success($t("locations.deleted", { values: { name: loc.name } }));
 		await list.load(loadPage);
 	}
 
 	// The first fetch is driven by the query effect; this only clears the skeleton.
 </script>
 
-<svelte:head><title>Locations</title></svelte:head>
+<svelte:head><title>{$t("locations.title")}</title></svelte:head>
 <div class="space-y-6">
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
-			<h1 class="text-3xl font-bold tracking-tight">Locations</h1>
-			<p class="text-sm text-muted-foreground">Manage locations for your properties</p>
+			<h1 class="text-3xl font-bold tracking-tight">{$t("locations.title")}</h1>
+			<p class="text-sm text-muted-foreground">{$t("locations.subtitle")}</p>
 		</div>
 	</div>
 
@@ -201,12 +202,12 @@
 			<Input
 				id="filter-name"
 				bind:value={searchInput}
-				placeholder="Search locations..."
-				aria-label="Search locations"
+				placeholder={$t("locations.searchPlaceholder")}
+				aria-label={$t("locations.searchAria")}
 			/>
 		{/snippet}
 		{#snippet actions()}
-			<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add location</Button>
+			<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> {$t("locations.add")}</Button>
 		{/snippet}
 	</FilterBar>
 
@@ -214,10 +215,10 @@
 		{loading}
 		{total}
 		filtered={hasActiveFilters()}
-		filteredTitle="No locations match your filters"
-		filteredText="Try adjusting or clearing the filters."
-		emptyTitle="No locations yet"
-		emptyText={'Use "Add location" to create one.'}
+		filteredTitle={$t("locations.filteredTitle")}
+		filteredText={$t("list.filteredText")}
+		emptyTitle={$t("locations.emptyTitle")}
+		emptyText={$t("locations.emptyText")}
 		onClear={clearFilters}
 		bind:page={list.page}
 		bind:pageSize={list.pageSize}
@@ -240,10 +241,10 @@
 			<Table>
 				<TableHeader>
 					<TableRow>
-						{#if visible.name !== false}<TableHead>Name</TableHead>{/if}
-						{#if visible.buildings !== false}<TableHead>Buildings</TableHead>{/if}
-						{#if visible.occupancy !== false}<TableHead>Occupancy</TableHead>{/if}
-						<TableHead class="text-right">Actions</TableHead>
+						{#if visible.name !== false}<TableHead>{$t("field.name")}</TableHead>{/if}
+						{#if visible.buildings !== false}<TableHead>{$t("field.buildings")}</TableHead>{/if}
+						{#if visible.occupancy !== false}<TableHead>{$t("field.occupancy")}</TableHead>{/if}
+						<TableHead class="text-right">{$t("field.actions")}</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -254,7 +255,7 @@
 							{#if visible.occupancy !== false}
 								<TableCell>
 									{#if loc.room_count === 0}
-										<span class="text-sm text-muted-foreground">No rooms</span>
+										<span class="text-sm text-muted-foreground">{$t("common.noRooms")}</span>
 									{:else}
 										<OccupancyCell occupied={loc.occupied_room_count} total={loc.room_count} />
 									{/if}
@@ -265,30 +266,31 @@
 									variant="ghost"
 									size="sm"
 									onclick={() => (detail = loc)}
-									title="Details"
-									aria-label={`Details for ${loc.name}`}
+									title={$t("action.details")}
+									aria-label={$t("locations.detailsAria", { values: { name: loc.name } })}
 								>
 									<Info class="h-4 w-4" />
 								</Button>
-								<Button variant="ghost" size="sm" onclick={() => openEdit(loc)} title="Edit">
+								<Button variant="ghost" size="sm" onclick={() => openEdit(loc)} title={$t("action.edit")}>
 									<Pencil class="h-4 w-4" />
 								</Button>
 								<!-- Child action on the parent row: the building dialog opens with this
 								     location already chosen (#178). -->
 								<a
 									href={`${resolve("buildings")}?location=${encodeURIComponent(loc.id)}&new=1`}
-									title="Add building"
-									aria-label={`Add building to ${loc.name}`}
+									title={$t("locations.building")}
+									aria-label={$t("locations.addBuildingAria", { values: { name: loc.name } })}
 									class="hover:bg-muted inline-flex h-8 items-center gap-1 px-2 text-sm"
 								>
-									<Building2 class="h-4 w-4" /> Building
+									<Building2 class="h-4 w-4" />
+									{$t("locations.building")}
 								</a>
 								<Button
 									variant="ghost"
 									size="sm"
 									disabled={deletingId === loc.id}
 									onclick={() => deleteLocation(loc)}
-									title="Delete"
+									title={$t("action.delete")}
 								>
 									<Trash2 class="h-4 w-4" />
 								</Button>
@@ -306,15 +308,15 @@
 	onOpenChange={(o) => {
 		if (!o) detail = null;
 	}}
-	title={detail?.name ?? "Location"}
-	description="Location details"
+	title={detail?.name ?? $t("locations.detailTitle")}
+	description={$t("locations.detailDescription")}
 	fields={detail ? detailFields(detail) : []}
 />
 
 <EntityDialog
 	bind:open={dialogOpen}
-	title={form.id ? "Edit location" : "Add location"}
-	description={form.id ? "Update the location name." : "Fill in the location name."}
+	title={form.id ? $t("locations.edit") : $t("locations.add")}
+	description={form.id ? $t("locations.editDescription") : $t("locations.addDescription")}
 	error={formError}
 	{submitting}
 	isEdit={!!form.id}
@@ -322,8 +324,8 @@
 >
 	{#snippet fields()}
 		<div class="grid gap-2">
-			<Label for="loc-name">Name</Label>
-			<Input id="loc-name" bind:value={form.name} placeholder="e.g. Main property" maxlength={255} />
+			<Label for="loc-name">{$t("field.name")}</Label>
+			<Input id="loc-name" bind:value={form.name} placeholder={$t("locations.namePlaceholder")} maxlength={255} />
 		</div>
 	{/snippet}
 </EntityDialog>

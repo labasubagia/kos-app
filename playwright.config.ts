@@ -59,6 +59,14 @@ export default defineConfig({
 	use: {
 		baseURL,
 		headless: true,
+		// The suite asserts English strings everywhere, and a real visitor now gets
+		// Bahasa Indonesia by default, so every browser context starts with the
+		// stored choice pinned to `en`. `i18n.spec.ts` switches to `id` in the page
+		// itself, which is the path a real owner takes.
+		storageState: {
+			cookies: [],
+			origins: [{ origin: baseURL, localStorage: [{ name: "kos.locale", value: "en" }] }],
+		},
 		// Label a PR with `e2e-debug` to log every Playwright API call and see
 		// which action a hanging test is stuck on.
 		trace: "retain-on-failure",

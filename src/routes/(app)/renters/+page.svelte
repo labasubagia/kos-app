@@ -10,6 +10,7 @@
 	import * as Label from "$lib/components/ui/label";
 	import { Button } from "$lib/components/ui/button";
 	import { toast } from "svelte-sonner";
+	import { t } from "svelte-i18n";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 
 	import { Badge } from "$lib/components/ui/badge/index.js";
@@ -64,24 +65,24 @@
 
 	// ---- filter/sort ----
 	type SortKey = "name" | "phone" | "email" | "nik" | "arrears";
-	const SORT_OPTIONS: { key: SortKey; label: string; dir?: SortState<SortKey>["dir"] }[] = [
-		{ key: "name", label: "Name" },
+	const SORT_OPTIONS = $derived<{ key: SortKey; label: string; dir?: SortState<SortKey>["dir"] }[]>([
+		{ key: "name", label: $t("field.name") },
 		// Who owes most comes first: the owner's next call, not the alphabet.
-		{ key: "arrears", label: "Arrears", dir: "desc" },
-		{ key: "phone", label: "Phone" },
-		{ key: "email", label: "Email" },
-		{ key: "nik", label: "NIK" },
-	];
+		{ key: "arrears", label: $t("field.arrears"), dir: "desc" },
+		{ key: "phone", label: $t("field.phone") },
+		{ key: "email", label: $t("field.email") },
+		{ key: "nik", label: $t("field.nik") },
+	]);
 
 	// ---- column visibility + detail ----
-	const COLUMNS = [
-		{ key: "name", label: "Name", locked: true },
-		{ key: "arrears", label: "Arrears" },
-		{ key: "phone", label: "Phone" },
-		{ key: "email", label: "Email" },
-		{ key: "nik", label: "NIK" },
-		{ key: "notes", label: "Notes" },
-	];
+	const COLUMNS = $derived([
+		{ key: "name", label: $t("field.name"), locked: true },
+		{ key: "arrears", label: $t("field.arrears") },
+		{ key: "phone", label: $t("field.phone") },
+		{ key: "email", label: $t("field.email") },
+		{ key: "nik", label: $t("field.nik") },
+		{ key: "notes", label: $t("field.notes") },
+	]);
 	let visible = $state<Record<string, boolean>>({
 		name: true,
 		arrears: true,
@@ -190,16 +191,16 @@
 		const trimmedName = name.trim();
 		const trimmedPhone = phone.trim();
 		if (!trimmedName || !trimmedPhone) {
-			formError = "Name and phone are required.";
+			formError = $t("renters.errors.namePhoneRequired");
 			return;
 		}
 		if (trimmedPhone.length > 20) {
-			formError = "Phone must be at most 20 characters.";
+			formError = $t("renters.errors.phoneTooLong");
 			return;
 		}
 		const tenantId = $tenant?.tenantId;
 		if (!tenantId) {
-			formError = "No boarding house selected.";
+			formError = $t("renters.errors.noTenant");
 			return;
 		}
 		const payload = {
@@ -218,7 +219,7 @@
 				return;
 			}
 			formOpen = false;
-			toast.success(editingId ? "Renter updated" : "Renter created");
+			toast.success(editingId ? $t("renters.updated") : $t("renters.created"));
 			await Promise.all([list.load(loadPage), loadFilterOptions()]);
 		} finally {
 			saving = false;
@@ -233,14 +234,14 @@
 		if (error) {
 			deleting = null;
 			if (error.code === "23503") {
-				toast.error("Cannot delete this renter because they are referenced by a contract.");
+				toast.error($t("renters.errors.deleteBlocked"));
 			} else {
 				toast.error(error.message);
 			}
 			return;
 		}
 		deleting = null;
-		toast.success("Renter deleted");
+		toast.success($t("renters.deleted"));
 		await Promise.all([list.load(loadPage), loadFilterOptions()]);
 	}
 
@@ -249,13 +250,13 @@
 	});
 </script>
 
-<svelte:head><title>Renters</title></svelte:head>
+<svelte:head><title>{$t("renters.title")}</title></svelte:head>
 
 <div class="space-y-6">
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
-			<h1 class="text-3xl font-bold tracking-tight">Renters</h1>
-			<p class="text-sm text-muted-foreground">Manage people renting rooms</p>
+			<h1 class="text-3xl font-bold tracking-tight">{$t("renters.title")}</h1>
+			<p class="text-sm text-muted-foreground">{$t("renters.subtitle")}</p>
 		</div>
 	</div>
 
@@ -274,44 +275,49 @@
 		storageKey="kos.columns.renters"
 	>
 		{#snippet searchField()}
-			<Input.Root id="filter-name" bind:value={nameInput} placeholder="Search renters..." aria-label="Search renters" />
+			<Input.Root
+				id="filter-name"
+				bind:value={nameInput}
+				placeholder={$t("renters.searchPlaceholder")}
+				aria-label={$t("renters.searchAria")}
+			/>
 		{/snippet}
 		{#snippet fields()}
 			<div>
-				<Label.Root class="text-sm font-medium">Email</Label.Root>
+				<Label.Root class="text-sm font-medium">{$t("field.email")}</Label.Root>
 				<FilterCombobox
 					bind:value={filterEmail}
-					items={[{ value: "", label: "All emails" }, ...emailOptions.map((e) => ({ value: e, label: e }))]}
-					placeholder="All emails"
+					items={[{ value: "", label: $t("renters.allEmails") }, ...emailOptions.map((e) => ({ value: e, label: e }))]}
+					placeholder={$t("renters.allEmails")}
 				/>
 			</div>
 			<div>
-				<Label.Root class="text-sm font-medium">NIK</Label.Root>
+				<Label.Root class="text-sm font-medium">{$t("field.nik")}</Label.Root>
 				<FilterCombobox
 					bind:value={filterNik}
-					items={[{ value: "", label: "All NIK" }, ...nikOptions.map((n) => ({ value: n, label: n }))]}
-					placeholder="All NIK"
+					items={[{ value: "", label: $t("renters.allNik") }, ...nikOptions.map((n) => ({ value: n, label: n }))]}
+					placeholder={$t("renters.allNik")}
 				/>
 			</div>
 			<div>
-				<Label.Root for="filter-notes" class="text-sm font-medium">Notes contain</Label.Root>
-				<Input.Root id="filter-notes" bind:value={notesInput} placeholder="Notes contain..." />
+				<Label.Root for="filter-notes" class="text-sm font-medium">{$t("renters.notesContain")}</Label.Root>
+				<Input.Root id="filter-notes" bind:value={notesInput} placeholder={$t("renters.notesContainPlaceholder")} />
 			</div>
 			<div>
-				<Label.Root class="text-sm font-medium">Arrears</Label.Root>
+				<Label.Root class="text-sm font-medium">{$t("field.arrears")}</Label.Root>
 				<FilterCombobox
 					bind:value={filterArrears}
 					items={[
-						{ value: "", label: "All renters" },
-						{ value: "arrears", label: "Has arrears" },
-						{ value: "clear", label: "No arrears" },
+						{ value: "", label: $t("common.allRenters") },
+						{ value: "arrears", label: $t("renters.hasArrears") },
+						{ value: "clear", label: $t("renters.noArrears") },
 					]}
-					placeholder="All renters"
+					placeholder={$t("common.allRenters")}
 				/>
 			</div>
 		{/snippet}
 		{#snippet actions()}
-			<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> Add renter</Button>
+			<Button size="sm" onclick={openCreate}><Plus class="h-4 w-4" /> {$t("renters.add")}</Button>
 		{/snippet}
 	</FilterBar>
 
@@ -319,13 +325,13 @@
 		<Table.Root>
 			<Table.Header>
 				<Table.Row>
-					{#if visible.name !== false}<Table.Head>Name</Table.Head>{/if}
-					{#if visible.arrears !== false}<Table.Head class="text-right">Arrears</Table.Head>{/if}
-					{#if visible.phone !== false}<Table.Head>Phone</Table.Head>{/if}
-					{#if visible.email !== false}<Table.Head>Email</Table.Head>{/if}
-					{#if visible.nik !== false}<Table.Head>NIK</Table.Head>{/if}
-					{#if visible.notes !== false}<Table.Head>Notes</Table.Head>{/if}
-					<Table.Head class="w-32 text-right">Actions</Table.Head>
+					{#if visible.name !== false}<Table.Head>{$t("field.name")}</Table.Head>{/if}
+					{#if visible.arrears !== false}<Table.Head class="text-right">{$t("field.arrears")}</Table.Head>{/if}
+					{#if visible.phone !== false}<Table.Head>{$t("field.phone")}</Table.Head>{/if}
+					{#if visible.email !== false}<Table.Head>{$t("field.email")}</Table.Head>{/if}
+					{#if visible.nik !== false}<Table.Head>{$t("field.nik")}</Table.Head>{/if}
+					{#if visible.notes !== false}<Table.Head>{$t("field.notes")}</Table.Head>{/if}
+					<Table.Head class="w-32 text-right">{$t("field.actions")}</Table.Head>
 				</Table.Row>
 			</Table.Header>
 			<Table.Body>
@@ -341,18 +347,19 @@
 				{:else if total === 0 && hasActiveFilters()}
 					<Table.Row>
 						<Table.Cell colspan={columnCount} class="h-24 text-center text-muted-foreground">
-							<p class="text-sm font-medium text-foreground">No renters match your filters</p>
-							<p class="text-sm">Try adjusting or clearing the filters.</p>
+							<p class="text-sm font-medium text-foreground">{$t("renters.filteredTitle")}</p>
+							<p class="text-sm">{$t("list.filteredText")}</p>
 							<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
-								<X class="h-4 w-4 mr-2" /> Clear filters
+								<X class="h-4 w-4 mr-2" />
+								{$t("list.clearFilters")}
 							</Button>
 						</Table.Cell>
 					</Table.Row>
 				{:else if total === 0}
 					<Table.Row>
 						<Table.Cell colspan={columnCount} class="h-24 text-center text-muted-foreground">
-							<p class="text-sm font-medium text-foreground">No renters yet</p>
-							<p class="text-sm">Add your first renter to get started.</p>
+							<p class="text-sm font-medium text-foreground">{$t("renters.emptyTitle")}</p>
+							<p class="text-sm">{$t("renters.emptyText")}</p>
 						</Table.Cell>
 					</Table.Row>
 				{:else}
@@ -389,17 +396,17 @@
 							{#if visible.notes !== false}<Table.Cell class="max-w-xs truncate">{r.notes ?? "—"}</Table.Cell>{/if}
 							<Table.Cell class="text-right">
 								<div class="flex justify-end gap-1">
-									<Button variant="ghost" size="sm" onclick={() => (detail = r)} title="Details">
+									<Button variant="ghost" size="sm" onclick={() => (detail = r)} title={$t("action.details")}>
 										<Info class="h-4 w-4" />
 									</Button>
-									<Button variant="ghost" size="sm" onclick={() => openEdit(r)} title="Edit">
+									<Button variant="ghost" size="sm" onclick={() => openEdit(r)} title={$t("action.edit")}>
 										<Pencil class="h-4 w-4" />
 									</Button>
 									<Button
 										variant="ghost"
 										size="sm"
 										onclick={() => (deleting = r)}
-										title="Delete"
+										title={$t("action.delete")}
 										class="text-destructive hover:text-destructive"
 									>
 										<Trash2 class="h-4 w-4" />
@@ -428,40 +435,46 @@
 
 <EntityDialog
 	bind:open={formOpen}
-	title={editingId ? "Edit renter" : "Add renter"}
-	description={editingId ? "Update renter details." : "Add a new renter to your boarding house."}
+	title={editingId ? $t("renters.edit") : $t("renters.add")}
+	description={editingId ? $t("renters.editDescription") : $t("renters.addDescription")}
 	error={formError}
 	submitting={saving}
 	isEdit={!!editingId}
 	layout="form"
-	saveLabel="Save changes"
-	createLabel="Create renter"
+	saveLabel={$t("renters.saveLabel")}
+	createLabel={$t("renters.createLabel")}
 	onsubmit={save}
 >
 	{#snippet fields()}
 		<div class="space-y-2">
-			<Label.Root for="renter-name">Name</Label.Root>
-			<Input.Root id="renter-name" bind:value={name} placeholder="e.g. Budi Santoso" />
+			<Label.Root for="renter-name">{$t("field.name")}</Label.Root>
+			<Input.Root id="renter-name" bind:value={name} placeholder={$t("renters.namePlaceholder")} />
 		</div>
 		<div class="space-y-2">
-			<Label.Root for="renter-phone">Phone</Label.Root>
-			<Input.Root id="renter-phone" bind:value={phone} maxlength={20} placeholder="e.g. 081234567890" />
+			<Label.Root for="renter-phone">{$t("field.phone")}</Label.Root>
+			<Input.Root id="renter-phone" bind:value={phone} maxlength={20} placeholder={$t("renters.phonePlaceholder")} />
 		</div>
 		<div class="space-y-2">
-			<Label.Root for="renter-email">Email <span class="text-muted-foreground">(optional)</span></Label.Root>
-			<Input.Root id="renter-email" type="email" bind:value={email} placeholder="e.g. budi@example.com" />
+			<Label.Root for="renter-email"
+				>{$t("field.email")} <span class="text-muted-foreground">{$t("common.optional")}</span></Label.Root
+			>
+			<Input.Root id="renter-email" type="email" bind:value={email} placeholder={$t("renters.emailPlaceholder")} />
 		</div>
 		<div class="space-y-2">
-			<Label.Root for="renter-nik">NIK <span class="text-muted-foreground">(optional)</span></Label.Root>
-			<Input.Root id="renter-nik" bind:value={nik} placeholder="National ID number" />
+			<Label.Root for="renter-nik"
+				>{$t("field.nik")} <span class="text-muted-foreground">{$t("common.optional")}</span></Label.Root
+			>
+			<Input.Root id="renter-nik" bind:value={nik} placeholder={$t("renters.nikPlaceholder")} />
 		</div>
 		<div class="space-y-2">
-			<Label.Root for="renter-notes">Notes <span class="text-muted-foreground">(optional)</span></Label.Root>
+			<Label.Root for="renter-notes"
+				>{$t("field.notes")} <span class="text-muted-foreground">{$t("common.optional")}</span></Label.Root
+			>
 			<textarea
 				id="renter-notes"
 				bind:value={notes}
 				rows={3}
-				placeholder="Anything worth remembering"
+				placeholder={$t("renters.notesPlaceholder")}
 				class="w-full rounded-none border border-input bg-transparent px-3 py-2 text-base outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 disabled:opacity-50 md:text-sm"
 			></textarea>
 		</div>
@@ -476,19 +489,19 @@
 >
 	<Dialog.Content class="sm:max-w-sm">
 		<Dialog.Header>
-			<Dialog.Title>Delete renter</Dialog.Title>
+			<Dialog.Title>{$t("renters.deleteTitle")}</Dialog.Title>
 			<Dialog.Description>
-				Are you sure you want to delete <span class="font-medium">{deleting?.name}</span>? This action cannot be undone.
+				{$t("renters.deleteBody", { values: { name: deleting?.name ?? "" } })}
 			</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Footer>
 			<Dialog.Close>
 				{#snippet child({ props })}
-					<Button variant="outline" {...props}>Cancel</Button>
+					<Button variant="outline" {...props}>{$t("common.cancel")}</Button>
 				{/snippet}
 			</Dialog.Close>
 			<Button variant="destructive" onclick={() => void confirmDelete()} disabled={confirmingDelete}>
-				{confirmingDelete ? "Deleting…" : "Delete"}
+				{confirmingDelete ? $t("common.deleting") : $t("action.delete")}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

@@ -18,6 +18,8 @@
 	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table/index.js";
 	import { CalendarRange, Scale, TrendingDown, TrendingUp, Wallet } from "@lucide/svelte";
 	import { toast } from "svelte-sonner";
+	import { t, locale } from "svelte-i18n";
+	import { intlTag } from "$lib/i18n";
 	import { formatIDR } from "$lib/logic/bills";
 	import {
 		clampDayWindow,
@@ -46,16 +48,16 @@
 		return { from: `${shiftMonth(currentMonth, -(count - 1))}-01`, to: todayIso };
 	}
 
-	const QUICK_RANGES: { value: QuickRange; label: string }[] = [
-		{ value: "3", label: "3 months" },
-		{ value: "6", label: "6 months" },
-		{ value: "12", label: "12 months" },
-		{ value: "24", label: "24 months" },
-	];
+	const QUICK_RANGES = $derived<{ value: QuickRange; label: string }[]>([
+		{ value: "3", label: $t("finance.range3") },
+		{ value: "6", label: $t("finance.range6") },
+		{ value: "12", label: $t("finance.range12") },
+		{ value: "24", label: $t("finance.range24") },
+	]);
 
 	// The quick ranges plus the calendar's custom range, as one compact menu instead
 	// of a row of buttons that grows with every preset.
-	const RANGE_ITEMS = [...QUICK_RANGES, { value: "custom", label: "Custom range" }];
+	const RANGE_ITEMS = $derived([...QUICK_RANGES, { value: "custom", label: $t("finance.customRange") }]);
 
 	// All-time rows, loaded once: the lifetime tiles need every month and never
 	// follow the chart range.
@@ -105,7 +107,7 @@
 			const [daily, before] = await Promise.all([getDailyCashflow(nextFrom, nextTo), getCashflowBeforeDate(nextFrom)]);
 			if (seq !== chartSeq) return;
 			if (daily.error) {
-				toast.error("Failed to load the balance", { description: daily.error.message });
+				toast.error($t("finance.errors.loadBalance"), { description: daily.error.message });
 				dailyRows = [];
 				return;
 			}
@@ -132,7 +134,7 @@
 	const chartSeries = $derived<ChartSeries[]>([
 		{
 			key: "balance",
-			label: "Balance",
+			label: $t("finance.balance"),
 			color: "var(--chart-2)",
 			values: points.map((p) => p.balance),
 			emphasize: true,
@@ -145,9 +147,13 @@
 		},
 	]);
 
-	const fmtDay = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-	const fmtDayShort = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short" });
-	const fmtDayYear = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "2-digit" });
+	const fmtDay = $derived(
+		new Intl.DateTimeFormat(intlTag($locale), { day: "2-digit", month: "short", year: "numeric" }),
+	);
+	const fmtDayShort = $derived(new Intl.DateTimeFormat(intlTag($locale), { day: "2-digit", month: "short" }));
+	const fmtDayYear = $derived(
+		new Intl.DateTimeFormat(intlTag($locale), { day: "2-digit", month: "short", year: "2-digit" }),
+	);
 
 	function shortDay(day: string, withYear = false): string {
 		const date = new Date(`${day}T00:00:00`);
@@ -212,7 +218,7 @@
 			// expense; empty months are not needed for the lifetime totals.
 			const { data, error } = await getMonthlyCashflow("1900-01-01", `${currentMonth}-01`);
 			if (error) {
-				toast.error("Failed to load cash flow", { description: error.message });
+				toast.error($t("finance.errors.loadCashflow"), { description: error.message });
 				return;
 			}
 			rows = (data ?? []) as MonthlyCashflowRow[];
@@ -222,12 +228,12 @@
 	});
 </script>
 
-<svelte:head><title>Finance</title></svelte:head>
+<svelte:head><title>{$t("finance.title")}</title></svelte:head>
 
 <div class="space-y-6">
 	<div>
-		<h1 class="text-3xl font-bold tracking-tight">Finance</h1>
-		<p class="text-sm text-muted-foreground">Lifetime totals and how the balance moves</p>
+		<h1 class="text-3xl font-bold tracking-tight">{$t("finance.title")}</h1>
+		<p class="text-sm text-muted-foreground">{$t("finance.subtitle")}</p>
 	</div>
 
 	{#if loading}
@@ -253,13 +259,11 @@
 				<div class="flex h-11 w-11 items-center justify-center bg-primary/10 text-primary">
 					<Wallet class="h-5 w-5" />
 				</div>
-				<p class="text-base font-medium">No cash flow yet</p>
-				<p class="max-w-md text-sm text-muted-foreground">
-					Record a payment or an expense and the lifetime totals and the balance chart will appear here.
-				</p>
+				<p class="text-base font-medium">{$t("finance.emptyTitle")}</p>
+				<p class="max-w-md text-sm text-muted-foreground">{$t("finance.emptyBody")}</p>
 				<div class="mt-2 flex flex-wrap justify-center gap-2">
-					<Button href={resolve("payments")} size="sm">Go to Payments</Button>
-					<Button href={resolve("expenses")} variant="outline" size="sm">Go to Expenses</Button>
+					<Button href={resolve("payments")} size="sm">{$t("finance.goPayments")}</Button>
+					<Button href={resolve("expenses")} variant="outline" size="sm">{$t("finance.goExpenses")}</Button>
 				</div>
 			</Card.Content>
 		</Card.Root>
@@ -269,40 +273,44 @@
 			<Card.Root size="sm">
 				<Card.Content class="space-y-2">
 					<div class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-						<TrendingUp class="h-4 w-4 text-chart-2" /> Total income
+						<TrendingUp class="h-4 w-4 text-chart-2" />
+						{$t("finance.totalIncome")}
 					</div>
 					<p class="truncate text-2xl font-bold tabular-nums" data-testid="finance-income">{idr(totals.income)}</p>
-					<p class="text-xs text-muted-foreground">All payments, all time</p>
+					<p class="text-xs text-muted-foreground">{$t("finance.allPayments")}</p>
 				</Card.Content>
 			</Card.Root>
 
 			<Card.Root size="sm">
 				<Card.Content class="space-y-2">
 					<div class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-						<TrendingDown class="h-4 w-4 text-chart-4" /> Total expenses
+						<TrendingDown class="h-4 w-4 text-chart-4" />
+						{$t("finance.totalExpenses")}
 					</div>
 					<p class="truncate text-2xl font-bold tabular-nums" data-testid="finance-expenses">{idr(totals.expenses)}</p>
-					<p class="text-xs text-muted-foreground">All expenses, all time</p>
+					<p class="text-xs text-muted-foreground">{$t("finance.allExpenses")}</p>
 				</Card.Content>
 			</Card.Root>
 
 			<Card.Root size="sm">
 				<Card.Content class="space-y-2">
 					<div class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-						<Scale class="h-4 w-4 text-chart-1" /> Net
+						<Scale class="h-4 w-4 text-chart-1" />
+						{$t("finance.net")}
 					</div>
 					<p class="truncate text-2xl font-bold tabular-nums {netClass}" data-testid="finance-net">{idr(totals.net)}</p>
-					<p class="text-xs text-muted-foreground">Income minus expenses</p>
+					<p class="text-xs text-muted-foreground">{$t("finance.incomeMinusExpenses")}</p>
 				</Card.Content>
 			</Card.Root>
 
 			<Card.Root size="sm">
 				<Card.Content class="space-y-2">
 					<div class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-						<CalendarRange class="h-4 w-4 text-chart-3" /> Months with data
+						<CalendarRange class="h-4 w-4 text-chart-3" />
+						{$t("finance.monthsWithData")}
 					</div>
 					<p class="text-2xl font-bold tabular-nums" data-testid="finance-months">{totals.months}</p>
-					<p class="text-xs text-muted-foreground">Months with a payment or expense</p>
+					<p class="text-xs text-muted-foreground">{$t("finance.monthsWithPayment")}</p>
 				</Card.Content>
 			</Card.Root>
 		</div>
@@ -312,12 +320,12 @@
 			<Card.Header class="gap-3">
 				<div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
 					<div>
-						<Card.Title>Balance</Card.Title>
+						<Card.Title>{$t("finance.balance")}</Card.Title>
 						<Card.Description data-testid="finance-range">{rangeLabel}</Card.Description>
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
 						<Select type="single" value={activeRange} onValueChange={chooseRange} items={RANGE_ITEMS}>
-							<SelectTrigger size="sm" class="h-8 w-[9.5rem] bg-background" aria-label="Chart range">
+							<SelectTrigger size="sm" class="h-8 w-[9.5rem] bg-background" aria-label={$t("finance.chartRange")}>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -340,13 +348,11 @@
 					<LineChart
 						{labels}
 						series={chartSeries}
-						ariaLabel="Daily balance from {longDay(window.from)} to {longDay(window.to)}"
+						ariaLabel={$t("finance.balanceAria", {
+							values: { from: longDay(window.from), to: longDay(window.to) },
+						})}
 					/>
-					<p class="mt-2 text-xs text-muted-foreground">
-						Every payment adds to the balance and every expense takes away from it; a day without money movement keeps
-						the previous balance. The line is green above zero, grey at zero and red below it. Use the arrow keys to
-						step through days; the longest range is 24 months.
-					</p>
+					<p class="mt-2 text-xs text-muted-foreground">{$t("finance.chartNote")}</p>
 				{/if}
 			</Card.Content>
 		</Card.Root>
@@ -354,9 +360,9 @@
 		<!-- Income and expense history behind the same range -->
 		<Card.Root>
 			<Card.Header>
-				<Card.Title>Cash flow history</Card.Title>
+				<Card.Title>{$t("finance.history")}</Card.Title>
 				<Card.Description data-testid="finance-history-range">
-					Income and expenses from {rangeLabel}
+					{$t("finance.historyRange", { values: { range: rangeLabel } })}
 				</Card.Description>
 			</Card.Header>
 			<Card.Content class="px-0">
@@ -375,16 +381,16 @@
 					</Table>
 				{:else if entriesTotal === 0}
 					<div class="flex h-24 items-center justify-center px-4 text-center text-sm text-muted-foreground">
-						No income or expense in this range.
+						{$t("finance.noEntries")}
 					</div>
 				{:else}
 					<Table data-testid="finance-history">
 						<TableHeader>
 							<TableRow>
-								<TableHead class="w-28">Date</TableHead>
-								<TableHead class="w-28">Type</TableHead>
-								<TableHead>Description</TableHead>
-								<TableHead class="text-right">Amount</TableHead>
+								<TableHead class="w-28">{$t("field.date")}</TableHead>
+								<TableHead class="w-28">{$t("finance.type")}</TableHead>
+								<TableHead>{$t("finance.description")}</TableHead>
+								<TableHead class="text-right">{$t("field.amount")}</TableHead>
 							</TableRow>
 						</TableHeader>
 						<TableBody>
@@ -398,7 +404,7 @@
 												style="background: {kindTone[entry.kind]}"
 												aria-hidden="true"
 											></span>
-											{entry.kind}
+											{$t(entry.kind === "income" ? "finance.income" : "finance.expense")}
 										</Badge>
 									</TableCell>
 									<TableCell>

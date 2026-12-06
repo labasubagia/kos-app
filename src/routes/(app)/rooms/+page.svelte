@@ -11,6 +11,7 @@
 	} from "$lib/db";
 	import { existingRoomRunNames, ROOM_RUN_MAX, ROOM_RUN_MIN, roomRunNames } from "$lib/logic/room-run";
 	import { toast } from "svelte-sonner";
+	import { t } from "svelte-i18n";
 	import { tenant } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Input } from "$lib/components/ui/input/index.js";
@@ -49,22 +50,22 @@
 		locations: { name: string };
 	};
 
-	const ROOM_TYPES = [
-		{ value: "regular", label: "Regular" },
-		{ value: "vip", label: "VIP" },
-	] as const;
+	const ROOM_TYPES = $derived([
+		{ value: "regular", label: $t("status.roomType.regular") },
+		{ value: "vip", label: $t("status.roomType.vip") },
+	] as const);
 
-	const ROOM_STATUSES = [
-		{ value: "available", label: "Available" },
-		{ value: "reserved", label: "Reserved" },
-		{ value: "occupied", label: "Occupied" },
-		{ value: "maintenance", label: "Maintenance" },
-	] as const;
+	const ROOM_STATUSES = $derived([
+		{ value: "available", label: $t("status.room.available") },
+		{ value: "reserved", label: $t("status.room.reserved") },
+		{ value: "occupied", label: $t("status.room.occupied") },
+		{ value: "maintenance", label: $t("status.room.maintenance") },
+	] as const);
 
 	// The race guard and page clamping live in createListPage; these are the
 	// plain names the markup reads.
 	const list = createListPage<Room>({
-		onError: (message) => toast.error("Failed to load rooms", { description: message }),
+		onError: (message) => toast.error($t("rooms.errors.load"), { description: message }),
 	});
 	const rooms = $derived(list.rows);
 	const total = $derived(list.total);
@@ -184,31 +185,31 @@
 
 	function validate(): boolean {
 		if (!form.building_id) {
-			formError = "Building is required.";
+			formError = $t("rooms.errors.buildingRequired");
 			return false;
 		}
 		if (runMode && !form.id) {
 			const count = Number(runCount);
 			if (!Number.isInteger(count) || count < ROOM_RUN_MIN || count > ROOM_RUN_MAX) {
-				formError = `How many rooms must be a whole number from ${ROOM_RUN_MIN} to ${ROOM_RUN_MAX}.`;
+				formError = $t("rooms.errors.runCount", { values: { min: ROOM_RUN_MIN, max: ROOM_RUN_MAX } });
 				return false;
 			}
 			if (roomRunNames(form.name, count).length === 0) {
-				formError = "Name pattern must end with a number, e.g. A-101.";
+				formError = $t("rooms.errors.pattern");
 				return false;
 			}
 		} else if (!form.name.trim()) {
-			formError = "Room name is required.";
+			formError = $t("rooms.errors.nameRequired");
 			return false;
 		}
 		const capacity = Number(form.capacity);
 		if (!form.capacity || !Number.isFinite(capacity) || capacity <= 0) {
-			formError = "Capacity must be a number greater than 0.";
+			formError = $t("rooms.errors.capacity");
 			return false;
 		}
 		const rent = Number(form.monthly_rent);
 		if (!Number.isFinite(rent) || rent < 0) {
-			formError = "Monthly rent must be a number greater than or equal to 0.";
+			formError = $t("rooms.errors.rent");
 			return false;
 		}
 		return true;
@@ -224,7 +225,7 @@
 			if (!validate()) return;
 			const tenantId = $tenant?.tenantId;
 			if (!tenantId) {
-				formError = "No boarding house selected.";
+				formError = $t("rooms.errors.noTenant");
 				return;
 			}
 			const base = {
@@ -243,12 +244,12 @@
 			const { error } = form.id ? await updateRoom(form.id, payload) : await createRoom(payload);
 			if (error) {
 				formError = error.message;
-				toast.error(form.id ? "Failed to update room" : "Failed to create room", {
+				toast.error(form.id ? $t("rooms.errors.update") : $t("rooms.errors.create"), {
 					description: error.message,
 				});
 				return;
 			}
-			toast.success(form.id ? "Room updated" : "Room created");
+			toast.success(form.id ? $t("rooms.updated") : $t("rooms.created"));
 			// A batch clears the name only: it is the one field that must differ per room.
 			// The fields are disabled while the request is in flight (see the markup), so a
 			// keystroke cannot arrive between the save landing and this clear and vanish.
@@ -271,7 +272,7 @@
 		const names = roomRunNames(form.name, Number(runCount));
 		const checked = await listRoomNamesInBuilding(form.building_id, names);
 		if (checked.error) {
-			formError = `Could not check existing room names: ${checked.error.message}`;
+			formError = $t("rooms.errors.checkNames", { values: { message: checked.error.message } });
 			return;
 		}
 		const conflicts = existingRoomRunNames(
@@ -279,7 +280,7 @@
 			(checked.data ?? []).map((room) => room.name),
 		);
 		if (conflicts.length) {
-			formError = `These room names already exist in this building: ${conflicts.join(", ")}.`;
+			formError = $t("rooms.errors.conflicts", { values: { names: conflicts.join(", ") } });
 			return;
 		}
 
@@ -291,21 +292,28 @@
 				created.push(name);
 				continue;
 			}
-			failed.push({ name, reason: error.code === "23505" ? "that name already exists" : error.message });
+			failed.push({ name, reason: error.code === "23505" ? $t("rooms.conflictReason") : error.message });
 		}
 		await list.load(loadPage);
 
 		if (failed.length === 0) {
-			toast.success(`${created.length} rooms created`);
+			toast.success($t("rooms.runCreated", { values: { count: created.length } }));
 			dialogOpen = false;
 			return;
 		}
-		toast.warning(created.length ? `Created ${created.length} of ${names.length} rooms` : "No rooms created", {
-			description: `${created.length ? `Created: ${created.join(", ")}. ` : ""}Not created: ${failed
-				.map((row) => `${row.name} (${row.reason})`)
-				.join(", ")}.`,
-			duration: 15000,
-		});
+		toast.warning(
+			created.length
+				? $t("rooms.runPartial", { values: { created: created.length, total: names.length } })
+				: $t("rooms.runNone"),
+			{
+				description:
+					(created.length ? $t("rooms.runCreatedList", { values: { list: created.join(", ") } }) : "") +
+					$t("rooms.runFailedList", {
+						values: { list: failed.map((row) => `${row.name} (${row.reason})`).join(", ") },
+					}),
+				duration: 15000,
+			},
+		);
 		dialogOpen = false;
 	}
 
@@ -318,15 +326,15 @@
 		deletingId = null;
 		if (error) {
 			if (error.code === "23503") {
-				toast.error("Cannot delete room", {
-					description: `Room "${room.name}" is referenced by other data (e.g. contracts or bills) and cannot be removed.`,
+				toast.error($t("rooms.errors.deleteBlocked"), {
+					description: $t("rooms.errors.deleteBlockedText", { values: { name: room.name } }),
 				});
 			} else {
-				toast.error("Failed to delete room", { description: error.message });
+				toast.error($t("rooms.errors.delete"), { description: error.message });
 			}
 			return;
 		}
-		toast.success(`Room "${room.name}" deleted`);
+		toast.success($t("rooms.deleted", { values: { name: room.name } }));
 		await list.load(loadPage);
 	}
 
@@ -336,9 +344,7 @@
 
 	// When there is nowhere to put a room, the missing prerequisite is the answer:
 	// "use Add room" is advice that cannot be followed yet (#178).
-	const roomsEmptyText = $derived(
-		buildings.length === 0 ? "Create a building first — every room belongs to one." : 'Use "Add room" to create one.',
-	);
+	const roomsEmptyText = $derived(buildings.length === 0 ? $t("rooms.emptyNoBuilding") : $t("rooms.emptyText"));
 
 	// Derived: unique locations from buildings
 	const locations = $derived(Array.from(new Set(buildings.map((b) => b.locations?.name).filter(Boolean))) as string[]);
@@ -391,26 +397,26 @@
 		return searchQuery() !== "" || filterLocation !== "" || filterBuilding !== "";
 	}
 
-	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-		{ key: "location", label: "Location" },
-		{ key: "building", label: "Building" },
-		{ key: "name", label: "Name" },
-		{ key: "rent", label: "Monthly rent" },
-		{ key: "status", label: "Status" },
-		{ key: "type", label: "Type" },
-		{ key: "capacity", label: "Capacity" },
-	];
+	const SORT_OPTIONS = $derived<{ key: SortKey; label: string }[]>([
+		{ key: "location", label: $t("field.location") },
+		{ key: "building", label: $t("field.building") },
+		{ key: "name", label: $t("field.name") },
+		{ key: "rent", label: $t("field.monthlyRent") },
+		{ key: "status", label: $t("field.status") },
+		{ key: "type", label: $t("field.type") },
+		{ key: "capacity", label: $t("field.capacity") },
+	]);
 
 	// ---- column visibility + detail ----
-	const COLUMNS = [
-		{ key: "name", label: "Name", locked: true },
-		{ key: "building", label: "Building" },
-		{ key: "location", label: "Location" },
-		{ key: "type", label: "Type" },
-		{ key: "capacity", label: "Capacity" },
-		{ key: "rent", label: "Monthly rent" },
-		{ key: "status", label: "Status" },
-	];
+	const COLUMNS = $derived([
+		{ key: "name", label: $t("field.name"), locked: true },
+		{ key: "building", label: $t("field.building") },
+		{ key: "location", label: $t("field.location") },
+		{ key: "type", label: $t("field.type") },
+		{ key: "capacity", label: $t("field.capacity") },
+		{ key: "rent", label: $t("field.monthlyRent") },
+		{ key: "status", label: $t("field.status") },
+	]);
 	let visible = $state<Record<string, boolean>>({
 		name: true,
 		building: true,
@@ -422,23 +428,23 @@
 	});
 	let detail = $state<Room | null>(null);
 	const detailFields = (r: Room) => [
-		{ label: "Name", value: r.name },
-		{ label: "Building", value: r.building_name },
-		{ label: "Location", value: r.location_name },
-		{ label: "Type", value: r.type },
-		{ label: "Capacity", value: r.capacity },
-		{ label: "Monthly rent", value: `Rp ${formatIDR(r.monthly_rent)}` },
-		{ label: "Status", value: r.status },
-		{ label: "Room ID", value: r.id, mono: true, full: true },
+		{ label: $t("field.name"), value: r.name },
+		{ label: $t("field.building"), value: r.building_name },
+		{ label: $t("field.location"), value: r.location_name },
+		{ label: $t("field.type"), value: $t(`status.roomType.${r.type}`) },
+		{ label: $t("field.capacity"), value: r.capacity },
+		{ label: $t("field.monthlyRent"), value: `Rp ${formatIDR(r.monthly_rent)}` },
+		{ label: $t("field.status"), value: $t(`status.room.${r.status}`) },
+		{ label: $t("field.roomId"), value: r.id, mono: true, full: true },
 	];
 </script>
 
-<svelte:head><title>Rooms</title></svelte:head>
+<svelte:head><title>{$t("rooms.title")}</title></svelte:head>
 <div class="space-y-6">
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
-			<h1 class="text-3xl font-bold tracking-tight">Rooms</h1>
-			<p class="text-sm text-muted-foreground">Manage rooms within buildings</p>
+			<h1 class="text-3xl font-bold tracking-tight">{$t("rooms.title")}</h1>
+			<p class="text-sm text-muted-foreground">{$t("rooms.subtitle")}</p>
 		</div>
 	</div>
 
@@ -453,31 +459,36 @@
 		storageKey="kos.columns.rooms"
 	>
 		{#snippet searchField()}
-			<Input id="filter-name" bind:value={filterQuery} placeholder="Search rooms..." aria-label="Search rooms" />
+			<Input
+				id="filter-name"
+				bind:value={filterQuery}
+				placeholder={$t("rooms.searchPlaceholder")}
+				aria-label={$t("rooms.searchAria")}
+			/>
 		{/snippet}
 		{#snippet fields()}
 			<div>
-				<Label class="text-sm font-medium">Location</Label>
+				<Label class="text-sm font-medium">{$t("field.location")}</Label>
 				<FilterCombobox
 					bind:value={filterLocation}
-					items={[{ value: "", label: "All locations" }, ...locations.map((l) => ({ value: l, label: l }))]}
-					placeholder="All locations"
+					items={[{ value: "", label: $t("common.allLocations") }, ...locations.map((l) => ({ value: l, label: l }))]}
+					placeholder={$t("common.allLocations")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Building</Label>
+				<Label class="text-sm font-medium">{$t("field.building")}</Label>
 				<FilterCombobox
 					bind:value={filterBuilding}
 					items={[
-						{ value: "", label: "All buildings" },
+						{ value: "", label: $t("common.allBuildings") },
 						...filteredBuildings.map((b) => ({ value: b.id, label: b.name })),
 					]}
-					placeholder="All buildings"
+					placeholder={$t("common.allBuildings")}
 				/>
 			</div>
 		{/snippet}
 		{#snippet actions()}
-			<Button size="sm" onclick={() => openCreate()}><Plus class="h-4 w-4" /> Add room</Button>
+			<Button size="sm" onclick={() => openCreate()}><Plus class="h-4 w-4" /> {$t("rooms.add")}</Button>
 		{/snippet}
 	</FilterBar>
 
@@ -485,9 +496,9 @@
 		{loading}
 		{total}
 		filtered={hasActiveFilters()}
-		filteredTitle="No rooms match your filters"
-		filteredText="Try adjusting or clearing the filters."
-		emptyTitle="No rooms yet"
+		filteredTitle={$t("rooms.filteredTitle")}
+		filteredText={$t("list.filteredText")}
+		emptyTitle={$t("rooms.emptyTitle")}
 		emptyText={roomsEmptyText}
 		onClear={clearFilters}
 		bind:page={list.page}
@@ -511,14 +522,14 @@
 			<Table>
 				<TableHeader>
 					<TableRow>
-						{#if visible.name !== false}<TableHead>Name</TableHead>{/if}
-						{#if visible.building !== false}<TableHead>Building</TableHead>{/if}
-						{#if visible.location !== false}<TableHead>Location</TableHead>{/if}
-						{#if visible.type !== false}<TableHead>Type</TableHead>{/if}
-						{#if visible.capacity !== false}<TableHead>Capacity</TableHead>{/if}
-						{#if visible.rent !== false}<TableHead>Monthly rent</TableHead>{/if}
-						{#if visible.status !== false}<TableHead>Status</TableHead>{/if}
-						<TableHead class="text-right">Actions</TableHead>
+						{#if visible.name !== false}<TableHead>{$t("field.name")}</TableHead>{/if}
+						{#if visible.building !== false}<TableHead>{$t("field.building")}</TableHead>{/if}
+						{#if visible.location !== false}<TableHead>{$t("field.location")}</TableHead>{/if}
+						{#if visible.type !== false}<TableHead>{$t("field.type")}</TableHead>{/if}
+						{#if visible.capacity !== false}<TableHead>{$t("field.capacity")}</TableHead>{/if}
+						{#if visible.rent !== false}<TableHead>{$t("field.monthlyRent")}</TableHead>{/if}
+						{#if visible.status !== false}<TableHead>{$t("field.status")}</TableHead>{/if}
+						<TableHead class="text-right">{$t("field.actions")}</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -527,20 +538,34 @@
 							{#if visible.name !== false}<TableCell class="font-medium">{room.name}</TableCell>{/if}
 							{#if visible.building !== false}<TableCell>{room.building_name ?? "—"}</TableCell>{/if}
 							{#if visible.location !== false}<TableCell>{room.location_name ?? "—"}</TableCell>{/if}
-							{#if visible.type !== false}<TableCell><Badge variant="outline">{room.type}</Badge></TableCell>{/if}
+							{#if visible.type !== false}<TableCell
+									><Badge variant="outline">{$t(`status.roomType.${room.type}`)}</Badge></TableCell
+								>{/if}
 							{#if visible.capacity !== false}<TableCell>{room.capacity}</TableCell>{/if}
 							{#if visible.rent !== false}<TableCell>Rp {formatIDR(room.monthly_rent)}</TableCell>{/if}
 							{#if visible.status !== false}
 								<TableCell>
-									<Badge variant="outline" class={ROOM_STATUS_BADGE[room.status]}>{room.status}</Badge>
+									<Badge variant="outline" class={ROOM_STATUS_BADGE[room.status]}
+										>{$t(`status.room.${room.status}`)}</Badge
+									>
 								</TableCell>
 							{/if}
 							<TableCell class="text-right">
 								<div class="flex justify-end gap-1">
-									<Button variant="ghost" size="icon-sm" onclick={() => (detail = room)} aria-label="Room details">
+									<Button
+										variant="ghost"
+										size="icon-sm"
+										onclick={() => (detail = room)}
+										aria-label={$t("rooms.detailsAria")}
+									>
 										<Info />
 									</Button>
-									<Button variant="ghost" size="icon-sm" onclick={() => openEdit(room)} aria-label="Edit room">
+									<Button
+										variant="ghost"
+										size="icon-sm"
+										onclick={() => openEdit(room)}
+										aria-label={$t("rooms.editAria")}
+									>
 										<Pencil />
 									</Button>
 									<Button
@@ -548,7 +573,7 @@
 										size="icon-sm"
 										onclick={() => deleteRoom(room)}
 										disabled={deletingId === room.id}
-										aria-label="Delete room"
+										aria-label={$t("rooms.deleteAria")}
 									>
 										<Trash2 />
 									</Button>
@@ -567,57 +592,60 @@
 	onOpenChange={(o) => {
 		if (!o) detail = null;
 	}}
-	title={detail?.name ?? "Room"}
-	description="Room details"
+	title={detail?.name ?? $t("field.room")}
+	description={$t("rooms.detailDescription")}
 	fields={detail ? detailFields(detail) : []}
 />
 
 <EntityDialog
 	bind:open={dialogOpen}
-	title={form.id ? "Edit room" : runMode ? "Add rooms" : "Add room"}
+	title={form.id ? $t("rooms.edit") : runMode ? $t("rooms.addRooms") : $t("rooms.add")}
 	description={form.id
-		? "Update the room details below."
+		? $t("rooms.editDescription")
 		: runMode
-			? "A name pattern plus a count creates the whole run in one submit."
-			: "Fill in the details to create a new room."}
+			? $t("rooms.runDescription")
+			: $t("rooms.addDescription")}
 	error={formError}
 	{submitting}
 	isEdit={!!form.id}
 	size="lg"
 	layout="grid"
-	saveLabel="Save changes"
-	createLabel={runMode ? "Create rooms" : "Create room"}
-	secondaryLabel={form.id || runMode ? "" : "Save and add another"}
+	saveLabel={$t("rooms.saveLabel")}
+	createLabel={runMode ? $t("rooms.createRoomsLabel") : $t("rooms.createLabel")}
+	secondaryLabel={form.id || runMode ? "" : $t("common.saveAndAddAnother")}
 	{onsecondary}
 	onsubmit={() => submit()}
 >
 	{#snippet fields()}
 		<div class="grid gap-2">
-			<Label for="room-location">Location</Label>
+			<Label for="room-location">{$t("field.location")}</Label>
 			<FieldCombobox
 				id="room-location"
 				bind:value={form.location_id}
-				items={[{ value: "", label: "All locations" }, ...formLocations.map((name) => ({ value: name, label: name }))]}
-				placeholder="All locations"
-				searchPlaceholder="Search locations..."
+				items={[
+					{ value: "", label: $t("common.allLocations") },
+					...formLocations.map((name) => ({ value: name, label: name })),
+				]}
+				placeholder={$t("common.allLocations")}
+				searchPlaceholder={$t("buildings.searchLocations")}
 			/>
 		</div>
 
 		<div class="grid gap-2">
-			<Label for="room-building">Building *</Label>
+			<Label for="room-building">{$t("rooms.buildingLabel")}</Label>
 			<FieldCombobox
 				id="room-building"
 				value={form.building_id}
 				items={formBuildings.map((b) => ({ value: b.id, label: b.name, hint: b.locations?.name }))}
-				placeholder="Select building"
-				searchPlaceholder="Search buildings..."
+				placeholder={$t("rooms.selectBuilding")}
+				searchPlaceholder={$t("buildings.searchAria")}
 				onchange={selectBuilding}
 			/>
 		</div>
 
 		<div class="grid gap-2">
 			<div class="flex items-center justify-between gap-2">
-				<Label for="room-name">{runMode ? "Name pattern *" : "Name *"}</Label>
+				<Label for="room-name">{runMode ? $t("rooms.namePatternLabel") : $t("rooms.nameLabel")}</Label>
 				{#if !form.id}
 					<Button
 						type="button"
@@ -630,19 +658,19 @@
 							formError = "";
 						}}
 					>
-						{runMode ? "Create one room instead" : "Create a run…"}
+						{runMode ? $t("rooms.switchToSingle") : $t("rooms.switchToRun")}
 					</Button>
 				{/if}
 			</div>
-			<Input id="room-name" bind:value={form.name} placeholder="e.g. A-101" disabled={submitting} />
+			<Input id="room-name" bind:value={form.name} placeholder={$t("rooms.namePlaceholder")} disabled={submitting} />
 			{#if runMode}
-				<p class="text-xs text-muted-foreground">The number at the end counts up: A-101, A-102, …</p>
+				<p class="text-xs text-muted-foreground">{$t("rooms.namePatternHint")}</p>
 			{/if}
 		</div>
 
 		{#if runMode}
 			<div class="grid gap-2">
-				<Label for="room-run-count">How many rooms? *</Label>
+				<Label for="room-run-count">{$t("rooms.runCountLabel")}</Label>
 				<Input
 					id="room-run-count"
 					type="number"
@@ -653,7 +681,9 @@
 				/>
 				{#if runPreview}
 					<p class="text-xs text-muted-foreground" data-testid="room-run-preview">
-						Creates {runPreview.first} … {runPreview.last} ({runPreview.count} rooms).
+						{$t("rooms.runPreview", {
+							values: { first: runPreview.first, last: runPreview.last, count: runPreview.count },
+						})}
 					</p>
 				{/if}
 			</div>
@@ -661,27 +691,27 @@
 
 		<div class="grid grid-cols-2 gap-4">
 			<div class="grid gap-2">
-				<Label for="room-type">Type *</Label>
+				<Label for="room-type">{$t("rooms.typeLabel")}</Label>
 				<Select type="single" bind:value={form.type} items={[...ROOM_TYPES]} disabled={submitting}>
 					<SelectTrigger id="room-type" class="w-full">
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
-						{#each ROOM_TYPES as t (t.value)}
-							<SelectItem value={t.value} label={t.label}>{t.label}</SelectItem>
+						{#each ROOM_TYPES as option (option.value)}
+							<SelectItem value={option.value} label={option.label}>{option.label}</SelectItem>
 						{/each}
 					</SelectContent>
 				</Select>
 			</div>
 			<div class="grid gap-2">
-				<Label for="room-status">Status *</Label>
+				<Label for="room-status">{$t("rooms.statusLabel")}</Label>
 				<Select type="single" bind:value={form.status} items={[...ROOM_STATUSES]} disabled={submitting}>
 					<SelectTrigger id="room-status" class="w-full">
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
-						{#each ROOM_STATUSES as s (s.value)}
-							<SelectItem value={s.value} label={s.label}>{s.label}</SelectItem>
+						{#each ROOM_STATUSES as option (option.value)}
+							<SelectItem value={option.value} label={option.label}>{option.label}</SelectItem>
 						{/each}
 					</SelectContent>
 				</Select>
@@ -690,7 +720,7 @@
 
 		<div class="grid grid-cols-2 gap-4">
 			<div class="grid gap-2">
-				<Label for="room-capacity">Capacity *</Label>
+				<Label for="room-capacity">{$t("rooms.capacityLabel")}</Label>
 				<Input
 					id="room-capacity"
 					type="number"
@@ -701,7 +731,7 @@
 				/>
 			</div>
 			<div class="grid gap-2">
-				<Label for="room-rent">Monthly rent (IDR)</Label>
+				<Label for="room-rent">{$t("rooms.rentLabel")}</Label>
 				<Input
 					id="room-rent"
 					type="number"

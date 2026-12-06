@@ -3,6 +3,8 @@
 	import * as Popover from "$lib/components/ui/popover";
 	import { RangeCalendar } from "$lib/components/ui/range-calendar";
 	import { businessToday } from "$lib/stores/auth.svelte";
+	import { locale, t } from "svelte-i18n";
+	import { calendarTag, intlTag } from "$lib/i18n";
 	import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
 
 	// Two-ended date range in one calendar: the first click starts the range, the
@@ -54,13 +56,13 @@
 		if (nextTo !== to) to = nextTo;
 	});
 
-	const fmt = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+	const fmt = $derived(new Intl.DateTimeFormat(intlTag($locale), { day: "2-digit", month: "short", year: "numeric" }));
 	// An empty range opens on the business month, not the browser's (#224).
 	const businessDate = $derived(isoToCal($businessToday ?? ""));
 	const label = $derived.by(() => {
 		const start = isoToCal(from);
 		const end = isoToCal(to);
-		if (!start || !end) return "Pick a date range";
+		if (!start || !end) return $t("picker.pickRange");
 		return `${fmt.format(start.toDate(getLocalTimeZone()))} – ${fmt.format(end.toDate(getLocalTimeZone()))}`;
 	});
 </script>
@@ -81,6 +83,7 @@
 			class="[--cell-size:--spacing(8)]"
 			captionLayout="dropdown"
 			placeholder={isoToCal(from) ?? businessDate}
+			locale={calendarTag($locale)}
 		/>
 	</Popover.Content>
 </Popover.Root>

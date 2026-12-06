@@ -22,6 +22,7 @@
 	import * as Input from "$lib/components/ui/input";
 	import { Plus, Trash2, Info, AlertTriangle } from "@lucide/svelte";
 	import { toast } from "svelte-sonner";
+	import { t, locale } from "svelte-i18n";
 	import { formatIDR, isWithinStayWindow, periodLabel } from "$lib/logic/bills";
 	import { tenant, businessToday } from "$lib/stores/auth.svelte";
 	import MonthFilter from "$lib/components/month-filter.svelte";
@@ -76,7 +77,7 @@
 	// The race guard and page clamping live in createListPage; these are the
 	// plain names the markup and query read.
 	const list = createListPage<Bill>({
-		onError: (message) => toast.error("Failed to load bills", { description: message }),
+		onError: (message) => toast.error($t("bills.errors.load"), { description: message }),
 	});
 	const bills = $derived(list.rows);
 	const total = $derived(list.total);
@@ -142,31 +143,31 @@
 		filterStatus = "";
 	}
 	// Sort options
-	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-		{ key: "period", label: "Period" },
-		{ key: "renter", label: "Renter" },
-		{ key: "location", label: "Location" },
-		{ key: "building", label: "Building" },
-		{ key: "room", label: "Room" },
-		{ key: "amount", label: "Amount" },
-		{ key: "paid", label: "Paid" },
-		{ key: "balance", label: "Balance" },
-		{ key: "status", label: "Status" },
-	];
+	const SORT_OPTIONS = $derived<{ key: SortKey; label: string }[]>([
+		{ key: "period", label: $t("field.period") },
+		{ key: "renter", label: $t("field.renter") },
+		{ key: "location", label: $t("field.location") },
+		{ key: "building", label: $t("field.building") },
+		{ key: "room", label: $t("field.room") },
+		{ key: "amount", label: $t("field.amount") },
+		{ key: "paid", label: $t("field.paid") },
+		{ key: "balance", label: $t("field.balance") },
+		{ key: "status", label: $t("field.status") },
+	]);
 
 	// ---- column visibility + detail ----
-	const COLUMNS = [
-		{ key: "period", label: "Period", locked: true },
-		{ key: "renter", label: "Renter" },
-		{ key: "location", label: "Location", hint: "wide screens" },
-		{ key: "building", label: "Building", hint: "wide screens" },
-		{ key: "room", label: "Room" },
-		{ key: "due", label: "Due" },
-		{ key: "amount", label: "Amount" },
-		{ key: "paid", label: "Paid", hint: "wide screens" },
-		{ key: "balance", label: "Balance" },
-		{ key: "status", label: "Status" },
-	];
+	const COLUMNS = $derived([
+		{ key: "period", label: $t("field.period"), locked: true },
+		{ key: "renter", label: $t("field.renter") },
+		{ key: "location", label: $t("field.location"), hint: $t("bills.wideScreens") },
+		{ key: "building", label: $t("field.building"), hint: $t("bills.wideScreens") },
+		{ key: "room", label: $t("field.room") },
+		{ key: "due", label: $t("field.due") },
+		{ key: "amount", label: $t("field.amount") },
+		{ key: "paid", label: $t("field.paid"), hint: $t("bills.wideScreens") },
+		{ key: "balance", label: $t("field.balance") },
+		{ key: "status", label: $t("field.status") },
+	]);
 	let visible = $state<Record<string, boolean>>({
 		period: true,
 		renter: true,
@@ -181,17 +182,17 @@
 	});
 	let detail = $state<Bill | null>(null);
 	const detailFields = (b: Bill) => [
-		{ label: "Period", value: b.period, mono: true },
-		{ label: "Renter", value: b.renter_name },
-		{ label: "Location", value: b.location_name },
-		{ label: "Building", value: b.building_name },
-		{ label: "Room", value: b.room_name },
-		{ label: "Due date", value: b.due_date },
-		{ label: "Amount", value: formatIDR(b.amount) },
-		{ label: "Paid", value: formatIDR(b.paid) },
-		{ label: "Balance", value: formatIDR(b.balance) },
-		{ label: "Status", value: b.status },
-		{ label: "Bill ID", value: b.id, mono: true, full: true },
+		{ label: $t("field.period"), value: b.period, mono: true },
+		{ label: $t("field.renter"), value: b.renter_name },
+		{ label: $t("field.location"), value: b.location_name },
+		{ label: $t("field.building"), value: b.building_name },
+		{ label: $t("field.room"), value: b.room_name },
+		{ label: $t("field.dueDate"), value: b.due_date },
+		{ label: $t("field.amount"), value: formatIDR(b.amount) },
+		{ label: $t("field.paid"), value: formatIDR(b.paid) },
+		{ label: $t("field.balance"), value: formatIDR(b.balance) },
+		{ label: $t("field.status"), value: $t(`status.bill.${b.status}`) },
+		{ label: $t("bills.billId"), value: b.id, mono: true, full: true },
 	];
 
 	// Derived filter options
@@ -218,6 +219,8 @@
 		].toSorted(),
 	);
 	const billStatuses = ["unpaid", "partial", "paid"] as const;
+	// The month name in the active language, with "All months" from the catalog.
+	const periodText = (p: string) => periodLabel(p, $locale, $t("common.allMonths"));
 
 	// A parent filter can remove a child's option. Clear the stale child so the
 	// trigger never reads "All ..." while an invisible value still narrows the list.
@@ -258,10 +261,10 @@
 	});
 
 	function generateResultMessage(result: { period: string; created: number; covered: number }) {
-		const label = periodLabel(result.period);
-		if (result.created > 0) return `${result.created} bills generated for ${label}.`;
-		if (result.covered === 0) return `No active contracts cover ${label} — nothing to bill.`;
-		return `${label} is already billed — no new bills created.`;
+		const label = periodText(result.period);
+		if (result.created > 0) return $t("bills.generated", { values: { count: result.created, period: label } });
+		if (result.covered === 0) return $t("bills.nothingToBill", { values: { period: label } });
+		return $t("bills.alreadyBilled", { values: { period: label } });
 	}
 
 	async function loadOptions() {
@@ -309,7 +312,7 @@
 	// header figures come from Postgres so they cover the whole arrears set rather
 	// than the rows on screen.
 	const arrearsList = createListPage<Bill>({
-		onError: (message) => toast.error("Failed to load arrears", { description: message }),
+		onError: (message) => toast.error($t("bills.errors.loadArrears"), { description: message }),
 	});
 	const arrears = $derived(arrearsList.rows);
 	const arrearsTotal = $derived(arrearsList.total);
@@ -344,7 +347,7 @@
 		if (seq !== summarySeq) return;
 		if (error) {
 			// A failing total must not hide the rows that did load.
-			toast.error("Failed to load the arrears total", { description: error.message });
+			toast.error($t("bills.errors.loadArrearsTotal"), { description: error.message });
 			return;
 		}
 		arrearsCount = Number(row?.bill_count ?? 0);
@@ -371,7 +374,7 @@
 		// Only pre-check once the contract options have loaded; otherwise a slow
 		// load would wrongly report that nothing covers the month.
 		if (contractOptions.length > 0 && generatePreview.count === 0) {
-			toast.error(`No active contract covers ${periodLabel(selectedMonth)}`);
+			toast.error($t("bills.errors.noContractCovers", { values: { period: periodText(selectedMonth) } }));
 			return;
 		}
 		confirmGenerate = true;
@@ -391,7 +394,7 @@
 		const created = Number(data ?? 0);
 		generateResult = { period, created, covered };
 		if (created > 0) {
-			toast.success(`Generated ${created} bill${created === 1 ? "" : "s"} for ${periodLabel(period)}`);
+			toast.success($t("bills.generated", { values: { count: created, period: periodText(period) } }));
 		}
 		// A new bill can be past due already (due date = check-in day), so the
 		// arrears table has to refresh too.
@@ -407,7 +410,7 @@
 			toast.error(error.message);
 			return;
 		}
-		toast.success(`Deleted bill for ${constBill.period}`);
+		toast.success($t("bills.deletedFor", { values: { period: constBill.period } }));
 		constBill = null;
 		await Promise.all([list.load(loadPage), refreshArrears()]);
 	}
@@ -453,7 +456,7 @@
 		if (seq !== billedSeq) return;
 		if (error) {
 			// The RPC still refuses duplicates; the card just cannot warn first.
-			toast.error("Failed to check existing bills", { description: error.message });
+			toast.error($t("bills.errors.checkExisting"), { description: error.message });
 			billedContractIds = [];
 			return;
 		}
@@ -475,7 +478,7 @@
 
 	async function submitAddBill() {
 		if (!addContract) {
-			toast.error("Select a contract");
+			toast.error($t("bills.errors.selectContract"));
 			return;
 		}
 		if (addBlockedReason) {
@@ -489,7 +492,7 @@
 			toast.error(error.message);
 			return;
 		}
-		toast.success(`Added bill for ${addPeriod}`);
+		toast.success($t("bills.addedFor", { values: { period: addPeriod } }));
 		addBillOpen = false;
 		await Promise.all([list.load(loadPage), refreshArrears()]);
 	}
@@ -498,8 +501,8 @@
 <div class="space-y-6">
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
-			<h1 class="text-3xl font-bold tracking-tight">Bills</h1>
-			<p class="text-sm text-muted-foreground">Monthly bills per contract</p>
+			<h1 class="text-3xl font-bold tracking-tight">{$t("bills.title")}</h1>
+			<p class="text-sm text-muted-foreground">{$t("bills.subtitle")}</p>
 		</div>
 	</div>
 
@@ -523,49 +526,58 @@
 			<Input.Root
 				id="filter-search"
 				bind:value={filterSearch}
-				placeholder="Search bills..."
-				aria-label="Search bills"
+				placeholder={$t("bills.searchPlaceholder")}
+				aria-label={$t("bills.searchAria")}
 			/>
 		{/snippet}
 		{#snippet fields()}
 			<div>
-				<Label class="text-sm font-medium">Renter</Label>
+				<Label class="text-sm font-medium">{$t("field.renter")}</Label>
 				<FilterCombobox
 					bind:value={filterRenter}
-					items={[{ value: "", label: "All renters" }, ...renterNames.map((n) => ({ value: n, label: n }))]}
-					placeholder="All renters"
+					items={[{ value: "", label: $t("common.allRenters") }, ...renterNames.map((n) => ({ value: n, label: n }))]}
+					placeholder={$t("common.allRenters")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Location</Label>
+				<Label class="text-sm font-medium">{$t("field.location")}</Label>
 				<FilterCombobox
 					bind:value={filterLocation}
-					items={[{ value: "", label: "All locations" }, ...billLocations.map((l) => ({ value: l, label: l }))]}
-					placeholder="All locations"
+					items={[
+						{ value: "", label: $t("common.allLocations") },
+						...billLocations.map((l) => ({ value: l, label: l })),
+					]}
+					placeholder={$t("common.allLocations")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Building</Label>
+				<Label class="text-sm font-medium">{$t("field.building")}</Label>
 				<FilterCombobox
 					bind:value={filterBuilding}
-					items={[{ value: "", label: "All buildings" }, ...billBuildings.map((b) => ({ value: b, label: b }))]}
-					placeholder="All buildings"
+					items={[
+						{ value: "", label: $t("common.allBuildings") },
+						...billBuildings.map((b) => ({ value: b, label: b })),
+					]}
+					placeholder={$t("common.allBuildings")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Room</Label>
+				<Label class="text-sm font-medium">{$t("field.room")}</Label>
 				<FilterCombobox
 					bind:value={filterRoom}
-					items={[{ value: "", label: "All rooms" }, ...billRooms.map((r) => ({ value: r, label: r }))]}
-					placeholder="All rooms"
+					items={[{ value: "", label: $t("common.allRooms") }, ...billRooms.map((r) => ({ value: r, label: r }))]}
+					placeholder={$t("common.allRooms")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Status</Label>
+				<Label class="text-sm font-medium">{$t("field.status")}</Label>
 				<FilterCombobox
 					bind:value={filterStatus}
-					items={[{ value: "", label: "All statuses" }, ...billStatuses.map((s) => ({ value: s, label: s }))]}
-					placeholder="All statuses"
+					items={[
+						{ value: "", label: $t("common.allStatuses") },
+						...billStatuses.map((s) => ({ value: s, label: $t(`status.bill.${s}`) })),
+					]}
+					placeholder={$t("common.allStatuses")}
 				/>
 			</div>
 		{/snippet}
@@ -583,10 +595,13 @@
 					class="h-8"
 				/>
 				<Button size="sm" onclick={openGenerate} disabled={generating || !selectedMonth}>
-					{generating ? "Generating…" : `Generate ${periodLabel(selectedMonth)} bills`}
+					{generating
+						? $t("bills.generating")
+						: $t("bills.generate", { values: { period: periodText(selectedMonth) } })}
 				</Button>
 				<Button size="sm" variant="outline" onclick={openAddBill} disabled={contractOptions.length === 0}>
-					<Plus class="h-4 w-4" /> Add bill
+					<Plus class="h-4 w-4" />
+					{$t("bills.addBill")}
 				</Button>
 			</div>
 		{/snippet}
@@ -614,19 +629,30 @@
 	     the renter cell's second line — so a phone never has to scroll a table
 	     sideways to find the amount owed. -->
 	{#snippet billHeadRow()}
-		{#if visible.period !== false}<Table.Head class="h-10 w-20 px-1.5">Period</Table.Head>{/if}
-		{#if visible.renter !== false}<Table.Head class="h-10 w-24 px-1.5 sm:w-32">Renter</Table.Head>{/if}
-		{#if visible.location !== false}<Table.Head class="hidden h-10 w-18 px-1.5 xl:table-cell">Location</Table.Head>{/if}
-		{#if visible.building !== false}<Table.Head class="hidden h-10 w-18 px-1.5 xl:table-cell">Building</Table.Head>{/if}
-		{#if visible.room !== false}<Table.Head class="hidden h-10 w-16 px-1.5 sm:table-cell">Room</Table.Head>{/if}
-		{#if visible.due !== false}<Table.Head class="hidden h-10 w-24 px-1.5 md:table-cell">Due</Table.Head>{/if}
+		{#if visible.period !== false}<Table.Head class="h-10 w-20 px-1.5">{$t("field.period")}</Table.Head>{/if}
+		{#if visible.renter !== false}<Table.Head class="h-10 w-24 px-1.5 sm:w-32">{$t("field.renter")}</Table.Head>{/if}
+		{#if visible.location !== false}<Table.Head class="hidden h-10 w-18 px-1.5 xl:table-cell"
+				>{$t("field.location")}</Table.Head
+			>{/if}
+		{#if visible.building !== false}<Table.Head class="hidden h-10 w-18 px-1.5 xl:table-cell"
+				>{$t("field.building")}</Table.Head
+			>{/if}
+		{#if visible.room !== false}<Table.Head class="hidden h-10 w-16 px-1.5 sm:table-cell">{$t("field.room")}</Table.Head
+			>{/if}
+		{#if visible.due !== false}<Table.Head class="hidden h-10 w-24 px-1.5 md:table-cell">{$t("field.due")}</Table.Head
+			>{/if}
 		{#if visible.amount !== false}<Table.Head class="hidden h-10 w-28 px-1.5 text-right md:table-cell"
-				>Amount</Table.Head
+				>{$t("field.amount")}</Table.Head
 			>{/if}
-		{#if visible.paid !== false}<Table.Head class="hidden h-10 w-28 px-1.5 text-right xl:table-cell">Paid</Table.Head
+		{#if visible.paid !== false}<Table.Head class="hidden h-10 w-28 px-1.5 text-right xl:table-cell"
+				>{$t("field.paid")}</Table.Head
 			>{/if}
-		{#if visible.balance !== false}<Table.Head class="h-10 w-24 px-1.5 text-right sm:w-28">Balance</Table.Head>{/if}
-		{#if visible.status !== false}<Table.Head class="hidden h-10 w-20 px-1.5 sm:table-cell">Status</Table.Head>{/if}
+		{#if visible.balance !== false}<Table.Head class="h-10 w-24 px-1.5 text-right sm:w-28"
+				>{$t("field.balance")}</Table.Head
+			>{/if}
+		{#if visible.status !== false}<Table.Head class="hidden h-10 w-20 px-1.5 sm:table-cell"
+				>{$t("field.status")}</Table.Head
+			>{/if}
 	{/snippet}
 
 	{#snippet billRow(b: Bill)}
@@ -665,14 +691,24 @@
 			>{/if}
 		{#if visible.status !== false}
 			<Table.Cell class="hidden px-1.5 py-2 sm:table-cell">
-				<Badge variant={statusVariant[b.status]} class="capitalize">{b.status}</Badge>
+				<Badge variant={statusVariant[b.status]} class="capitalize">{$t(`status.bill.${b.status}`)}</Badge>
 			</Table.Cell>
 		{/if}
 		<Table.Cell class="px-0.5 py-2 text-right">
-			<Button size="icon-sm" variant="ghost" aria-label={`Details for ${b.renter_name}`} onclick={() => (detail = b)}>
+			<Button
+				size="icon-sm"
+				variant="ghost"
+				aria-label={$t("locations.detailsAria", { values: { name: b.renter_name } })}
+				onclick={() => (detail = b)}
+			>
 				<Info class="h-4 w-4" />
 			</Button>
-			<Button size="icon-sm" variant="ghost" aria-label={`Delete bill ${b.period}`} onclick={() => (constBill = b)}>
+			<Button
+				size="icon-sm"
+				variant="ghost"
+				aria-label={$t("bills.deleteAria", { values: { period: b.period } })}
+				onclick={() => (constBill = b)}
+			>
 				<Trash2 class="h-4 w-4" />
 			</Button>
 		</Table.Cell>
@@ -684,18 +720,17 @@
 		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b px-2 py-2">
 			<div class="flex min-w-0 items-center gap-2">
 				<AlertTriangle class="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
-				<h2 class="text-sm font-semibold">Arrears</h2>
+				<h2 class="text-sm font-semibold">{$t("bills.arrearsTitle")}</h2>
 				{#if arrearsLoading}
 					<Skeleton class="h-5 w-32" />
 				{:else}
 					<span class="truncate text-sm text-muted-foreground" data-testid="arrears-summary">
-						{arrearsCount}
-						{arrearsCount === 1 ? "bill" : "bills"} ·
+						{$t("field.billCount", { values: { count: arrearsCount } })} ·
 						<span class="font-semibold text-destructive tabular-nums">{formatIDR(arrearsBalance)}</span>
 					</span>
 				{/if}
 			</div>
-			<p class="text-xs text-muted-foreground">All periods · the month filter does not apply</p>
+			<p class="text-xs text-muted-foreground">{$t("bills.arrearsScope")}</p>
 		</div>
 
 		{#if arrearsLoading}
@@ -717,14 +752,14 @@
 			</Table.Root>
 		{:else if arrearsTotal === 0}
 			<div class="flex h-20 items-center justify-center text-sm text-muted-foreground">
-				{hasArrearsFilters() ? "No arrears match your filters" : "No arrears"}
+				{hasArrearsFilters() ? $t("bills.noArrearsFiltered") : $t("bills.noArrears")}
 			</div>
 		{:else}
 			<Table.Root class="table-fixed" data-testid="arrears-table">
 				<Table.Header>
 					<Table.Row>
 						{@render billHeadRow()}
-						<Table.Head class="h-10 w-18 px-0.5 text-right">Actions</Table.Head>
+						<Table.Head class="h-10 w-18 px-0.5 text-right">{$t("field.actions")}</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
@@ -740,13 +775,13 @@
 	<ListCard
 		{loading}
 		{total}
-		heading="Bills"
-		note={`${periodLabel(selectedMonth)} · follows the month filter`}
+		heading={$t("bills.title")}
+		note={$t("bills.note", { values: { period: periodText(selectedMonth) } })}
 		filtered={hasActiveFilters()}
-		filteredTitle="No bills match your filters"
-		filteredText="Try adjusting or clearing the filters."
-		emptyTitle="No bills for this month"
-		emptyText={`Use "Generate ${periodLabel(selectedMonth)} bills" to create them.`}
+		filteredTitle={$t("bills.filteredTitle")}
+		filteredText={$t("list.filteredText")}
+		emptyTitle={$t("bills.emptyTitle")}
+		emptyText={$t("bills.emptyText", { values: { period: periodText(selectedMonth) } })}
 		onClear={clearFilters}
 		bind:page={list.page}
 		bind:pageSize={list.pageSize}
@@ -774,7 +809,7 @@
 				<Table.Header>
 					<Table.Row>
 						{@render billHeadRow()}
-						<Table.Head class="h-10 w-18 px-0.5 text-right">Actions</Table.Head>
+						<Table.Head class="h-10 w-18 px-0.5 text-right">{$t("field.actions")}</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
@@ -791,31 +826,36 @@
 		onOpenChange={(o) => {
 			if (!o) detail = null;
 		}}
-		title={detail ? `Bill ${detail.period} — ${detail.renter_name}` : "Bill"}
-		description="Bill details"
+		title={detail
+			? $t("bills.detailHeading", { values: { period: detail.period, renter: detail.renter_name } })
+			: $t("bills.detailTitle")}
+		description={$t("bills.detailDescription")}
 		fields={detail ? detailFields(detail) : []}
 	/>
 
 	<Dialog.Root bind:open={confirmGenerate}>
 		<Dialog.Content class="sm:max-w-md">
 			<Dialog.Header>
-				<Dialog.Title>Generate {periodLabel(selectedMonth)} bills?</Dialog.Title>
+				<Dialog.Title
+					>{$t("bills.generateConfirmTitle", { values: { period: periodText(selectedMonth) } })}</Dialog.Title
+				>
 				<Dialog.Description>
 					{#if generatePreview.count === 0}
-						No active contract covers {periodLabel(selectedMonth)}, so nothing would be created.
+						{$t("bills.generateNothing", { values: { period: periodText(selectedMonth) } })}
 					{:else}
-						{generatePreview.count} active contract{generatePreview.count === 1 ? "" : "s"} · total
-						{formatIDR(generatePreview.total)}
+						{$t("bills.generateCount", {
+							values: { count: generatePreview.count, total: formatIDR(generatePreview.total) },
+						})}
 					{/if}
 				</Dialog.Description>
 			</Dialog.Header>
 			<p class="text-xs text-muted-foreground">
-				A bill already created for a contract this month is left alone, so running this twice is safe.
+				{$t("bills.generateSafeNote")}
 			</p>
 			<Dialog.Footer>
-				<Button variant="outline" onclick={() => (confirmGenerate = false)}>Cancel</Button>
+				<Button variant="outline" onclick={() => (confirmGenerate = false)}>{$t("common.cancel")}</Button>
 				<Button onclick={runGenerate} disabled={generating || generatePreview.count === 0}>
-					{generating ? "Generating…" : "Generate bills"}
+					{generating ? $t("bills.generating") : $t("bills.generateBills")}
 				</Button>
 			</Dialog.Footer>
 		</Dialog.Content>
@@ -824,23 +864,23 @@
 	<Dialog.Root bind:open={addBillOpen}>
 		<Dialog.Content class="sm:max-w-md">
 			<Dialog.Header>
-				<Dialog.Title>Add bill</Dialog.Title>
-				<Dialog.Description>Create one bill for a single contract.</Dialog.Description>
+				<Dialog.Title>{$t("bills.addBill")}</Dialog.Title>
+				<Dialog.Description>{$t("bills.addBillDescription")}</Dialog.Description>
 			</Dialog.Header>
 			<div class="grid gap-4">
 				<div class="grid gap-2">
-					<Label for="bill-period">Period</Label>
+					<Label for="bill-period">{$t("field.period")}</Label>
 					<MonthFilter id="bill-period" value={addPeriod} allowAll={false} onchange={changeAddPeriod} class="w-full" />
 				</div>
 				<div class="grid gap-2">
-					<Label for="bill-contract">Contract</Label>
+					<Label for="bill-contract">{$t("bills.contract")}</Label>
 					<FieldCombobox
 						id="bill-contract"
 						bind:value={addContract}
 						items={addContractItems}
-						placeholder="Select renter"
-						searchPlaceholder="Search renters..."
-						emptyText="No active contract found."
+						placeholder={$t("contracts.selectRenter")}
+						searchPlaceholder={$t("contracts.searchRenters")}
+						emptyText={$t("bills.noActiveContract")}
 					/>
 				</div>
 				{#if addSelected}
@@ -848,9 +888,9 @@
 				{/if}
 			</div>
 			<Dialog.Footer>
-				<Button variant="outline" onclick={() => (addBillOpen = false)}>Cancel</Button>
+				<Button variant="outline" onclick={() => (addBillOpen = false)}>{$t("common.cancel")}</Button>
 				<Button onclick={submitAddBill} disabled={addBusy || !addContract || !!addBlockedReason}>
-					{addBusy ? "Adding…" : "Add bill"}
+					{addBusy ? $t("bills.adding") : $t("bills.addBill")}
 				</Button>
 			</Dialog.Footer>
 		</Dialog.Content>
@@ -864,12 +904,16 @@
 	>
 		<Dialog.Content class="sm:max-w-sm">
 			<Dialog.Header>
-				<Dialog.Title>Delete bill?</Dialog.Title>
-				<Dialog.Description>Delete bill for {constBill?.period}? Its payments will also be removed.</Dialog.Description>
+				<Dialog.Title>{$t("bills.deleteTitle")}</Dialog.Title>
+				<Dialog.Description>
+					{$t("bills.deleteBody", { values: { period: constBill?.period ?? "" } })}
+				</Dialog.Description>
 			</Dialog.Header>
 			<Dialog.Footer>
-				<Button variant="outline" onclick={() => (constBill = null)}>Cancel</Button>
-				<Button onclick={removeBill} disabled={deleting}>{deleting ? "Deleting…" : "Delete"}</Button>
+				<Button variant="outline" onclick={() => (constBill = null)}>{$t("common.cancel")}</Button>
+				<Button onclick={removeBill} disabled={deleting}
+					>{deleting ? $t("common.deleting") : $t("action.delete")}</Button
+				>
 			</Dialog.Footer>
 		</Dialog.Content>
 	</Dialog.Root>

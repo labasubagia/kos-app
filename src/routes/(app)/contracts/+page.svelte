@@ -23,6 +23,7 @@
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import DatePicker from "$lib/components/date-picker.svelte";
 	import { toast } from "svelte-sonner";
+	import { t } from "svelte-i18n";
 	import { depositRefund, isValidContractDates } from "$lib/logic/contracts";
 	import { dueDateFor, formatIDR } from "$lib/logic/bills";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
@@ -72,7 +73,7 @@
 	// The race guard and page clamping live in createListPage; these are the
 	// plain names the markup and query read.
 	const list = createListPage<Contract>({
-		onError: (message) => toast.error("Failed to load contracts", { description: message }),
+		onError: (message) => toast.error($t("contracts.errors.load"), { description: message }),
 	});
 	const contracts = $derived(list.rows);
 	const total = $derived(list.total);
@@ -215,26 +216,26 @@
 		}
 	});
 
-	const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-		{ key: "renter", label: "Renter" },
-		{ key: "location", label: "Location" },
-		{ key: "building", label: "Building" },
-		{ key: "room", label: "Room" },
-		{ key: "start", label: "Start date" },
-		{ key: "end", label: "End date" },
-		{ key: "rent", label: "Rent" },
-	];
+	const SORT_OPTIONS = $derived<{ key: SortKey; label: string }[]>([
+		{ key: "renter", label: $t("field.renter") },
+		{ key: "location", label: $t("field.location") },
+		{ key: "building", label: $t("field.building") },
+		{ key: "room", label: $t("field.room") },
+		{ key: "start", label: $t("field.startDate") },
+		{ key: "end", label: $t("field.endDate") },
+		{ key: "rent", label: $t("field.rent") },
+	]);
 
 	// ---- column visibility + detail ----
-	const COLUMNS = [
-		{ key: "renter", label: "Renter", locked: true },
-		{ key: "room", label: "Room" },
-		{ key: "start", label: "Start" },
-		{ key: "end", label: "End" },
-		{ key: "rent", label: "Rent" },
-		{ key: "deposit", label: "Deposit" },
-		{ key: "status", label: "Status" },
-	];
+	const COLUMNS = $derived([
+		{ key: "renter", label: $t("field.renter"), locked: true },
+		{ key: "room", label: $t("field.room") },
+		{ key: "start", label: $t("field.start") },
+		{ key: "end", label: $t("field.end") },
+		{ key: "rent", label: $t("field.rent") },
+		{ key: "deposit", label: $t("field.deposit") },
+		{ key: "status", label: $t("field.status") },
+	]);
 	let visible = $state<Record<string, boolean>>({
 		renter: true,
 		room: true,
@@ -246,19 +247,19 @@
 	});
 	let detail = $state<Contract | null>(null);
 	const detailFields = (c: Contract) => [
-		{ label: "Renter", value: c.renter_name },
-		{ label: "Location", value: c.location_name },
-		{ label: "Building", value: c.building_name },
-		{ label: "Room", value: c.room_name },
-		{ label: "Start date", value: c.start_date },
-		{ label: "End date", value: c.end_date },
-		{ label: "Monthly rent", value: idr(c.monthly_rent) },
-		{ label: "Deposit", value: idr(c.deposit) },
-		{ label: "Due day (from start date)", value: c.due_day },
-		{ label: "Grace days", value: c.grace_days },
-		{ label: "Late fee per period", value: idr(c.late_fee_per_period) },
-		{ label: "Status", value: c.active ? "Active" : "Closed" },
-		{ label: "Contract ID", value: c.id, mono: true, full: true },
+		{ label: $t("field.renter"), value: c.renter_name },
+		{ label: $t("field.location"), value: c.location_name },
+		{ label: $t("field.building"), value: c.building_name },
+		{ label: $t("field.room"), value: c.room_name },
+		{ label: $t("field.startDate"), value: c.start_date },
+		{ label: $t("field.endDate"), value: c.end_date },
+		{ label: $t("field.monthlyRent"), value: idr(c.monthly_rent) },
+		{ label: $t("field.deposit"), value: idr(c.deposit) },
+		{ label: $t("contracts.dueDayFromStart"), value: c.due_day },
+		{ label: $t("contracts.graceDays"), value: c.grace_days },
+		{ label: $t("contracts.lateFeePerPeriod"), value: idr(c.late_fee_per_period) },
+		{ label: $t("field.status"), value: c.active ? $t("status.contract.active") : $t("status.contract.closed") },
+		{ label: $t("field.contractId"), value: c.id, mono: true, full: true },
 	];
 
 	function clearFilters() {
@@ -369,15 +370,15 @@
 
 	async function submitCheckIn() {
 		if (ciNewRenter && (!ciRenterName.trim() || !ciRenterPhone.trim())) {
-			toast.error("Renter name and phone are required");
+			toast.error($t("contracts.errors.newRenterRequired"));
 			return;
 		}
 		if ((!ciNewRenter && !ciRenter) || !ciRoom || !ciStart || !ciRent) {
-			toast.error("Renter, room, start date and rent are required");
+			toast.error($t("contracts.errors.required"));
 			return;
 		}
 		if (!isValidContractDates(ciStart, ciEnd)) {
-			toast.error("End date must be after start date");
+			toast.error($t("contracts.errors.endAfterStart"));
 			return;
 		}
 		ciBusy = true;
@@ -410,7 +411,7 @@
 			toast.error(error.message);
 			return;
 		}
-		toast.success("Checked in");
+		toast.success($t("contracts.checkedIn"));
 		openCheckIn = false;
 		resetCheckIn();
 		await Promise.all([list.load(loadPage), loadOptions()]);
@@ -430,7 +431,7 @@
 
 	function submitExtend() {
 		if (!extendTarget || !extEnd) {
-			toast.error("New end date required");
+			toast.error($t("contracts.errors.newEndRequired"));
 			return;
 		}
 		void (async () => {
@@ -444,7 +445,7 @@
 				toast.error(error.message);
 				return;
 			}
-			toast.success("Contract extended");
+			toast.success($t("contracts.extended"));
 			openExtend = false;
 			extendTarget = null;
 			await Promise.all([list.load(loadPage), loadOptions()]);
@@ -476,7 +477,7 @@
 				toast.error(error.message);
 				return;
 			}
-			toast.success(`Checked out — deposit refund ${idr(Number(data))}`);
+			toast.success($t("contracts.checkedOut", { values: { amount: idr(Number(data)) } }));
 			openCheckout = false;
 			checkoutTarget = null;
 			await Promise.all([list.load(loadPage), loadOptions()]);
@@ -487,8 +488,8 @@
 <div class="space-y-6">
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
-			<h1 class="text-3xl font-bold tracking-tight">Contracts</h1>
-			<p class="text-sm text-muted-foreground">Check-in, extend, and check-out</p>
+			<h1 class="text-3xl font-bold tracking-tight">{$t("contracts.title")}</h1>
+			<p class="text-sm text-muted-foreground">{$t("contracts.subtitle")}</p>
 		</div>
 	</div>
 
@@ -511,45 +512,51 @@
 			<Input.Root
 				id="filter-search"
 				bind:value={filterSearch}
-				placeholder="Search contracts..."
-				aria-label="Search contracts"
+				placeholder={$t("contracts.searchPlaceholder")}
+				aria-label={$t("contracts.searchAria")}
 			/>
 		{/snippet}
 		{#snippet fields()}
 			<div>
-				<Label class="text-sm font-medium">Renter</Label>
+				<Label class="text-sm font-medium">{$t("field.renter")}</Label>
 				<FilterCombobox
 					bind:value={filterRenter}
-					items={[{ value: "", label: "All renters" }, ...renterNames.map((n) => ({ value: n, label: n }))]}
-					placeholder="All renters"
+					items={[{ value: "", label: $t("common.allRenters") }, ...renterNames.map((n) => ({ value: n, label: n }))]}
+					placeholder={$t("common.allRenters")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Location</Label>
+				<Label class="text-sm font-medium">{$t("field.location")}</Label>
 				<FilterCombobox
 					bind:value={filterLocation}
-					items={[{ value: "", label: "All locations" }, ...contractLocations.map((l) => ({ value: l, label: l }))]}
-					placeholder="All locations"
+					items={[
+						{ value: "", label: $t("common.allLocations") },
+						...contractLocations.map((l) => ({ value: l, label: l })),
+					]}
+					placeholder={$t("common.allLocations")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Building</Label>
+				<Label class="text-sm font-medium">{$t("field.building")}</Label>
 				<FilterCombobox
 					bind:value={filterBuilding}
-					items={[{ value: "", label: "All buildings" }, ...contractBuildings.map((b) => ({ value: b, label: b }))]}
-					placeholder="All buildings"
+					items={[
+						{ value: "", label: $t("common.allBuildings") },
+						...contractBuildings.map((b) => ({ value: b, label: b })),
+					]}
+					placeholder={$t("common.allBuildings")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Room</Label>
+				<Label class="text-sm font-medium">{$t("field.room")}</Label>
 				<FilterCombobox
 					bind:value={filterRoom}
-					items={[{ value: "", label: "All rooms" }, ...contractRooms.map((r) => ({ value: r, label: r }))]}
-					placeholder="All rooms"
+					items={[{ value: "", label: $t("common.allRooms") }, ...contractRooms.map((r) => ({ value: r, label: r }))]}
+					placeholder={$t("common.allRooms")}
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">Start date range</Label>
+				<Label class="text-sm font-medium">{$t("contracts.startDateRange")}</Label>
 				<Popover bind:open={rangeOpen}>
 					<PopoverTrigger>
 						{#snippet child({ props })}
@@ -569,7 +576,7 @@
 						{#if dateRange}
 							<div class="border-t p-2">
 								<Button variant="ghost" size="sm" class="w-full" onclick={() => (dateRange = undefined)}>
-									Clear dates
+									{$t("contracts.clearDates")}
 								</Button>
 							</div>
 						{/if}
@@ -583,7 +590,7 @@
 				onclick={() => {
 					resetCheckIn();
 					openCheckIn = true;
-				}}>Check-in</Button
+				}}>{$t("contracts.checkIn")}</Button
 			>
 		{/snippet}
 	</FilterBar>
@@ -592,10 +599,10 @@
 		{loading}
 		{total}
 		filtered={hasActiveFilters()}
-		filteredTitle="No contracts match your filters"
-		filteredText="Try adjusting or clearing the filters."
-		emptyTitle="No contracts yet"
-		emptyText="Create your first contract to get started."
+		filteredTitle={$t("contracts.filteredTitle")}
+		filteredText={$t("list.filteredText")}
+		emptyTitle={$t("contracts.emptyTitle")}
+		emptyText={$t("contracts.emptyText")}
 		onClear={clearFilters}
 		bind:page={list.page}
 		bind:pageSize={list.pageSize}
@@ -620,14 +627,14 @@
 			<Table.Root>
 				<Table.Header>
 					<Table.Row>
-						{#if visible.renter !== false}<Table.Head>Renter</Table.Head>{/if}
-						{#if visible.room !== false}<Table.Head>Room</Table.Head>{/if}
-						{#if visible.start !== false}<Table.Head>Start</Table.Head>{/if}
-						{#if visible.end !== false}<Table.Head>End</Table.Head>{/if}
-						{#if visible.rent !== false}<Table.Head class="text-right">Rent</Table.Head>{/if}
-						{#if visible.deposit !== false}<Table.Head class="text-right">Deposit</Table.Head>{/if}
-						{#if visible.status !== false}<Table.Head>Status</Table.Head>{/if}
-						<Table.Head class="text-right">Actions</Table.Head>
+						{#if visible.renter !== false}<Table.Head>{$t("field.renter")}</Table.Head>{/if}
+						{#if visible.room !== false}<Table.Head>{$t("field.room")}</Table.Head>{/if}
+						{#if visible.start !== false}<Table.Head>{$t("field.start")}</Table.Head>{/if}
+						{#if visible.end !== false}<Table.Head>{$t("field.end")}</Table.Head>{/if}
+						{#if visible.rent !== false}<Table.Head class="text-right">{$t("field.rent")}</Table.Head>{/if}
+						{#if visible.deposit !== false}<Table.Head class="text-right">{$t("field.deposit")}</Table.Head>{/if}
+						{#if visible.status !== false}<Table.Head>{$t("field.status")}</Table.Head>{/if}
+						<Table.Head class="text-right">{$t("field.actions")}</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
@@ -642,9 +649,9 @@
 							{#if visible.status !== false}
 								<Table.Cell>
 									{#if c.active}
-										<Badge>Active</Badge>
+										<Badge>{$t("status.contract.active")}</Badge>
 									{:else}
-										<Badge variant="secondary">Closed</Badge>
+										<Badge variant="secondary">{$t("status.contract.closed")}</Badge>
 									{/if}
 								</Table.Cell>
 							{/if}
@@ -653,14 +660,14 @@
 									variant="ghost"
 									size="sm"
 									onclick={() => (detail = c)}
-									title="Details"
-									aria-label={`Details for ${c.renter_name}`}
+									title={$t("action.details")}
+									aria-label={$t("locations.detailsAria", { values: { name: c.renter_name } })}
 								>
 									<Info class="h-4 w-4" />
 								</Button>
 								{#if c.active}
-									<Button variant="ghost" size="sm" onclick={() => startExtend(c)}>Extend</Button>
-									<Button variant="ghost" size="sm" onclick={() => startCheckout(c)}>Check out</Button>
+									<Button variant="ghost" size="sm" onclick={() => startExtend(c)}>{$t("contracts.extend")}</Button>
+									<Button variant="ghost" size="sm" onclick={() => startCheckout(c)}>{$t("contracts.checkOut")}</Button>
 								{/if}
 							</Table.Cell>
 						</Table.Row>
@@ -676,8 +683,8 @@
 		onOpenChange={(o) => {
 			if (!o) detail = null;
 		}}
-		title={detail?.renter_name ?? "Contract"}
-		description="Contract details"
+		title={detail?.renter_name ?? $t("contracts.detailTitle")}
+		description={$t("contracts.detailsDescription")}
 		fields={detail ? detailFields(detail) : []}
 	/>
 
@@ -685,79 +692,93 @@
 	<Dialog.Root bind:open={openCheckIn}>
 		<Dialog.Content class="max-h-[calc(100dvh-2rem)] overflow-y-auto">
 			<Dialog.Header>
-				<Dialog.Title>Check-in</Dialog.Title>
-				<Dialog.Description>Create a new active contract</Dialog.Description>
+				<Dialog.Title>{$t("contracts.checkInTitle")}</Dialog.Title>
+				<Dialog.Description>{$t("contracts.checkInDescription")}</Dialog.Description>
 			</Dialog.Header>
 			<div class="grid gap-4 py-4">
 				<div class="grid gap-2">
-					<Label for="ci-renter">Renter</Label>
+					<Label for="ci-renter">{$t("field.renter")}</Label>
 					<FieldCombobox
 						id="ci-renter"
 						bind:value={ciRenter}
 						items={[
 							...renters.map((r) => ({ value: r.id, label: r.name })),
-							{ value: "new", label: "Add new renter…" },
+							{ value: "new", label: $t("contracts.addNewRenter") },
 						]}
-						placeholder="Select renter"
-						searchPlaceholder="Search renters..."
-						emptyText={renters.length === 0 ? "Every renter already has a contract." : "No renter found."}
+						placeholder={$t("contracts.selectRenter")}
+						searchPlaceholder={$t("contracts.searchRenters")}
+						emptyText={renters.length === 0 ? $t("contracts.allHaveContract") : $t("contracts.noRenterFound")}
 						onchange={selectCheckInRenter}
 					/>
-					<p class="text-muted-foreground text-xs">Only renters without an active contract are listed.</p>
+					<p class="text-muted-foreground text-xs">{$t("contracts.onlyWithoutContract")}</p>
 					{#if ciNewRenter}
 						<div class="grid gap-2">
-							<Label for="ci-renter-name">New renter name</Label>
-							<Input.Root id="ci-renter-name" bind:value={ciRenterName} placeholder="Full name" />
+							<Label for="ci-renter-name">{$t("contracts.newRenterName")}</Label>
+							<Input.Root
+								id="ci-renter-name"
+								bind:value={ciRenterName}
+								placeholder={$t("contracts.fullNamePlaceholder")}
+							/>
 						</div>
 						<div class="grid gap-2">
-							<Label for="ci-renter-phone">New renter phone</Label>
-							<Input.Root id="ci-renter-phone" bind:value={ciRenterPhone} placeholder="08..." />
+							<Label for="ci-renter-phone">{$t("contracts.newRenterPhone")}</Label>
+							<Input.Root
+								id="ci-renter-phone"
+								bind:value={ciRenterPhone}
+								placeholder={$t("contracts.phonePlaceholder")}
+							/>
 						</div>
 						<div class="grid grid-cols-2 gap-4">
 							<div class="grid gap-2">
-								<Label for="ci-renter-email">Email (optional)</Label>
+								<Label for="ci-renter-email"
+									>{$t("field.email")} <span class="text-muted-foreground">{$t("common.optional")}</span></Label
+								>
+								>
 								<Input.Root id="ci-renter-email" type="email" bind:value={ciRenterEmail} />
 							</div>
 							<div class="grid gap-2">
-								<Label for="ci-renter-nik">NIK (optional)</Label>
+								<Label for="ci-renter-nik"
+									>{$t("field.nik")} <span class="text-muted-foreground">{$t("common.optional")}</span></Label
+								>
+								>
 								<Input.Root id="ci-renter-nik" bind:value={ciRenterNik} />
 							</div>
 						</div>
 						<p class="text-muted-foreground text-xs">
-							The renter is created when you check in; Cancel leaves no row behind.
+							{$t("contracts.newRenterNote")}
 						</p>
 					{/if}
 				</div>
 				<div class="grid grid-cols-2 gap-4">
 					<div class="grid gap-2">
-						<Label for="ci-location">Location</Label>
+						<Label for="ci-location">{$t("field.location")}</Label>
 						<FieldCombobox
 							id="ci-location"
 							bind:value={ciLocation}
 							items={[
-								{ value: "", label: "All locations" },
+								{ value: "", label: $t("common.allLocations") },
 								...ciLocations.map((name) => ({ value: name, label: name })),
 							]}
-							placeholder="All locations"
-							searchPlaceholder="Search locations..."
+							placeholder={$t("common.allLocations")}
+							searchPlaceholder={$t("buildings.searchLocations")}
 						/>
 					</div>
 					<div class="grid gap-2">
-						<Label for="ci-building">Building</Label>
+						<Label for="ci-building">{$t("field.building")}</Label>
 						<FieldCombobox
 							id="ci-building"
 							bind:value={ciBuilding}
 							items={[
-								{ value: "", label: "All buildings" },
+								{ value: "", label: $t("common.allBuildings") },
 								...ciBuildings.map((b) => ({ value: b.id, label: b.name, hint: b.location })),
 							]}
-							placeholder="All buildings"
-							searchPlaceholder="Search buildings..."
+							placeholder={$t("common.allBuildings")}
+							searchPlaceholder={$t("buildings.searchAria")}
 						/>
 					</div>
 				</div>
 				<div class="grid gap-2">
-					<Label for="ci-room">Room</Label>
+					<Label for="ci-room">{$t("field.room")}</Label>
 					<FieldCombobox
 						id="ci-room"
 						value={ciRoom}
@@ -766,58 +787,66 @@
 							label: r.name,
 							hint: [r.buildings?.name, r.buildings?.locations?.name].filter(Boolean).join(" · "),
 						}))}
-						placeholder="Select available room"
-						searchPlaceholder="Search rooms..."
-						emptyText="No available room matches."
+						placeholder={$t("contracts.selectAvailableRoom")}
+						searchPlaceholder={$t("contracts.searchRooms")}
+						emptyText={$t("contracts.noAvailableRoom")}
 						onchange={selectCheckInRoom}
 					/>
 				</div>
 				<div class="grid grid-cols-2 gap-4">
 					<div class="grid gap-2">
-						<Label>Start date</Label>
-						<DatePicker bind:value={ciStart} placeholder="Select start date" />
+						<Label>{$t("field.startDate")}</Label>
+						<DatePicker bind:value={ciStart} placeholder={$t("contracts.selectStartDate")} />
 						{#if ciStart}
 							<p class="text-muted-foreground text-xs">
-								First bill due {ciFirstDue} · due day {ciDueDay}
+								{$t("contracts.firstBillDue", { values: { date: ciFirstDue, day: ciDueDay } })}
 							</p>
 						{/if}
 					</div>
 					<div class="grid gap-2">
-						<Label>End date (optional)</Label>
-						<DatePicker bind:value={ciEnd} placeholder="Select end date" />
+						<Label>{$t("contracts.endDateOptional")}</Label>
+						<DatePicker bind:value={ciEnd} placeholder={$t("contracts.selectEndDate")} />
 					</div>
 				</div>
 				{#if !ciTermsOpen}
 					<div class="flex items-center justify-between gap-2 rounded border p-3 text-sm">
-						<span>Rent {idr(ciRent ?? 0)} · Deposit {idr(ciDeposit ?? 0)}</span>
-						<Button variant="ghost" size="sm" onclick={() => (ciTermsOpen = true)}>Change rent/deposit</Button>
+						<span
+							>{$t("contracts.rentDepositSummary", {
+								values: { rent: idr(ciRent ?? 0), deposit: idr(ciDeposit ?? 0) },
+							})}</span
+						>
+						<Button variant="ghost" size="sm" onclick={() => (ciTermsOpen = true)}
+							>{$t("contracts.changeRentDeposit")}</Button
+						>
 					</div>
 				{:else}
 					<div class="grid grid-cols-2 gap-4">
 						<div class="grid gap-2">
-							<Label for="ci-rent">Monthly rent (IDR)</Label>
+							<Label for="ci-rent">{$t("contracts.monthlyRentIdr")}</Label>
 							<Input.Root id="ci-rent" type="number" min="0" bind:value={ciRent} placeholder="0" />
 						</div>
 						<div class="grid gap-2">
-							<Label for="ci-deposit">Deposit (IDR)</Label>
+							<Label for="ci-deposit">{$t("contracts.depositIdr")}</Label>
 							<Input.Root id="ci-deposit" type="number" min="0" bind:value={ciDeposit} placeholder="0" />
 						</div>
 					</div>
 					<Button variant="ghost" size="sm" class="self-start" onclick={() => (ciTermsOpen = false)}>
-						Done editing terms
+						{$t("contracts.doneEditingTerms")}
 					</Button>
 				{/if}
 				<div class="rounded border p-3 text-sm">
 					<div class="flex items-center justify-between gap-2">
 						<span>
-							Grace {ciGrace} days · Late fee {idr(Number(ciLateFee ?? 0))}
+							{$t("contracts.graceSummary", { values: { days: ciGrace, fee: idr(Number(ciLateFee ?? 0)) } })}
 						</span>
-						<Button variant="ghost" size="sm" onclick={() => (ciPolicyOpen = !ciPolicyOpen)}>Change</Button>
+						<Button variant="ghost" size="sm" onclick={() => (ciPolicyOpen = !ciPolicyOpen)}
+							>{$t("contracts.change")}</Button
+						>
 					</div>
 					{#if ciPolicyOpen}
 						<div class="mt-3 grid grid-cols-2 gap-4">
 							<div class="grid gap-2">
-								<Label for="ci-grace">Grace days</Label>
+								<Label for="ci-grace">{$t("contracts.graceDays")}</Label>
 								<Input.Root
 									id="ci-grace"
 									type="number"
@@ -827,7 +856,7 @@
 								/>
 							</div>
 							<div class="grid gap-2">
-								<Label for="ci-late-fee">Late fee (IDR)</Label>
+								<Label for="ci-late-fee">{$t("contracts.lateFeeIdr")}</Label>
 								<Input.Root
 									id="ci-late-fee"
 									type="number"
@@ -838,14 +867,18 @@
 							</div>
 						</div>
 						<p class="text-muted-foreground mt-2 text-xs">
-							Workspace default: {workspaceDefaults.graceDays} grace days · {idr(workspaceDefaults.lateFee)} late fee.
+							{$t("contracts.workspaceDefault", {
+								values: { days: workspaceDefaults.graceDays, fee: idr(workspaceDefaults.lateFee) },
+							})}
 						</p>
 					{/if}
 				</div>
 			</div>
 			<Dialog.Footer>
-				<Button variant="outline" onclick={() => (openCheckIn = false)}>Cancel</Button>
-				<Button onclick={submitCheckIn} disabled={ciBusy}>{ciBusy ? "Saving…" : "Check in"}</Button>
+				<Button variant="outline" onclick={() => (openCheckIn = false)}>{$t("common.cancel")}</Button>
+				<Button onclick={submitCheckIn} disabled={ciBusy}
+					>{ciBusy ? $t("common.saving") : $t("contracts.checkInSubmit")}</Button
+				>
 			</Dialog.Footer>
 		</Dialog.Content>
 	</Dialog.Root>
@@ -854,12 +887,12 @@
 	<Dialog.Root bind:open={openExtend}>
 		<Dialog.Content>
 			<Dialog.Header>
-				<Dialog.Title>Extend contract</Dialog.Title>
-				<Dialog.Description>Set the new end date</Dialog.Description>
+				<Dialog.Title>{$t("contracts.extendTitle")}</Dialog.Title>
+				<Dialog.Description>{$t("contracts.extendDescription")}</Dialog.Description>
 			</Dialog.Header>
 			<div class="grid gap-2 py-4">
-				<Label>New end date</Label>
-				<DatePicker bind:value={extEnd} placeholder="Select new end date" />
+				<Label>{$t("contracts.newEndDate")}</Label>
+				<DatePicker bind:value={extEnd} placeholder={$t("contracts.selectNewEndDate")} />
 			</div>
 			<Dialog.Footer>
 				<Button
@@ -867,9 +900,11 @@
 					onclick={() => {
 						openExtend = false;
 						extendTarget = null;
-					}}>Cancel</Button
+					}}>{$t("common.cancel")}</Button
 				>
-				<Button onclick={submitExtend} disabled={extBusy}>{extBusy ? "Saving…" : "Extend"}</Button>
+				<Button onclick={submitExtend} disabled={extBusy}
+					>{extBusy ? $t("common.saving") : $t("contracts.extend")}</Button
+				>
 			</Dialog.Footer>
 		</Dialog.Content>
 	</Dialog.Root>
@@ -878,21 +913,21 @@
 	<Dialog.Root bind:open={openCheckout}>
 		<Dialog.Content>
 			<Dialog.Header>
-				<Dialog.Title>Check out</Dialog.Title>
-				<Dialog.Description>Close the contract and return the room</Dialog.Description>
+				<Dialog.Title>{$t("contracts.checkoutTitle")}</Dialog.Title>
+				<Dialog.Description>{$t("contracts.checkoutDescription")}</Dialog.Description>
 			</Dialog.Header>
 			{#if checkoutTarget}
 				<div class="space-y-2 py-4 text-sm">
 					<div class="flex justify-between">
-						<span class="text-muted-foreground">Deposit</span><span>{idr(checkoutTarget.deposit)}</span>
+						<span class="text-muted-foreground">{$t("field.deposit")}</span><span>{idr(checkoutTarget.deposit)}</span>
 					</div>
 					<div class="flex justify-between">
-						<span class="text-muted-foreground">Est. refund (no arrears/deductions)</span><span
+						<span class="text-muted-foreground">{$t("contracts.estimateRefund")}</span><span
 							>{idr(depositRefund(checkoutTarget.deposit, 0, 0))}</span
 						>
 					</div>
 					<div class="grid gap-2 pt-2">
-						<Label>Deductions (IDR)</Label>
+						<Label>{$t("contracts.deductions")}</Label>
 						<Input.Root type="number" min="0" bind:value={coDeductions} placeholder="0" />
 					</div>
 				</div>
@@ -903,10 +938,10 @@
 					onclick={() => {
 						openCheckout = false;
 						checkoutTarget = null;
-					}}>Cancel</Button
+					}}>{$t("common.cancel")}</Button
 				>
 				<Button variant="destructive" onclick={submitCheckout} disabled={coBusy}
-					>{coBusy ? "Saving…" : "Check out"}</Button
+					>{coBusy ? $t("common.saving") : $t("contracts.checkOut")}</Button
 				>
 			</Dialog.Footer>
 		</Dialog.Content>

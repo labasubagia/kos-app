@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatIDR } from "$lib/logic/bills";
 	import { Badge } from "$lib/components/ui/badge";
+	import { t } from "svelte-i18n";
 	import type { ContractOutstanding } from "$lib/logic/payments";
 
 	/**
@@ -44,7 +45,7 @@
 	const place = $derived(
 		[contract.location_name, contract.building_name, contract.room_name].filter(Boolean).join(" – "),
 	);
-	const stay = $derived([contract.start_date, contract.end_date ?? "ongoing"].filter(Boolean).join(" → "));
+	const stay = $derived([contract.start_date, contract.end_date ?? $t("billing.ongoing")].filter(Boolean).join(" → "));
 </script>
 
 <div class="space-y-1.5 rounded-none border bg-muted/40 px-3 py-2.5 text-sm" data-slot="contract-info-card">
@@ -52,7 +53,7 @@
 		<span class="font-medium">{contract.renter_name}</span>
 		{#if contract.monthly_rent !== undefined}
 			<span class="font-mono text-sm"
-				>{formatIDR(contract.monthly_rent)}<span class="text-muted-foreground">/mo</span></span
+				>{formatIDR(contract.monthly_rent)}<span class="text-muted-foreground">{$t("billing.perMonth")}</span></span
 			>
 		{/if}
 	</div>
@@ -66,39 +67,47 @@
 		<div class="space-y-1 border-t pt-1.5" data-slot="contract-selected-period">
 			<div class="flex items-baseline justify-between gap-3">
 				<span class="text-muted-foreground flex items-center gap-1.5 text-xs uppercase tracking-wide">
-					Selected period <span class="font-mono tracking-normal normal-case">{selected.period}</span>
+					{$t("billing.selectedPeriod")} <span class="font-mono tracking-normal normal-case">{selected.period}</span>
 					{#if selected.due_stage === "incoming"}
-						<Badge variant="secondary" class="h-4 px-1.5 text-[10px] tracking-normal normal-case">incoming</Badge>
+						<Badge variant="secondary" class="h-4 px-1.5 text-[10px] tracking-normal normal-case"
+							>{$t("billing.incoming")}</Badge
+						>
 					{:else if selected.due_stage === "upcoming"}
-						<Badge variant="outline" class="h-4 px-1.5 text-[10px] tracking-normal normal-case">not due yet</Badge>
+						<Badge variant="outline" class="h-4 px-1.5 text-[10px] tracking-normal normal-case"
+							>{$t("billing.notDueYet")}</Badge
+						>
 					{/if}
 				</span>
 				<span class="font-mono text-sm font-semibold">{formatIDR(selected.balance)}</span>
 			</div>
 			{#if selected.due_date}
-				<div class="text-muted-foreground font-mono text-xs">due {selected.due_date}</div>
+				<div class="text-muted-foreground font-mono text-xs">
+					{$t("billing.dueOn", { values: { date: selected.due_date } })}
+				</div>
 			{/if}
 		</div>
 	{:else if outstanding && outstanding.payable > 0}
 		<div class="space-y-1 border-t pt-1.5">
 			{#if outstanding.arrears > 0}
 				<div class="flex items-baseline justify-between gap-3" data-slot="outstanding-arrears">
-					<span class="text-muted-foreground text-xs uppercase tracking-wide">Arrears</span>
+					<span class="text-muted-foreground text-xs uppercase tracking-wide">{$t("billing.arrears")}</span>
 					<span class="text-destructive font-mono text-sm font-medium">{formatIDR(outstanding.arrears)}</span>
 				</div>
 			{/if}
 			{#if outstanding.incoming > 0}
 				<div class="flex items-baseline justify-between gap-3" data-slot="outstanding-incoming">
-					<span class="text-muted-foreground text-xs uppercase tracking-wide">Incoming</span>
+					<span class="text-muted-foreground text-xs uppercase tracking-wide">{$t("billing.incoming")}</span>
 					<span class="font-mono text-sm font-medium">{formatIDR(outstanding.incoming)}</span>
 				</div>
 			{/if}
 			{#if outstanding.current > 0}
 				<div class="flex items-baseline justify-between gap-3" data-slot="outstanding-current">
 					<span class="text-muted-foreground flex items-center gap-1.5 text-xs uppercase tracking-wide">
-						Current period
+						{$t("billing.currentPeriod")}
 						{#if outstanding.currentStage === "incoming"}
-							<Badge variant="secondary" class="h-4 px-1.5 text-[10px] tracking-normal normal-case">incoming</Badge>
+							<Badge variant="secondary" class="h-4 px-1.5 text-[10px] tracking-normal normal-case"
+								>{$t("billing.incoming")}</Badge
+							>
 						{/if}
 					</span>
 					<span class="font-mono text-sm font-medium">{formatIDR(outstanding.current)}</span>
@@ -106,7 +115,7 @@
 			{/if}
 			{#if outstanding.payable > 0}
 				<div class="flex items-baseline justify-between gap-3 border-t pt-1" data-slot="contract-outstanding-total">
-					<span class="text-xs font-medium uppercase tracking-wide">Total</span>
+					<span class="text-xs font-medium uppercase tracking-wide">{$t("billing.total")}</span>
 					<span class="font-mono text-sm font-semibold">{formatIDR(outstanding.payable)}</span>
 				</div>
 			{/if}

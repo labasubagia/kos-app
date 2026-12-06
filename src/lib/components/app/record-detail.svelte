@@ -2,6 +2,7 @@
 	import type { Snippet } from "svelte";
 	import * as Dialog from "$lib/components/ui/dialog";
 	import { Button } from "$lib/components/ui/button/index.js";
+	import { t } from "svelte-i18n";
 
 	interface DetailField {
 		label: string;
@@ -15,7 +16,7 @@
 	let {
 		open = $bindable(false),
 		onOpenChange,
-		title = "Details",
+		title,
 		description = "",
 		fields = [],
 		footer,
@@ -36,7 +37,7 @@
 <Dialog.Root bind:open {onOpenChange}>
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>{title}</Dialog.Title>
+			<Dialog.Title>{title ?? $t("common.details")}</Dialog.Title>
 			{#if description}
 				<Dialog.Description>{description}</Dialog.Description>
 			{/if}
@@ -54,7 +55,7 @@
 		</div>
 
 		<Dialog.Footer>
-			<Button variant="outline" onclick={() => (open = false)}>Close</Button>
+			<Button variant="outline" onclick={() => (open = false)}>{$t("common.close")}</Button>
 			{#if footer}
 				{@render footer()}
 			{/if}

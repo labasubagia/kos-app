@@ -5,6 +5,7 @@
 	// shows arrears and the running month's bill, which do not move with the
 	// window.
 	import { onMount } from "svelte";
+	import { t } from "svelte-i18n";
 	import { ChevronLeft, ChevronRight } from "@lucide/svelte";
 	import { listTimelineBills, listTimelineRooms } from "$lib/db";
 	import { monthWindow, shiftMonth, timelineRows, type TimelineBill, type TimelineRoom } from "$lib/logic/timeline";
@@ -53,30 +54,44 @@
 	});
 </script>
 
-<svelte:head><title>Timeline</title></svelte:head>
+<svelte:head><title>{$t("timeline.title")}</title></svelte:head>
 
 <div class="space-y-6">
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
-			<h1 class="text-3xl font-bold tracking-tight">Timeline</h1>
-			<p class="text-sm text-muted-foreground">Who occupies which room, month by month</p>
+			<h1 class="text-3xl font-bold tracking-tight">{$t("timeline.title")}</h1>
+			<p class="text-sm text-muted-foreground">{$t("timeline.subtitle")}</p>
 		</div>
 		<div class="flex items-center gap-2">
 			<Select type="single" bind:value={spanPicker}>
-				<SelectTrigger class="w-32" size="sm" aria-label="Range">
-					<SelectValue>{spanPicker} months</SelectValue>
+				<SelectTrigger class="w-32" size="sm" aria-label={$t("timeline.range")}>
+					<SelectValue>{$t("timeline.months", { values: { count: spanPicker } })}</SelectValue>
 				</SelectTrigger>
 				<SelectContent>
 					{#each SPAN_OPTIONS as option (option)}
-						<SelectItem value={String(option)} label={`${option} months`}>{option} months</SelectItem>
+						<SelectItem value={String(option)} label={$t("timeline.months", { values: { count: option } })}
+							>{$t("timeline.months", { values: { count: option } })}</SelectItem
+						>
 					{/each}
 				</SelectContent>
 			</Select>
-			<Button variant="outline" size="sm" onclick={() => (anchor = shiftMonth(anchor, -1))} aria-label="Previous month">
+			<Button
+				variant="outline"
+				size="sm"
+				onclick={() => (anchor = shiftMonth(anchor, -1))}
+				aria-label={$t("timeline.previousMonth")}
+			>
 				<ChevronLeft class="size-4" />
 			</Button>
-			<Button variant="outline" size="sm" onclick={() => (anchor = ($businessToday ?? "").slice(0, 7))}>Today</Button>
-			<Button variant="outline" size="sm" onclick={() => (anchor = shiftMonth(anchor, 1))} aria-label="Next month">
+			<Button variant="outline" size="sm" onclick={() => (anchor = ($businessToday ?? "").slice(0, 7))}
+				>{$t("timeline.today")}</Button
+			>
+			<Button
+				variant="outline"
+				size="sm"
+				onclick={() => (anchor = shiftMonth(anchor, 1))}
+				aria-label={$t("timeline.nextMonth")}
+			>
 				<ChevronRight class="size-4" />
 			</Button>
 		</div>
@@ -85,7 +100,9 @@
 	{#if error}
 		<div class="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
 			{error}
-			<Button variant="outline" size="sm" class="ml-2" onclick={() => void load()}>Retry</Button>
+			<Button variant="outline" size="sm" class="ml-2" onclick={() => void load()}
+				>{$t("app.businessDate.retry")}</Button
+			>
 		</div>
 	{:else if loading}
 		<div class="space-y-2">

@@ -3,6 +3,7 @@
 // YYYY-MM-DD strings and YYYY-MM period keys, in the local timezone — the same
 // convention as `bills.ts`. Rendering lives in the timeline component; this
 // module stays testable without a database.
+import { isIndonesian } from "$lib/logic/bills";
 
 export type TimelineBarState = "active" | "ended" | "upcoming";
 
@@ -26,8 +27,15 @@ export type TimelineRoom = {
 /** A rolling window of months: the period keys plus their inclusive first/last day. */
 export type TimelineWindow = { months: string[]; from: string; to: string };
 
-/** Indonesian short month names for the timeline header (end-user facing). */
+/** Indonesian short month names, and their English counterparts, for the timeline header. */
 const MONTH_SHORT_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"] as const;
+
+const MONTH_SHORT_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+/** Picks the month names from the UI locale (Indonesian when unset, the app default). */
+function shortMonths(locale: string | null) {
+	return isIndonesian(locale) ? MONTH_SHORT_ID : MONTH_SHORT_EN;
+}
 
 function periodKeyOf(date: Date): string {
 	const y = date.getFullYear();
@@ -53,16 +61,16 @@ export function monthWindow(anchor: string, monthsBack: number, monthsForward: n
 	return { months, from: `${months[0]}-01`, to: lastDayOfPeriod(months[months.length - 1]) };
 }
 
-/** "2026-12" → "Des 2026" (Indonesian, for the column headers). */
-export function monthLabel(period: string): string {
+/** "2026-12" → "Des 2026" / "Dec 2026" (column headers). */
+export function monthLabel(period: string, locale: string | null = "id"): string {
 	const [y, m] = period.split("-").map(Number);
-	return `${MONTH_SHORT_ID[m - 1] ?? period} ${y}`;
+	return `${shortMonths(locale)[m - 1] ?? period} ${y}`;
 }
 
-/** "2026-12-05" → "5 Des 2026" (Indonesian, for tooltips). */
-export function dateLabel(date: string): string {
+/** "2026-12-05" → "5 Des 2026" / "5 Dec 2026" (tooltips). */
+export function dateLabel(date: string, locale: string | null = "id"): string {
 	const [y, m, d] = date.split("-").map(Number);
-	return `${d} ${MONTH_SHORT_ID[m - 1] ?? m} ${y}`;
+	return `${d} ${shortMonths(locale)[m - 1] ?? m} ${y}`;
 }
 
 /** Move a YYYY-MM period by whole months, across year boundaries. */

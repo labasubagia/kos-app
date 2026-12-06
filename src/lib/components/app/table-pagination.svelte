@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { ChevronLeft, ChevronRight } from "@lucide/svelte";
+	import { t } from "svelte-i18n";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "$lib/components/ui/select/index.js";
-	import { DEFAULT_PAGE_SIZE, PAGE_SIZES, pageSummary, totalPages } from "$lib/list-query";
+	import { DEFAULT_PAGE_SIZE, PAGE_SIZES, pageRange, totalPages } from "$lib/list-query";
 
 	/**
 	 * Footer for a paged list: a row count, the page size, and prev/next.
@@ -22,8 +23,20 @@
 	} = $props();
 
 	const pages = $derived(totalPages(total, pageSize));
-	const summary = $derived(pageSummary(page, pageSize, total));
-	const sizeItems = $derived(PAGE_SIZES.map((size) => ({ value: String(size), label: `${size} per page` })));
+	// The range itself is numerals only; the words around it come from the catalog.
+	const range = $derived(pageRange(page, pageSize));
+	const summary = $derived(
+		total === 0
+			? $t("list.pagination.noRows")
+			: $t("list.pagination.summary", {
+					values: { from: range.from + 1, to: Math.min(range.from + pageSize, total), total },
+				}),
+	);
+	const sizeItems = $derived(PAGE_SIZES.map((size) => ({ value: String(size), label: perPage(size) })));
+
+	function perPage(size: number) {
+		return $t("list.pagination.perPage", { values: { size } });
+	}
 
 	function go(next: number) {
 		page = Math.min(Math.max(1, next), pages);
@@ -42,17 +55,17 @@
 			}}
 			items={sizeItems}
 		>
-			<SelectTrigger class="h-8 w-[8.5rem]" aria-label="Rows per page">
+			<SelectTrigger class="h-8 w-[8.5rem]" aria-label={$t("list.pagination.rowsPerPage")}>
 				<SelectValue />
 			</SelectTrigger>
 			<SelectContent>
 				{#each PAGE_SIZES as size (size)}
-					<SelectItem value={String(size)} label={`${size} per page`}>{size} per page</SelectItem>
+					<SelectItem value={String(size)} label={perPage(size)}>{perPage(size)}</SelectItem>
 				{/each}
 			</SelectContent>
 		</Select>
 		<span class="text-sm whitespace-nowrap text-muted-foreground" data-testid="pagination-page">
-			Page {page} of {pages}
+			{$t("list.pagination.pageOf", { values: { page, pages } })}
 		</span>
 		<Button
 			variant="outline"
@@ -60,10 +73,10 @@
 			class="gap-1"
 			onclick={() => go(page - 1)}
 			disabled={disabled || page <= 1}
-			aria-label="Previous page"
+			aria-label={$t("list.pagination.previousPage")}
 		>
 			<ChevronLeft class="h-4 w-4" />
-			Previous
+			{$t("list.pagination.previous")}
 		</Button>
 		<Button
 			variant="outline"
@@ -71,9 +84,9 @@
 			class="gap-1"
 			onclick={() => go(page + 1)}
 			disabled={disabled || page >= pages}
-			aria-label="Next page"
+			aria-label={$t("list.pagination.nextPage")}
 		>
-			Next
+			{$t("list.pagination.next")}
 			<ChevronRight class="h-4 w-4" />
 		</Button>
 	</div>
