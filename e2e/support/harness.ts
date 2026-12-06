@@ -86,33 +86,48 @@ export async function expectAppShell(page: Page): Promise<void> {
 }
 
 /**
+ * Warm the network path before the first Supabase call.
+ *
+ * A fresh container makes Chromium trip a transient `ERR_NETWORK_CHANGED` on the
+ * first request of a session, which a sign-in would report as a credential error.
+ * The probe is retried because it only asks the host a question; the form below is
+ * not retried, because a click that has to be clicked twice is the flake this file
+ * exists to keep out of the specs.
+ */
+async function warmAuthPath(page: Page): Promise<void> {
+	for (let attempt = 0; attempt < 5; attempt += 1) {
+		const reachable = await page.evaluate(
+			(url) =>
+				fetch(`${url}/auth/v1/health`)
+					.then((r) => r.ok)
+					.catch(() => false),
+			SUPABASE_URL,
+		);
+		if (reachable) return;
+	}
+	throw new Error("auth host never answered its health check");
+}
+
+/**
  * Full sign-in through the UI. Only the form specs use it: every other test gets
  * its page pre-authenticated by `e2e/support/fixtures.ts`, which injects the
  * session of the tenant it created.
+ *
+ * One attempt, one wait. Retrying the whole sign-in (five times, before this)
+ * turned a genuine credential failure into a hang and hid a page that was not
+ * ready to be typed into.
  */
 export async function uiLogin(page: Page, email: string, password: string): Promise<void> {
-	// Warm up the network path so the first Supabase call doesn't trip
-	// Chromium's transient ERR_NETWORK_CHANGED.
-	for (let attempt = 0; attempt < 5; attempt++) {
-		await page.goto("/login");
-		await waitForHydratedForm(page);
-		try {
-			// Same project the app is built against (local stack in CI, hosted locally).
-			await page.evaluate((url) => fetch(`${url}/auth/v1/health`).catch(() => {}), SUPABASE_URL);
-		} catch {
-			/* ignore */
-		}
-		await typeInto(page.locator('input[type="email"]'), email);
-		await typeInto(page.locator('input[type="password"]'), password);
-		await page.getByRole("button", { name: "Sign in" }).click();
-		try {
-			await page.waitForURL(/dashboard|create-tenant/, { timeout: 20000 });
-			return;
-		} catch {
-			/* transient network; retry */
-		}
-	}
-	throw new Error("login: could not authenticate after 5 attempts");
+	await page.goto("/login");
+	await waitForHydratedForm(page);
+	await warmAuthPath(page);
+
+	await typeInto(page.locator('input[type="email"]'), email);
+	await typeInto(page.locator('input[type="password"]'), password);
+	await page.getByRole("button", { name: "Sign in" }).click();
+	// Generous on purpose: a wrong password must still fail here rather than be
+	// retried into a pass.
+	await page.waitForURL(/dashboard|create-tenant/, { timeout: 45_000 });
 }
 
 export async function fillByLabel(page: Page, text: string, value: string): Promise<void> {

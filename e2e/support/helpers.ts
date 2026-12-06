@@ -159,38 +159,30 @@ export async function createRenter(page: Page, name: string) {
 
 /**
  * Press the toolbar Generate button and confirm the preview dialog.
- * The toolbar label names the month in prose (`Generate December 2026 bills`),
- * so it is matched by shape; the dialog's confirm is the plain `Generate bills`.
+ *
+ * The toolbar label names the month in prose (`Generate December 2026 bills`), so
+ * it is matched by shape; the dialog's confirm is the plain `Generate bills`.
+ * The call returns once the RPC has answered, so callers can assert the rows it
+ * created without racing the request — and a click that fired nothing fails here,
+ * with the dialog still open, instead of at the assertion three steps later.
  */
 export async function clickGenerate(page: Page) {
+	const answered = page.waitForResponse(
+		(r) => r.url().includes("/rpc/generate_bills") && r.request().method() === "POST",
+		{ timeout: 30_000 },
+	);
 	await page.getByRole("button", { name: /^Generate .+ bills$/ }).click();
 	await dialog(page).getByRole("button", { name: "Generate bills" }).click();
+	await answered;
 }
 
 export async function generateBills(page: Page) {
 	await gotoApp(page, "/bills");
 	await setPageSize(page);
-	// Wait for the generate_bills RPC round-trip, not the ephemeral sonner
-	// toast (its text varies by bill count and is unreliable under retry).
-	// Retry guards against a pre-hydration click that fires no request.
-	for (let attempt = 0; attempt < 3; attempt++) {
-		const resp = page.waitForResponse(
-			(r) =>
-				r.url().includes("/rpc/generate_bills") &&
-				r.request().method() === "POST" &&
-				r.status() >= 200 &&
-				r.status() < 300,
-			{ timeout: 15_000 },
-		);
-		try {
-			await clickGenerate(page);
-			await resp;
-			return;
-		} catch {
-			// no request fired (pre-hydration click); retry
-		}
-	}
-	throw new Error("generateBills: RPC never issued after 3 clicks");
+	// One click. It waits for the RPC response, so the pre-hydration retry this used
+	// to carry is gone: `gotoApp` and `setPageSize` have already proved the page is
+	// interactive, and a retry here could only hide a click that did nothing.
+	await clickGenerate(page);
 }
 
 /**

@@ -138,10 +138,11 @@ Tiered on purpose — the cheaper selector is also the accessibility assertion.
   fraction of the lane.
 - `e2e/signup.spec.ts` — imports `test` from `@playwright/test` because it is the
   one spec that must start signed out.
-- `e2e/support/helpers.ts` — `uiLogin` retries the whole sign-in five times and
-  `generateBills` clicks up to three times. The rule above says not to; these two
-  answer a pre-hydration click that a readiness wait should remove. Review-level
-  debt: no check can tell a retry here from a legitimate poll.
+- `e2e/support/helpers.ts` — `setPageSize` re-opens the rows-per-page popover up to
+  three times, because a background list refetch can close it mid-click. That is a
+  UI defect — the popover should not close under the cursor — so the loop goes when
+  the component is fixed, not before. (The `uiLogin` and `generateBills` loops that
+  used to sit next to it are gone: each was hiding a missing readiness signal.)
 
 ## Running
 
