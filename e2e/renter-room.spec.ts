@@ -1,8 +1,6 @@
 import { test, expect } from "./support/fixtures";
 import { createBuilding, createLocation, createRenter, createRoom, gotoApp, setPageSize } from "./support/helpers";
-import { ensureCreds, uniqueName } from "./support/harness";
-
-ensureCreds();
+import { uniqueName } from "./support/harness";
 
 test("renter and room create/delete round-trip", async ({ page }) => {
 	const location = uniqueName("Loc");

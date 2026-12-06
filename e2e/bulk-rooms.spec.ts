@@ -1,8 +1,6 @@
 import { test, expect } from "./support/fixtures";
-import { dialog, ensureCreds, fillByLabel, selectOption, uniqueName } from "./support/harness";
+import { dialog, fillByLabel, selectOption, uniqueName } from "./support/harness";
 import { createBuilding, createLocation, gotoApp, seedRoom, setPageSize } from "./support/helpers";
-
-ensureCreds();
 
 // Modelling one location with 3 buildings × 4 rooms used to cost 16 form submissions
 // and 16 page navigations, and every room re-decided which building it belonged to

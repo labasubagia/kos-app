@@ -1,8 +1,6 @@
 import { test, expect } from "./support/fixtures";
 import { createBuilding, createLocation } from "./support/helpers";
-import { ensureCreds, uniqueName } from "./support/harness";
-
-ensureCreds();
+import { uniqueName } from "./support/harness";
 
 test("building CRUD round-trip under a fresh location", async ({ page }) => {
 	const location = uniqueName("Loc");

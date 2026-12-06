@@ -9,9 +9,7 @@
 // page hands the newest request its own page and size.
 import { test, expect, type Page } from "./support/fixtures";
 import { gotoApp } from "./support/helpers";
-import { ensureCreds, uniqueName } from "./support/harness";
-
-ensureCreds();
+import { uniqueName } from "./support/harness";
 
 const RENTERS = 12;
 

@@ -1,5 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
-import { SUPABASE_URL, hasCreds } from "../../tests/support/db";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { SUPABASE_URL } from "../../tests/support/db";
 
 /**
  * The login/signup form marks itself `data-hydrated="true"` from `onMount`.
@@ -24,16 +24,6 @@ export const openPopover = (page: Page) => page.locator("[data-slot=popover-cont
 
 /** Shown by the `(app)` layout while `requireAuth` is still in flight. */
 export const LOADING_PLACEHOLDER = "Loading…";
-
-/**
- * Skip locally when credentials are absent, but fail loudly in CI so a PR
- * never goes green on silently-skipped coverage.
- */
-export function ensureCreds(): void {
-	if (hasCreds()) return;
-	if (process.env.CI) throw new Error("E2E credentials not set (E2E_EMAIL/E2E_PASS)");
-	test.skip(true, "E2E credentials not set");
-}
 
 /**
  * Svelte $state bindings update on real keystrokes; locator.fill()/evaluate

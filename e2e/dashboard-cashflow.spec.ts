@@ -1,9 +1,7 @@
 import { test, expect } from "./support/fixtures";
 import { isoDate, isoPeriod, monthDate, periodEnd } from "../tests/support/dates";
-import { ensureCreds, uniqueName } from "./support/harness";
+import { uniqueName } from "./support/harness";
 import { MONTHS, gotoApp, pickPeriod, seedFixtures } from "./support/helpers";
-
-ensureCreds();
 
 // The cash-flow card carries the running position into a selected month: an
 // expense booked before the month must land in `Previous Balance`, and the

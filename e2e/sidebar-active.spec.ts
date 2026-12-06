@@ -1,8 +1,5 @@
 import { test, expect } from "./support/fixtures";
-import { ensureCreds } from "./support/harness";
 import { gotoApp } from "./support/helpers";
-
-ensureCreds();
 
 // The sidebar must mark exactly the current page as active (`aria-current`).
 // This regressed in production before: hrefs were built from
