@@ -43,7 +43,10 @@ export const listContractsPage = (
 			],
 		},
 		CONTRACT_SORTS,
-		[{ key: "start", dir: "desc" }],
+		[
+			{ key: "start", dir: "desc" },
+			{ key: "renter", dir: "asc" },
+		],
 	);
 
 // Active contracts with the flat names and rent the bill/payment dialogs show

@@ -54,7 +54,12 @@ export const listPaymentsPage = (
 			],
 		},
 		PAYMENT_SORTS,
-		[{ key: "date", dir: "desc" }],
+		[
+			{ key: "date", dir: "desc" },
+			{ key: "location", dir: "asc" },
+			{ key: "building", dir: "asc" },
+			{ key: "room", dir: "asc" },
+		],
 	);
 };
 

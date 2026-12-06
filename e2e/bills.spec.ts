@@ -44,7 +44,7 @@ test("bills table exposes amount/paid/balance; new bill is unpaid with zero paid
 	await expect(billRow.getByText(Number(rent).toLocaleString("id-ID"))).toHaveCount(2); // Amount + Balance
 });
 
-test("unpaid bills sort above paid; list defaults to current month", async ({ page, own }) => {
+test("bills default order: due date then location; list defaults to current month", async ({ page, own }) => {
 	const roomA = uniqueName("RmA");
 	const roomB = uniqueName("RmB");
 	const renterA = uniqueName("RntA");
@@ -52,15 +52,17 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
 	const rent = "800000";
 
 	const c = own.client;
+	// The location prefixes fix the alphabetical order, so the tiebreak below is
+	// deterministic no matter what suffix uniqueName appends.
 	await seedFixtures(c, {
-		location: uniqueName("Loc"),
+		location: uniqueName("A-Loc"),
 		building: uniqueName("Bld"),
 		room: roomA,
 		renter: renterA,
 		rent,
 	});
 	await seedFixtures(c, {
-		location: uniqueName("Loc2"),
+		location: uniqueName("B-Loc"),
 		building: uniqueName("Bld2"),
 		room: roomB,
 		renter: renterB,
@@ -83,7 +85,8 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
 	// paid badge below is the durable state the toast only announces.
 	await recordPayment(page, renterA, rent);
 
-	// unpaid (renterB) must render above paid (renterA)
+	// Both bills share a due date, so the default tiebreak is location asc: the
+	// paid renterA (A-Loc) must render above unpaid renterB (B-Loc).
 	await gotoApp(page, "/bills");
 	await setPageSize(page);
 	const rowA = monthRows(page).filter({ hasText: renterA });
@@ -94,7 +97,7 @@ test("unpaid bills sort above paid; list defaults to current month", async ({ pa
 	// table rows (tbody tr), so the cast states what the selector already knows -
 	// and lets `tsc` check the rest of the spec instead of skipping it.
 	const rowIndex = (locator: typeof rowA) => locator.evaluate((el) => (el as HTMLTableRowElement).rowIndex);
-	expect(await rowIndex(rowB)).toBeLessThan(await rowIndex(rowA));
+	expect(await rowIndex(rowA)).toBeLessThan(await rowIndex(rowB));
 });
 
 test("backdated and upfront bill generation for selected period", async ({ page, own }) => {

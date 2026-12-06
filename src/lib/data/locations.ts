@@ -37,7 +37,10 @@ export const listBuildingsPage = (args: PageArgs & { name?: string; locationId?:
 			filters: [...optionalFilter("name", "ilike", args.name), ...optionalFilter("location_id", "eq", args.locationId)],
 		},
 		BUILDING_SORTS,
-		[{ key: "name", dir: "asc" }],
+		[
+			{ key: "location", dir: "asc" },
+			{ key: "name", dir: "asc" },
+		],
 	);
 
 export const listLocationOptions = () => supabase.from("locations").select("id, name").order("name");

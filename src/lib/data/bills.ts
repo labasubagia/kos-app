@@ -15,7 +15,7 @@ const BILL_SORTS: Record<string, ListSortColumn> = {
 	paid: { column: "paid" },
 	balance: { column: "balance" },
 	status: { column: "status" },
-	// Not in the menu: the unpaid-first ordering bills fall back to.
+	// Not in the menu: available for custom default ordering.
 	status_weight: { column: "status_weight" },
 	due_date: { column: "due_date" },
 	// Not in the menu: upcoming/incoming/arrears ordering.
@@ -49,8 +49,10 @@ export const listBillsPage = (
 		},
 		BILL_SORTS,
 		[
-			{ key: "status_weight", dir: "asc" },
 			{ key: "due_date", dir: "asc" },
+			{ key: "location", dir: "asc" },
+			{ key: "building", dir: "asc" },
+			{ key: "room", dir: "asc" },
 		],
 	);
 
