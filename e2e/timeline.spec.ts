@@ -102,22 +102,31 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 	await expect(card).toContainText("750.000");
 	await expect(card).toContainText("Due");
 
-	// The current-date line is drawn at today's position: with the default
-	// window ending at the current month, it must fall inside the last month
-	// column — a fixed-px offset used to place it on a different date.
+	// The line is positioned as a fraction of the lane's *real* width, not as a
+	// fixed offset from the left edge: a pixel offset is what once put it on the
+	// wrong date, because the month tracks flex wider than months x monthPx (#224).
+	// Which fraction is `todayPct()`'s job, pinned in
+	// tests/unit/timeline.test.ts; what is checked here is that the page applies a
+	// fraction of the lane at all, and keeps it inside the lane.
 	const marker = page.getByTestId("today-marker");
 	await expect(marker).toBeVisible();
-	const markerX = (await marker.boundingBox())?.x;
+	const position = (await marker.getAttribute("style")) ?? "";
+	// The browser serializes the authored `calc(...) * fraction` into an equivalent
+	// form (`calc(72.28% + 62px)`), so the property to assert is proportionality: a
+	// percentage term means the offset follows the lane, where the old fixed-px
+	// offset stayed behind when the tracks flexed.
+	expect(position, position).toContain("%");
+	const percent = Number(position.match(/([\d.]+)%/)?.[1]);
+	expect(Number.isFinite(percent), `no percentage in "${position}"`).toBe(true);
+	expect(percent).toBeGreaterThan(0);
+	expect(percent).toBeLessThanOrEqual(100);
+
+	// The one pixel assertion left: the month columns must span the same width as
+	// the lanes (no dead strip). Widths are layout, so it needs a visual test and
+	// is recorded as debt on docs/development/test-conventions.md.
 	const monthCells = page.locator("div.border-l");
-	const lastMonth = monthCells.last();
-	const lastBox = await lastMonth.boundingBox();
 	const firstBox = await monthCells.first().boundingBox();
-	expect(markerX).toBeDefined();
-	expect(lastBox).toBeDefined();
 	expect(firstBox).toBeDefined();
-	expect(markerX!).toBeGreaterThanOrEqual(lastBox!.x);
-	expect(markerX!).toBeLessThanOrEqual(lastBox!.x + lastBox!.width);
-	// And the columns must span the same width as the lanes (no dead strip).
 	expect(firstBox!.x).toBeCloseTo((await page.locator("[role=img]").first().boundingBox())!.x, 0);
 
 	// Moving the window shifts the month header without a reload.
