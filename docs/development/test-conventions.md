@@ -1,8 +1,9 @@
 # Test conventions
 
 Which level a test belongs to, and what each level may not do. Part of this page
-is enforced by `tests/unit/test-conventions.test.ts` — the rules with a ⚙ are
-checked in `npm test`, and the ones marked with an allowlist may only shrink.
+is enforced by `tests/unit/test-conventions.test.ts` — a rule marked ⚙ is checked
+in `npm test`, and the four allowlists those checks carry may only shrink (see the
+last section).
 
 The goal is not tidiness. A rule asserted at the lowest level that can decide it
 is faster, fails with a better message, and survives a refactor of the UI; a rule
@@ -13,7 +14,7 @@ deploy.
 
 | Level | Location | Runs against | May touch | Must not | Example |
 |---|---|---|---|---|---|
-| **Unit** | `tests/unit/**` | nothing | pure functions in `src/lib/logic/**`, `src/lib/list-*.ts`, catalogs, formatters | Postgres, a browser, `$lib/data/**`, `src/routes/**` | `list-page.test.ts` — paging state machine |
+| **Unit** | `tests/unit/**` | nothing | pure functions in `src/lib/logic/**`, `src/lib/list-*.ts`, catalogs, formatters | Postgres, a browser, imports from `$lib/data/**` or `src/routes/**` | `list-page.test.ts` — paging state machine |
 | **Integration** | `tests/integration/**` | local Supabase (SQL + RPC, no browser) | tables, views, constraints, RLS, RPCs | a browser, `@playwright/test` | `rls-isolation.test.ts` — cross-tenant reads |
 | **E2E** | `e2e/**` | the app (CI serves the prerendered `build/`, a local run uses `vite dev`) + local Supabase, in Chromium | everything a visitor can do: hydration, dialogs, navigation, `localStorage`, ARIA | mocks of our own backend, sleeps, geometry | `stale-response.spec.ts` — the last-request-wins wiring |
 
@@ -150,6 +151,10 @@ per-test fixture to borrow).
   tenant through `memberships` instead of `own.tenantId` / `ownedTenantId()`.
 - `e2e/signup.spec.ts` — imports `test` from `@playwright/test` because it is the
   one spec that must start signed out.
+- `e2e/support/helpers.ts` — `uiLogin` retries the whole sign-in five times and
+  `generateBills` clicks up to three times. The rule above says not to; these two
+  answer a pre-hydration click that a readiness wait should remove. Review-level
+  debt: no check can tell a retry here from a legitimate poll.
 
 ## Running
 
