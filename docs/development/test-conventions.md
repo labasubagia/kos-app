@@ -135,15 +135,17 @@ reason so a reader does not "fix" it back:
 
 - `e2e/signup.spec.ts` imports `test` from `@playwright/test` — it is the one spec
   that must start signed out.
-- **Layout is not asserted.** The suite measures no element. The two comparisons
-  that used to (`timeline`'s column-vs-lane left edge, `finance`'s control heights)
-  are gone: a `boundingBox` assertion is the flakiest thing a browser test can
-  hold, and it duplicated nothing a unit test could not. When a layout regression
-  matters, add a visual test with a baseline pinned to the Playwright image; do not
-  bring back pixel arithmetic.
-- **`setPageSize` clicks a size option once.** Opening the popover and choosing is a
-  single attempt; if a background list refetch closes it under the cursor, the spec
-  fails and names the defect. Clicking again would only hide it.
+- **No assertion measures an element.** The two `boundingBox` comparisons that used
+  to (`timeline`'s column-vs-lane left edge, `finance`'s control heights) are gone:
+  a pixel comparison is the flakiest thing a browser test can hold, and it
+  duplicated nothing a unit test could not. When a layout regression matters, add a
+  visual test with a baseline pinned to the Playwright image; do not bring back
+  pixel arithmetic. (The one `boundingBox` left in `finance.spec.ts` is not an
+  assertion — it aims the mouse at the chart to trigger a tooltip.)
+- **`setPageSize` clicks a size option once.** A table already at the target size is
+  skipped, and the list is re-scanned only because the bills page's second footer
+  appears late — never to redo a click. If a background list refetch closes the
+  popover under the cursor, the spec fails and names the defect.
 
 ## Running
 

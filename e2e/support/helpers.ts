@@ -72,17 +72,23 @@ export async function setPageSize(page: Page, size = 100) {
 	const optionLabel = `${size} per page`;
 
 	// One click per visible paged table: the bills page holds two (arrears and the
-	// month list). No retry around the click — if a background refetch closes the
-	// popover under the cursor, the spec must fail and say so, because that is the
-	// defect; clicking twice only hid it.
-	const selects = page.getByLabel("Rows per page");
-	const count = await selects.count();
-	for (let i = 0; i < count; i++) {
-		const select = selects.nth(i);
-		if (!(await select.isVisible().catch(() => false))) continue;
-		if ((await sizeText(select)) === String(size)) continue;
-		await select.click();
-		await page.getByRole("option", { name: optionLabel }).click();
+	// month list), and the second footer can appear only after the first table's
+	// rows land — hence the re-scan. It is not a retry: a table already at the target
+	// size is skipped, and no click is ever repeated. If a background refetch closes
+	// the popover under the cursor, the click below fails and the spec says so,
+	// which is the defect talking; clicking twice would only hide it.
+	for (let pass = 0; pass < 2; pass++) {
+		const selects = page.getByLabel("Rows per page");
+		let widened = 0;
+		for (let i = 0; i < (await selects.count()); i++) {
+			const select = selects.nth(i);
+			if (!(await select.isVisible().catch(() => false))) continue;
+			if ((await sizeText(select)) === String(size)) continue;
+			await select.click();
+			await page.getByRole("option", { name: optionLabel }).click();
+			widened += 1;
+		}
+		if (!widened) break;
 	}
 
 	// `expect.poll` rather than a fixed settle: it re-reads every footer until they
