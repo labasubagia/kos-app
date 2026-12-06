@@ -171,6 +171,11 @@ drift onto different paths and there is no `:podman` twin to remember. Neither u
   `e2e:here` (`scripts/e2e-here.sh`) exports the same URL for the test process's
   PostgREST fixtures, refuses to run without a spec argument (the full suite is
   `test:e2e`'s job), and fails with a hint when nothing answers on 5173.
+  `dev:e2e` also refuses to start when a dev server is already answering on 5173,
+  and names the Supabase URL that server is pointed at: a stale `npm run dev` from
+  an earlier session serves the app built from the repo `.env` (the hosted
+  project), vite then only prints a command-lock error, and the specs run against
+  that app instead of this checkout's — every one of them stopping on `/signup`.
   Targeted runs inside the container also work when the host dev server is out of
   the picture: `npm run e2e:test -- npx playwright test e2e/<spec>.spec.ts`.
 - **The app container listens on the port it publishes** (`${APP_PORT}` in and out),
