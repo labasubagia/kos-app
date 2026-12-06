@@ -6,7 +6,21 @@
 3. **Check-out / termination** closes the active contract → the room becomes `Available`.
 4. **Deposit (security deposit)** is received at check-in; returned at check-out minus arrears and damage deductions.
 5. **Monthly bill** is created one per active contract per period (month). Amount = monthly rent + late fee if the previous period was unpaid past the grace period. It is due on the contract's check-in day, clamped to the month's last day (see *Due date*).
-6. **One tenant per user, one role per user.** A user holds exactly one `memberships` row: one tenant, and either `owner` or `admin` — never both roles, never a second tenant. A session therefore has exactly one workspace, the app has no tenant switch, and a second membership is rejected at the boundary instead of resolved by guessing (`docs/08-tenancy-one-workspace-per-user.md`).
+6. **One tenant per user, one role per user.** A user holds exactly one `memberships` row: one tenant, and either `owner` or `admin` — never both roles, never a second tenant. A session therefore has exactly one workspace, the app has no tenant switch, and a second membership is rejected at the boundary instead of resolved by guessing (see *Workspace model* below).
+
+## Workspace model — one tenant per user
+Invariant 6 is the rule; this is the reasoning behind it, what enforces it, and when it may be reopened. There is no workspace switcher and no tenant selector in the session.
+
+- **Why one row, not a role check.** `public.is_member(t)` authorizes a row if the caller is a member of *that* row's tenant; it never names "the" tenant. The app resolves the workspace with `memberships … maybeSingle()` (`src/lib/stores/auth.svelte.ts`) and leans on RLS instead of an explicit `tenant_id` filter (`src/lib/data/list.ts`, `src/lib/data/rooms.ts`). That pair is safe only while one user has one tenant, so the state it invites is made unrepresentable (invariant 6).
+- **What it buys.** `no-tenant` means "onboarding", never "ambiguous"; a missing `tenant_id` filter cannot merge two workspaces; and multiple boarding houses are multiple `locations` inside one tenant, not extra tenants.
+- **Enforcement.** `memberships_one_per_user_idx` — unique on `memberships (user_id)` for every role (`20260101000034_memberships_one_per_user.sql`) — subsumes the earlier partial `memberships_single_owner_idx`, so the `owner`/`admin` XOR is structural. `invite_member` rejects a user who already belongs anywhere and names their workspace; `tests/integration/rls-isolation.test.ts` covers "a user cannot belong to a second tenant". The last-owner trigger is unchanged: it guards the tenant side, the index guards the user side.
+- **Open gap — the invite flow.** With one membership per user, `invite_member` can only add an account that owns nothing yet, and signup routes every new account to `/create-tenant`. So "owner invites spouse as admin" is representable only in the window before that account creates its own tenant. One of two has to be chosen: a pending-invite table (signup with an invite joins the inviting tenant instead of creating one), or an invite flow that creates the account itself (service role / Edge Function) and never routes it through `/create-tenant`.
+- **Reopen only with all four**, because multi-workspace per user is a product change, not a test convenience:
+  1. An explicit `tenant_id` filter in every data module and in the paged-list helper, so forgetting it is a type error rather than a silent cross-workspace read.
+  2. An `activeTenant` persisted per session and validated against the membership list, plus a switcher in the app shell and a "create another workspace" entry.
+  3. The unique `user_id` index dropped in the same change as the filters — filters first, index second, or the window between them leaks data.
+  4. `rls-isolation.test.ts` covering "same user, two tenants, no mixing" before the index drop ships.
+
 ## Data hierarchy
 - `location` > `building` > `room`; every room belongs to exactly one building, every building to exactly one location.
 - One tenant may own multiple locations (multiple properties/kos-kosan).

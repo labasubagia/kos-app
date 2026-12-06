@@ -18,9 +18,6 @@ SaaS multi-tenant web app for boarding-house management (rooms, tenants, contrac
   - `04-tech-stack.md` — free stack
   - `05-roadmap.md` — implementation phases
   - `06-deployment.md` — staging/prod env
-  - `07-list-filter-sort-server-side.md` — paged lists, filtering and sorting in Postgres
-  - `08-tenancy-one-workspace-per-user.md` — one tenant per user (accepted); how to reopen it
-  - `09-i18n-assessment.md` — the localization assessment and what shipped
 - `src/routes/` — SvelteKit routes (`(app)` pages, login/signup/create-tenant).
 - `src/lib/data/` — data access, one module per domain; `src/lib/db.ts` is the barrel pages import.
 - `src/lib/components/ui/` — generated shadcn-svelte primitives only; `src/lib/components/app/` — project-owned components (list shells: filter bar, list card, entity dialog, menus, pagination, record detail); `src/lib/components/` — single-purpose feature components (date picker, month filter, contract card, renter detail).

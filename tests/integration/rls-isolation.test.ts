@@ -453,10 +453,11 @@ describe.skipIf(SKIP)("RLS cross-tenant isolation against live Supabase", () => 
 		expect(inviteAgain, "a removed member must not use the members RPC").not.toBeNull();
 	}, 60_000);
 
-	// Confirmed invariant (docs/08): a user holds exactly one membership — one
-	// tenant, owner xor admin. Before the unique user_id index, inviting an owner as
-	// an admin elsewhere left them with two rows, `loadTenant`'s maybeSingle()
-	// errored, and the invitee lost access to both workspaces.
+	// Confirmed invariant (`docs/02-business-rules.md`, Workspace model): a user
+	// holds exactly one membership — one tenant, owner xor admin. Before the unique
+	// user_id index, inviting an owner as an admin elsewhere left them with two
+	// rows, `loadTenant`'s maybeSingle() errored, and the invitee lost access to
+	// both workspaces.
 	it("a user cannot belong to a second tenant", async () => {
 		const a = await makeUser("one-a");
 		const b = await makeUser("one-b");

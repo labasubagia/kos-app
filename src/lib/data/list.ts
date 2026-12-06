@@ -3,7 +3,8 @@
 // List pages read a flat `v_*_list` view so filtering, sorting and paging all
 // happen in Postgres. A response carries one page of rows plus the exact total
 // for the pagination footer, which also means nothing is truncated at the
-// 1000-row response cap any more (see docs/07-list-filter-sort-server-side.md).
+// 1000-row response cap any more (see `docs/04-tech-stack.md`, "List pages stay
+// client-side").
 import { supabase } from "$lib/supabase";
 import {
 	applyFilters,
