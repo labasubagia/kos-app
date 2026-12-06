@@ -175,6 +175,55 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 		expect(fieldString(roomAfter, "status")).toBe("available");
 	}, 60_000);
 
+	it("check-out on the check-in day is refused with a reason, and nothing moves (#301)", async () => {
+		const { renterId, roomId } = await seedRenterRoom(700000);
+
+		const { data: contract, error: ci } = await c.rpc("check_in_contract", {
+			p_renter_id: renterId,
+			p_room_id: roomId,
+			p_start_date: today(),
+			p_end_date: null,
+			p_monthly_rent: 700000,
+			p_deposit: 300000,
+			p_grace_days: 0,
+			p_late_fee_per_period: 0,
+		});
+		expect(ci).toBeNull();
+		const contractId = contract as string;
+		created.push({ kind: "contracts", id: contractId });
+
+		// Refused in words, not by the constraint: the message is what the dialog shows.
+		const co = await c.rpc("check_out_contract", { p_contract_id: contractId, p_deductions: 0 });
+		expect(co.error?.message).toMatch(/cannot end on the day it starts/);
+
+		// Refused means nothing moved.
+		const { data: after } = await c.from("contracts").select("active, end_date").eq("id", contractId).single();
+		expect(after?.active).toBe(true);
+		expect(after?.end_date).toBeNull();
+		const { data: room } = await c.from("rooms").select("status").eq("id", roomId).single();
+		expect(fieldString(room, "status")).toBe("occupied");
+	});
+
+	it("check-out before the stay starts names the real reason", async () => {
+		const { renterId, roomId } = await seedRenterRoom(700000);
+		const future = isoDate(new Date(Date.now() + 7 * 864e5));
+
+		const { data: contract } = await c.rpc("check_in_contract", {
+			p_renter_id: renterId,
+			p_room_id: roomId,
+			p_start_date: future,
+			p_end_date: null,
+			p_monthly_rent: 700000,
+			p_deposit: 0,
+			p_grace_days: 0,
+			p_late_fee_per_period: 0,
+		});
+		created.push({ kind: "contracts", id: contract as string });
+
+		const co = await c.rpc("check_out_contract", { p_contract_id: contract as string, p_deductions: 0 });
+		expect(co.error?.message).toMatch(/has not started yet/);
+	});
+
 	it("a payment for a chosen period lands on that bill only", async () => {
 		const { renterId, roomId } = await seedRenterRoom(900000);
 		// The business month, so the periods below match what generate_bills and
