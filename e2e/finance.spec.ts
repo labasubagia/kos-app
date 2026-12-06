@@ -189,6 +189,9 @@ test("finance page shows the empty state when there is no cash flow yet", async 
 	// or a broken RPC would satisfy this test through its toast.
 	const answer = page.waitForResponse(
 		(r) => r.url().includes("/rpc/monthly_cashflow") && r.request().method() === "POST",
+		// Bounded like every other RPC wait in the suite: an unbounded one would
+		// spend the whole test timeout before saying nothing happened.
+		{ timeout: 30_000 },
 	);
 	await gotoApp(page, "/finance");
 	expect((await answer).ok(), "the empty state is the server's answer, not a failed load").toBe(true);
