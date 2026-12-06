@@ -46,10 +46,9 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 	}
 
 	// A renter with no contract owes nothing and must carry no badge.
-	const { data: member } = await client.from("memberships").select("tenant_id").limit(1).single();
 	const { error: renterError } = await client
 		.from("renters")
-		.insert({ tenant_id: member!.tenant_id, name: clean, phone: "081200000002" });
+		.insert({ tenant_id: own.tenantId, name: clean, phone: "081200000002" });
 	expect(renterError).toBeNull();
 
 	await gotoApp(page, "/renters");
@@ -116,7 +115,7 @@ test("the renters list shows, sorts and filters arrears; the dialog splits them"
 	const dueDate = new Date(`${today}T00:00:00Z`);
 	dueDate.setUTCDate(dueDate.getUTCDate() + 2);
 	const { error: billError } = await client.from("bills").insert({
-		tenant_id: member!.tenant_id,
+		tenant_id: own.tenantId,
 		contract_id: bigContractId,
 		period: String(today).slice(0, 7),
 		amount: 800_000,

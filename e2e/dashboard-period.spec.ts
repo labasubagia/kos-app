@@ -7,8 +7,7 @@ ensureCreds();
 
 test("dashboard evaluates occupancy, arrears and contracts as of the selected month", async ({ page, own }) => {
 	const c = own.client;
-	const { data: member } = await c.from("memberships").select("tenant_id").limit(1).single();
-	const tenantId = member!.tenant_id as string;
+	const tenantId = own.tenantId;
 
 	const loc = uniqueName("LocP");
 	const bld = uniqueName("BldP");

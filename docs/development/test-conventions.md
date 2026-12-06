@@ -132,12 +132,13 @@ Tiered on purpose — the cheaper selector is also the accessibility assertion.
 
 - `e2e/timeline.spec.ts`, `e2e/finance.spec.ts` — geometry assertions
   (`boundingBox`) that belong to a visual test.
-- `e2e/finance.spec.ts` — stubs `monthly_cashflow` for an empty state a fresh
-  per-test tenant already provides; and holds `page.clock` for a rule
-  `tests/integration/daily-cashflow.test.ts` already proves.
-- `e2e/finance.spec.ts`, `e2e/dashboard-period.spec.ts`,
-  `e2e/dashboard-cashflow.spec.ts`, `e2e/renters-arrears.spec.ts` — resolve the
-  tenant through `memberships` instead of `own.tenantId` / `ownedTenantId()`.
+- `e2e/timeline.spec.ts`, `e2e/finance.spec.ts`, `e2e/dashboard-period.spec.ts`,
+  `e2e/dashboard-cashflow.spec.ts`, `e2e/pagination.spec.ts`,
+  `e2e/payments-contract-card.spec.ts`, `e2e/user-paid-billing-*.spec.ts` —
+  assertions a lower level can decide, in the order of the decision rule above.
+  `payments-contract-card.spec.ts` goes first: its expectation is derived from the
+  `due_stage` column it then asserts, so the test cannot fail when the split is
+  wrong.
 - `e2e/signup.spec.ts` — imports `test` from `@playwright/test` because it is the
   one spec that must start signed out.
 - `e2e/support/helpers.ts` — `uiLogin` retries the whole sign-in five times and

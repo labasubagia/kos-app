@@ -10,12 +10,9 @@ function amountOf(text: string | null): number {
 }
 
 // The page needs at least one payment and one expense to leave its empty state,
-// so the test seeds both for the shared tenant: a contract, its bill, a payment
+// so the test seeds both for its own tenant: a contract, its bill, a payment
 // against it and an expense, all dated today.
-async function seedMoney(c: SupabaseClient): Promise<void> {
-	const { data: member, error: me } = await c.from("memberships").select("tenant_id").limit(1).single();
-	if (me || !member) throw new Error(`finance seed: cannot resolve tenant: ${me?.message ?? "no membership"}`);
-	const tenantId = member.tenant_id as string;
+async function seedMoney(c: SupabaseClient, tenantId: string): Promise<void> {
 	const today = isoDate();
 	const month = today.slice(0, 7);
 
@@ -53,8 +50,7 @@ async function seedMoney(c: SupabaseClient): Promise<void> {
 // the cash flow history behind the same range.
 test("finance page shows lifetime tiles, the balance chart and the history", async ({ page, own }) => {
 	await test.step("seed money and open the page", async () => {
-		await seedMoney(own.client);
-
+		await seedMoney(own.client, own.tenantId);
 		const nav = page.getByRole("link", { name: "Finance" });
 		await expect(nav).toBeVisible();
 		await nav.click();
@@ -174,7 +170,7 @@ test("finance page shows lifetime tiles, the balance chart and the history", asy
 // render the empty state while the payment exists (#224). The rows are dated the
 // real business day (`isoDate()`), so only a server-derived month can see them.
 test("finance page uses the business date, not the browser clock", async ({ page, own }) => {
-	await seedMoney(own.client);
+	await seedMoney(own.client, own.tenantId);
 	// Freeze only the page clock; the server's `business_today()` still says today.
 	await page.clock.install({ time: new Date("2025-01-01T00:00:00Z") });
 	await gotoApp(page, "/finance");
@@ -185,14 +181,21 @@ test("finance page uses the business date, not the browser clock", async ({ page
 });
 
 // With no payment and no expense the page must show the empty state and a way
-// out, not an all-zero chart. The all-time result is stubbed here because the
-// shared e2e tenant always carries seeded money rows.
+// out, not an all-zero chart. The tenant is the fixture's, so it really is empty:
+// nothing is stubbed here — the page's own result decides.
 test("finance page shows the empty state when there is no cash flow yet", async ({ page }) => {
-	await page.route("**/rest/v1/rpc/monthly_cashflow*", (route) =>
-		route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+	// The page renders the empty state from an empty result, and an errored load
+	// leaves the same empty result behind — so wait for the answer the page got,
+	// or a broken RPC would satisfy this test through its toast.
+	const answer = page.waitForResponse(
+		(r) => r.url().includes("/rpc/monthly_cashflow") && r.request().method() === "POST",
+		// Bounded like every other RPC wait in the suite: an unbounded one would
+		// spend the whole test timeout before saying nothing happened.
+		{ timeout: 30_000 },
 	);
-
 	await gotoApp(page, "/finance");
+	expect((await answer).ok(), "the empty state is the server's answer, not a failed load").toBe(true);
+
 	await expect(page.getByText("No cash flow yet")).toBeVisible();
 	await expect(page.getByTestId("finance-income")).toHaveCount(0);
 	await expect(page.getByTestId("line-chart")).toHaveCount(0);
