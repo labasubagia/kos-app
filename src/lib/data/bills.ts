@@ -15,8 +15,6 @@ const BILL_SORTS: Record<string, ListSortColumn> = {
 	paid: { column: "paid" },
 	balance: { column: "balance" },
 	status: { column: "status" },
-	// Not in the menu: available for custom default ordering.
-	status_weight: { column: "status_weight" },
 	due_date: { column: "due_date" },
 	// Not in the menu: upcoming/incoming/arrears ordering.
 	due_stage_weight: { column: "due_stage_weight" },
