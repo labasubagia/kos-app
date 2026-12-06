@@ -1,8 +1,15 @@
-import { test, expect } from "./support/fixtures";
+import { test, expect, type Page } from "./support/fixtures";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { uniqueName } from "./support/harness";
 import { isoDate } from "../tests/support/dates";
 import { gotoApp, seedFixtures } from "./support/helpers";
+
+/** The one payment and one expense this file seeds: the tiles' expected values. */
+const SEED_INCOME = 400_000;
+const SEED_EXPENSE = 123_000;
+
+/** A finance tile's number. */
+const tile = async (page: Page, id: string): Promise<number> => amountOf(await page.getByTestId(id).textContent());
 
 /** "Rp 1.234.567" / "-Rp 100" → number. */
 function amountOf(text: string | null): number {
@@ -33,12 +40,12 @@ async function seedMoney(c: SupabaseClient, tenantId: string): Promise<void> {
 
 	const { error: paymentError } = await c
 		.from("payments")
-		.insert({ tenant_id: tenantId, bill_id: bill.id, date: today, amount: 400_000, method: "cash" });
+		.insert({ tenant_id: tenantId, bill_id: bill.id, date: today, amount: SEED_INCOME, method: "cash" });
 	if (paymentError) throw new Error(`finance seed: payment: ${paymentError.message}`);
 
 	const { error: expenseError } = await c
 		.from("expenses")
-		.insert({ tenant_id: tenantId, amount: 123_000, date: today, notes: "finance e2e expense" });
+		.insert({ tenant_id: tenantId, amount: SEED_EXPENSE, date: today, notes: "finance e2e expense" });
 	if (expenseError) throw new Error(`finance seed: expense: ${expenseError.message}`);
 }
 
@@ -62,15 +69,16 @@ test("finance page shows lifetime tiles, the balance chart and the history", asy
 	const rangeSelect = page.getByLabel("Chart range");
 	const rangeTrigger = page.getByTestId("date-range-trigger");
 
-	await test.step("tiles are computed from one snapshot", async () => {
-		const income = amountOf(await page.getByTestId("finance-income").textContent());
-		const expenses = amountOf(await page.getByTestId("finance-expenses").textContent());
-		const net = amountOf(await page.getByTestId("finance-net").textContent());
-		const months = amountOf(await page.getByTestId("finance-months").textContent());
-		expect(income).toBeGreaterThanOrEqual(0);
-		expect(expenses).toBeGreaterThanOrEqual(0);
-		expect(net).toBe(income - expenses);
-		expect(months).toBeGreaterThan(0);
+	await test.step("each tile shows the figure the seed implies", async () => {
+		// The expected numbers come from the rows seeded above, not from the other
+		// tiles: `financeTotals` (income - expenses, and the month count) has its own
+		// unit test in `src/lib/logic/__tests__/finance.test.ts`, so recomputing it
+		// here would only assert that the page agrees with itself.
+		expect(await tile(page, "finance-income")).toBe(SEED_INCOME);
+		expect(await tile(page, "finance-expenses")).toBe(SEED_EXPENSE);
+		expect(await tile(page, "finance-net")).toBe(SEED_INCOME - SEED_EXPENSE);
+		// "Months with payment": one payment, dated today.
+		expect(await tile(page, "finance-months")).toBe(1);
 	});
 
 	await test.step("the default window is three months and the chart draws", async () => {

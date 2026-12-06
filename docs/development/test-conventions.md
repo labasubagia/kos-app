@@ -132,11 +132,6 @@ Tiered on purpose — the cheaper selector is also the accessibility assertion.
 
 - `e2e/timeline.spec.ts`, `e2e/finance.spec.ts` — geometry assertions
   (`boundingBox`) that belong to a visual test.
-- `e2e/finance.spec.ts` — recomputes `net = income - expenses` from the rendered
-  tiles, which `tests/integration/monthly-cashflow.test.ts` already proves. The
-  dashboard specs look similar but are not: their expectations come from rows the
-  test seeded, and the number is the server's answer rendered, which is the wiring
-  this level exists for.
 - `e2e/signup.spec.ts` — imports `test` from `@playwright/test` because it is the
   one spec that must start signed out.
 - `e2e/support/helpers.ts` — `uiLogin` retries the whole sign-in five times and
