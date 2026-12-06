@@ -23,7 +23,7 @@
 
 ## Phase 5 — Hardening & release
 - [x] Client-side input validation + RLS on the DB side.
-- [x] End-to-end test of check-in → bill → pay → check-out: `e2e/journey.spec.ts` walks one stay through all four in one tenant; `e2e/user-paid-billing.spec.ts` and `e2e/checkout.spec.ts` keep the cases apart (Playwright, local Supabase in CI), plus the vitest DB flows in `tests/integration/`.
+- [x] End-to-end test of check-in → bill → pay → check-out: `e2e/journey.spec.ts` walks one stay through all four in one tenant; `e2e/user-paid-billing.spec.ts` and `e2e/checkout.spec.ts` keep the cases apart (the paid-in-full and partial billing paths, and the check-out whose arrears eat the deposit) (Playwright, local Supabase in CI), plus the vitest DB flows in `tests/integration/`.
 
 ## After release
 - P2 (optional): reminders, then multi-property — reopening the one-workspace-per-user rule has four preconditions, listed in `docs/02-business-rules.md` → *Workspace model*.
