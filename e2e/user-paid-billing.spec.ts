@@ -1,4 +1,4 @@
-import { test, expect } from "./support/fixtures";
+import { test, expect, type Page } from "./support/fixtures";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ensureCreds, uniqueName } from "./support/harness";
 import { generateBillsApi, gotoApp, recordPayment, seedFixtures, setPageSize } from "./support/helpers";
@@ -46,6 +46,13 @@ async function paymentCount(c: SupabaseClient, contractId: string): Promise<numb
 	return (data ?? []).length;
 }
 
+/** The status the bills page shows for `renter`. */
+async function expectStatusOnBillsPage(page: Page, renter: string, status: RegExp): Promise<void> {
+	await gotoApp(page, "/bills");
+	await setPageSize(page);
+	await expect(page.getByTestId("bills-table").locator("tbody tr", { hasText: renter })).toContainText(status);
+}
+
 // One bill's whole life, in one tenant: the four states a rent bill can be in
 // (unpaid, refused, partial, paid) and the atomicity the refusal depends on. They
 // were two specs, each paying for its own tenant and bill to reach the same place.
@@ -66,6 +73,10 @@ test("a bill survives a refused overpayment, then settles with the exact remaind
 		await recordPayment(page, renter, "400000");
 		expect(await billState(c, contractId)).toEqual({ status: "partial", balance: 450_000 });
 		expect(await paymentCount(c, contractId)).toBe(1);
+
+		// The one state only this flow produces, read on screen: no other spec shows
+		// the partial badge in the bills list.
+		await expectStatusOnBillsPage(page, renter, /partial/i);
 	});
 
 	await test.step("a second overpayment is refused and the bill stays partial", async () => {
@@ -75,19 +86,18 @@ test("a bill survives a refused overpayment, then settles with the exact remaind
 		await recordPayment(page, renter, "600000");
 		expect(await billState(c, contractId)).toEqual({ status: "partial", balance: 450_000 });
 		expect(await paymentCount(c, contractId)).toBe(1);
+
+		// The one state only this flow produces, read on screen: no other spec shows
+		// the partial badge in the bills list.
+		await expectStatusOnBillsPage(page, renter, /partial/i);
 	});
 
 	await test.step("the exact remainder settles it, on the bill and on the screen", async () => {
 		await recordPayment(page, renter, "450000");
 		expect(await billState(c, contractId)).toEqual({ status: "paid", balance: 0 });
 
-		// The one user-visible read of the outcome: the bills page shows the status
-		// the database now holds.
-		await gotoApp(page, "/bills");
-		await setPageSize(page);
-		const row = page.getByTestId("bills-table").locator("tbody tr", { hasText: renter });
-		// The status badge reads "Paid", and the word boundary keeps this from being
-		// satisfied by "Unpaid" — which a bare /paid/i would accept.
-		await expect(row).toContainText(/\bpaid\b/i);
+		// The word boundary keeps this from being satisfied by "Unpaid", which a bare
+		// /paid/i would accept.
+		await expectStatusOnBillsPage(page, renter, /\bpaid\b/i);
 	});
 });
