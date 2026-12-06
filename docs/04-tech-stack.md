@@ -17,7 +17,7 @@
 - **Invariant** `1 active contract per room` → `partial unique index` in Postgres.
 - **Data protection** → Supabase Row Level Security (RLS), not server validation.
 - **Monthly bill generation** → Supabase Edge Function (scheduled) or generate on-demand when a page opens.
-- **Auth** → Supabase Auth (single admin today).
+- **Auth** → Supabase Auth; one user = one workspace, role `owner` or `admin` (`docs/08-tenancy-one-workspace-per-user.md`).
 
 ## Data layer (`src/lib/data/`)
 - One module per domain — `auth`, `tenant`, `members`, `locations`, `rooms`, `renters`, `contracts`, `bills`, `payments`, `expenses`, `finance`, `overview` — plus `list.ts` (the shared paged-list helper) and `schema.ts` (Row / Insert / Update types derived from the migrations). `src/lib/db.ts` is a barrel that re-exports them for pages.

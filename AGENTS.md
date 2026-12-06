@@ -4,7 +4,7 @@
 SaaS multi-tenant web app for boarding-house management (rooms, tenants, contracts, monthly bills, payments). Each owner (tenant) gets an isolated data area and can add admins (e.g., spouse/children). **Status: implemented** — locations/buildings/rooms, renters, contracts (check-in/out, extend), bills (due-date driven, late fees, arrears), payments (FIFO or per-period), expenses, dashboard, finance, members and settings are live, with vitest DB flows and Playwright e2e suites in CI. **Language: the entire development process is in English** — docs, issues, PRs, commits, code, comments, and discussions. The UI itself is localized (`svelte-i18n`, `en` source catalog + Bahasa Indonesia): a visitor opens in their device language (Indonesian if the device asks for it, English otherwise) and can switch in Settings.
 
 ## Architecture & Data Flow
-- **Frontend**: SvelteKit + `adapter-static` → static artifacts on GitHub Pages (prod) / Netlify (staging). No app server.
+- **Frontend**: SvelteKit + `adapter-static` → static artifacts on GitHub Pages (prod, live). Netlify hosts the staging site and PR previews only while its site is connected — currently disabled, its free plan is exhausted. No app server.
 - **Backend/data**: Supabase (Postgres + Auth + RLS + Edge Functions). All data integrity is enforced in Postgres.
 - **Component UI**: shadcn-svelte (bits-ui + Tailwind CSS), dependency `@tailwindcss/vite`.
 - **Data flow**: UI → Supabase SDK (JS) → API/RLS → Postgres. No custom REST API; heavy logic lives in DB (constraints + RLS) or Edge Functions (bill generation).
@@ -43,7 +43,7 @@ npm run lint && npm run format
 supabase link --project-ref <staging|prod>
 supabase db push
 # deploy
-git push origin staging          # → Netlify (auto-deploys on push)
+git push origin staging          # → Netlify preview, only while its site is connected (currently disabled)
 git push origin main             # → GitHub Pages (prod): auto-deploys via GitHub Actions
 git tag v<major>.<minor>.<patch> # SemVer release marker, e.g. v1.0.0
 git push origin v1.0.0           # push the tag (release metadata only; no deploy)
@@ -54,7 +54,7 @@ git push origin v1.0.0           # push the tag (release metadata only; no deplo
 - **Issue template**: issue bodies MUST follow the issue template — `.github/ISSUE_TEMPLATE/` (`bug_report.yml`, `feature_request.yml`, `chore.yml`) — and include the required `###` sections matching the label. The label drives which template applies: `bug` → `### Description`, `### Steps to Reproduce`, `### Expected Behavior`, `### Actual Behavior`; `enhancement` → `### Goal`, `### Acceptance Criteria`, `### Scope & Non-Goals`; `chore` → `### Context`, `### Task Breakdown`. `.github/workflows/issue-validation.yml` enforces this; an issue missing its sections fails validation, so fill them before opening the issue.
 - **Branching**: `feat/<desc>` / `fix/<desc>` off `main`; PR required. The PR body MUST include the closing keyword `fixes #<id>` (or `closes #<id>`) for its issue so GitHub auto-closes it on merge; otherwise the issue stays open after merge.
 - **PR body**: must follow `.github/PULL_REQUEST_TEMPLATE.md` — the `## Description`, `## Type of change`, `## Changes`, `## Testing`, `## Checklist`, and `## Database / Migrations` headings are required. `.github/workflows/pr-validation.yml` fails the PR when one is missing; a body that only says `Closes #<id>` and a summary fails.
-- **PR** → Netlify deploy preview + CI (`svelte-check`, lint, build, and `e2e.yml`). After opening a PR, check and monitor its CI runs until all jobs pass (Actions tab / PR check list); never merge or mark done with red CI.
+- **PR** → CI (`svelte-check`, lint, build, and `e2e.yml`), plus a Netlify deploy preview whenever that site is connected (currently disabled). After opening a PR, check and monitor its CI runs until all jobs pass (Actions tab / PR check list); never merge or mark done with red CI. With no preview, verify UI work against the local stack (`npm run e2e:up` + `npm run dev:e2e`), never against staging or prod data.
 - **The secret gate is `check (24)`.** It runs `scripts/scan-secrets.sh` with a pinned gitleaks binary (version and checksum): the PR range on `pull_request`, `origin/main..HEAD` on `merge_group`, full history on `main`, manual runs and the nightly (`e2e.yml`'s `secret-scan` job). An empty range fails instead of passing silently. `.gitleaks.toml` allowlists only the published Supabase local demo pair by its `supabase-demo` issuer fragment and `*.env.local`; a real token in those same files still fails. GitGuardian's summary is corroboration, not the gate.
 - **GitGuardian — read the summary, not the icon.** The app reports `success`, `neutral` or `failure`; a `neutral` (rendered "skipping") conclusion **still satisfies** the required check, so it does not block a merge. It means "nothing scannable in the diff" — or, as with #213, that findings were classified below the fail threshold while the summary read "8 secrets uncovered". Open the check and read the `output.summary` on every PR; a `neutral` with findings is a failure that the gate let through. Keep secrets out of the diff rather than allowlisting them. The one exception is the local stack's published Supabase demo pair, which `compose.yaml` and `tests/support/local-env.ts` must carry for `npm run e2e:up` to need no env file; those lines carry `# ggignore` **with a comment saying why**, so a clean report is still the signal — an unreviewed `# ggignore` is not.
 - **E2E gate — always the full suite in CI; targeted specs locally** (`e2e.yml`, details in `docs/06-deployment.md`):
@@ -85,7 +85,7 @@ git push origin v1.0.0           # push the tag (release metadata only; no deplo
 ## Important Files
 - `docs/03-data-model.md` — authoritative schema (tenants, memberships, kamar, penyewa, kontrak, tagihan, pembayaran).
 - `docs/02-business-rules.md` — invariants: 1 active contract/room; monthly bill; FIFO payment; deposit.
-- `docs/06-deployment.md` — env wiring (staging active, prod later).
+- `docs/06-deployment.md` — env wiring (staging Supabase active, prod live on GitHub Pages, Netlify previews currently disabled).
 
 ## Runtime/Tooling Preferences
 - **Runtime**: Node (LTS) + npm; SvelteKit via Vite.

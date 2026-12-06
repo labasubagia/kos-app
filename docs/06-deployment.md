@@ -1,26 +1,26 @@
 # Deployment & Environment
 
-## Initial status
-- All development, data, and testing run in **staging** (free stack; accounts `owner1`/`admin1` are test accounts).
-- **Production** has its wiring prepared but activates later, once staging is stable.
-- Purpose of env: make testing easier — staging is free for experiments, prod stays clean.
+## Current hosting status
+- **Production is live** at <https://labasubagia.github.io/kos-app/>: `main` → GitHub Actions build (`BASE_PATH=/kos-app`) → GitHub Pages.
+- **Netlify is currently disabled** — its free-tier allowance is used up, so the staging site and the per-PR/branch deploy previews are offline. The `kos-app-staging` Supabase project and the staging accounts (`owner1`/`admin1`) are untouched; only the frontend host is missing.
+- While Netlify is off, review and manual testing happen against the **local stack** (`npm run e2e:up` + `npm run dev:e2e`), or on the live site once the change is on `main`. Never point the e2e suite at staging (see `README.md`), and do not use production rows to imitate staging data.
+- To bring staging back: reconnect a Netlify site to this repo (it picks up `netlify.toml` again), set `PUBLIC_SUPABASE_URL` / `PUBLIC_SUPABASE_ANON_KEY` in *Site configuration → Environment variables*, add the new origin to Supabase *Auth → URL configuration*, and restore the preview mention in `AGENTS.md` and the PR checklist.
 
 ## Environment strategy
 | Env | Supabase | Frontend |
 |---|---|---|
-| Staging (active) | Project `kos-app-staging` | **Netlify** (free, URL preview per PR/branch) |
-| Production (later) | Project `kos-app` | GitHub Pages |
+| Staging | Project `kos-app-staging` | **Netlify** — *disabled* (free plan exhausted, previews off) |
+| Production (live) | Project `kos-app` | GitHub Pages |
 
-- GitHub Pages = **1 site per repo** → prod uses Pages; staging uses **Netlify** to keep a single source repo.
+- GitHub Pages = **1 site per repo** → prod uses Pages; staging uses **Netlify** (when connected) to keep a single source repo.
 - Secrets per env (Supabase URL + anon key) stored in GitHub Secrets per environment.
 
 ## GitHub Development Flow (trunk-based)
-- **`main`** = integration; currently deployed as staging on Netlify.
+- **`main`** = integration **and production**: every merge builds and deploys to GitHub Pages.
 - Short feature branches (`feat/...`, `fix/...`) off `main`; **PR required**.
-- Each PR → **Netlify deploy preview** (unique URL) + CI (`svelte-check`, lint).
-- Review/test on the preview against staging Supabase data.
-- Merge to `main` → refresh the staging site.
-- **Prod release**: push to `main` → GitHub Actions build → GitHub Pages.
+- Each PR → CI (`svelte-check`, lint, build, `e2e.yml`), plus a **Netlify deploy preview** only while the Netlify site is connected (currently off).
+- Review/test against the local stack, or a preview when one exists.
+- Merge to `main` → the production site rebuilds (`.github/workflows/deploy.yml`: build → GitHub Pages).
 - Protect `main`: required status check + review.
 
 ## Prod release (implemented)
@@ -35,7 +35,7 @@
   - Runs are serialized (`concurrency: migrate-production`, no cancel) so two merges can never push concurrently.
   - Required config: secrets `SUPABASE_ACCESS_TOKEN` (`sbp_…`) and `SUPABASE_DB_PASSWORD`, variable `SUPABASE_PROJECT_REF` = `kezznnslybhygpwqxlhg`. Nothing else — the trailing `pg_notify('pgrst','reload schema')` step reaches the database through the session pooler (5432) using the same password, so no `SUPABASE_DB_URL` is needed.
   - The `production` environment must list required reviewers, otherwise the approval gate is a no-op.
-- **Staging stays manual**: link the staging project (`supabase link --project-ref reowqgvohqcwxcbaoysg`) and run `supabase db push` before testing a schema-changing PR — PR previews build against staging data.
+- **Staging stays manual**: link the staging project (`supabase link --project-ref reowqgvohqcwxcbaoysg`) and run `supabase db push` before testing a schema-changing PR — PR previews, when Netlify is connected, build against staging data.
 - Never manual migrations in the dashboard.
 - After pushing a migration that changes an RPC signature (e.g. `generate_bills` gaining `p_contract_id`, or `20260101000023` adding `generate_bills_for_contract` / `generate_bills_for_tenant`), PostgREST must reload its schema cache or clients hit `Could not find the function … in the schema cache`. `20260101000013` and `20260101000023` end with `pg_notify('pgrst','reload schema')` to self-heal on apply. For a DB that already ran a migration before that line existed, run once: `select pg_notify('pgrst','reload schema');`. The new RPCs must be migrated before the bundle that calls them; migration 0023 also keeps the legacy `generate_bills` signature working (scoped to the caller's tenants when a JWT is present) so an older bundle stays safe during the window.
 
@@ -49,7 +49,7 @@
 - `supabase/seed-demo.mjs` signs in with a known demo password and writes into that account's tenant: run it only against a local stack or the staging project, never production.
 - **CI checks the schema, not just the code.** `tests/integration/schema-guards.test.ts` runs `public.schema_guard_report()` (migration `20260101000027`) against the local stack in the E2E job and fails on any drift: RLS off, a policy missing or extra versus the reviewed inventory, a policy whose expression does not check membership, an UPDATE policy without WITH CHECK, a view without `security_invoker`, a SECURITY DEFINER function without `search_path` or a membership check, an id-only foreign key between tenant tables, or an internal function callable by an app role. The inventory is a snapshot in the migration, so adding a policy or an RPC means updating it in the same PR.
 - **`npm audit` runs online in CI** (`ci.yml`, prod dependencies). Critical advisories fail the build; the full report is logged so high/moderate findings can be triaged in an issue.
-- **Headers are defence in depth, never the boundary.** Netlify (`netlify.toml` → `[[headers]]`) sends `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, a referrer policy and a Permissions-Policy. GitHub Pages cannot send custom headers, so production has no CSP/frame policy; RLS is what protects the data, and no raw-HTML sink exists in the app.
+- **Headers are defence in depth, never the boundary.** Netlify (`netlify.toml` → `[[headers]]`) sends `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, a referrer policy and a Permissions-Policy. GitHub Pages cannot send custom headers, so, with Netlify offline, **production sends none** — no CSP/frame policy at all; RLS is what protects the data, and no raw-HTML sink exists in the app. The `netlify.toml` header block only takes effect again when the Netlify site is connected.
 
 ## E2E gates
 
@@ -314,7 +314,7 @@ These live in the Supabase dashboard, not in this repository, so they cannot be 
 | Password minimum | Authentication → Providers → Email | ≥ 8 characters (the signup form warns below 6) | ☐ not yet verified | ☐ not yet verified |
 | MFA | Authentication → Multi-factor | Available (owners handle money data) | ☐ not yet verified | ☐ not yet verified |
 | Rate limits | Authentication → Rate limits | Email sign-in and sign-up throttled; defaults are acceptable | ☐ not yet verified | ☐ not yet verified |
-| Redirect URLs | Authentication → URL configuration | Only the GitHub Pages origin and the Netlify staging/preview origins | ☐ not yet verified | ☐ not yet verified |
+| Redirect URLs | Authentication → URL configuration | Only the GitHub Pages origin and, while Netlify is connected, the staging/preview origins | ☐ not yet verified | ☐ not yet verified |
 | Migration state | `supabase link --project-ref <ref> && supabase migration list` | Remote and local columns match for every checked-in migration | ☐ not yet verified | ☐ not yet verified |
 | Service-role key rotation | Settings → API | Rotated if it was ever pasted into a ticket, chat or shared file | ☐ not yet verified | ☐ not yet verified |
 
