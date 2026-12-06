@@ -2,7 +2,7 @@ import { expect, test, type Page } from "./support/fixtures";
 import { gotoApp } from "./support/helpers";
 
 /** The sidebar footer's kebab opens the account menu; the theme lives in a submenu. */
-const accountTrigger = (page: Page) => page.getByTestId("sidebar-account-menu");
+const accountTrigger = (page: Page) => page.getByRole("button", { name: "Account menu" });
 const themeTrigger = (page: Page) => page.getByRole("menuitem", { name: /^Theme/ });
 
 /**

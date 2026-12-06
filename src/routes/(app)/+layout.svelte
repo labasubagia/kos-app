@@ -284,7 +284,6 @@
 						<button
 							{...props}
 							type="button"
-							data-testid="sidebar-account-menu"
 							aria-label={$t("app.accountMenu")}
 							class="flex w-full items-center gap-3 rounded-md px-1 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
 						>
