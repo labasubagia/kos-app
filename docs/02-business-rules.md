@@ -83,6 +83,11 @@ Refund = Deposit − (Σ arrears) − damage deductions
 ```
 Must be ≥ 0; if negative, the renter covers the remainder.
 
+**A stay cannot end on the day it starts.** A zero-night stay is not a stay, so
+`check_out_contract` refuses it with that sentence (and `contracts` keeps
+`check (end_date > start_date)` as the last line of defence). The check-out date is
+stamped with `business_today()`, the same clock the arrears and the refund use.
+
 ## Reports
 - **Occupancy** = occupied rooms ÷ total rooms. The Locations and Buildings lists
   show their own occupancy percentage (with the `occupied/total` room counts)

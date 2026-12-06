@@ -64,11 +64,24 @@ test("a stay walks check-in → bill → payments → check-out and leaves nothi
 		expect(occupied?.status, "check-in occupies the room").toBe("occupied");
 	});
 
-	// The stay is backdated by a month before it is billed, because a stay cannot end
-	// on the day it starts: the schema checks `end_date > start_date`, so a same-day
-	// check-out is rejected by Postgres and the RPC returns a raw 400 (#301). A test
-	// cannot advance the business day, and this is the only field the chain does not
-	// depend on — the bill, the payments and the refund are unchanged.
+	await test.step("checking out on the check-in day is refused with a reason", async () => {
+		await gotoApp(page, "/contracts");
+		await setPageSize(page);
+		await page.locator("tbody tr", { hasText: renter }).getByRole("button", { name: "Check out" }).click();
+		await dialog(page).getByRole("button", { name: "Check out" }).click();
+		// The sentence comes from the RPC (`check_out_contract`), and the dialog shows
+		// it as-is — that is the point of #301: a rule stated in words instead of a
+		// constraint name behind a generic failure.
+		await expect(page.getByText(/cannot end on the day it starts/)).toBeVisible();
+		await expect(dialog(page)).toBeVisible();
+		await dialog(page).getByRole("button", { name: "Cancel" }).click();
+		await expect(dialog(page)).toBeHidden();
+	});
+
+	// The stay is backdated by a month before it is billed: a stay cannot end on the
+	// day it starts, and a browser test cannot advance the business day. The start
+	// date is the only field the rest of the chain does not depend on — the bill, the
+	// payments and the refund are unchanged.
 	const startDate = new Date(`${isoDate()}T00:00:00Z`);
 	startDate.setUTCDate(startDate.getUTCDate() - 30);
 	const { error: backdateErr } = await c
