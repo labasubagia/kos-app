@@ -184,7 +184,15 @@ test("finance page uses the business date, not the browser clock", async ({ page
 // out, not an all-zero chart. The tenant is the fixture's, so it really is empty:
 // nothing is stubbed here — the page's own result decides.
 test("finance page shows the empty state when there is no cash flow yet", async ({ page }) => {
+	// The page renders the empty state from an empty result, and an errored load
+	// leaves the same empty result behind — so wait for the answer the page got,
+	// or a broken RPC would satisfy this test through its toast.
+	const answer = page.waitForResponse(
+		(r) => r.url().includes("/rpc/monthly_cashflow") && r.request().method() === "POST",
+	);
 	await gotoApp(page, "/finance");
+	expect((await answer).ok(), "the empty state is the server's answer, not a failed load").toBe(true);
+
 	await expect(page.getByText("No cash flow yet")).toBeVisible();
 	await expect(page.getByTestId("finance-income")).toHaveCount(0);
 	await expect(page.getByTestId("line-chart")).toHaveCount(0);
