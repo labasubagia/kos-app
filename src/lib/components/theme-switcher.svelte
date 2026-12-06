@@ -6,17 +6,15 @@
 	import type { LucideIcon } from "@lucide/svelte";
 	import { resetMode, setMode, userPrefersMode } from "mode-watcher";
 	import { t } from "svelte-i18n";
-	import { Button } from "$lib/components/ui/button";
 	import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
-	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
+	import { Button } from "$lib/components/ui/button";
 
 	/**
-	 * The theme switch, in the two places the app offers it: an icon toggle above
-	 * the account block in the sidebar (reachable from every page) and a row of
-	 * buttons in the Settings card. Both write through `mode-watcher`, so they
-	 * always agree.
+	 * The theme switch, in the two places the app offers it: a submenu inside the
+	 * sidebar's account menu (reachable from every page) and a row of buttons in
+	 * the Settings card. Both write through `mode-watcher`, so they always agree.
 	 */
-	let { variant = "row" }: { variant?: "row" | "buttons" } = $props();
+	let { variant = "buttons" }: { variant?: "menu" | "buttons" } = $props();
 
 	// The stored preference, not the resolved theme: "System" stays its own answer
 	// while the OS happens to be dark, otherwise the switch could never offer it back.
@@ -39,7 +37,6 @@
 
 	const preference = $derived(mounted ? userPrefersMode.current : "system");
 	const active = $derived(modes.find((item) => item.value === preference) ?? modes[0]);
-	const next = $derived(modes[(modes.indexOf(active) + 1) % modes.length]);
 
 	function choose(value: ThemeChoice) {
 		// `resetMode` is how mode-watcher stores "follow the OS"; `setMode("system")`
@@ -49,29 +46,33 @@
 	}
 </script>
 
-{#if variant === "row"}
-	<!-- One icon toggle instead of a menu: the icon shows the current preference,
-	     one click cycles to the next (system → light → dark → system), and the
-	     tooltip names both the current and the next mode. -->
-	<Tooltip.Root>
-		<Tooltip.Trigger>
-			{#snippet child({ props })}
-				<Button
-					{...props}
-					variant="ghost"
-					size="icon-sm"
-					class="text-muted-foreground hover:text-foreground"
-					aria-label={$t("theme.rowAria", { values: { name: $t(active.labelKey) } })}
-					onclick={() => choose(next.value)}
-				>
-					<active.icon class="h-4 w-4" />
-				</Button>
-			{/snippet}
-		</Tooltip.Trigger>
-		<Tooltip.Content>
-			{$t("theme.label")}: {$t(active.labelKey)} → {$t(next.labelKey)}
-		</Tooltip.Content>
-	</Tooltip.Root>
+{#if variant === "menu"}
+	<!-- A submenu of the account menu: the trigger names the current preference,
+	     the content offers every mode as a radio choice. -->
+	<DropdownMenu.Sub>
+		<DropdownMenu.SubTrigger>
+			<active.icon class="h-4 w-4" />
+			{$t("theme.label")}
+			<!-- `flex-1` + `text-right`: the value hugs the chevron at the right edge
+			     instead of floating mid-row (the trigger's own chevron carries
+			     `ml-auto`, which splits the free space with a second `ml-auto`). -->
+			<span class="flex-1 text-right text-xs text-muted-foreground">{$t(active.labelKey)}</span>
+		</DropdownMenu.SubTrigger>
+		<DropdownMenu.SubContent class="w-44">
+			<DropdownMenu.RadioGroup
+				aria-label={$t("theme.label")}
+				value={active.value}
+				onValueChange={(value) => choose(value as ThemeChoice)}
+			>
+				{#each modes as item (item.value)}
+					<DropdownMenu.RadioItem value={item.value} closeOnSelect>
+						<item.icon class="h-4 w-4" />
+						{$t(item.labelKey)}
+					</DropdownMenu.RadioItem>
+				{/each}
+			</DropdownMenu.RadioGroup>
+		</DropdownMenu.SubContent>
+	</DropdownMenu.Sub>
 {:else}
 	<div class="flex flex-wrap gap-2" role="group" aria-label={$t("theme.label")}>
 		{#each modes as item (item.value)}
