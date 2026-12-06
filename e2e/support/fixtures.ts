@@ -27,10 +27,10 @@ export type { Page } from "@playwright/test";
  * from the same URL the app is built against instead of hard-coded, so a hosted
  * project ref would still work.
  */
-export const sessionStorageKey = `sb-${new URL(SUPABASE_URL).hostname.split(".")[0]}-auth-token`;
+const sessionStorageKey = `sb-${new URL(SUPABASE_URL).hostname.split(".")[0]}-auth-token`;
 
 /** Put `own`'s session in localStorage before the app's first script runs. */
-export async function injectSession(page: Page, own: OwnTenant): Promise<void> {
+async function injectSession(page: Page, own: OwnTenant): Promise<void> {
 	const { data } = await own.client.auth.getSession();
 	if (!data.session) throw new Error("injectSession: own.client has no session");
 	const value = JSON.stringify(data.session);

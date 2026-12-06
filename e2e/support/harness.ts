@@ -23,7 +23,7 @@ export const dialog = (page: Page) => page.locator("[data-slot=dialog-content]")
 export const openPopover = (page: Page) => page.locator("[data-slot=popover-content][data-state=open]");
 
 /** Shown by the `(app)` layout while `requireAuth` is still in flight. */
-export const LOADING_PLACEHOLDER = "Loading…";
+const LOADING_PLACEHOLDER = "Loading…";
 
 /**
  * Svelte $state bindings update on real keystrokes; locator.fill()/evaluate
@@ -42,11 +42,13 @@ async function typeInto(locator: Locator, value: string): Promise<void> {
 async function fieldControl(page: Page, text: string): Promise<Locator> {
 	const label = page.locator("[data-slot=dialog-content] label", { hasText: text }).first();
 	const id = await label.getAttribute("for");
-	if (id) return page.locator(`#${id}`);
-	return label
-		.locator("xpath=ancestor::div[1]")
-		.locator('input, [data-slot="select-trigger"], [data-slot="combobox-trigger"]')
-		.first();
+	// Every dialog field in the app pairs its label with a `for=` id, so a missing one
+	// is a broken field — the amount and notes fields of the expense dialog were
+	// exactly that until their labels were associated with their inputs. The ancestor
+	// query this used to fall back to made that defect invisible: it found *some*
+	// control and asserted against it.
+	if (!id) throw new Error(`dialog field "${text}" has a label without a for= id`);
+	return page.locator(`#${id}`);
 }
 
 /**

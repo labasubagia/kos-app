@@ -523,8 +523,8 @@
 		</div>
 
 		<div class="grid gap-2">
-			<Label>{$t("expenses.amountIdr")}</Label>
-			<Input type="number" min="0" step="any" bind:value={form.amount} placeholder="0" />
+			<Label for="expense-amount">{$t("expenses.amountIdr")}</Label>
+			<Input id="expense-amount" type="number" min="0" step="any" bind:value={form.amount} placeholder="0" />
 		</div>
 
 		<div class="grid gap-2">
@@ -533,8 +533,8 @@
 		</div>
 
 		<div class="grid gap-2">
-			<Label>{$t("field.notes")}</Label>
-			<Input bind:value={form.notes} placeholder={$t("expenses.notesPlaceholder")} />
+			<Label for="expense-notes">{$t("field.notes")}</Label>
+			<Input id="expense-notes" bind:value={form.notes} placeholder={$t("expenses.notesPlaceholder")} />
 		</div>
 	{/snippet}
 </EntityDialog>
