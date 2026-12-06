@@ -1,9 +1,15 @@
 # Test conventions
 
-Which level a test belongs to, and what each level may not do. Part of this page
-is enforced by `tests/unit/test-conventions.test.ts` — a rule marked ⚙ is checked
-in `npm test`, and the four allowlists those checks carry may only shrink (see the
-last section).
+Which level a test belongs to, and what each level may not do.
+
+Almost all of this is a **review** rule, and that is deliberate. One rule is
+checked by a test (`⚙`): the test ids the suite addresses must still be rendered
+by `src/`, because a machine knows that and a reviewer does not. The rest — no
+sleeps, no backend stubs, no geometry, per-test tenants — is not mechanised here:
+a text scan for those is bypassed by a single helper (`wait()` wrapping
+`waitForTimeout`), goes quietly wrong when a file moves, and needs an allowlist
+that then needs its own maintenance. Brittle enforcement is worse than a clear
+rule, so those are argued in review.
 
 The goal is not tidiness. A rule asserted at the lowest level that can decide it
 is faster, fails with a better message, and survives a refactor of the UI; a rule
@@ -52,7 +58,7 @@ it adds two minutes of flake surface.
 - A test that scans source files must state the invariant it protects in a comment
   at the top, because the failure message alone reads like a style complaint.
 
-## Integration rules ⚙
+## Integration rules
 
 - Never `import` from `@playwright/test`.
 - Every fixture is inserted through PostgREST or SQL; nothing depends on a UI flow.
@@ -67,7 +73,7 @@ it adds two minutes of flake surface.
 
 1. **One tenant per test, never shared.** Use the `own` fixture from
    `e2e/support/fixtures.ts`; it creates the account and workspace and disposes of
-   it afterwards. A test that reads `from("memberships")` is reaching around it. ⚙
+   it afterwards. A test that reads `from("memberships")` is reaching around it.
 2. **Seed what the test is not asserting.** `seedRoom`, `seedRenter`, `seedFixtures`
    insert through PostgREST (~0.1 s). The form path is kept for the CRUD journeys
    and for the dialog under test. Review-only: which rows a test may seed is a
@@ -79,7 +85,7 @@ it adds two minutes of flake surface.
    names the UTC day and fails on a developer's morning run.
 5. **A guest spec must be declared as one.** `signup.spec.ts` deliberately brings no
    session; it is the only spec allowed to import `test` from `@playwright/test`
-   directly. ⚙
+   directly.
 
 ### Locators
 
@@ -108,7 +114,7 @@ Tiered on purpose — the cheaper selector is also the accessibility assertion.
 - Wait for a **consequence**: `page.waitForResponse(.../rpc/...)`, `toHaveCount`,
   `toHaveURL`, `toHaveAttribute`, or a poll on the database.
 - **Never** `page.waitForTimeout`. A sleep that "usually works" is the flake you
-  cannot reproduce. ⚙
+  cannot reproduce.
 - No manual retry loop around a click. If an action needs five attempts, the page
   is not ready — fix the readiness signal (see `waitForHydratedForm`).
 
@@ -116,28 +122,11 @@ Tiered on purpose — the cheaper selector is also the accessibility assertion.
 
 | Pattern | Why | Where it lives instead |
 |---|---|---|
-| `page.waitForTimeout` | sleeps race the app | `waitForResponse`, polled `expect` ⚙ |
-| `page.route` on `**/rest/v1/**` or `**/rpc/**` | mocks the backend the suite exists to trust | integration, or seed a real row ⚙ |
-| `getBoundingClientRect` / `boundingBox` arithmetic | geometry is a visual concern and the flakiest assertion there is | a visual test, or a unit test of the layout function ⚙ |
-| `test.only` | shrinks CI to one test and still goes green | `forbidOnly` in CI already, `test.skip` with a reason if truly blocked ⚙ |
+| `page.waitForTimeout` | sleeps race the app | `waitForResponse`, polled `expect` |
+| `page.route` on `**/rest/v1/**` or `**/rpc/**` | mocks the backend the suite exists to trust | integration, or seed a real row |
+| `getBoundingClientRect` / `boundingBox` arithmetic | geometry is a visual concern and the flakiest assertion there is | a visual test, or a unit test of the layout function |
+| `test.only` | shrinks CI to one test and still goes green | `forbidOnly` in CI already, `test.skip` with a reason if truly blocked |
 | state left for the next test | order dependence; `--retries` then runs against its own leftovers | the per-test tenant |
-
-## Allowlists may only shrink ⚙
-
-`test-conventions.test.ts` carries four allowlists for debt that predates this
-page. Each entry needs a reason on the line above it.
-
-The list is **exact, not maximum**: the test fails both when a new file starts
-violating a rule and when an entry no longer violates it. Paying the debt is a
-one-line delete, and forgetting to delete it fails too — so the list can never
-grow by accident and can never quietly outlive the code it excuses.
-
-Entries are keyed by file name, which holds only while `e2e/` stays flat; the test
-fails if two files would share a key. What each rule scans is also fixed, so a
-helper cannot hide a violation: sleeps, geometry and backend stubs are checked
-across all of `e2e/**`, while the fixture, tenant and locator rules are checked on
-`*.spec.ts` (`e2e/support/global-setup.ts` resolves tenants on purpose — it has no
-per-test fixture to borrow).
 
 ## Current debt
 
