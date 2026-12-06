@@ -29,3 +29,7 @@ playwright-report/
 # Local screenshot artifacts
 .screens-main/
 docs/screenshots/
+
+# Regenerable UX review artifacts (ux-flow / ux-walker skill output)
+docs/ux-flow/
+docs/ux-paths/
