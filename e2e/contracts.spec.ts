@@ -173,12 +173,20 @@ test("check-in prefills workspace policy and keeps a per-contract override", asy
 
 	const { data: renterRow, error: renterErr } = await c.from("renters").select("id").eq("name", renter).single();
 	expect(renterErr).toBeNull();
-	const { data: contract, error: contractErr } = await c
-		.from("contracts")
-		.select("grace_days, late_fee_per_period")
-		.eq("renter_id", renterRow!.id)
-		.single();
-	expect(contractErr).toBeNull();
-	expect(contract?.grace_days).toBe(2);
-	expect(Number(contract?.late_fee_per_period)).toBe(10000);
+	// The dialog writes the contract, so the row is visible to PostgREST a moment
+	// after the click, not in the same tick. Poll the read-back: a `.single()` on a
+	// row that does not exist yet returns an error, which is what flaked here (#269).
+	await expect
+		.poll(
+			async () => {
+				const { data } = await c
+					.from("contracts")
+					.select("grace_days, late_fee_per_period")
+					.eq("renter_id", renterRow!.id)
+					.maybeSingle();
+				return data ? [data.grace_days, Number(data.late_fee_per_period)] : null;
+			},
+			{ timeout: 10_000 },
+		)
+		.toEqual([2, 10000]);
 });
