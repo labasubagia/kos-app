@@ -69,7 +69,8 @@ it adds two minutes of flake surface.
    it afterwards. A test that reads `from("memberships")` is reaching around it. ⚙
 2. **Seed what the test is not asserting.** `seedRoom`, `seedRenter`, `seedFixtures`
    insert through PostgREST (~0.1 s). The form path is kept for the CRUD journeys
-   and for the dialog under test. ⚙
+   and for the dialog under test. Review-only: which rows a test may seed is a
+   judgement call, so no test can check it.
 3. **Every row a test creates carries a unique name** from `uniqueName()`; a fixed
    name collides with a retry or with a parallel worker.
 4. **Dates come from `tests/support/dates.ts`** (`isoDate`, `isoPeriod`, `monthDate`,
@@ -88,12 +89,15 @@ Tiered on purpose — the cheaper selector is also the accessibility assertion.
 2. **`data-testid`** only where no stable role or name exists: tables
    (`[data-testid=bills-table]`), dialog slots (`[data-slot=contract-info-card]`),
    numeric outputs (`[data-testid=cashflow-balance]`), state attributes
-   (`data-bar-state`). ⚙
+   (`data-bar-state`). Review-only: that a `data-testid` was the right choice here
+   is a judgement call.
 3. **Never**: a CSS class, `nth-child`, XPath outside `e2e/support/harness.ts`, or
    a success toast as proof a write happened — the toast auto-dismisses and its
    copy changes. Wait for the RPC response or the durable row instead.
 4. Every `data-testid` a spec references must exist in `src/`. A dead test id is a
-   test that will fail for the wrong reason after a rename. ⚙
+   test that will fail for the wrong reason after a rename. The id is also required
+   to be a literal: an interpolated `data-testid={…}` cannot be checked and looks
+   covered when it is not. ⚙
 
 ### Waiting
 
@@ -109,10 +113,10 @@ Tiered on purpose — the cheaper selector is also the accessibility assertion.
 | Pattern | Why | Where it lives instead |
 |---|---|---|
 | `page.waitForTimeout` | sleeps race the app | `waitForResponse`, polled `expect` ⚙ |
-| `page.route` on `**/rest/v1/**` | mocks the backend the suite exists to trust | integration, or seed a real row ⚙ |
+| `page.route` on `**/rest/v1/**` or `**/rpc/**` | mocks the backend the suite exists to trust | integration, or seed a real row ⚙ |
 | `getBoundingClientRect` / `boundingBox` arithmetic | geometry is a visual concern and the flakiest assertion there is | a visual test, or a unit test of the layout function ⚙ |
 | `test.only` | shrinks CI to one test and still goes green | `forbidOnly` in CI already, `test.skip` with a reason if truly blocked ⚙ |
-| state left for the next test | order dependence; `--retries` then runs against its own leftovers | the per-test tenant ⚙ |
+| state left for the next test | order dependence; `--retries` then runs against its own leftovers | the per-test tenant |
 
 ## Allowlists may only shrink ⚙
 
@@ -123,6 +127,13 @@ The list is **exact, not maximum**: the test fails both when a new file starts
 violating a rule and when an entry no longer violates it. Paying the debt is a
 one-line delete, and forgetting to delete it fails too — so the list can never
 grow by accident and can never quietly outlive the code it excuses.
+
+Entries are keyed by file name, which holds only while `e2e/` stays flat; the test
+fails if two files would share a key. What each rule scans is also fixed, so a
+helper cannot hide a violation: sleeps, geometry and backend stubs are checked
+across all of `e2e/**`, while the fixture, tenant and locator rules are checked on
+`*.spec.ts` (`e2e/support/global-setup.ts` resolves tenants on purpose — it has no
+per-test fixture to borrow).
 
 ## Current debt
 
