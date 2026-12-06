@@ -151,6 +151,15 @@ reason so a reader does not "fix" it back:
   skipped, and the list is re-scanned only because the bills page's second footer
   appears late — never to redo a click. If a background list refetch closes the
   popover under the cursor, the spec fails and names the defect.
+- **Denial tests assert that an error came back, not which one.**
+  `expect(error, "B writing into tenant A must be rejected").not.toBeNull()` is the
+  shape used across `tests/integration/`: PostgREST's text differs between an RLS
+  refusal (`new row violates row-level security policy`), a missing grant, and an
+  RPC's own `raise exception`, so pinning the string couples the suite to a server
+  message. A transport failure cannot pass in its place — every one of these tests
+  has already run successful queries against the same client in the same test. If a
+  stronger check is ever wanted, assert the **code** (`42501`, `P0001`) rather than
+  the prose.
 
 ## Running
 
