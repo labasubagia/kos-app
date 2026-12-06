@@ -130,8 +130,12 @@ Tiered on purpose — the cheaper selector is also the accessibility assertion.
 
 ## Current debt
 
-- `e2e/timeline.spec.ts`, `e2e/finance.spec.ts` — geometry assertions
-  (`boundingBox`) that belong to a visual test.
+- `e2e/timeline.spec.ts`, `e2e/finance.spec.ts` — the pixel assertions left: the
+  month columns against the lane width, and finance's control heights plus its
+  chart hover box. Widths and heights are layout, so replacing them needs a visual
+  test. The timeline's date mapping is not among them: it is `todayPct()` in
+  `tests/unit/timeline.test.ts`, and the spec only checks that the page applies a
+  fraction of the lane.
 - `e2e/signup.spec.ts` — imports `test` from `@playwright/test` because it is the
   one spec that must start signed out.
 - `e2e/support/helpers.ts` — `uiLogin` retries the whole sign-in five times and
