@@ -16,14 +16,16 @@
 		X,
 		ChartLine,
 		UserCog,
+		EllipsisVertical,
 		LogOut,
 	} from "@lucide/svelte";
 	import { resolve } from "$app/paths";
+	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
 	import { t } from "svelte-i18n";
 	import { tenant, user, businessToday, requireAuth, refresh, signOut } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button";
-	import * as Tooltip from "$lib/components/ui/tooltip";
+	import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
 	import ThemeSwitcher from "$lib/components/theme-switcher.svelte";
 	import LanguageSwitcher from "$lib/components/language-switcher.svelte";
 	import { Avatar, AvatarFallback } from "$lib/components/ui/avatar";
@@ -271,38 +273,48 @@
 		</nav>
 		<Separator.Root />
 		<div class="p-3">
-			<div class="flex items-center gap-3">
-				<Avatar class="h-9 w-9">
-					<AvatarFallback>{initials($user?.email)}</AvatarFallback>
-				</Avatar>
-				<div class="min-w-0 flex-1">
-					<p class="truncate text-sm font-medium">{$user?.email}</p>
-				</div>
-			</div>
-			<!-- The footer controls share one quiet icon row under the account:
-			     workspace preferences on the left, the account action on the right. -->
-			<div class="mt-2 flex items-center gap-1">
-				<LanguageSwitcher />
-				<ThemeSwitcher />
-				<span class="flex-1" aria-hidden="true"></span>
-				<Tooltip.Root>
-					<Tooltip.Trigger>
-						{#snippet child({ props })}
-							<Button
-								{...props}
-								variant="ghost"
-								size="icon-sm"
-								class="text-muted-foreground hover:text-foreground"
-								aria-label={$t("app.signOut")}
-								onclick={handleSignOut}
+			<!-- The account: one row — avatar, email and a kebab that opens the
+			     account menu above it (profile, language, theme, sign out). -->
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>
+					{#snippet child({ props })}
+						<button
+							{...props}
+							type="button"
+							data-testid="sidebar-account-menu"
+							aria-label={$t("app.accountMenu")}
+							class="flex w-full items-center gap-3 rounded-md px-1 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+						>
+							<Avatar class="h-9 w-9">
+								<AvatarFallback>{initials($user?.email)}</AvatarFallback>
+							</Avatar>
+							<span class="min-w-0 flex-1 truncate text-sm font-medium">{$user?.email}</span>
+							<!-- The hover highlight covers the kebab alone: the row is the trigger,
+							     but lighting up email and avatar too read as two targets. -->
+							<span
+								class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
 							>
-								<LogOut class="h-4 w-4" />
-							</Button>
-						{/snippet}
-					</Tooltip.Trigger>
-					<Tooltip.Content>{$t("app.signOut")}</Tooltip.Content>
-				</Tooltip.Root>
-			</div>
+								<EllipsisVertical class="h-4 w-4" />
+							</span>
+						</button>
+					{/snippet}
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content side="top" align="start" class="w-56">
+					<LanguageSwitcher variant="menu" />
+					<ThemeSwitcher variant="menu" />
+					<DropdownMenu.Separator />
+					<DropdownMenu.Item
+						variant="destructive"
+						onclick={() => {
+							closeMobileSidebar();
+							handleSignOut();
+						}}
+					>
+						<LogOut class="h-4 w-4" />
+						{$t("app.signOut")}
+					</DropdownMenu.Item>
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
 		</div>
 	</aside>
 	<div class="flex min-w-0 flex-1 flex-col lg:pl-64">

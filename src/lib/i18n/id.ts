@@ -15,6 +15,7 @@ export const id: Messages = {
 		openMenu: "Buka menu",
 		closeMenu: "Tutup menu",
 		signOut: "Keluar",
+		accountMenu: "Menu akun",
 		loading: "Memuat…",
 		redirecting: "Mengalihkan…",
 		nav: {
@@ -50,7 +51,6 @@ export const id: Messages = {
 		system: "Sistem",
 		light: "Terang",
 		dark: "Gelap",
-		rowAria: "Tema: {name}",
 	},
 	language: {
 		label: "Bahasa",

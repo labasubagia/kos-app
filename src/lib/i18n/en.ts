@@ -12,6 +12,7 @@ export const en = {
 		openMenu: "Open menu",
 		closeMenu: "Close menu",
 		signOut: "Sign out",
+		accountMenu: "Account menu",
 		loading: "Loading…",
 		redirecting: "Redirecting…",
 		nav: {
@@ -47,7 +48,6 @@ export const en = {
 		system: "System",
 		light: "Light",
 		dark: "Dark",
-		rowAria: "Theme: {name}",
 	},
 	language: {
 		label: "Language",
