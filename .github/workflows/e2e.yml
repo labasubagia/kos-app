@@ -4,12 +4,13 @@ on:
   pull_request:
     # `labeled` so the `e2e-debug` label re-runs with API logging on. There is no
     # smoke/full choice: every run is the whole suite.
+    #
+    # There is no `paths-ignore` on purpose. A workflow filtered out by path keeps
+    # its checks "Pending" forever, and `e2e` is a required check, so a docs-only
+    # PR could never merge (#259, #262). The workflow always starts; the `changes`
+    # job below decides whether the suite is worth running, and a job skipped by
+    # `if` reports "Success", which is what branch protection wants.
     types: [opened, synchronize, reopened, ready_for_review, labeled]
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - ".github/ISSUE_TEMPLATE/**"
-      - "supabase/seed-demo.mjs"
   # A push to main is what deploys; it must pass the same suite the PR did, so a
   # regression merged through an administrative bypass is still caught on main.
   push:
@@ -49,6 +50,49 @@ permissions:
   contents: read
 
 jobs:
+  # Answers "does this event need the suite?" for the `e2e` job. Kept separate and
+  # cheap — a checkout plus one git diff — so the required check always has a
+  # verdict to report instead of never being created.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      needed: ${{ steps.diff.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The PR base commit is not in a shallow clone, so `git diff base...head`
+          # would fail.
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          # Only a PR can be docs-only. A push to main, the merge queue, the nightly
+          # and a manual run always get the whole suite.
+          if [ "$EVENT" != "pull_request" ] || [ -z "$BASE_SHA" ] || [ -z "$HEAD_SHA" ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The same paths `push: main` still filters with `paths-ignore`, applied by
+          # hand here so the workflow itself is never filtered out of existence.
+          changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" \
+            | grep -vE '\.md$|^docs/|^\.github/ISSUE_TEMPLATE/|^supabase/seed-demo\.mjs$' || true)
+          if [ -n "$changed" ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Docs-only change"
+              echo
+              echo "No file outside \`**/*.md\`, \`docs/\`, \`.github/ISSUE_TEMPLATE/\` or \`supabase/seed-demo.mjs\` changed, so the suite is skipped."
+              echo "The \`e2e\` job reports success because branch protection only needs a verdict."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   # Full history, not a diff: a credential that landed long before this commit
   # still has to fail the nightly. `check (24)` covers the PR range, push to main
   # and manual runs; this is the scheduled counterpart.
@@ -70,18 +114,23 @@ jobs:
       - run: sh scripts/scan-secrets.sh
 
   e2e:
+    needs: changes
     runs-on: ubuntu-latest
     # compose adds the stack and the in-container build on top of the suite: ~2 min
     # of prep (cold `up`, image load) plus ~2 min of tests plus ~1 min of vitest.
     timeout-minutes: 20
-    # Drafts and doc-only changes are covered by the `check` job; nothing runs
-    # until the PR is actually reviewable. Of the labels, only `e2e-debug` asks
-    # for a run — any other label change is noise.
+    # Two gates. `changes` keeps a docs-only PR from spending 3.5 minutes on a suite
+    # it cannot affect — the skipped job still reports "Success", which is what the
+    # required check needs. The second gate keeps drafts and label noise quiet.
+    #
+    # Fail closed: if the `changes` job did not succeed (a checkout or git failure),
+    # run the suite anyway rather than letting a skipped job stand in for a verdict.
     if: |
-      github.event_name != 'pull_request' ||
-      (github.event.pull_request.draft == false &&
-       (github.event.action != 'labeled' ||
-        github.event.label.name == 'e2e-debug'))
+      (needs.changes.result != 'success' || needs.changes.outputs.needed == 'true') &&
+      (github.event_name != 'pull_request' ||
+       (github.event.pull_request.draft == false &&
+        (github.event.action != 'labeled' ||
+         github.event.label.name == 'e2e-debug')))
     env:
       # One engine for every compose call in scripts/compose.sh.
       COMPOSE_ENGINE: docker
