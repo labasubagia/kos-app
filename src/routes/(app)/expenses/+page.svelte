@@ -334,12 +334,19 @@
 		{/snippet}
 		{#snippet fields()}
 			<div>
-				<Label class="text-sm font-medium">{$t("field.month")}</Label>
-				<MonthFilter bind:value={month} onchange={() => list.resetPage()} allowAll={true} class="w-full" />
+				<Label for="expense-filter-month" class="text-sm font-medium">{$t("field.month")}</Label>
+				<MonthFilter
+					id="expense-filter-month"
+					bind:value={month}
+					onchange={() => list.resetPage()}
+					allowAll={true}
+					class="w-full"
+				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("field.category")}</Label>
+				<Label for="expense-filter-category" class="text-sm font-medium">{$t("field.category")}</Label>
 				<FilterCombobox
+					id="expense-filter-category"
 					bind:value={filterCategory}
 					items={[
 						{ value: "", label: $t("expenses.allCategories") },
@@ -349,8 +356,9 @@
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("field.location")}</Label>
+				<Label for="expense-filter-location" class="text-sm font-medium">{$t("field.location")}</Label>
 				<FilterCombobox
+					id="expense-filter-location"
 					bind:value={filterLocation}
 					items={[
 						{ value: "", label: $t("common.allLocations") },
@@ -360,8 +368,9 @@
 				/>
 			</div>
 			<div>
-				<Label class="text-sm font-medium">{$t("field.building")}</Label>
+				<Label for="expense-filter-building" class="text-sm font-medium">{$t("field.building")}</Label>
 				<FilterCombobox
+					id="expense-filter-building"
 					bind:value={filterBuilding}
 					items={[
 						{ value: "", label: $t("common.allBuildings") },

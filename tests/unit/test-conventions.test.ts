@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 
 const E2E = "e2e";
 const SRC = "src";
+const UI_PRIMITIVES = "src/lib/components/ui/";
 
 function files(root: string, suffix: string): string[] {
 	return readdirSync(root, { recursive: true, encoding: "utf8" })
@@ -41,6 +42,24 @@ function referencedTestIds(): string[] {
 	for (const match of suite.matchAll(/data-testid=(?:"|\[)?"?([^"'\]\s]+)/g)) ids.add(match[1]);
 	return [...ids].toSorted();
 }
+
+describe("labels", () => {
+	it("associate every label with its control", () => {
+		// A `<Label>` without `for=` is invisible to a screen reader and does not focus
+		// its control when clicked; it is also how the expense dialog's amount and notes
+		// fields stayed unlabelled while the e2e helper kept clicking them by DOM
+		// proximity (#317). Generated shadcn primitives are exempt: they are not ours to
+		// edit, and none of them renders a label.
+		const offenders: string[] = [];
+		for (const file of files(SRC, ".svelte")) {
+			if (file.startsWith(UI_PRIMITIVES)) continue;
+			for (const match of read(file).matchAll(/<Label(?=[\s.>])([^>]*)>/g)) {
+				if (!match[1].includes("for=")) offenders.push(file);
+			}
+		}
+		expect(offenders.toSorted(), "give the label a for= id and the control that id").toEqual([]);
+	});
+});
 
 describe("e2e test ids", () => {
 	it("spells them literally", () => {
