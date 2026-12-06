@@ -17,7 +17,7 @@
 <!-- How was this verified? -->
 - [ ] Ran `svelte-check`
 - [ ] Ran lint
-- [ ] Manual test on staging (Netlify preview)
+- [ ] Manual test against the local stack (the Netlify preview is off while its free plan is exhausted)
 - [ ] End-to-end flow verified (check-in → bill → pay → check-out)
 
 ## Database / Migrations

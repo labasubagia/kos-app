@@ -31,8 +31,8 @@ PostgreSQL schema (Supabase). **Multi-tenant (SaaS)**: each user belongs to exac
   role (`20260101000034_memberships_one_per_user.sql`), which subsumes the
   earlier partial `memberships_single_owner_idx` — plus a guard in
   `invite_member` that names the workspace the invitee already belongs to. The
-  rule and why it is one row, not a role check, are in
-  `docs/08-tenancy-one-workspace-per-user.md`.
+  rule, its rationale and its reopen criteria are in `docs/02-business-rules.md`
+  → *Workspace model*.
 - **A tenant always keeps at least one owner**: the `memberships_guard_last_owner`
   trigger rejects deleting, demoting or moving the last owner
   (`20260101000026_memberships_last_owner_guard.sql`). The UI also hides
@@ -156,8 +156,7 @@ erDiagram
 ## List views (paged lists)
 The list pages filter, sort and page in PostgREST, so they read flat read-only
 views instead of joining through `bills → contracts → rooms → buildings →
-locations` (see `supabase/migrations/20260101000015_list_views.sql` and
-`docs/07-list-filter-sort-server-side.md`):
+locations` (see `supabase/migrations/20260101000015_list_views.sql`):
 
 - `v_locations_list`, `v_buildings_list`, `v_rooms_list` — hierarchy names and
   child counts. `v_locations_list` carries `building_count`, `room_count`,

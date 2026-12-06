@@ -8,7 +8,7 @@ Multi-tenant SaaS web app for boarding-house (kos) management. Static SvelteKit 
 
 ## Tech Stack
 
-SvelteKit 3 + Svelte 5 runes, Tailwind v4, shadcn-svelte (bits-ui), Supabase JS, `svelte-sonner` toasts, adapter-static → GitHub Pages (prod) / Netlify (staging).
+SvelteKit 3 + Svelte 5 runes, Tailwind v4, shadcn-svelte (bits-ui), Supabase JS, `svelte-sonner` toasts, adapter-static → GitHub Pages (prod, live) / Netlify (staging + PR previews, currently disabled).
 
 ## User Roles
 

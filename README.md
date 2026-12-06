@@ -136,8 +136,9 @@ server's cold dependency scan measured 1.6 m on the heaviest spec (#211).
 
 ## Deploy
 
-- Staging: Netlify (`netlify.toml`)
-- Production: GitHub Pages
+- Staging: Netlify (`netlify.toml`) — currently disabled (free plan exhausted), so no preview URL per PR;
+  test against the local stack instead
+- Production: GitHub Pages (live, deployed from `main`)
 
 ## Docs
 
