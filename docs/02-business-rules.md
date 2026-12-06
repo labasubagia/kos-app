@@ -88,6 +88,14 @@ Must be ≥ 0; if negative, the renter covers the remainder.
 `check (end_date > start_date)` as the last line of defence). The check-out date is
 stamped with `business_today()`, the same clock the arrears and the refund use.
 
+**Extending only moves an end date forward.** `extend_contract` refuses a date that
+is not after the stay's start (a same-day or earlier date is the same sentence as
+check-out), and — when an end date already exists — one that is not after the
+current end. An open-ended stay has no current end, so any date after its start
+sets one; the previous version compared against `NULL`, accepted even a date before
+the start, and left `check (end_date > start_date)` to answer with a constraint
+violation.
+
 ## Reports
 - **Occupancy** = occupied rooms ÷ total rooms. The Locations and Buildings lists
   show their own occupancy percentage (with the `occupied/total` room counts)
