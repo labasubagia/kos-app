@@ -842,15 +842,16 @@
 						<DatePicker id="ci-end" bind:value={ciEnd} placeholder={$t("contracts.selectEndDate")} />
 					</div>
 				</div>
-				{#if !ciTermsOpen}
-					<div class="flex items-center justify-between gap-2 rounded border p-3 text-sm">
-						<span
-							>{$t("contracts.rentDepositSummary", {
+				<!-- The rent/deposit and grace/fee boxes share one shape: a bordered
+				     summary row with an edit icon that flips to a check while the
+				     fields are open, and the fields render inside the box. -->
+				<div class="rounded border p-3 text-sm">
+					<div class="flex items-center justify-between gap-2">
+						<span>
+							{$t("contracts.rentDepositSummary", {
 								values: { rent: idr(ciRent ?? 0), deposit: idr(ciDeposit ?? 0) },
-							})}</span
-						>
-						<!-- A bordered icon button, not bare text: at first open this read as
-						     plain copy, not a control. The tooltip carries the label. -->
+							})}
+						</span>
 						<Tooltip.Root>
 							<Tooltip.Trigger>
 								{#snippet child({ props })}
@@ -858,39 +859,41 @@
 										{...props}
 										variant="outline"
 										size="icon-sm"
-										aria-label={$t("contracts.changeRentDeposit")}
-										onclick={() => (ciTermsOpen = true)}
+										aria-label={$t(ciTermsOpen ? "contracts.doneEditingTerms" : "contracts.changeRentDeposit")}
+										onclick={() => (ciTermsOpen = !ciTermsOpen)}
 									>
-										<Pencil class="h-4 w-4" />
+										{#if ciTermsOpen}
+											<Check class="h-4 w-4" />
+										{:else}
+											<Pencil class="h-4 w-4" />
+										{/if}
 									</Button>
 								{/snippet}
 							</Tooltip.Trigger>
-							<Tooltip.Content>{$t("contracts.changeRentDeposit")}</Tooltip.Content>
+							<Tooltip.Content>
+								{$t(ciTermsOpen ? "contracts.doneEditingTerms" : "contracts.changeRentDeposit")}
+							</Tooltip.Content>
 						</Tooltip.Root>
 					</div>
-				{:else}
-					<div class="grid grid-cols-2 gap-4">
-						<div class="grid content-start gap-2">
-							<Label for="ci-rent">{$t("contracts.monthlyRentIdr")}</Label>
-							<Input.Root id="ci-rent" type="number" min="0" bind:value={ciRent} placeholder="0" />
+					{#if ciTermsOpen}
+						<div class="mt-3 grid grid-cols-2 gap-4">
+							<div class="grid content-start gap-2">
+								<Label for="ci-rent">{$t("contracts.monthlyRentIdr")}</Label>
+								<Input.Root id="ci-rent" type="number" min="0" bind:value={ciRent} placeholder="0" />
+							</div>
+							<div class="grid content-start gap-2">
+								<Label for="ci-deposit">{$t("contracts.depositIdr")}</Label>
+								<Input.Root id="ci-deposit" type="number" min="0" bind:value={ciDeposit} placeholder="0" />
+							</div>
 						</div>
-						<div class="grid content-start gap-2">
-							<Label for="ci-deposit">{$t("contracts.depositIdr")}</Label>
-							<Input.Root id="ci-deposit" type="number" min="0" bind:value={ciDeposit} placeholder="0" />
-						</div>
-					</div>
-					<Button variant="outline" size="sm" class="self-start gap-1.5" onclick={() => (ciTermsOpen = false)}>
-						<Check class="h-4 w-4" />
-						{$t("contracts.doneEditingTerms")}
-					</Button>
-				{/if}
+					{/if}
+				</div>
 				<div class="rounded border p-3 text-sm">
 					<div class="flex items-center justify-between gap-2">
 						<span>
 							{$t("contracts.graceSummary", { values: { days: ciGrace, fee: idr(Number(ciLateFee ?? 0)) } })}
 						</span>
-						<!-- Same treatment as the rent/deposit edit: an icon that reads as a
-						     button, flipping to a check while the fields are open. -->
+						<!-- Same edit icon and behaviour as the rent/deposit box above. -->
 						<Tooltip.Root>
 							<Tooltip.Trigger>
 								{#snippet child({ props })}
@@ -904,7 +907,7 @@
 										{#if ciPolicyOpen}
 											<Check class="h-4 w-4" />
 										{:else}
-											<SlidersHorizontal class="h-4 w-4" />
+											<Pencil class="h-4 w-4" />
 										{/if}
 									</Button>
 								{/snippet}

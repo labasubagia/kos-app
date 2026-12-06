@@ -4,7 +4,6 @@
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { Button } from "$lib/components/ui/button/index.js";
-	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 	import { moveSort, addSort, removeSort, toggleSortDir, clearSorts, type SortDir, type SortState } from "$lib/sorting";
 
 	interface SortOption {
@@ -21,43 +20,25 @@
 		sorts: SortState<string>[];
 		options: SortOption[];
 	} = $props();
-
-	// The sort tooltip and its popover share the trigger button; both are
-	// controlled so one layer closes before the other opens (see the markup).
-	let tipOpen = $state(false);
-	let menuOpen = $state(false);
 </script>
 
 <Popover>
 	<PopoverTrigger>
-		{#snippet child({ props: popoverProps })}
-			<Tooltip.Root>
-				<Tooltip.Trigger>
-					{#snippet child({ props: tooltipProps })}
-						<!-- Icon-only with a hover tooltip, like the row actions; the
-						     active sort count rides as a small superscript badge. The
-						     popover trigger owns the click, so its props spread last. -->
-						<Button
-							variant="outline"
-							size="icon-sm"
-							{...tooltipProps}
-							{...popoverProps}
-							class="relative"
-							aria-label={$t("list.sort.button")}
-						>
-							<ArrowUpDown class="h-4 w-4" />
-							{#if sorts.length > 0}
-								<Badge variant="secondary" class="absolute -top-1 -right-1 h-4 min-w-4 px-1 text-[10px] leading-none">
-									{sorts.length}
-								</Badge>
-							{/if}
-						</Button>
-					{/snippet}
-				</Tooltip.Trigger>
-				{#if !menuOpen}
-					<Tooltip.Content>{$t("list.sort.button")}</Tooltip.Content>
+		{#snippet child({ props })}
+			<!-- Icon-only, matching the filter and columns triggers; the active
+			     sort count rides as a superscript badge with a primary border, the
+			     same blue the active nav item wears. -->
+			<Button variant="outline" size="icon-sm" {...props} class="relative" aria-label={$t("list.sort.button")}>
+				<ArrowUpDown class="h-4 w-4" />
+				{#if sorts.length > 0}
+					<Badge
+						variant="secondary"
+						class="absolute -top-1 -right-1 h-4 min-w-4 border border-primary px-1 text-[10px] leading-none"
+					>
+						{sorts.length}
+					</Badge>
 				{/if}
-			</Tooltip.Root>
+			</Button>
 		{/snippet}
 	</PopoverTrigger>
 	<PopoverContent class="w-80 p-4" side="bottom" align="end">

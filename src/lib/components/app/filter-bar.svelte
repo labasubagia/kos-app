@@ -5,7 +5,6 @@
 	// active filter count; only the shell moves here.
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { Button } from "$lib/components/ui/button/index.js";
-	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 	import { Label } from "$lib/components/ui/label/index.js";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { Filter, Search, X } from "@lucide/svelte";
@@ -49,11 +48,6 @@
 		/** Right-hand side controls, e.g. the "Add …" button. */
 		actions: Snippet;
 	} = $props();
-
-	// The filter tooltip and its popover share the trigger button; both are
-	// controlled so one layer closes before the other opens (see the markup).
-	let filterTipOpen = $state(false);
-	let filterMenuOpen = $state(false);
 </script>
 
 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -75,35 +69,28 @@
 		{/if}
 
 		{#if fields}
-			<!-- Tooltip and popover share one trigger, so both are controlled: the
-			     tooltip is suppressed while the popover is open and closed on click,
-			     otherwise the two layers stack and fight over the same hover. -->
-			<Popover bind:open={filterMenuOpen} onOpenChange={() => (filterTipOpen = false)}>
+			<Popover>
 				<PopoverTrigger>
-					{#snippet child({ props: popoverProps })}
-						<Tooltip.Root bind:open={filterTipOpen}>
-							<Tooltip.Trigger>
-								{#snippet child({ props: tooltipProps })}
-									<Button {...tooltipProps} {...popoverProps} class="relative" aria-label={$t("list.filter")}>
-										<Filter class="h-4 w-4" />
-										{#if activeFilters && activeCount > 0}
-											<Badge
-												variant="secondary"
-												class="absolute -top-1 -right-1 h-4 min-w-4 px-1 text-[10px] leading-none"
-											>
-												{activeCount}
-											</Badge>
-										{/if}
-									</Button>
-								{/snippet}
-							</Tooltip.Trigger>
-							{#if !filterMenuOpen}
-								<Tooltip.Content>{$t("list.filter")}</Tooltip.Content>
+					{#snippet child({ props })}
+						<!-- Icon-only, matching the sort and columns triggers; the active
+						     count rides as a superscript badge with a primary border, the
+						     same blue the active nav item wears. -->
+						<Button variant="outline" size="icon-sm" {...props} class="relative" aria-label={$t("list.filter")}>
+							<Filter class="h-4 w-4" />
+							{#if activeFilters && activeCount > 0}
+								<Badge
+									variant="secondary"
+									class="absolute -top-1 -right-1 h-4 min-w-4 border border-primary px-1 text-[10px] leading-none"
+								>
+									{activeCount}
+								</Badge>
 							{/if}
-						</Tooltip.Root>
+						</Button>
 					{/snippet}
 				</PopoverTrigger>
 				<PopoverContent class="w-80 p-4" side="bottom" align="end">
+					<!-- The panel carries a small title, like the sort and columns menus. -->
+					<p class="px-2 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{$t("list.filter")}</p>
 					<div class="space-y-4">
 						{@render fields()}
 					</div>
