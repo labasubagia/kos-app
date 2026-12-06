@@ -112,8 +112,10 @@ export async function uiLogin(page: Page, email: string, password: string): Prom
 	await waitForHydratedForm(page);
 	await warmAuthPath(page);
 
-	await typeInto(page.locator('input[type="email"]'), email);
-	await typeInto(page.locator('input[type="password"]'), password);
+	// Labels, not `input[type=...]`: the control a person names is also the one the
+	// screen reader announces, so a login form without its labels fails here.
+	await typeInto(page.getByLabel("Email"), email);
+	await typeInto(page.getByLabel("Password"), password);
 	await page.getByRole("button", { name: "Sign in" }).click();
 	// Generous on purpose: a wrong password must still fail here rather than be
 	// retried into a pass.
