@@ -71,11 +71,6 @@ export function totalRows(counts: TenantRowCounts): number {
 	return TENANT_TABLES.reduce((sum, t) => sum + counts[t], 0);
 }
 
-/** `payments=3, bills=0, …` — one line for logs. */
-export function formatCounts(counts: TenantRowCounts): string {
-	return TENANT_TABLES.map((t) => `${t}=${counts[t]}`).join(", ");
-}
-
 /**
  * Delete every row of `tenantId` in FK order. Throws on the first failing table —
  * the previous best-effort cleanup dropped Supabase errors and hid residue.
