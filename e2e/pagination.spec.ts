@@ -7,13 +7,29 @@
 // `clampPage`). What is left here is what only a browser and a real PostgREST can
 // show: the Range the client sends returns the slice the footer claims, and the
 // page hands the newest request its own page and size.
-import { test, expect } from "./support/fixtures";
+import { test, expect, type Page } from "./support/fixtures";
 import { gotoApp } from "./support/helpers";
 import { ensureCreds, uniqueName } from "./support/harness";
 
 ensureCreds();
 
 const RENTERS = 12;
+
+/**
+ * Set the name filter and wait for the list request it triggers.
+ *
+ * `fill` fires one input event, so the 300 ms debounce schedules exactly one load.
+ * Typing per keystroke restarts it, and the last of those loads lands *after* the
+ * next click — resetting the page under it, which is what made this spec fail in
+ * CI while passing locally (the click lost the race).
+ */
+async function filterByName(page: Page, term: string): Promise<void> {
+	const answered = page.waitForResponse((r) => r.url().includes("v_renters_list") && r.request().method() === "GET", {
+		timeout: 30_000,
+	});
+	await page.locator("#filter-name").fill(term);
+	await answered;
+}
 
 test("a paged list moves its window, follows the page size and resets on a filter change", async ({ page, own }) => {
 	// Sorts after the names other specs create, so seeding cannot push their rows
@@ -30,9 +46,13 @@ test("a paged list moves its window, follows the page size and resets on a filte
 	expect(error).toBeNull();
 
 	await gotoApp(page, "/renters");
-	// Narrow to the seeded rows so the total is exact. Search debounces, but every
-	// assertion below polls, so the first one waiting is enough.
-	await page.locator("#filter-name").pressSequentially(prefix);
+	// Let the unfiltered load land first: `filterByName` waits for the next list
+	// response, and the initial one still in flight would satisfy it, leaving the
+	// filtered load pending — the same race in a different disguise.
+	await expect(page.getByTestId("pagination-summary")).toBeVisible();
+	// Narrow to the seeded rows so the total is exact, and let that load land before
+	// anything clicks: a pending load would reset the page under it.
+	await filterByName(page, prefix);
 
 	const summary = page.getByTestId("pagination-summary");
 	const pageLabel = page.getByTestId("pagination-page");
@@ -72,8 +92,7 @@ test("a paged list moves its window, follows the page size and resets on a filte
 		await page.getByRole("button", { name: "Next page" }).click();
 		await expect(pageLabel).toHaveText("Page 2 of 2");
 
-		// `fill` sets the whole term, so the caret cannot land mid-string.
-		await page.locator("#filter-name").fill(`${prefix} 1`);
+		await filterByName(page, `${prefix} 1`);
 		const narrower = names.filter((name) => name.includes(" 1")).length;
 		await expect(summary).toHaveText(`1–${narrower} of ${narrower}`);
 		await expect(pageLabel).toHaveText("Page 1 of 1");
