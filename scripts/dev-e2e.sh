@@ -9,6 +9,11 @@
 # The Supabase URL is the e2e stack's published gateway (compose.e2e.env); the
 # anon key is read from tests/support/local-env.ts — the published local demo
 # pair — instead of being copied into a third file.
+#
+# Before starting, the app port is checked: a stale `npm run dev` from an earlier
+# session (or another checkout) keeps answering on it, vite refuses to bind and
+# only says so deep in its own output, and the specs then drive that server — which
+# may be pointed at the hosted project instead of the stack (#271).
 set -eu
 
 port=$(sed -n 's/^API_PORT=//p' compose.e2e.env)
@@ -23,6 +28,11 @@ if [ -z "$key" ]; then
 	exit 1
 fi
 
+app_port=5173
+app_url="http://127.0.0.1:${app_port}"
+
+node scripts/check-dev-server.mjs "$app_url" "$port"
+
 export PUBLIC_SUPABASE_URL="http://127.0.0.1:${port}"
 export PUBLIC_SUPABASE_ANON_KEY="$key"
-exec npm run dev -- --port 5173 --strictPort
+exec npm run dev -- --port "$app_port" --strictPort
