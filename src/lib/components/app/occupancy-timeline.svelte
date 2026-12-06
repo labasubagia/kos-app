@@ -104,14 +104,27 @@
 
 	// Bars are colored by the tenant's payment state, not by the stay's state:
 	// green paid up, amber behind after paying some bills, red never paid. A
-	// checked-out stay keeps its billing color at reduced opacity; a stay that
-	// has not started yet keeps the dashed outline (no bills exist for it).
+	// checked-out stay keeps its billing color at reduced opacity. Bars carry
+	// no outer outline anymore — the only line between billings is the zone
+	// boundary; a stay with no bill yet marks itself with an inset dashed
+	// outline (see insetOutline), so its size stays exactly like every bar's.
 	const barClass = {
-		// The bar keeps a clearly visible border around its payment segments; the
-		// fill itself comes from the segments.
-		active: "border-2 border-foreground/30",
-		ended: "border-2 border-foreground/30 opacity-60",
-		upcoming: "bg-background text-foreground border-2 border-primary/50 border-dashed",
+		active: "",
+		ended: "opacity-60",
+		upcoming: "bg-background text-foreground",
+	} as const;
+
+	// Inset outlines for the states color alone cannot tell apart: absolutely
+	// positioned overlays instead of borders on the bar itself, so the bar keeps
+	// the exact size of every other bar. An upcoming stay (not started, so no
+	// bill can exist) uses the primary tint; a billing with no bill yet is
+	// dashed neutral over its white fill, and a billing with open money whose
+	// bill is not due yet — unpaid or partially paid, not a tunggakan — is a
+	// solid neutral outline.
+	const insetOutline = {
+		bar: "border border-dashed border-primary/50",
+		unbilled: "border border-dashed border-foreground/40",
+		pending: "border border-solid border-foreground/40",
 	} as const;
 
 	// The bills of one contract, for that bar's month segments.
@@ -260,7 +273,7 @@
 									{#if bar.state === "upcoming"}
 										<Tooltip.Root>
 											<Tooltip.Trigger
-												class="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded border-2 px-1.5 whitespace-nowrap text-xs {barClass[
+												class="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden px-1.5 whitespace-nowrap text-xs {barClass[
 													bar.state
 												]}"
 												style={`left:${bar.left_pct}%;width:${bar.width_pct}%;min-width:2px`}
@@ -268,7 +281,11 @@
 												data-renter={bar.renter_name}
 												data-bar-state={bar.state}
 												data-billing="none"
-											></Tooltip.Trigger>
+											>
+												<!-- No bill can exist before check-in: the dashed outline sits as an
+												inset overlay, so this bar stays exactly as tall as the others. -->
+												<span class="pointer-events-none absolute inset-0 {insetOutline.bar}" aria-hidden="true"></span>
+											</Tooltip.Trigger>
 											<Tooltip.Content
 												class="w-56 border bg-card text-left text-foreground shadow-md"
 												arrowClasses={tooltipArrow}
@@ -289,11 +306,9 @@
 										</Tooltip.Root>
 									{:else}
 										<div
-											class="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded border-2 px-1.5 whitespace-nowrap text-xs {barClass[
+											class="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden px-1.5 whitespace-nowrap text-xs {barClass[
 												bar.state
-											]} {bar.continues_start ? 'rounded-l-none border-l-0' : ''} {bar.continues_end
-												? 'rounded-r-none border-r-0'
-												: ''}"
+											]}"
 											style={`left:${bar.left_pct}%;width:${bar.width_pct}%;min-width:2px`}
 											data-testid="occupancy-bar"
 											data-renter={bar.renter_name}
@@ -301,9 +316,9 @@
 											data-billing={paymentState(summary)}
 										>
 											<!-- One hover zone per billing: a bill's slices share a single card,
-											so hovering any color of that billing tells one story. A zone that
-											starts after the bar's opening draws a thicker boundary line between
-											billings. -->
+											so hovering any color of that billing tells one story. With the bar's
+											outer outline gone, the boundary a zone draws at its start is the
+											only line between billings. -->
 											{#each zones as zone (zone.left_pct)}
 												<Tooltip.Root>
 													<Tooltip.Trigger
@@ -323,6 +338,20 @@
 																aria-hidden="true"
 															></span>
 														{/each}
+														{#if zone.bill === null}
+															<!-- No bill yet: an inset dashed outline over the white fill. -->
+															<span
+																class="pointer-events-none absolute inset-0 {insetOutline.unbilled}"
+																aria-hidden="true"
+															></span>
+														{:else if zone.bill.balance > 0 && zone.bill.due_date > today}
+															<!-- The bill exists but is not due yet — unpaid or partially paid,
+															not a tunggakan: an inset solid outline over the billing. -->
+															<span
+																class="pointer-events-none absolute inset-0 {insetOutline.pending}"
+																aria-hidden="true"
+															></span>
+														{/if}
 													</Tooltip.Trigger>
 													<Tooltip.Content
 														class="w-56 border bg-card text-left text-foreground shadow-md"
@@ -386,10 +415,7 @@
 											{#if bar.state === "ended"}
 												<!-- Checkout marker: a darker tick at the bar's right edge,
 											which for an ended bar is the checkout date. -->
-												<span
-													class="absolute inset-y-0 right-0 w-1 rounded-r-[inherit] bg-current opacity-50"
-													aria-hidden="true"
-												></span>
+												<span class="absolute inset-y-0 right-0 w-1 bg-current opacity-50" aria-hidden="true"></span>
 											{/if}
 										</div>
 									{/if}
