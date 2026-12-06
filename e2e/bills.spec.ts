@@ -1,5 +1,5 @@
 import { test, expect } from "./support/fixtures";
-import { dialog, ensureCreds, selectOption, uniqueName } from "./support/harness";
+import { dialog, selectOption, uniqueName } from "./support/harness";
 import { businessFields, isoDate, isoPeriod, monthDate } from "../tests/support/dates";
 import {
 	MONTHS,
@@ -12,8 +12,6 @@ import {
 	recordPayment,
 	seedFixtures,
 } from "./support/helpers";
-
-ensureCreds();
 
 /** Rows of the selected month's table; the page now also shows an arrears table. */
 const monthRows = (page: import("@playwright/test").Page) => page.getByTestId("bills-table").locator("tbody tr");

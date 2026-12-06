@@ -1,9 +1,7 @@
 import { test, expect } from "./support/fixtures";
 import { isoDate, isoPeriod, monthDate } from "../tests/support/dates";
-import { ensureCreds, uniqueName } from "./support/harness";
+import { uniqueName } from "./support/harness";
 import { MONTHS, gotoApp, pickPeriod, seedFixtures } from "./support/helpers";
-
-ensureCreds();
 
 // The dashboard evaluates occupancy, arrears and contracts "as of" the selected
 // month. The aggregation itself is proved without a browser —

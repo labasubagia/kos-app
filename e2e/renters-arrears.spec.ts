@@ -5,10 +5,8 @@
 // who owes nothing.
 import { test, expect } from "./support/fixtures";
 import { gotoApp, seedFixtures } from "./support/helpers";
-import { dialog, ensureCreds, uniqueName } from "./support/harness";
+import { dialog, uniqueName } from "./support/harness";
 import { isoDate, isoPeriod, periodEnd, shiftPeriod } from "../tests/support/dates";
-
-ensureCreds();
 
 test("the renters list shows, sorts and filters arrears; the dialog splits them", async ({ page, own }) => {
 	const client = own.client;
