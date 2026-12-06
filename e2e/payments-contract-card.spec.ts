@@ -14,10 +14,7 @@ import { periodEnd, shiftPeriod } from "../tests/support/dates";
  */
 const idr = (amount: number): string => amount.toLocaleString("id-ID");
 
-test("payment picker splits arrears from the current period and totals only what is payable", async ({
-	page,
-	own,
-}) => {
+test("payment picker splits arrears from the current period and totals only what is payable", async ({ page, own }) => {
 	const c = own.client;
 	const renter = uniqueName("Rnt");
 	const rent = 850_000;
@@ -26,10 +23,7 @@ test("payment picker splits arrears from the current period and totals only what
 
 	// The window is pinned so "not due yet" cannot depend on a tenant default: with
 	// seven days, a bill dated at the end of next month is upcoming, not incoming.
-	const { error: windowErr } = await c
-		.from("tenants")
-		.update({ invoice_incoming_days: 7 })
-		.eq("id", own.tenantId);
+	const { error: windowErr } = await c.from("tenants").update({ invoice_incoming_days: 7 }).eq("id", own.tenantId);
 	expect(windowErr).toBeNull();
 
 	const { contractId } = await seedFixtures(c, {
