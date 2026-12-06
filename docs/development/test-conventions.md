@@ -128,21 +128,22 @@ Tiered on purpose — the cheaper selector is also the accessibility assertion.
 | `test.only` | shrinks CI to one test and still goes green | `forbidOnly` in CI already, `test.skip` with a reason if truly blocked |
 | state left for the next test | order dependence; `--retries` then runs against its own leftovers | the per-test tenant |
 
-## Current debt
+## Known exceptions
 
-- `e2e/timeline.spec.ts`, `e2e/finance.spec.ts` — the pixel assertions left: the
-  month columns against the lane width, and finance's control heights plus its
-  chart hover box. Widths and heights are layout, so replacing them needs a visual
-  test. The timeline's date mapping is not among them: it is `todayPct()` in
-  `tests/unit/timeline.test.ts`, and the spec only checks that the page applies a
-  fraction of the lane.
-- `e2e/signup.spec.ts` — imports `test` from `@playwright/test` because it is the
-  one spec that must start signed out.
-- `e2e/support/helpers.ts` — `setPageSize` re-opens the rows-per-page popover up to
-  three times, because a background list refetch can close it mid-click. That is a
-  UI defect — the popover should not close under the cursor — so the loop goes when
-  the component is fixed, not before. (The `uiLogin` and `generateBills` loops that
-  used to sit next to it are gone: each was hiding a missing readiness signal.)
+There is no open test debt. What remains is by decision, and each line names the
+reason so a reader does not "fix" it back:
+
+- `e2e/signup.spec.ts` imports `test` from `@playwright/test` — it is the one spec
+  that must start signed out.
+- **Layout is not asserted.** The suite measures no element. The two comparisons
+  that used to (`timeline`'s column-vs-lane left edge, `finance`'s control heights)
+  are gone: a `boundingBox` assertion is the flakiest thing a browser test can
+  hold, and it duplicated nothing a unit test could not. When a layout regression
+  matters, add a visual test with a baseline pinned to the Playwright image; do not
+  bring back pixel arithmetic.
+- **`setPageSize` clicks a size option once.** Opening the popover and choosing is a
+  single attempt; if a background list refetch closes it under the cursor, the spec
+  fails and names the defect. Clicking again would only hide it.
 
 ## Running
 

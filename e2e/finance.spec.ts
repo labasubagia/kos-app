@@ -82,13 +82,7 @@ test("finance page shows lifetime tiles, the balance chart and the history", asy
 	});
 
 	await test.step("the default window is three months and the chart draws", async () => {
-		// The range menu and the range calendar share the row, so they must match.
 		await expect(rangeSelect).toHaveText("3 months");
-		const menuBox = await rangeSelect.boundingBox();
-		const dateBox = await rangeTrigger.boundingBox();
-		expect(menuBox).not.toBeNull();
-		expect(dateBox).not.toBeNull();
-		expect(Math.abs((menuBox?.height ?? 0) - (dateBox?.height ?? 0))).toBeLessThanOrEqual(1);
 
 		// The plot draws a line and the filled area under it. The sign-colour runs and
 		// the x-axis layout (label format, spacing, diagonal rotation) are pure

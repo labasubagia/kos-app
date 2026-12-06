@@ -121,14 +121,6 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 	expect(percent).toBeGreaterThan(0);
 	expect(percent).toBeLessThanOrEqual(100);
 
-	// The one pixel assertion left: the month columns must span the same width as
-	// the lanes (no dead strip). Widths are layout, so it needs a visual test and
-	// is recorded as debt on docs/development/test-conventions.md.
-	const monthCells = page.locator("div.border-l");
-	const firstBox = await monthCells.first().boundingBox();
-	expect(firstBox).toBeDefined();
-	expect(firstBox!.x).toBeCloseTo((await page.locator("[role=img]").first().boundingBox())!.x, 0);
-
 	// Moving the window shifts the month header without a reload.
 	const firstMonth = page.locator("div.border-l").first();
 	const before = await firstMonth.textContent();

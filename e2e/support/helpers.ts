@@ -71,34 +71,24 @@ export async function setPageSize(page: Page, size = 100) {
 
 	const optionLabel = `${size} per page`;
 
-	// A second footer can appear while the first table's rows land, so re-check.
-	for (let pass = 0; pass < 3; pass++) {
-		const selects = page.getByLabel("Rows per page");
-		const count = await selects.count();
-		let changed = false;
-		for (let i = 0; i < count; i++) {
-			const select = selects.nth(i);
-			if (!(await select.isVisible().catch(() => false))) continue;
-			if ((await sizeText(select)) === String(size)) continue;
-			changed = true;
-			// A list reload can close the dropdown mid-click on a busy tenant, so the
-			// open-and-choose step is retried instead of hanging on a stale option.
-			for (let attempt = 0; attempt < 3; attempt++) {
-				if ((await sizeText(select)) === String(size)) break;
-				await select.click();
-				try {
-					await page.getByRole("option", { name: optionLabel }).click({ timeout: 2_500 });
-				} catch {
-					await page.keyboard.press("Escape");
-				}
-			}
-		}
-		if (!changed) return;
-		// `expect.poll` replaces a fixed 300 ms settle: it re-reads the footer until
-		// every visible table reports the new size, so a slow rerender cannot spend the
-		// wait and then fail on a stale label.
-		await expect.poll(() => allSizes(page, size), { timeout: 10_000 }).toBe(true);
+	// One click per visible paged table: the bills page holds two (arrears and the
+	// month list). No retry around the click — if a background refetch closes the
+	// popover under the cursor, the spec must fail and say so, because that is the
+	// defect; clicking twice only hid it.
+	const selects = page.getByLabel("Rows per page");
+	const count = await selects.count();
+	for (let i = 0; i < count; i++) {
+		const select = selects.nth(i);
+		if (!(await select.isVisible().catch(() => false))) continue;
+		if ((await sizeText(select)) === String(size)) continue;
+		await select.click();
+		await page.getByRole("option", { name: optionLabel }).click();
 	}
+
+	// `expect.poll` rather than a fixed settle: it re-reads every footer until they
+	// all report the new size, so a slow rerender cannot spend the wait and then
+	// fail on a stale label.
+	await expect.poll(() => allSizes(page, size), { timeout: 10_000 }).toBe(true);
 }
 
 export async function pickDate(page: Page, trigger: Locator, date: Date) {
