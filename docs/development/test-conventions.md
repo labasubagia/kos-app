@@ -98,9 +98,9 @@ Tiered on purpose — the cheaper selector is also the accessibility assertion.
    numeric outputs (`[data-testid=cashflow-balance]`), state attributes
    (`data-bar-state`). Review-only: that a `data-testid` was the right choice here
    is a judgement call.
-3. **Never**: a CSS class, `nth-child`, XPath outside `e2e/support/harness.ts`, or
-   a success toast as proof a write happened — the toast auto-dismisses and its
-   copy changes. Wait for the RPC response or the durable row instead.
+3. **Never**: a CSS class, `nth-child`, XPath, or a success toast as proof a write
+   happened — the toast auto-dismisses and its copy changes. Wait for the RPC
+   response or the durable row instead.
 4. A bare element selector (`tbody tr`) is tolerated for table structure, where no
    role distinguishes one row's content from another's — but never combined with a
    class or an index.
@@ -108,6 +108,11 @@ Tiered on purpose — the cheaper selector is also the accessibility assertion.
    test that will fail for the wrong reason after a rename. The id is also required
    to be a literal: an interpolated `data-testid={…}` cannot be checked and looks
    covered when it is not. ⚙
+6. A dialog field's label carries `for=` pointing at its control's id.
+   `fillByLabel`/`selectOption` resolve the field through it, and a label without
+   one fails with `dialog field "…" has a label without a for= id` rather than
+   searching the nearest `div` for something clickable — that fallback found a
+   control and asserted against it while the field had no accessible name at all. ⚙
 
 ### Waiting
 
