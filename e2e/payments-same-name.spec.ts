@@ -55,17 +55,30 @@ test("two renters with the same name stay separate options and only the chosen b
 		await expect(card).toContainText(Number(rent).toLocaleString("id-ID"));
 	});
 
-	await test.step("paying settles only the chosen renter's bill", async () => {
-		await fillByLabel(page, "Amount (IDR)", rent);
-		await dialog(page).getByRole("button", { name: "Record payment" }).click();
-
+	/** The two bills' statuses, keyed by contract id. */
+	async function billStatuses(): Promise<Record<string, string | undefined>> {
 		const { data, error } = await c
 			.from("bills")
 			.select("contract_id, status")
 			.in("contract_id", [a.contractId, b.contractId]);
 		expect(error, `read bills: ${error?.message}`).toBeNull();
-		const statusOf = (id: string) => (data ?? []).find((row) => row.contract_id === id)?.status;
-		expect(statusOf(a.contractId), "the chosen renter's bill is paid").toBe("paid");
-		expect(statusOf(b.contractId), "the same-name renter's bill is untouched").toBe("unpaid");
+		return Object.fromEntries((data ?? []).map((row) => [String(row.contract_id), String(row.status)]));
+	}
+
+	await test.step("paying settles only the chosen renter's bill", async () => {
+		await fillByLabel(page, "Amount (IDR)", rent);
+		// Wait for the write, then poll the read-back. The click alone resolves when the
+		// DOM accepted it, so one immediate read of `bills` saw the old row and flaked
+		// on main (#295); the poll also absorbs a replication delay the response does
+		// not promise away.
+		const recorded = page.waitForResponse(
+			(r) => r.url().includes("/rpc/record_payment") && r.request().method() === "POST",
+			{ timeout: 30_000 },
+		);
+		await dialog(page).getByRole("button", { name: "Record payment" }).click();
+		expect((await recorded).ok(), "record_payment must succeed").toBe(true);
+
+		await expect.poll(async () => (await billStatuses())[a.contractId], { timeout: 10_000 }).toBe("paid");
+		expect((await billStatuses())[b.contractId], "the same-name renter's bill is untouched").toBe("unpaid");
 	});
 });
