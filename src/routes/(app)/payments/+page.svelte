@@ -546,22 +546,22 @@
 		{/snippet}
 		{#snippet fields()}
 			<div>
-				<Label for="pay-month" class="text-sm font-medium">{$t("field.month")}</Label>
-				<MonthFilter id="pay-month" bind:value={month} onchange={() => list.resetPage()} class="w-full" />
+				<Label for="pay-f-month" class="text-sm font-medium">{$t("field.month")}</Label>
+				<MonthFilter id="pay-f-month" bind:value={month} onchange={() => list.resetPage()} class="w-full" />
 			</div>
 			<div>
-				<Label for="pay-renter" class="text-sm font-medium">{$t("field.renter")}</Label>
+				<Label for="pay-f-renter" class="text-sm font-medium">{$t("field.renter")}</Label>
 				<FilterCombobox
-					id="pay-renter"
+					id="pay-f-renter"
 					bind:value={filterRenter}
 					items={[{ value: "", label: $t("common.allRenters") }, ...renterNames.map((n) => ({ value: n, label: n }))]}
 					placeholder={$t("common.allRenters")}
 				/>
 			</div>
 			<div>
-				<Label for="pay-location" class="text-sm font-medium">{$t("field.location")}</Label>
+				<Label for="pay-f-location" class="text-sm font-medium">{$t("field.location")}</Label>
 				<FilterCombobox
-					id="pay-location"
+					id="pay-f-location"
 					bind:value={filterLocation}
 					items={[
 						{ value: "", label: $t("common.allLocations") },
@@ -571,9 +571,9 @@
 				/>
 			</div>
 			<div>
-				<Label for="pay-building" class="text-sm font-medium">{$t("field.building")}</Label>
+				<Label for="pay-f-building" class="text-sm font-medium">{$t("field.building")}</Label>
 				<FilterCombobox
-					id="pay-building"
+					id="pay-f-building"
 					bind:value={filterBuilding}
 					items={[
 						{ value: "", label: $t("common.allBuildings") },
@@ -583,18 +583,18 @@
 				/>
 			</div>
 			<div>
-				<Label for="pay-room" class="text-sm font-medium">{$t("field.room")}</Label>
+				<Label for="pay-f-room" class="text-sm font-medium">{$t("field.room")}</Label>
 				<FilterCombobox
-					id="pay-room"
+					id="pay-f-room"
 					bind:value={filterRoom}
 					items={[{ value: "", label: $t("common.allRooms") }, ...paymentRooms.map((r) => ({ value: r, label: r }))]}
 					placeholder={$t("common.allRooms")}
 				/>
 			</div>
 			<div>
-				<Label for="pay-period" class="text-sm font-medium">{$t("field.period")}</Label>
+				<Label for="pay-f-period" class="text-sm font-medium">{$t("field.period")}</Label>
 				<FilterCombobox
-					id="pay-period"
+					id="pay-f-period"
 					bind:value={filterPeriod}
 					items={[
 						{ value: "", label: $t("payments.allPeriods") },
@@ -604,9 +604,9 @@
 				/>
 			</div>
 			<div>
-				<Label for="pay-method" class="text-sm font-medium">{$t("payments.method")}</Label>
+				<Label for="pay-f-method" class="text-sm font-medium">{$t("payments.method")}</Label>
 				<FilterCombobox
-					id="pay-method"
+					id="pay-f-method"
 					bind:value={filterMethod}
 					items={[
 						{ value: "", label: $t("payments.allMethods") },
