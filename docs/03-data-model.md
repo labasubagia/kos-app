@@ -174,7 +174,7 @@ locations` (see `supabase/migrations/20260101000015_list_views.sql`):
   same-name renters apart, reading the disambiguating phone from `renters`
   (`listRenters`) rather than adding a view column a deployed bundle could race;
   `v_bills_list` also carries `paid`,
-  `balance` and `status_weight` (unpaid-first ordering), plus `due_stage`
+  `balance` and `status_weight` (unpaid < partial < paid weight), plus `due_stage`
   (`upcoming` / `incoming` / `arrears` / `paid`) and `due_stage_weight` for
   ordering, both computed from `public.bill_stage()` and `business_today()`.
 - `v_renters_list` (`supabase/migrations/20260101000020_renters_list_view.sql`) —
