@@ -43,8 +43,10 @@ test("the account menu switches to dark and keeps it across a reload", async ({ 
 	await expect(page.locator("html")).toHaveClass(/dark/);
 
 	// System remains a choice; the resolved theme then depends on the OS, so only
-	// the trigger name is asserted here.
+	// the trigger name is asserted here. Reopen first: a selection closes the
+	// whole menu, so the trigger name is only readable with the menu open.
 	await chooseTheme(page, "System");
+	await accountTrigger(page).click();
 	await expect(themeTrigger(page)).toHaveAccessibleName("Theme System");
 });
 

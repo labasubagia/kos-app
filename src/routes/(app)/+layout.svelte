@@ -20,7 +20,6 @@
 		LogOut,
 	} from "@lucide/svelte";
 	import { resolve } from "$app/paths";
-	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
 	import { t } from "svelte-i18n";
 	import { tenant, user, businessToday, requireAuth, refresh, signOut } from "$lib/stores/auth.svelte";
@@ -190,7 +189,11 @@
 	}
 
 	function handleWindowKeydown(event: KeyboardEvent) {
-		if (event.key === "Escape") closeMobileSidebar();
+		if (event.key !== "Escape") return;
+		// An open account menu takes the Escape first: closing the drawer behind it
+		// at the same time throws the reader out of the app shell on mobile.
+		if (document.querySelector('[data-slot="dropdown-menu-content"][data-state="open"]')) return;
+		closeMobileSidebar();
 	}
 
 	function initials(email: string | undefined) {
@@ -274,7 +277,7 @@
 		<Separator.Root />
 		<div class="p-3">
 			<!-- The account: one row — avatar, email and a kebab that opens the
-			     account menu above it (profile, language, theme, sign out). -->
+			     account menu above it (language, theme, sign out). -->
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger>
 					{#snippet child({ props })}
