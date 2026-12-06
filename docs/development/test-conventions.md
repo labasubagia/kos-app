@@ -108,10 +108,12 @@ Tiered on purpose — the cheaper selector is also the accessibility assertion.
    test that will fail for the wrong reason after a rename. The id is also required
    to be a literal: an interpolated `data-testid={…}` cannot be checked and looks
    covered when it is not. ⚙
-6. A dialog field's label carries `for=` pointing at its control's id.
-   `fillByLabel`/`selectOption` resolve the field through it, and a label without
-   one fails with `dialog field "…" has a label without a for= id` rather than
-   searching the nearest `div` for something clickable — that fallback found a
+6. Every `<Label>` carries `for=` pointing at its control's id, in dialogs and in
+   page filters alike — a label without one is not announced with its control and
+   does not focus it when clicked. `tests/unit/test-conventions.test.ts` fails on a
+   label without one, and in a dialog `fillByLabel`/`selectOption` resolve the field
+   through it, failing with `dialog field "…" has a label without a for= id` rather
+   than searching the nearest `div` for something clickable — that fallback found a
    control and asserted against it while the field had no accessible name at all. ⚙
 
 ### Waiting
