@@ -1,36 +1,64 @@
 import { test, expect } from "./support/fixtures";
 import { uniqueName, selectOption } from "./support/harness";
-import { businessPeriods, generateBillsApi, gotoApp, recordPayment, seedFixtures } from "./support/helpers";
+import { businessPeriods, gotoApp, recordPayment, seedFixtures } from "./support/helpers";
+import { periodEnd, shiftPeriod } from "../tests/support/dates";
 
-test("payment picker splits arrears from current billing and shows the remaining balance", async ({ page, own }) => {
-	const room = uniqueName("Rm");
-	const renter = uniqueName("Rnt");
+/**
+ * The card splits a contract's open bills into arrears and the current period,
+ * and its total counts only what is payable.
+ *
+ * The expected figures below follow from the facts this test controls — the rent,
+ * the payment, and due dates placed far from both stage boundaries — never from
+ * `due_stage`, which is the column the card itself reads. Reading the stage back
+ * would make the test pass whenever the split was wrong: that was #279.
+ */
+const idr = (amount: number): string => amount.toLocaleString("id-ID");
+
+test("payment picker splits arrears from the current period and totals only what is payable", async ({
+	page,
+	own,
+}) => {
 	const c = own.client;
-	const rent = "850000";
+	const renter = uniqueName("Rnt");
+	const rent = 850_000;
+	const paid = 400_000;
+	const { thisPeriod, prevPeriod, nextPeriod } = await businessPeriods(c);
+
+	// The window is pinned so "not due yet" cannot depend on a tenant default: with
+	// seven days, a bill dated at the end of next month is upcoming, not incoming.
+	const { error: windowErr } = await c
+		.from("tenants")
+		.update({ invoice_incoming_days: 7 })
+		.eq("id", own.tenantId);
+	expect(windowErr).toBeNull();
 
 	const { contractId } = await seedFixtures(c, {
 		location: uniqueName("Loc"),
 		building: uniqueName("Bld"),
-		room,
+		room: uniqueName("Rm"),
 		renter,
-		rent,
+		rent: String(rent),
+		startDate: `${prevPeriod}-01`,
 	});
-	await generateBillsApi(c);
 
-	// A 90 %-ish partial payment: the card must show the remainder, not the amount.
-	// `recordPayment` waits for the RPC response; the assertions below read the row
-	// state it leaves behind instead of the sonner toast, which auto-dismisses.
-	await recordPayment(page, renter, "400000");
+	// One bill already past its due date (the previous period ended before today),
+	// and one for the current period due at the end of the next month: unambiguously
+	// arrears and not-yet-due, whatever day of the month the suite runs on.
+	const bill = (period: string, dueDate: string) =>
+		c.from("bills").insert({
+			tenant_id: own.tenantId,
+			contract_id: contractId,
+			period,
+			amount: rent,
+			due_date: dueDate,
+		});
+	expect((await bill(prevPeriod, periodEnd(prevPeriod))).error).toBeNull();
+	expect((await bill(thisPeriod, periodEnd(nextPeriod))).error).toBeNull();
 
-	const { data: bill, error } = await c
-		.from("v_bills_list")
-		.select("balance, due_stage")
-		.eq("contract_id", contractId)
-		.single();
-	if (error || !bill) throw new Error(`card check: cannot read bill: ${error?.message ?? "none"}`);
-
-	const balance = Number(bill.balance);
-	const arrears = bill.due_stage === "arrears";
+	// FIFO puts the payment on the older bill, so the remainder is arithmetic this
+	// test knows: rent minus what it just paid.
+	await recordPayment(page, renter, String(paid));
+	const arrears = rent - paid;
 
 	await gotoApp(page, "/payments");
 	await page.getByRole("button", { name: "Record payment" }).click();
@@ -38,32 +66,42 @@ test("payment picker splits arrears from current billing and shows the remaining
 
 	const card = page.locator("[data-slot=contract-info-card]");
 	await expect(card).toBeVisible();
-	// The balance line is labelled by the stage: arrears only once the due date
-	// has passed, otherwise it is this period's bill.
-	const line = card.locator(`[data-slot=outstanding-${arrears ? "arrears" : "current"}]`);
-	await expect(line.getByText(arrears ? "Arrears" : "Current period")).toBeVisible();
-	await expect(line.getByText(balance.toLocaleString("id-ID"))).toBeVisible();
-	if (!arrears) await expect(card.locator("[data-slot=outstanding-arrears]")).toHaveCount(0);
-	// The total line follows the split and still carries the whole unpaid amount.
-	const total = card.locator("[data-slot=contract-outstanding-total]");
-	await expect(total.getByText("Total", { exact: true })).toBeVisible();
-	await expect(total.getByText(balance.toLocaleString("id-ID"))).toBeVisible();
 
-	// A bill added ahead of time (Bills → Add bill allows a future period) is not
-	// due yet: the card must not show it, the total must keep adding up only what
-	// is payable, and the contract must stay in the picker so it can still be paid.
-	const { nextPeriod } = await businessPeriods(c);
-	const { error: genError } = await c.rpc("generate_bills_for_contract", {
-		p_period: nextPeriod,
-		p_contract_id: contractId,
+	await test.step("the arrears line carries the remainder, not the amount", async () => {
+		const line = card.locator("[data-slot=outstanding-arrears]");
+		await expect(line).toContainText("Arrears");
+		await expect(line).toContainText(idr(arrears));
+		await expect(line).not.toContainText(idr(rent));
 	});
-	if (genError) throw new Error(`card check: cannot bill next period: ${genError.message}`);
 
-	await gotoApp(page, "/payments");
-	await page.getByRole("button", { name: "Record payment" }).click();
-	// Selecting it at all proves the contract with only-ahead billing is offered.
-	await selectOption(page, "Renter", renter);
-	await expect(card.getByText("Upcoming", { exact: true })).toHaveCount(0);
-	await expect(card.locator("[data-slot=outstanding-upcoming]")).toHaveCount(0);
-	await expect(total.getByText(balance.toLocaleString("id-ID"))).toBeVisible();
+	await test.step("the current period is its own line, at its full amount", async () => {
+		const line = card.locator("[data-slot=outstanding-current]");
+		await expect(line).toContainText("Current period");
+		await expect(line).toContainText(idr(rent));
+	});
+
+	await test.step("the total adds the two payable lines", async () => {
+		const total = card.locator("[data-slot=contract-outstanding-total]");
+		await expect(total).toContainText("Total");
+		await expect(total).toContainText(idr(arrears + rent));
+	});
+
+	// A bill dated further out is not payable yet (Bills → Add bill allows a future
+	// period): the total must not move, and the contract must stay in the picker so
+	// the payable part can still be collected.
+	await test.step("a bill that is not due yet stays out of the total", async () => {
+		const future = shiftPeriod(nextPeriod, 1);
+		const { error } = await bill(future, periodEnd(future));
+		expect(error).toBeNull();
+
+		await gotoApp(page, "/payments");
+		await page.getByRole("button", { name: "Record payment" }).click();
+		// Being offered at all is the assertion: the contract still has payable bills.
+		await selectOption(page, "Renter", renter);
+
+		const total = card.locator("[data-slot=contract-outstanding-total]");
+		await expect(total).toContainText(idr(arrears + rent));
+		// The third bill would add `rent` to the total if it leaked in.
+		await expect(total).not.toContainText(idr(arrears + rent + rent));
+	});
 });
