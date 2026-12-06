@@ -471,6 +471,8 @@ export const id: Messages = {
 			required: "Penyewa, kamar, tanggal mulai, dan sewa wajib diisi",
 			endAfterStart: "Tanggal selesai harus setelah tanggal mulai",
 			newEndRequired: "Tanggal selesai baru wajib diisi",
+			graceDays: "Masa tenggang harus bilangan bulat antara 0 dan {max}",
+			lateFee: "Denda harus nol atau lebih",
 		},
 		checkedIn: "Berhasil masuk",
 		extended: "Kontrak diperpanjang",

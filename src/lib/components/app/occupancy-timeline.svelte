@@ -344,7 +344,6 @@
 																		class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
 																		>{$t(`status.bill.${zone.bill.status}`)}</span
 																	>
-																	>
 																{/if}
 															</div>
 															<!-- The dates the bill covers: its billing cycle, per the review. -->
