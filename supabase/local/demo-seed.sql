@@ -96,6 +96,25 @@ language sql stable as $$ select to_char(pg_temp.ms(p_offset), 'YYYY-MM'); $$;
 create or replace function pg_temp.today_day() returns int
 language sql stable as $$ select extract(day from public.business_today())::int; $$;
 
+-- The day of the month of yesterday, so a stay can end the day before the check-out.
+create or replace function pg_temp.yesterday_day() returns int
+language sql stable as $$ select extract(day from public.business_today() - 1)::int; $$;
+
+-- A date in a past month that keeps a day of the month. Month arithmetic clamps, so a
+-- day 31 skips the months that are shorter. The search takes the nearest month that
+-- has the day, so the date is the same shape on every day of the year.
+create or replace function pg_temp.day_back(p_day int) returns date
+language sql stable as $$
+	select m + (p_day - 1)
+	  from (
+		select (date_trunc('month', public.business_today()) - make_interval(months => k))::date as m
+		  from generate_series(1, 7) k
+	  ) s
+	 where p_day <= extract(day from (m + interval '1 month - 1 day'))
+	 order by m desc
+	 limit 1;
+$$;
+
 -- A check-in date that sits a few days before or after today, counted back a
 -- number of months. The month offset is negative for a stay that began in the
 -- past. A day offset can cross a month boundary, so a start near the start of a
@@ -191,7 +210,7 @@ select 'd0000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-00000000
 insert into public.rooms (tenant_id, building_id, name, type, capacity, monthly_rent, status)
 select 'd0000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-000000000006',
        'F-' || (100 + i), 'regular', 1, 750000, 'available'
-  from generate_series(1, 4) i;
+  from generate_series(1, 5) i;
 
 -- A VIP room: a different type, room for two, and the highest rent on the list.
 update public.rooms set type = 'vip', capacity = 2, monthly_rent = 1500000 where name = 'C-105';
@@ -229,7 +248,9 @@ insert into public.renters (tenant_id, name, phone, email, nik, notes) values
 	('d0000000-0000-4000-8000-000000000001', 'Wahyu Pratama',    '0812-1000-0025', null, null, 'Booking, not yet checked in'),
 	('d0000000-0000-4000-8000-000000000001', 'Nabila Rahma',     '0812-1000-0026', 'nabila.rahma@example.com',     '3273010101010026', 'Booking, not yet checked in'),
 	('d0000000-0000-4000-8000-000000000001', 'Bagus Setiawan',   '0812-1000-0027', null, '3273010101010027', 'No contract yet'),
-	('d0000000-0000-4000-8000-000000000001', 'Yusuf Maulana',    '0812-1000-0028', 'yusuf.maulana@example.com',    '3273010101010028', 'Rent is due on the 31st');
+	('d0000000-0000-4000-8000-000000000001', 'Yusuf Maulana',    '0812-1000-0028', 'yusuf.maulana@example.com',    '3273010101010028', 'Rent is due on the 31st'),
+	('d0000000-0000-4000-8000-000000000001', 'Sari Wulandari',   '0812-1000-0029', 'sari.wulandari@example.com',   '3273010101010029', 'Left on the day the rent was due'),
+	('d0000000-0000-4000-8000-000000000001', 'Wulan Sari',       '0812-1000-0030', 'wulan.sari@example.com',       '3273010101010030', 'Left yesterday, checked out today');
 
 -- ------------------------------------------------------------ 7. check-ins ---
 -- A check-in starts a few days before or after today's day of the month, and its
@@ -270,14 +291,23 @@ select pg_temp.check_in('Yuni Astuti',      '0812-1000-0024', 'Gedung F', 'F-102
 -- A check-in on the 31st: the due date clamps to the last day of a short month and
 -- returns to the 31st in a long one. The anchor day never changes.
 select pg_temp.check_in('Yusuf Maulana',    '0812-1000-0028', 'Gedung F', 'F-103', pg_temp.day_of(-4, 31));
+-- A stay that leaves on or after the day its rent falls due. Section 10 closes it
+-- through the RPC, so the periods after the leaving month are never charged. Case S24.
+select pg_temp.check_in('Sari Wulandari',   '0812-1000-0029', 'Gedung F', 'F-104', pg_temp.day_off(-2, 0));
+-- A bounded stay that ends the day before the check-out. The start keeps the day of
+-- the end date, so the bill for the leaving month starts exactly on it. Case S25.
+select pg_temp.check_in('Wulan Sari',       '0812-1000-0030', 'Gedung F', 'F-105',
+	pg_temp.day_back(pg_temp.yesterday_day()), public.business_today() - 1);
 
 -- ------------------------------------------------------- 8. payment policy ---
 -- One row for each room in use. `mode` decides what each period gets:
 --   full  the whole bill     part  40% of it      heavy  10% of it
 --   cur_late  nothing this month      fee  nothing for the last two periods
 --   skip  nothing in `arg_period`     stop  nothing from `arg_period` on
---   adv1  the whole bill, plus next month      adv3  plus the next three months
---   adv1_upcoming  the whole bill, and next month's bill is left open (upcoming)
+--   leave  nothing in the leaving month, so the check-out in section 10 decides it
+-- The three modes ahead generate the next three periods. `adv1` pays the next one,
+-- `adv3` pays all three, and `adv1_upcoming` pays none of them, so those bills stay
+-- open for the incoming and upcoming stages.
 create temp table seed_plan (
 	room text primary key,
 	mode text not null,
@@ -311,7 +341,9 @@ insert into seed_plan (room, mode, arg_period, delay_days) values
 	('E-104', 'full',   null, 0),
 	('F-101', 'full',   null, 0),
 	('F-102', 'full',   null, 0),
-	('F-103', 'part',   null, 1);
+	('F-103', 'part',   null, 1),
+	('F-104', 'adv1_upcoming', null, 0),
+	('F-105', 'leave',  null, 0);
 
 -- -------------------------------------------------------------- 9. billing ---
 -- The periods run in order, and each one is generated and then paid. The late fee
@@ -350,6 +382,10 @@ begin
 				when 'skip' then case when v_period = r.arg_period then 0 else 1 end
 				when 'fifo' then case when v_period in (pg_temp.period(-2), pg_temp.period(-1)) then 0 else 1 end
 				when 'stop' then case when v_period >= r.arg_period then 0 else 1 end
+				-- The leaving month is left open, so the check-out in section 10 decides it.
+				when 'leave' then case when v_period = (
+					select to_char(c.end_date, 'YYYY-MM') from public.contracts c where c.id = r.contract_id
+				) then 0 else 1 end
 				else 1
 			end;
 
@@ -428,6 +464,20 @@ update public.contracts set active = false
 update public.rooms set status = 'available'
  where tenant_id = 'd0000000-0000-4000-8000-000000000001'
    and name in ('D-101', 'E-102', 'E-103', 'E-104', 'F-102');
+
+-- A stay that left on the day its rent fell due, with the periods after it still
+-- open. This check-out comes from the RPC and not from the direct write above, so
+-- the function that owns the rule removes the bills that start on or after the
+-- leaving day, frees the room and closes the contract. Case S24.
+select public.check_out_contract(
+	(select c.id from public.contracts c join public.rooms rm on rm.id = c.room_id
+	  where rm.name = 'F-104' and c.active), 0);
+
+-- A bounded stay that ended the day before the check-out. The bill for its leaving
+-- month starts on the end date, so it covers no time of the stay. Case S25.
+select public.check_out_contract(
+	(select c.id from public.contracts c join public.rooms rm on rm.id = c.room_id
+	  where rm.name = 'F-105' and c.active), 0);
 
 -- A room out of service: no contract, and it stays off the occupancy count.
 update public.rooms set status = 'maintenance'
