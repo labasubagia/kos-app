@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "./support/fixtures";
+import { test, expect, type OwnTenant, type Page } from "./support/fixtures";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { uniqueName } from "./support/harness";
 import { isoDate } from "../tests/support/dates";
@@ -49,25 +49,27 @@ async function seedMoney(c: SupabaseClient, tenantId: string): Promise<void> {
 	if (expenseError) throw new Error(`finance seed: expense: ${expenseError.message}`);
 }
 
+// Seed one payment and one expense, then open the page through the sidebar.
+async function openFinance(page: Page, own: OwnTenant): Promise<void> {
+	await seedMoney(own.client, own.tenantId);
+	const nav = page.getByRole("link", { name: "Finance" });
+	await expect(nav).toBeVisible();
+	await nav.click();
+	await expect(page).toHaveURL(/\/finance$/);
+	await expect(page.getByRole("heading", { name: "Finance" })).toBeVisible();
+}
+
 // The Finance page is the only place that shows lifetime totals and the balance
-// trend at once. Other e2e suites post payments and expenses in parallel, so the
-// test asserts internal consistency (net = income - expenses of one snapshot)
-// instead of fixed all-time figures, and focuses on what the page must render:
-// four tiles, the daily balance chart, the quick ranges, the range calendar and
-// the cash flow history behind the same range.
-test("finance page shows lifetime tiles, the balance chart and the history", async ({ page, own }) => {
-	await test.step("seed money and open the page", async () => {
-		await seedMoney(own.client, own.tenantId);
-		const nav = page.getByRole("link", { name: "Finance" });
-		await expect(nav).toBeVisible();
-		await nav.click();
-		await expect(page).toHaveURL(/\/finance$/);
-		await expect(page.getByRole("heading", { name: "Finance" })).toBeVisible();
-	});
+// trend at once. Other e2e suites post payments and expenses in parallel, so these
+// tests assert what the seed implies instead of fixed all-time figures.
+//
+// Two tests: the page's data (tiles, chart, history) and its shell (the range menu
+// and the range calendar). One red test held both, and the shell steps re-rendered
+// a page they did not need.
+test("the finance page shows the seeded totals, the chart and the history", async ({ page, own }) => {
+	await openFinance(page, own);
 
 	const chart = page.getByTestId("line-chart");
-	const rangeSelect = page.getByLabel("Chart range");
-	const rangeTrigger = page.getByTestId("date-range-trigger");
 
 	await test.step("each tile shows the figure the seed implies", async () => {
 		// The expected numbers come from the rows seeded above, not from the other
@@ -81,9 +83,7 @@ test("finance page shows lifetime tiles, the balance chart and the history", asy
 		expect(await tile(page, "finance-months")).toBe(1);
 	});
 
-	await test.step("the default window is three months and the chart draws", async () => {
-		await expect(rangeSelect).toHaveText("3 months");
-
+	await test.step("the chart draws", async () => {
 		// The plot draws a line and the filled area under it. The sign-colour runs and
 		// the x-axis layout (label format, spacing, diagonal rotation) are pure
 		// functions in `src/lib/logic/finance.ts`, pinned by
@@ -113,38 +113,6 @@ test("finance page shows lifetime tiles, the balance chart and the history", asy
 		await expect(tooltip).toContainText("Rp");
 	});
 
-	await test.step("a longer quick range redraws and moves the calendar", async () => {
-		const before = await rangeTrigger.textContent();
-		await rangeSelect.click();
-		await page.getByRole("option", { name: "24 months" }).click();
-		await expect(rangeSelect).toHaveText("24 months");
-		await expect(chart).toBeVisible();
-		await expect(rangeTrigger).not.toHaveText(before ?? "");
-
-		// A longer window still renders its axis: the labels are drawn, not thinned away.
-		const xLabels = chart.locator("text:not([dominant-baseline])");
-		expect(await xLabels.count()).toBeGreaterThan(1);
-	});
-
-	await test.step("the range menu offers the presets and the custom calendar", async () => {
-		// The quick ranges live in a compact menu (3 / 6 / 12 / 24 months + custom).
-		await rangeSelect.click();
-		for (const label of ["3 months", "6 months", "12 months", "24 months", "Custom range"]) {
-			await expect(page.getByRole("option", { name: label })).toBeVisible();
-		}
-		// Choosing the custom entry opens the calendar instead of changing the dates.
-		await page.getByRole("option", { name: "Custom range" }).click();
-		await expect(page.locator("[data-slot=popover-content] [data-slot=range-calendar]")).toBeVisible();
-		await page.keyboard.press("Escape");
-
-		// The range filter is a range calendar, not a from/to month pair.
-		await rangeTrigger.click();
-		const calendar = page.locator("[data-slot=popover-content] [data-slot=range-calendar]");
-		await expect(calendar).toBeVisible();
-		await page.keyboard.press("Escape");
-		await expect(calendar).toHaveCount(0);
-	});
-
 	await test.step("the history lists the rows behind the same range", async () => {
 		const history = page.getByTestId("finance-history");
 		await expect(history).toBeVisible();
@@ -163,6 +131,51 @@ test("finance page shows lifetime tiles, the balance chart and the history", asy
 			.first()
 			.evaluate((el) => getComputedStyle(el).animationName);
 		expect(animation).toBe("none");
+	});
+});
+
+test("the chart range menu offers the presets and a custom range calendar", async ({ page, own }) => {
+	await openFinance(page, own);
+
+	const chart = page.getByTestId("line-chart");
+	const rangeSelect = page.getByLabel("Chart range");
+	const rangeTrigger = page.getByTestId("date-range-trigger");
+
+	await test.step("the window opens at three months", async () => {
+		await expect(rangeSelect).toHaveText("3 months");
+	});
+
+	await test.step("a longer quick range redraws and moves the calendar", async () => {
+		const before = await rangeTrigger.textContent();
+		await rangeSelect.click();
+		await page.getByRole("option", { name: "24 months" }).click();
+		await expect(rangeSelect).toHaveText("24 months");
+		await expect(chart).toBeVisible();
+		await expect(rangeTrigger).not.toHaveText(before ?? "");
+
+		// A longer window still renders its axis: the labels are drawn, not thinned away.
+		const xLabels = chart.locator("text:not([dominant-baseline])");
+		expect(await xLabels.count()).toBeGreaterThan(1);
+	});
+
+	await test.step("the menu offers every preset and the custom entry", async () => {
+		// The quick ranges live in a compact menu (3 / 6 / 12 / 24 months + custom).
+		await rangeSelect.click();
+		for (const label of ["3 months", "6 months", "12 months", "24 months", "Custom range"]) {
+			await expect(page.getByRole("option", { name: label })).toBeVisible();
+		}
+		// Choosing the custom entry opens the calendar instead of changing the dates.
+		await page.getByRole("option", { name: "Custom range" }).click();
+		await expect(page.locator("[data-slot=popover-content] [data-slot=range-calendar]")).toBeVisible();
+		await page.keyboard.press("Escape");
+	});
+
+	await test.step("the range trigger opens a range calendar, not a month pair", async () => {
+		await rangeTrigger.click();
+		const calendar = page.locator("[data-slot=popover-content] [data-slot=range-calendar]");
+		await expect(calendar).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(calendar).toHaveCount(0);
 	});
 });
 
