@@ -116,7 +116,7 @@ An address stays correct while the file or the folder exists. A page reference a
 
 Use this test on each sentence. Does the sentence become false when another person edits code?
 If it does, and the sentence gives no reason, it is an observation. Remove the observation, or make a test check it.
-A reader needs an order of magnitude when it changes what the reader does. Write `a minute or two`, not an exact count of seconds.
+Do not write how long a command takes, in numbers or in words. When a decision needs a number, the PR that measured it carries the number and the date.
 
 ## Check the meaning on a rewrite
 

@@ -75,8 +75,8 @@ There is therefore no `:podman` twin to remember, and dev and e2e cannot drift o
 Neither command uses `up --wait`. podman-compose has no `--wait`, and Docker's would trip over the `migrate`/`seed` one-shots that exit 0. Polling gives both engines the same path.
 `e2e:up` and `e2e:down` stay for a warm loop, or for poking at the seeded stack by hand.
 
-`e2e:test` takes a minute or two for a single spec. That is podman-compose startup, not npm and not the tests.
-The same spec against a kept stack takes seconds, because the stack is already up. The loop is therefore `E2E_KEEP=1`, and the all-in-one command is the gate.
+An all-in run pays the podman-compose start for each spec, not the tests.
+A kept stack skips that start. The loop is therefore `E2E_KEEP=1`, and the all-in-one command is the gate.
 
 **Why two projects.** The suite needs `down -v` to throw its stack away. While dev and e2e were one project, that `-v` also deleted the dev database: "my data is gone after a test run".
 Different project names mean different volume sets. Different ports (`compose.e2e.env`) mean both stacks can be up at once, so you can leave dev running while you iterate on specs.
@@ -88,7 +88,7 @@ An existing single-project volume moves over with this command:
 podman volume create kos-app-dev_db-data && podman volume export kos-app-e2e_db-data -o /tmp/db.tar && podman volume import kos-app-dev_db-data /tmp/db.tar
 ```
 
-**No host browser install.** `e2e:test` runs inside `mcr.microsoft.com/playwright:v1.65.1-noble`. That tag is the `@playwright/test` version in `package.json`, and a unit test compares the two.
+**No host browser install.** `e2e:test` runs inside the Playwright image that `compose.e2e.yaml` pins. The tag is the `@playwright/test` version in `package.json`, and `tests/unit/e2e-image-pin.test.ts` compares the two.
 Chromium and its OS packages are baked in, so there is no host `npx playwright install`. There is also no `--with-deps`, whose `apt-get` step is what hangs on a slow or locked mirror.
 The runner borrows the host's network namespace, so the published ports are the browser's ports, and the CORS list of kong needs nothing extra.
 This works on Linux only. Docker Desktop's VM has no host namespace, so the suite stays on the host there.
@@ -101,7 +101,7 @@ Each line that GitGuardian would flag carries `# ggignore`, so the report stays 
 Verified locally on both engines, and with Docker in CI.
 `compose.yaml` avoids the swarm keys and `container_name`, so both implementations read it.
 `.github/workflows/image-cache.yml` seeds the image tars that CI restores, keyed on the compose files, because that is where the tags are pinned.
-The Supabase CLI is now only used by `migrate.yml`, for production.
+The Supabase CLI is only used by `migrate.yml`, for production.
 The `app` container listens on the port it publishes, so vite's HMR websocket matches the origin the browser is on.
 For hot reload against the stack, run only the service containers (`… up -d db db-init auth rest gateway migrate seed`) and `npm run dev` on the host.
 Then export `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`, because `.env` points at the hosted project. Tests never read it.
@@ -111,11 +111,11 @@ Tests therefore cannot see the rows of another test, and a retry starts clean. T
 `e2e/support/global-setup.ts` sweeps the `@test.dev` accounts that a killed worker left behind, and wipes their tenants through `tests/support/tenant-reset.ts`, which is RLS-scoped plus filtered by `tenant_id`.
 An account older than an hour is swept, so a concurrent run is never touched.
 `auth.spec.ts` and `signup.spec.ts` use the guest fixture, because they exercise the form.
-The suite timeout is in `playwright.config.ts`. A per-test tenant costs seconds. The cold dependency scan of the dev server is the slow part of the heaviest spec, and it still fits (#211).
+The suite timeout is in `playwright.config.ts`. A per-test tenant adds one more sign-up to a spec, and the heaviest spec still fits (#211).
 
 ## Deploy
 
-- Staging: Netlify (`netlify.toml`). It is currently disabled because the free plan is used up, so there is no preview URL for each PR. Test against the local stack instead.
+- Staging: Netlify (`netlify.toml`). It is off, so there is no preview URL for each PR. `docs/06-deployment.md` gives the reason. Test against the local stack instead.
 - Production: GitHub Pages (live, deployed from `main`)
 
 ## Docs

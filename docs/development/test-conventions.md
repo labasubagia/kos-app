@@ -34,7 +34,7 @@ A rule can span two levels. Then **split it**: assert the rule itself at the low
 `stale-response.spec.ts` is the reference. The guard is pinned in `list-page.test.ts` with deferred promises, and the spec keeps only one statement: the page really calls `load()` for each fetch and hands it the newest response.
 
 Delete a duplicated assertion. Do not keep it for comfort.
-When an e2e test restates arithmetic that an integration test already proves, the e2e copy adds no coverage. It adds two minutes of flake surface.
+When an e2e test restates arithmetic that an integration test already proves, the e2e copy adds no coverage. It adds flake surface and no coverage.
 
 ## Unit rules
 
