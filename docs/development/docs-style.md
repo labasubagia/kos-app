@@ -145,7 +145,7 @@ The rule is new. These files follow it now.
 | `docs/01-prd.md`, `docs/06-deployment.md` | follow the rule |
 | `docs/04-tech-stack.md`, `docs/05-roadmap.md` | follow the rule |
 | `docs/03-data-model.md` | follows the rule |
-| `docs/02-business-rules.md` | needs a rewrite (#363) |
+| `docs/02-business-rules.md` | follows the rule |
 | `README.md` | needs a rewrite |
 
 Do the rewrite in its own PR. Do not mix a doc rewrite with a code change.
