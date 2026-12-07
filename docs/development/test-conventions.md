@@ -170,8 +170,12 @@ npm test                 # unit + integration (integration skips without a stack
 npm run e2e:up           # local stack for the browser suite
 npm run dev:e2e          # app on :5173 with live reload
 npm run e2e:here -- e2e/bills.spec.ts   # targeted spec, the inner loop
+npm run e2e:slow         # rank tests by seconds from the last results.json
 ```
 
 The full Playwright suite runs in CI on every push, on `main`, on the merge queue
 and nightly — details in `docs/06-deployment.md`. Do not run the full suite as an
-inner loop; run the spec you touched.
+inner loop; run the spec you touched. `npm run e2e:slow` ranks tests by seconds
+from `test-results/results.json`, which every CI run carries as `results.json`
+inside the `flake-report` artifact (a green run counts too) — unpack it and pass
+its path before trimming a spec by guesswork.

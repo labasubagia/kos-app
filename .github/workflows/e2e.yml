@@ -233,11 +233,16 @@ jobs:
         run: node scripts/e2e-flaky-report.mjs ${FAIL_ON_FLAKY:+--fail}
 
       - name: Upload flake report
+        # Always, so every run carries `results.json` too: `npm run e2e:slow` ranks
+        # the suite from it, and a green run is exactly the one worth measuring.
+        # The bigger `test-results` artifact below stays failure-only.
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: flake-report
-          path: test-results/flaky.json
+          path: |
+            test-results/flaky.json
+            test-results/results.json
           if-no-files-found: ignore
           retention-days: 30
 

@@ -20,6 +20,7 @@
 		"test:e2e": "playwright test",
 		"e2e:here": "sh scripts/e2e-here.sh",
 		"e2e:flaky": "node scripts/e2e-flaky-report.mjs",
+		"e2e:slow": "node scripts/e2e-durations.mjs",
 		"dev:up": "sh scripts/compose.sh dev up",
 		"dev:down": "sh scripts/compose.sh dev down",
 		"e2e:test": "sh scripts/compose.sh e2e run",
