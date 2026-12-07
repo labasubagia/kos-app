@@ -1,0 +1,153 @@
+// The mechanical half of `docs/development/docs-style.md`.
+//
+// Deliberately narrow: it finds a sentence over the word limit and a blocked
+// word. Style stays with the reviewer, because a short sentence can still be
+// passive and a scan for voice would need an allowlist, then maintenance.
+//
+// Usage:
+//   node scripts/ste100-check.mjs AGENTS.md docs
+//   node scripts/ste100-check.mjs --strict docs/development
+//
+// Without `--strict` the exit code is 0. It is a helper, not a CI gate.
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+const MAX_WORDS = 25;
+
+const BLOCKED = [
+	["utilize", "use"],
+	["utilise", "use"],
+	["leverage", "use"],
+	["prior to", "before"],
+	["commence", "start"],
+	["initiate", "start"],
+	["cease", "stop"],
+	["facilitate", "help"],
+	["demonstrate", "show"],
+	["ensure", "make sure"],
+	["shall", "must"],
+	["should", "must / can"],
+	["e\\.g\\.", "for example"],
+	["i\\.e\\.", "that is"],
+	["etc\\.", "a full list"],
+	["in order to", "to"],
+	["due to the fact that", "because"],
+	["in the event that", "if"],
+	["a number of", "some"],
+	["it should be noted", "remove the phrase"],
+];
+
+const strict = process.argv.includes("--strict");
+const inputs = process.argv.slice(2).filter((arg) => !arg.startsWith("-"));
+const roots = inputs.length > 0 ? inputs : ["AGENTS.md", "README.md", "docs"];
+
+/** Every Markdown file under the given paths. */
+function markdownFiles(path) {
+	if (statSync(path).isFile()) return path.endsWith(".md") ? [path] : [];
+	return readdirSync(path, { recursive: true, encoding: "utf8" })
+		.filter((name) => name.endsWith(".md"))
+		.map((name) => join(path, name))
+		.toSorted();
+}
+
+/**
+ * The file, without its fenced code and HTML comments. Each kept line carries
+ * its own number so a finding can point at the paragraph's first line.
+ */
+function lines(file) {
+	let fenced = false;
+	return readFileSync(file, "utf8")
+		.split("\n")
+		.map((text, index) => {
+			const fence = text.trimStart().startsWith("```");
+			if (fence) {
+				fenced = !fenced;
+				return null;
+			}
+			if (fenced || text.trimStart().startsWith("<!--")) return null;
+			return { number: index + 1, text };
+		})
+		.filter((line) => line !== null);
+}
+
+/** A table row becomes one unit per cell; prose becomes one unit per paragraph. */
+function units(source) {
+	const list = [];
+	let paragraph = null;
+	const flush = () => {
+		if (paragraph) list.push(paragraph);
+		paragraph = null;
+	};
+	for (const line of source) {
+		const text = line.text.trim();
+		const item = /^([-*+]|\d+\.)\s/.test(text);
+		if (text === "" || text.startsWith("#")) {
+			flush();
+			continue;
+		}
+		// A list item is a sentence of its own: two items are two instructions.
+		if (item) flush();
+		if (text.startsWith("|")) {
+			flush();
+			for (const cell of text.split("|")) {
+				if (cell.trim() !== "" && !/^[-\s:]+$/.test(cell)) {
+					list.push({ number: line.number, text: cell.trim() });
+				}
+			}
+			continue;
+		}
+		if (paragraph) {
+			paragraph.text += ` ${text.replace(/^[-*+]\s+|^\d+\.\s+/, "")}`;
+		} else {
+			paragraph = { number: line.number, text: text.replace(/^[-*+]\s+|^\d+\.\s+/, "") };
+		}
+	}
+	flush();
+	return list;
+}
+
+/** Split on sentence ends, but keep a path, a URL and a version number whole. */
+function sentences(text) {
+	return text
+		.replace(/`[^`]*`/g, " CODE ")
+		.replace(/\S*\/\S*/g, " PATH ")
+		.replace(/\b\d+\.\d+[\d.]*/g, " NUM ")
+		.split(/(?<=[.!?:])\s+/)
+		.map((sentence) => sentence.trim())
+		.filter((sentence) => sentence !== "");
+}
+
+const words = (sentence) => sentence.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+
+let long = 0;
+let blocked = 0;
+
+for (const file of roots.flatMap(markdownFiles)) {
+	const findings = [];
+	for (const unit of units(lines(file))) {
+		for (const sentence of sentences(unit.text)) {
+			const count = words(sentence);
+			if (count > MAX_WORDS) {
+				long += 1;
+				findings.push(`  ${file}:${unit.number} ${count} words: ${sentence.slice(0, 90)}…`);
+			}
+		}
+		// A word in backticks is a mention of the word, not a use of it.
+		const prose = unit.text.replace(/`[^`]*`/g, " ");
+		for (const [pattern, replace] of BLOCKED) {
+			const hit = new RegExp(`\\b${pattern}\\b`, "i").exec(prose);
+			if (hit) {
+				blocked += 1;
+				findings.push(`  ${file}:${unit.number} "${hit[0]}" — write "${replace}"`);
+			}
+		}
+	}
+	if (findings.length > 0) {
+		console.log(`\n${file}`);
+		for (const finding of findings) console.log(finding);
+	}
+}
+
+console.log(`\n${long} sentence(s) over ${MAX_WORDS} words, ${blocked} blocked word(s).`);
+console.log("Style stays with the reviewer. This script only finds the easy misses.");
+process.exit(strict && (long > 0 || blocked > 0) ? 1 : 0);
