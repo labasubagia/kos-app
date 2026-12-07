@@ -21,7 +21,7 @@ npm run dev
 
 The env vars are declared in `src/env.ts` through `defineEnvVars`.
 This app has only public (`PUBLIC_*`) variables. They are inlined at build time, and they are safe to ship, because RLS does the authorization and no secret does.
-Never put the Supabase service-role key in this file. It is a full-access credential, and only a local script or test reads it, from the ignored `.env`.
+Never put the Supabase service-role key in `src/env.ts`. It is a full-access credential, and only a local script or test reads it, from the ignored `.env`.
 
 ## Scripts
 
@@ -54,7 +54,7 @@ It also hid the bugs that appeared in only one environment (UTC vs WIB dates, te
 | `e2e:test`, `e2e:up` / `e2e:down` | `kos-app-e2e` | app 5175, api 54421, db 54422 | `kos-app-e2e_db-data` — the cycle deletes it |
 
 The e2e app serves the prerendered `build/` (`npm run build` → `vite preview`, `APP_MODE=preview`). That is the artifact that CI and prod serve, so a green suite means the deployed bundle works, not only the dev server.
-It rebuilds on each `up` (~10–20 s), for two reasons. The adapter deletes its out dir, which a mount point cannot be. And `build/` is shared with the host through the bind mount, where a host build inlines `.env`, the hosted project.
+It rebuilds on each `up` (~10–20 s), for two reasons. The adapter deletes its out dir, and a container cannot delete a mount point. And `build/` is shared with the host through the bind mount, where a host build inlines `.env`, the hosted project.
 `dev:up` keeps `vite dev` for hot reload.
 
 ```sh
@@ -89,7 +89,7 @@ podman volume create kos-app-dev_db-data && podman volume export kos-app-e2e_db-
 ```
 
 **No host browser install.** `e2e:test` runs inside `mcr.microsoft.com/playwright:v1.65.1-noble`. That tag is the `@playwright/test` version in `package.json`, and a unit test compares the two.
-chromium and its OS packages are baked in, so there is no host `npx playwright install`. There is also no `--with-deps`, whose `apt-get` step is what hangs on a slow or locked mirror.
+Chromium and its OS packages are baked in, so there is no host `npx playwright install`. There is also no `--with-deps`, whose `apt-get` step is what hangs on a slow or locked mirror.
 The runner borrows the host's network namespace, so the published ports are the browser's ports, and the CORS list of kong needs nothing extra.
 This works on Linux only. Docker Desktop's VM has no host namespace, so the suite stays on the host there.
 
