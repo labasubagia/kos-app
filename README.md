@@ -41,8 +41,7 @@ Never put the Supabase service-role key in `src/env.ts`. It is a full-access cre
 
 ## The local stack
 
-Two compose projects run the same services. `kos-app-dev` is the dev stack. `kos-app-e2e` runs the suite.
-The e2e app serves the prerendered `build/`, which is the artifact that CI and prod serve.
+Two compose projects run the stack: `kos-app-dev` for the dev server, and `kos-app-e2e` for the suite.
 
 ```sh
 npm run dev:up                # dev stack on :5173, keeps its volume across down
