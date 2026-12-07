@@ -29,11 +29,13 @@
 		compact: { 1: "w-12", 2: "w-21", 3: "w-30", 4: "w-39" },
 	};
 
-	/** Width class for the actions `<th>`, matching the buttons rendered in the row. */
+	/** Width class for the actions `<th>`, matching the buttons rendered in the row.
+	 * `py-0` keeps the 32px buttons from driving the row taller than the shared
+	 * `h-10` rhythm; `align-middle` on the cell centers them in it. */
 	export function actionsColumnClass(count: number, padding: "default" | "compact" = "default"): string {
 		const widths = ACTION_WIDTH[padding];
 		const width = widths[Math.min(Math.max(count, 1), 4)] ?? widths[4];
-		return `${width} text-right`;
+		return `${width} py-0 text-right`;
 	}
 </script>
 
@@ -50,7 +52,7 @@
 	const destructiveClass = "text-destructive hover:bg-destructive/10 hover:text-destructive";
 </script>
 
-<div class="flex items-center justify-end gap-1">
+<div class="-my-1 flex items-center justify-end gap-1">
 	{#each actions as action, index (index)}
 		<Tooltip.Root>
 			<Tooltip.Trigger>
