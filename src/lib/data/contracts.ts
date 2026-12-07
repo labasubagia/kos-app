@@ -63,8 +63,8 @@ export const listActiveContractDetails = () =>
 
 // The same details for a named set of contracts, whatever their state. The payment
 // picker needs the closed ones that still owe money (#388).
-export const listContractDetailsByIds = (ids: string[]) => {
-	if (ids.length === 0) return Promise.resolve({ data: [], error: null });
+export const listContractDetailsByIds = async (ids: string[]) => {
+	if (ids.length === 0) return { data: [], error: null };
 	return supabase
 		.from("v_contracts_list")
 		.select(
