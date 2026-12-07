@@ -2,7 +2,11 @@ import { test, expect } from "./support/fixtures";
 import { dialog, fillByLabel, uniqueName, selectOption } from "./support/harness";
 import { businessPeriods, gotoApp, pinPeriod, recordPayment, seedFixtures } from "./support/helpers";
 
-test("a payment pinned to a chosen period leaves the older unpaid bill alone", async ({ page, own }) => {
+// Named for what the browser proves: the run is pinned to the chosen period and
+// the receipt says so. That the older bill is left untouched is
+// `billing-flow.test.ts` — this spec asserted it too until it stopped reading
+// PostgREST after every click.
+test("a payment pinned to a chosen period books against that period's bill", async ({ page, own }) => {
 	const c = own.client;
 	const { thisPeriod, prevPeriod } = await businessPeriods(c);
 
