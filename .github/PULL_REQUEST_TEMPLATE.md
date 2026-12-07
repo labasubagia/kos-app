@@ -28,6 +28,7 @@
 ## Checklist
 - [ ] Code is in English (docs/comments/commit)
 - [ ] Docs: I updated the page that owns each changed fact, or this PR gives the reason why no page owns it
+- [ ] Review log: each review round on this PR has a comment
 - [ ] Issue referenced
 - [ ] No secrets committed
 - [ ] Branch automatically deletes on merge
