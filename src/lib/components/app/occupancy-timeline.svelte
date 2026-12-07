@@ -197,7 +197,11 @@
 					{$t("timeline.room")}
 				</div>
 				{#each range.months as month (month)}
-					<div class="min-w-[132px] grow border-l px-2 py-2 text-center" style={`flex-basis:${monthPx}px`}>
+					<div
+						data-slot="month-track"
+						class="min-w-[132px] grow border-l px-2 py-2 text-center"
+						style={`flex-basis:${monthPx}px`}
+					>
 						{monthLabel(month, $locale)}
 					</div>
 				{/each}

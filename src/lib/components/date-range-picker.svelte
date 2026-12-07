@@ -80,6 +80,7 @@
 	</Popover.Trigger>
 	<Popover.Content align="end" class="w-auto max-w-[calc(100vw-2rem)] overflow-x-auto p-0">
 		<RangeCalendar
+			data-slot="range-calendar"
 			bind:value={picked}
 			numberOfMonths={2}
 			class="[--cell-size:--spacing(8)]"

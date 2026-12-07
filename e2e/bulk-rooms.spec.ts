@@ -126,8 +126,9 @@ test("one submit creates a run of twelve rooms", async ({ page, own }) => {
 
 	await expect(page.getByTestId("room-run-preview")).toContainText("A-101 … A-112");
 	await dialog(page).getByRole("button", { name: "Create rooms" }).click();
-	await expect(page.getByText("12 rooms created")).toBeVisible({ timeout: 20_000 });
-	await expect(dialog(page)).toBeHidden();
+	// The dialog closes when the run is done; the rows below are the proof that it
+	// wrote them. The toast is not: its copy changes and it dismisses itself.
+	await expect(dialog(page)).toBeHidden({ timeout: 20_000 });
 
 	const { data: rooms, error } = await own.client
 		.from("v_rooms_list")

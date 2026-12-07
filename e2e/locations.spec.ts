@@ -1,5 +1,5 @@
 import { test, expect } from "./support/fixtures";
-import { dialog, uniqueName } from "./support/harness";
+import { dialog, fillByLabel, uniqueName } from "./support/harness";
 import { gotoApp, seedRoom, setPageSize } from "./support/helpers";
 
 // Location CRUD is one of the few flows worth driving through the forms; the
@@ -9,7 +9,7 @@ test("location CRUD round-trip", async ({ page }) => {
 	const name = uniqueName("L");
 	await gotoApp(page, "/locations");
 	await page.getByRole("button", { name: "Add location" }).click();
-	await dialog(page).locator("input[placeholder]").fill(name);
+	await fillByLabel(page, "Name", name);
 	await dialog(page).getByRole("button", { name: "Create" }).click();
 	await expect(page.getByText(name)).toBeVisible();
 
