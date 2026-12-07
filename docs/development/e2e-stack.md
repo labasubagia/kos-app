@@ -64,6 +64,7 @@ podman volume create kos-app-dev_db-data && podman volume export kos-app-e2e_db-
 **No host browser install.** `e2e:test` runs inside the Playwright image that `compose.e2e.yaml` pins. Its tag is the `@playwright/test` version in `package.json`, and `tests/unit/e2e-image-pin.test.ts` compares the two.
 Chromium and its OS packages are baked in, so there is no host `npx playwright install`. There is also no `--with-deps`, whose `apt-get` step is what hangs on a slow or locked mirror.
 The runner borrows the host's network namespace, so the published ports are the browser's ports, and the CORS list of kong needs nothing extra.
+In a bridged container, `127.0.0.1:54421` would be the test container itself, not the API.
 The alternative is a second app service or a forwarder, plus a second CORS origin, so no URL, app env or session key changes.
 This works on Linux only. Docker Desktop's VM has no host namespace, so the suite stays on the host there.
 
