@@ -271,8 +271,8 @@ select pg_temp.check_in('Yuni Astuti',      '0812-1000-0024', 'Gedung F', 'F-102
 -- A check-in on the 31st: the due date clamps to the last day of a short month and
 -- returns to the 31st in a long one. The anchor day never changes.
 select pg_temp.check_in('Yusuf Maulana',    '0812-1000-0028', 'Gedung F', 'F-103', pg_temp.day_of(-4, 31));
--- A stay that leaves on the day its rent falls due. Section 10 closes it through the
--- RPC, so the month after the leaving day is never charged. Case S24.
+-- A stay that leaves on or after the day its rent falls due. Section 10 closes it
+-- through the RPC, so the periods after the leaving month are never charged. Case S24.
 select pg_temp.check_in('Sari Wulandari',   '0812-1000-0029', 'Gedung F', 'F-104', pg_temp.day_off(-2, 0));
 
 -- ------------------------------------------------------- 8. payment policy ---
@@ -280,8 +280,9 @@ select pg_temp.check_in('Sari Wulandari',   '0812-1000-0029', 'Gedung F', 'F-104
 --   full  the whole bill     part  40% of it      heavy  10% of it
 --   cur_late  nothing this month      fee  nothing for the last two periods
 --   skip  nothing in `arg_period`     stop  nothing from `arg_period` on
---   adv1  the whole bill, plus next month      adv3  plus the next three months
---   adv1_upcoming  the whole bill, and next month's bill is left open (upcoming)
+-- The three modes ahead generate the next three periods. `adv1` pays the next one,
+-- `adv3` pays all three, and `adv1_upcoming` pays none of them, so those bills stay
+-- open for the incoming and upcoming stages.
 create temp table seed_plan (
 	room text primary key,
 	mode text not null,

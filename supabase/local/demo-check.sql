@@ -192,13 +192,17 @@ begin
 	) then
 		raise exception 'case S10: no closed contract left a debt';
 	end if;
-	-- A stay that left on the day its rent fell due. The check-out removed the bills
-	-- that start on or after the leaving day, so the month after it is unbilled and
-	-- nothing is owed. The rule itself is in `check_out_contract` (#381).
+	-- A stay that left on or after the day its rent fell due. The check-out removed
+	-- the three periods ahead, so the leaving month is the last one billed and nothing
+	-- is owed. The rule itself is in `check_out_contract` (#381). The check reads the
+	-- dates of the contract only, so a run a day after the seed gives the same answer.
 	if not exists (
-		select 1 from public.contracts c
-		 where not c.active
-		   and c.end_date = public.business_today()
+		select 1 from public.contracts c join public.renters r on r.id = c.renter_id
+		 where r.name = 'Sari Wulandari' and r.phone = '0812-1000-0029'
+		   and not c.active
+		   and c.end_date is not null
+		   and c.end_date >= public.due_date_for(to_char(c.end_date, 'YYYY-MM'), c.start_date)
+		   and (select count(*) from public.bills b where b.contract_id = c.id) = 3
 		   and not exists (
 			   select 1 from public.bills b
 				where b.contract_id = c.id and b.period > to_char(c.end_date, 'YYYY-MM'))
@@ -206,7 +210,7 @@ begin
 			   select 1 from public.bills b
 				where b.contract_id = c.id and b.status <> 'paid')
 	) then
-		raise exception 'case S24: no closed stay ends today with the month after it unbilled and nothing owed';
+		raise exception 'case S24: the stay that left with nothing owed does not hold its bills';
 	end if;
 end $$;
 
