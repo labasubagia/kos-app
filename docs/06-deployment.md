@@ -4,7 +4,7 @@
 
 - **Production is live** at <https://labasubagia.github.io/kos-app/>. A push to `main` starts the GitHub Actions build with `BASE_PATH=/kos-app`, and the build goes to GitHub Pages.
 - **Netlify is off.** Its free allowance is used up. The staging site and the deploy previews for a PR or a branch are offline. The Supabase project `kos-app-staging` and its accounts (`owner1`/`admin1`) are intact. Only the frontend host is missing.
-- While Netlify is off, review and manual testing use the **local stack** (`npm run e2e:up` and `npm run dev:e2e`). You can also test the live site after the change reaches `main`. Never point the e2e suite at staging (see `README.md`). Do not use production rows to imitate staging data.
+- While Netlify is off, review and manual testing use the **local stack** (`npm run e2e:up` and `npm run dev:e2e`). You can also test the live site after the change reaches `main`. Never point the e2e suite at staging (see `docs/development/e2e-stack.md`). Do not use production rows to imitate staging data.
 - To bring staging back, reconnect a Netlify site to this repository. It picks up `netlify.toml` again. Then set `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` in *Site configuration → Environment variables*, and add the new origin to Supabase *Auth → URL configuration*. Last, restore the preview line in `AGENTS.md` and in the PR checklist.
 
 ## Environment strategy
