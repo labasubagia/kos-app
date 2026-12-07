@@ -47,5 +47,5 @@ The app reads the device language first. The user can change the language in Set
 
 ## Commands
 
-Setup, the scripts and the local stack are in `README.md`.
+Setup and the scripts are in `README.md`. The local stack and the e2e suite are in `docs/development/e2e-stack.md`.
 The migrations and the deploy are in `docs/06-deployment.md`.
