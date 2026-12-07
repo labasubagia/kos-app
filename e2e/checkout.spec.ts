@@ -5,8 +5,10 @@ import { shiftPeriod } from "../tests/support/dates";
 
 // An unpaid bill equal to the deposit, so `greatest(0, deposit − arrears −
 // deductions)` clamps to zero. `journey.spec.ts` checks out with no arrears and
-// owns every other consequence of the dialog (contract closed, room freed, row
-// showing `Closed`); this spec keeps only the clamp and the rooms list.
+// owns the rest of the dialog (the contract closed, the row reading `Closed`);
+// the clamp itself, and the room the check-out frees, are
+// `tests/integration/billing-flow.test.ts`. This spec keeps what none of them
+// read: the receipt the user gets when the deposit is already spent.
 test("an unpaid bill eats the deposit, so the receipt refunds nothing", async ({ page, own }) => {
 	const c = own.client;
 	const room = uniqueName("Checkout room");
@@ -48,11 +50,5 @@ test("an unpaid bill eats the deposit, so the receipt refunds nothing", async ({
 		await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Checked out" })).toContainText(
 			"deposit refund Rp 0",
 		);
-
-		// The room list reads the row the check-out just freed — the one assertion
-		// here that the journey, which reads the room through PostgREST, does not make.
-		await gotoApp(page, "/rooms");
-		await setPageSize(page);
-		await expect(page.locator("tbody tr", { hasText: room })).toContainText("available");
 	});
 });
