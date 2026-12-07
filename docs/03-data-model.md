@@ -210,7 +210,7 @@ Each RPC is `security definer`, `set search_path = public`, and granted to `auth
 
 ### Bill generation RPCs
 `generate_bills(p_period, p_contract_id)` (`20260101000016`) keeps its signature for the monthly cron. With no JWT (cron or service role) it iterates every active contract.
-It is **service-role only** since `20260101000029_service_role_only_bills.sql`, because the unscoped branch must not be reachable from a browser, not even for the caller's own tenants. An older cached bundle gets `permission denied`, which is the intended outcome.
+It is **service-role only** since `20260101000029_service_role_only_bills.sql`, because the unscoped branch must not be reachable from a browser. `authenticated` lost its EXECUTE grant, and that holds for the caller's own tenants too. An older cached bundle gets `permission denied`, which is the intended outcome.
 The UI uses two explicit tenant-scoped entry points. Both are `security definer`, set `search_path = public`, and check `public.is_member` before any INSERT:
 
 - `generate_bills_for_contract(p_period, p_contract_id)` — one contract; derives the tenant from the contract.
