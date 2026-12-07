@@ -38,10 +38,14 @@ Never put the Supabase service-role key in `src/env.ts`. It is a full-access cre
 | `npm run dev:up` / `dev:down`     | dev stack, waits for :5173, keeps volume     |
 | `npm run e2e:test`                | whole e2e cycle: up → suite → down -v        |
 | `npm run e2e:up` / `e2e:down`     | the e2e stack alone, when you want it up     |
+| `npm run demo:seed`               | load the demo dataset on the dev stack       |
+| `npm run demo:check`              | check the business rules against that data   |
+| `npm run demo:reset`              | remove the demo workspace and its accounts   |
 
 ## The local stack
 
 Two compose projects run the stack: `kos-app-dev` for the dev server, and `kos-app-e2e` for the suite.
+For a workspace that reaches the edges of the business rules, read `docs/development/demo-data.md`.
 
 ```sh
 npm run dev:up                # dev stack on :5173, keeps its volume across down

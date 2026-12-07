@@ -34,6 +34,7 @@ When two pages give the same fact, the second copy drifts. Point to the owner pa
 | the STE100 rule | `docs/development/docs-style.md` |
 | setup and the commands of the app | `README.md` |
 | the local stack and the e2e suite: the projects, the ports, the image, the containers, the gateway, the seed, the fixtures | `docs/development/e2e-stack.md` |
+| the demo dataset for a manual check: the accounts, the cases, the reset | `docs/development/demo-data.md` |
 
 ## The tree
 
