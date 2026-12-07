@@ -194,8 +194,10 @@ const MEANING = [
 	"may",
 ];
 
+// Deliberately function words only. A domain word such as "granted", "view" or
+// "column" is exactly the kind of word whose loss matters, so it stays in.
 const STOP = new Set(
-	"the and that this these those with from into their there they them then than such when where which what have has been being was were are is not also each every all any one two first after before over under between within across while because since until unless however therefore thus here below above section page docs row column column table view index value type default granted".split(
+	"the and that this these those with from into their there they them then than such when where which what have has been being was were are is also any one two three".split(
 		" ",
 	),
 );
