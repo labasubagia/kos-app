@@ -52,6 +52,14 @@ test("dashboard evaluates occupancy, arrears and contracts as of the selected mo
 	// rendered only while `loading` is true.
 	await expect(page.locator("[data-slot=skeleton]")).toHaveCount(0);
 
+	// The filter opens on the business month, not on the browser's clock — the label
+	// is the only place that says which month the cards below are reporting.
+	const { data: today } = await c.rpc("business_today");
+	const [businessYear, businessMonth] = (today as string).split("-").map(Number);
+	await expect(page.locator("[data-testid=month-filter]").first()).toHaveText(
+		new RegExp(`${MONTHS[businessMonth - 1]} ${businessYear}`),
+	);
+
 	const occ = page.locator("[data-slot=card]", { hasText: "Occupancy" });
 	const arrears = page.getByTestId("dashboard-arrears-card");
 
