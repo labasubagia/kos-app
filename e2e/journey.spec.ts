@@ -113,12 +113,17 @@ test("a stay walks check-in → bill → payments → check-out and leaves nothi
 
 	await test.step("two payments settle the bill", async () => {
 		// Partial first, then the remainder: the chain is the pair, and the split is
-		// what makes the second one a settle rather than a single full payment. Both
-		// clicks answer before the step ends; the balances they leave are
-		// `billing-flow.test.ts`, and the refund in the last step is what proves they
-		// reached the bill.
+		// what makes the second one a settle rather than a single full payment. Each
+		// payment answers on screen before the next starts, so a refusal names the
+		// payment that was refused instead of surfacing only in the refund below.
+		// What each one leaves on the bill is `billing-flow.test.ts`.
+		const result = page.getByTestId("payment-result");
+
 		await recordPayment(page, renter, "300000");
+		await expect(result).toContainText(`Payment recorded for ${renter}`);
+
 		await recordPayment(page, renter, String(RENT - 300_000));
+		await expect(result).toContainText(`Payment recorded for ${renter}`);
 	});
 
 	await test.step("check out refunds the deposit whole, because nothing is owed", async () => {
