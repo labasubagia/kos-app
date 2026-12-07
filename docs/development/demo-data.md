@@ -1,0 +1,139 @@
+# The demo dataset
+
+This page is for a developer who wants to see the app with data that reaches the
+edges of the business rules.
+The dataset lives on the **local dev stack** only.
+`docs/02-business-rules.md` owns the rules; this page owns the data that shows them.
+
+## The accounts
+
+| Account | Password | Role |
+| --- | --- | --- |
+| `demo22@gmail.com` | `demo22` | owner of the workspace `Demo` |
+| `demo23@gmail.com` | `demo23` | admin of the same workspace |
+
+The password is local only.
+It signs nothing outside a container, and the seed never runs against a hosted
+project.
+
+## The commands
+
+The commands are in `package.json`:
+
+```sh
+npm run dev:up        # the stack, once
+npm run demo:seed     # remove the old dataset, then write the new one
+npm run demo:check    # check the business rules against the data
+npm run demo:reset    # remove the workspace and its two accounts
+```
+
+`scripts/demo-data.sh` runs the SQL inside the db container, so a host `psql` is
+not needed.
+`demo:seed` starts with a reset, so a second run gives the same data as the first.
+
+## What the seed holds
+
+`supabase/local/demo-seed.sql` is the authority for the numbers.
+This list gives the shape, and the reason for the shape:
+
+- one workspace with more than one location, so a property is not the same thing as a tenant
+- a building with a numbered room run, and a room name that repeats in another building
+- a room in each status: available, reserved, occupied and maintenance
+- an open-ended stay, a bounded stay and a stay that lasted one month
+- a renter who moved to another room, so one renter holds two contracts and the timeline draws two bars
+- a stay booked ahead, so the room reads as reserved and the timeline draws an upcoming bar
+- a renter without a contract, for the empty state
+- two renters with the same name and a different phone
+- a check-in on the 31st, so one bill shows the clamp of a short month and the next returns to the 31st
+- a bill in each stage, and one bill of this month that appears in both the month table and the arrears table
+- a renter who pays in full, one who pays part, one who stops paying and one who pays a small part
+- a renter who pays one period ahead and a renter who pays three periods ahead
+- one payment that settles two periods, so the FIFO run holds one row for each bill
+- a bill with a late fee
+- a closed stay with nothing owed and a closed stay with a debt
+- an expense in each category, an expense without a location, and a month with a loss
+- a running balance that goes below zero and comes back
+
+## Where a case shows
+
+| Page | Look at | Case |
+| --- | --- | --- |
+| Dashboard | the cash flow card under `All months`, then a negative month | `G4`, `H6` |
+| Dashboard | the arrears card: the total holds past-due bills only, and the footer holds the incoming amount | `D4`, `D5`, `S16`, `S17` |
+| Dashboard | the contracts card: the arrears column and the rows that scroll | `C5`, `H3`, `H4` |
+| Locations | the occupancy percentage of each location | `B1`, `H5` |
+| Buildings | a building with no occupied room | `B2`, `H5` |
+| Rooms | the four statuses, the vip room, and a room run | `B3`, `B6`, `B7`, `S14` |
+| Renters | the arrears column, its badge, the sort and the `Has arrears` filter | `S3`, `S19` |
+| Renters | open a renter with a former stay: the two tabs and the total row | `S8`, `S10` |
+| Renters | the two renters with the same name, told apart by the phone | `S13` |
+| Bills | the month table, then the arrears table above it | `D1`, `D2`, `D3`, `D7` |
+| Bills | a bill of a later period, already paid | `S5`, `S6` |
+| Bills | the amount of the latest bill of the renter with a late fee | `S7` |
+| Bills | the due day of the renter who checked in on the 31st: 30 in a short month | `C2` |
+| Payments | the period picker: FIFO first, then the open periods with their balance | `D2` |
+| Bills | the renter paid for two periods at once: one payment row for each period | `E4` |
+| Payments | the contract card: arrears, incoming and current period apart | `S19` |
+| Timeline | a room with two stays in a row, and a room booked ahead | `S8`, `S11` |
+| Finance | the balance line that crosses zero, and the red area under it | `G4` |
+| Finance | a month with income only in the ledger | `G3` |
+| Expenses | the four categories, and the row without a location | `G1`, `G2` |
+| Members | sign in as `demo23@gmail.com`: the admin sees the list and no member menu | `A2` |
+| Settings | the incoming window, the grace period and the late fee the workspace holds | `S7` |
+
+## The dates
+
+Every date comes from `public.business_today()`, never from `now()` and never from
+a literal day.
+A contract that starts on the business day of the month has its rent due today, so
+its bill is in arrears.
+A start a few days later puts the due date inside the incoming window.
+The seed builds this from the business day, so the stages keep their place in a
+later month.
+
+## How the writes stay inside the rules
+
+The accounts and the workspace are written as `postgres`.
+After that the session carries the owner's JWT claims, so `auth.uid()` answers and
+`is_member()` holds.
+Every write after that point goes through an RPC, and the guard inside it runs:
+`check_in_contract`, `generate_bills_for_tenant`, `generate_bills_for_contract`
+and `record_payment`.
+
+The periods are generated in order, and each one is paid before the next is
+generated.
+This order matters: the late fee is decided when a bill is generated, from the
+payment state of the period before it.
+
+Three states cannot come from an RPC:
+
+| State | Why | Where |
+| --- | --- | --- |
+| a check-out in the past | `check_out_contract` stamps the business day and stores no refund | `direct write` in section 10 |
+| a reservation | `check_in_contract` sets the room to occupied even for a stay that starts later | `pg_temp.book()` |
+| a room out of service | no RPC changes a room to maintenance | `direct write` in section 10 |
+
+## What the dataset cannot show
+
+These cases exist only for one moment, or they must be refused.
+They are covered by the integration tests and the e2e suite, not by seeded rows:
+
+- a check-out on the day the stay starts
+- an extension to a date that is not after the current end
+- a payment above the remaining balance
+- bill generation for a period outside the stay window
+- an invite for an account that already owns a workspace
+- the removal of the last owner
+- a room run that repeats a name in the same building
+
+## Add a case
+
+1. Add the row to the section that owns it in `supabase/local/demo-seed.sql`.
+   A check-in goes through `pg_temp.check_in`; a payment policy goes into `seed_plan`.
+2. Add one check to `supabase/local/demo-check.sql`.
+   Name the case in the exception, so a failure says what broke.
+3. Add the case to the list above when it is a new behaviour, not a new row.
+
+Do not copy a rule into the seed.
+Call the function that owns it, for example `due_date_for`, `pg_temp.check_in`
+or `generate_bills_for_tenant`.

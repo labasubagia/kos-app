@@ -75,6 +75,8 @@ The keys are the **published Supabase local demo pair**. They are not credential
 Each line that GitGuardian would flag carries `# ggignore`, so the report stays clean without an explanation in each PR.
 `tests/support/local-env.ts` carries the same pair for the test process, so e2e never reads `.env`. A checkout with a hosted `.env` therefore cannot silently point the suite at staging.
 
+A second dataset exists for a manual look at the app, and `up` does not load it. `docs/development/demo-data.md` owns it: the accounts, the cases it holds and its reset.
+
 ## One tenant for each test
 
 `e2e/support/fixtures.ts` gives each test its own user and owner tenant. It injects that session before the app's first script, and it disposes of both afterwards.

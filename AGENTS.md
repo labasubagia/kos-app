@@ -31,6 +31,7 @@ Read the document before you do the work. The document owns the rule.
 | `docs/development/test-conventions.md` | add or change a test | test level, fixtures, locators, e2e rules |
 | `docs/development/docs-style.md` | write a doc, a comment, a commit message, an issue or a PR | the STE100 rules and the review checklist |
 | `docs/development/e2e-stack.md` | run, debug or change the local stack or the e2e suite | the two compose projects, the ports, the engine choice, the image, the containers, the gateway, the seed, the fixtures |
+| `docs/development/demo-data.md` | load or change the demo dataset, or check a business rule by hand | the two demo accounts, the cases the dataset holds, the reset |
 | `docs/06-deployment.md` | change CI, secrets or deploy | workflow triggers, merge queue, release, migrations |
 
 ## Product
@@ -47,5 +48,5 @@ The app reads the device language first. The user can change the language in Set
 
 ## Commands
 
-Setup and the scripts are in `README.md`. The local stack and the e2e suite are in `docs/development/e2e-stack.md`.
+Setup and the scripts are in `README.md`. The local stack and the e2e suite are in `docs/development/e2e-stack.md`. The demo dataset for a manual check is in `docs/development/demo-data.md`.
 The migrations and the deploy are in `docs/06-deployment.md`.
