@@ -11,6 +11,13 @@ import { isoDate, isoPeriod } from "../tests/support/dates";
  * alone. Nothing proved the *chain*: a check-in that writes a due date, a bill
  * generated from it, a payment that settles it, and a refund computed from what
  * is left. That is where a regression survives four green specs.
+ *
+ * So this spec keeps the links and nothing else. What each link *means* is
+ * `tests/integration/billing-flow.test.ts` — the room it occupies, the balance a
+ * payment leaves, the contract and bill a check-out closes. Re-reading those here
+ * added no coverage and put a PostgREST read after every click, which is the
+ * shape that produced #269 and #295. The receipt at the end is the oracle: a
+ * payment that did not land would leave arrears and shrink the refund.
  */
 const RENT = 800_000;
 const DEPOSIT = 500_000;
@@ -47,8 +54,9 @@ test("a stay walks check-in → bill → payments → check-out and leaves nothi
 		await dlg.getByRole("button", { name: "Check in" }).click();
 		await expect(page.locator("tbody tr", { hasText: renter })).toContainText("Active");
 
-		// The dialog wrote what the next steps depend on: an active contract holding
-		// the deposit, and a room that is no longer available.
+		// The dialog wrote what the rest of the chain needs: an active contract, and
+		// its id for the steps below. What check-in does to the room is
+		// `billing-flow.test.ts`.
 		const { data: contract, error } = await c
 			.from("contracts")
 			.select("id, deposit, active, start_date")
@@ -59,9 +67,6 @@ test("a stay walks check-in → bill → payments → check-out and leaves nothi
 		expect(Number(contract!.deposit)).toBe(DEPOSIT);
 		expect(contract!.active).toBe(true);
 		expect(contract!.start_date).toBe(today);
-
-		const { data: occupied } = await c.from("rooms").select("status").eq("name", room).single();
-		expect(occupied?.status, "check-in occupies the room").toBe("occupied");
 	});
 
 	await test.step("checking out on the check-in day is refused with a reason", async () => {
@@ -106,28 +111,19 @@ test("a stay walks check-in → bill → payments → check-out and leaves nothi
 		expect(bill!.status).toBe("unpaid");
 	});
 
-	await test.step("a partial payment leaves the remainder owed", async () => {
-		await recordPayment(page, renter, "300000");
-		const { data, error } = await c
-			.from("v_bills_list")
-			.select("status, balance")
-			.eq("contract_id", contractId)
-			.single();
-		expect(error, `read bill state: ${error?.message}`).toBeNull();
-		expect(data?.status).toBe("partial");
-		expect(Number(data?.balance)).toBe(RENT - 300_000);
-	});
+	await test.step("two payments settle the bill", async () => {
+		// Partial first, then the remainder: the chain is the pair, and the split is
+		// what makes the second one a settle rather than a single full payment. Each
+		// payment answers on screen before the next starts, so a refusal names the
+		// payment that was refused instead of surfacing only in the refund below.
+		// What each one leaves on the bill is `billing-flow.test.ts`.
+		const result = page.getByTestId("payment-result");
 
-	await test.step("the remainder settles the bill", async () => {
+		await recordPayment(page, renter, "300000");
+		await expect(result).toContainText(`Payment recorded for ${renter}`);
+
 		await recordPayment(page, renter, String(RENT - 300_000));
-		const { data, error } = await c
-			.from("v_bills_list")
-			.select("status, balance")
-			.eq("contract_id", contractId)
-			.single();
-		expect(error, `read bill state: ${error?.message}`).toBeNull();
-		expect(data?.status).toBe("paid");
-		expect(Number(data?.balance)).toBe(0);
+		await expect(result).toContainText(`Payment recorded for ${renter}`);
 	});
 
 	await test.step("check out refunds the deposit whole, because nothing is owed", async () => {
@@ -148,15 +144,7 @@ test("a stay walks check-in → bill → payments → check-out and leaves nothi
 		);
 		expect((await closed).ok()).toBe(true);
 		await expect(row.getByText("Closed")).toBeVisible();
-
-		const { data: contract } = await c.from("contracts").select("active").eq("id", contractId).single();
-		expect(contract?.active, "the stay is closed").toBe(false);
-		const { data: bills } = await c.from("bills").select("status").eq("contract_id", contractId);
-		expect(
-			(bills ?? []).map((bill) => bill.status),
-			"the paid bill stays paid",
-		).toEqual(["paid"]);
-		const { data: freed } = await c.from("rooms").select("status").eq("name", room).single();
-		expect(freed?.status, "check-out frees the room").toBe("available");
+		// The closed contract, the paid bill and the freed room are asserted in
+		// `billing-flow.test.ts`; this spec stops at the receipt and the row.
 	});
 });
