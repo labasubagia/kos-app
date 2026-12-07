@@ -25,6 +25,7 @@
 
 ## Prod release (implemented)
 - Workflow `.github/workflows/deploy.yml` handles the prod release: push to `main` → build → GitHub Pages; tags are SemVer release markers.
+- Mark a release with `git tag v<major>.<minor>.<patch>`, then `git push origin <tag>`. The tag does not deploy. The merge to `main` did that already.
 - App uses `BASE_PATH` env (build-time): empty (root) by default, `/kos-app` in the Pages workflow. All internal links are base-aware via `import.meta.env.BASE_URL`.
 - Repo settings needed: Pages source = GitHub Actions; Actions **variables** `PUBLIC_SUPABASE_URL` / `PUBLIC_SUPABASE_ANON_KEY` (same names `ci.yml` uses).
 

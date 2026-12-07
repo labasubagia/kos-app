@@ -43,12 +43,7 @@ GitHub Pages serves production. Netlify is off.
 The UI has two languages: `en` (source catalog) and `id`.
 The app reads the device language first. The user can change the language in Settings.
 
-## Commands that have no other home
+## Commands
 
-```bash
-supabase link --project-ref <staging|prod>   # per environment
-supabase db push                            # apply the migrations
-git tag v<major>.<minor>.<patch>            # SemVer release marker
-```
-
-Setup, scripts and the local stack are in `README.md`. Deploy is in `docs/06-deployment.md`.
+Setup, the scripts and the local stack are in `README.md`.
+The migrations and the deploy are in `docs/06-deployment.md`.
