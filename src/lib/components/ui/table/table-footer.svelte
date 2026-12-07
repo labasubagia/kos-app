@@ -13,7 +13,13 @@
 <tfoot
 	bind:this={ref}
 	data-slot="table-footer"
-	class={cn("bg-muted/50 border-t font-medium [&>tr]:last:border-b-0", className)}
+	class={cn(
+		// The totals row is the table's last row: its cells must not carry the row
+		// separator (`table-cell` puts `border-b` on every cell), or the footer
+		// grows a stray line under it that the old row-level border never had.
+		"bg-muted/50 border-t font-medium [&_td]:border-b-0",
+		className,
+	)}
 	{...restProps}
 >
 	{@render children?.()}

@@ -15,9 +15,9 @@
 	data-slot="table-row"
 	class={cn(
 		// No `border-b` here on purpose: the row separator lives on the cells
-	// (`table-cell`), so a cell's `h-10` is border-box and every row — header
-	// and data — measures the same 40px despite the collapsed border.
-	"hover:bg-muted/50 data-[state=selected]:bg-muted transition-colors has-aria-expanded:bg-muted/50",
+		// (`table-cell`), so a cell's `h-10` is border-box and every row — header
+		// and data — measures the same 40px despite the collapsed border.
+		"hover:bg-muted/50 data-[state=selected]:bg-muted transition-colors has-aria-expanded:bg-muted/50",
 		className,
 	)}
 	{...restProps}

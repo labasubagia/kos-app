@@ -44,8 +44,8 @@
 	}
 </script>
 
-<!-- `py-1` keeps the footer at the table's 40px rhythm (32px controls + 8px),
-     so the footer, header and rows all measure the same height. -->
+<!-- `py-1` keeps the footer on the table's 40px rhythm (32px controls + 8px),
+     so it no longer towers over the rows it follows. -->
 <div class="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-1">
 	<p class="text-sm text-muted-foreground" data-testid="pagination-summary">{summary}</p>
 	<div class="flex items-center gap-2">
