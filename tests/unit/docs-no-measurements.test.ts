@@ -18,7 +18,8 @@ const PAGES = ["AGENTS.md", "README.md"];
 const DIRS = ["docs", "docs/development"];
 
 /** A number with a time unit: `3 m 34 s`, `90 s`, `2 min`, `1.6 m`. */
-const DURATION = /\b\d+(?:[.,]\d+)?\s*(?:m|min|mins|minute|minutes|s|sec|secs|second|seconds)\b/;
+const DURATION =
+	/\b\d+(?:[.,]\d+)?\s*(?:ms|msec|millisecond|milliseconds|µs|m|min|mins|minute|minutes|s|sec|secs|second|seconds)\b/;
 
 /** The same claim in words: `a minute or two`, `a few minutes`, `takes seconds`. */
 const APPROX =

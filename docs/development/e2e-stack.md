@@ -44,7 +44,7 @@ Arguments pass through: `npm run e2e:test -- npx playwright test e2e/bills.spec.
 Neither command uses `up --wait`. podman-compose has no `--wait`, and Docker's would trip over the `migrate`/`seed` one-shots that exit 0. Polling gives both engines the same path.
 `e2e:up` and `e2e:down` stay for a warm loop, or for poking at the seeded stack by hand.
 
-An all-in run pays the podman-compose start for each spec, not the tests.
+An all-in run pays the podman-compose start before the suite, not the tests.
 A kept stack skips that start. The loop is therefore `E2E_KEEP=1`, and the all-in-one command is the gate.
 
 ## Why two projects
@@ -127,11 +127,9 @@ These are the details that a broken image, a 401 from the gateway or a missing t
   - **`migrate` records what it applied** in `_local_migrations`. `up` on an existing volume then skips instead of replaying `create type role_type` and dying. The CLI keeps the same state in `supabase_migrations.schema_migrations`.
   - **No service is two one-shots deep.** podman-compose follows one `service_completed_successfully` hop and leaves the next dependent `Created`. A 4-service repro verified it: `a → b` ran, `c → b` never started.
   - `migrate` and `seed` therefore hang off `db: service_healthy` and order themselves by polling: `auth.users`, then the last row of `_local_migrations`. `app` depends on `gateway` only, and gates itself with `scripts/wait-for-e2e-stack.mjs` on a successful sign-in.
-- `dev:up` also starts the app (5173). For hot reload against the stack, bring up only the service containers (`podman compose up -d db db-init auth rest gateway migrate seed`) and run `npm run dev` on the host.
-- Then export `PUBLIC_SUPABASE_URL=http://127.0.0.1:54321` and `PUBLIC_SUPABASE_ANON_KEY`, the demo anon key in `compose.yaml`, because a host dev server reads `.env`, whose URL is the hosted project.
-- Tests do not read `.env` and need neither value. The first request is slow (Vite dependency optimization), and later ones answer in about 150 ms.
+- Tests do not read `.env` and need neither value. The first request is slow, because Vite optimizes its dependencies.
 
-## The engines and a hot reload run
+## The engines and the HMR port
 
 Verified locally on both engines, and with Docker in CI.
 `compose.yaml` avoids the swarm keys and `container_name`, so both implementations read it.
