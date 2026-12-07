@@ -6,7 +6,7 @@
 // run). Losing either prints a plausible list that is wrong — the most expensive
 // way for a ranking tool to fail, because nothing looks broken.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,6 +47,11 @@ function writeReport(content: unknown, name = "results.json"): string {
 	return path;
 }
 
+/** The three columns of every ranked row: duration, file, and the rest. */
+function rows(out: string): { ms: string; file: string; rest: string }[] {
+	return [...out.matchAll(/^ {2,}(\S+)\s{2,}(\S+)\s{2,}(.+)$/gm)].map(([, ms, file, rest]) => ({ ms, file, rest }));
+}
+
 /** Run the script and return its status plus both streams, without throwing. */
 function run(args: string[]): { status: number; out: string; err: string } {
 	try {
@@ -68,21 +73,16 @@ describe("npm run e2e:slow", () => {
 		const { status, out } = run([writeReport(report)]);
 		expect(status).toBe(0);
 
-		const ranked = out.split("\n").filter((line) => line.includes("e2e/"));
-		expect(
-			ranked.map((line) =>
-				line
-					.trim()
-					.split(/\s{2,}/)
-					.at(-1),
-			),
-		).toEqual([
-			"the slow one",
-			"retried one (2 attempts)",
-			"fast one",
-			"nested without a file",
-			"1 test",
-			"3 tests, 1 retry",
+		const [tests, files] = out.split("slowest files");
+		expect(rows(tests).map((row) => `${row.ms} ${row.file} — ${row.rest}`)).toEqual([
+			"41.2s e2e/timeline.spec.ts — the slow one",
+			"3.5s e2e/bills.spec.ts — retried one (2 attempts)",
+			"1.2s e2e/bills.spec.ts — fast one",
+			"0.8s e2e/bills.spec.ts — nested without a file",
+		]);
+		expect(rows(files).map((row) => `${row.ms} ${row.file} — ${row.rest}`)).toEqual([
+			"41.2s e2e/timeline.spec.ts — 1 test",
+			"5.5s e2e/bills.spec.ts — 3 tests, 1 retry",
 		]);
 	});
 
@@ -103,6 +103,16 @@ describe("npm run e2e:slow", () => {
 		expect(out).toContain("slowest tests (top 1)");
 		expect(out).not.toContain("fast one");
 		expect(out).not.toContain("e2e/bills.spec.ts");
+	});
+
+	it("reads test-results/results.json when given no path", () => {
+		dir = mkdtempSync(join(tmpdir(), "e2e-durations-"));
+		mkdirSync(join(dir, "test-results"));
+		writeFileSync(join(dir, "test-results", "results.json"), JSON.stringify(report));
+
+		const out = execFileSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8", stdio: "pipe" });
+		expect(out).toContain("e2e durations · test-results/results.json");
+		expect(out).toContain("the slow one");
 	});
 
 	it("names the CI artifact when the report is missing", () => {

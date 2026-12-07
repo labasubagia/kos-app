@@ -26,7 +26,8 @@ let top = 15;
 for (let index = 0; index < argv.length; index += 1) {
 	const arg = argv[index];
 	if (arg === "--top") {
-		top = Number(argv[(index += 1)]);
+		index += 1;
+		top = Number(argv[index]);
 		continue;
 	}
 	if (!arg.startsWith("--")) positional.push(arg);
@@ -107,16 +108,19 @@ console.log(
 );
 console.log(`  worker time ${formatMs(sum)} (the sum of what each test held a worker)`);
 
+// Wide enough for the longest name in this report, so one long spec path cannot
+// shift every column below it.
+const fileWidth = Math.max(28, ...[...totals.keys()].map((file) => file.length));
 const limit = Number.isFinite(top) && top > 0 ? top : 15;
 console.log(`\nslowest tests (top ${Math.min(limit, specs.length)})`);
 for (const spec of specs.slice(0, limit)) {
 	const attemptNote = spec.attempts > 1 ? ` (${spec.attempts} attempts)` : "";
-	console.log(`  ${formatMs(spec.ms).padStart(7)}  ${spec.file.padEnd(34)}  ${spec.title}${attemptNote}`);
+	console.log(`  ${formatMs(spec.ms).padStart(7)}  ${spec.file.padEnd(fileWidth)}  ${spec.title}${attemptNote}`);
 }
 
 console.log(`\nslowest files (top ${Math.min(limit, files.length)})`);
 for (const [file, entry] of files.slice(0, limit)) {
 	const retryNote = entry.retries ? `, ${entry.retries} retr${entry.retries === 1 ? "y" : "ies"}` : "";
 	const testNote = `${entry.tests} test${entry.tests === 1 ? "" : "s"}`;
-	console.log(`  ${formatMs(entry.ms).padStart(7)}  ${file.padEnd(34)}  ${testNote}${retryNote}`);
+	console.log(`  ${formatMs(entry.ms).padStart(7)}  ${file.padEnd(fileWidth)}  ${testNote}${retryNote}`);
 }
