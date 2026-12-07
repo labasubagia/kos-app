@@ -17,7 +17,7 @@ Apply these rules on every task.
 8. Do not hardcode `tenant_id`. Take it from the session through `memberships`.
 9. Do not write user-visible text in `src/routes/**` or `src/lib/components/**`.
 10. Do not put a secret in the diff.
-11. Do not put a measurement in a document. A duration, a timing and a result count go in the PR body. A version, a port, a timeout and a list of files belong to the file that pins them. Read `docs/development/docs-style.md` for the rule and the test sentence.
+11. Do not put a measurement in a document. A duration, a timing and a result count go in the PR body. A version and a full command list belong to the file that pins them. Read `docs/development/docs-style.md` for the rule and the test sentence.
 
 ## Index
 

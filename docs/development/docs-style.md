@@ -108,10 +108,10 @@ A document does not own a measurement.
 | --- | --- | --- |
 | a decision and its reason | a duration, a timing, a result count | the number dies on the next run |
 | a folder and its purpose | a list of the files in the folder | the list is a copy of the tree |
-| a point to the file that pins a value | the value itself | the pin is the authority |
+| a point to the file that pins a version | the version itself | the pin is the authority |
 
 A measurement belongs in the PR body, which has a date and a commit. A measurement in a document is a snapshot with no date.
-A version, a port, a timeout and a command list belong to the file that pins them, for example `package.json`, `compose.yaml`, `playwright.config.ts` or `.env.example`.
+A version and a full command list belong to the file that pins them, for example `package.json` or `compose.yaml`. A pointer to a value is better than the value: write that the timeout is in `playwright.config.ts`.
 An address stays correct while the file or the folder exists. A page reference and a folder reference are therefore good documentation.
 
 Use this test on each sentence. Does the sentence become false when another person edits code?
