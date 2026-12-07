@@ -176,5 +176,6 @@ npm run e2e:slow         # rank tests by seconds from the last results.json
 The full Playwright suite runs in CI on every push, on `main`, on the merge queue
 and nightly — details in `docs/06-deployment.md`. Do not run the full suite as an
 inner loop; run the spec you touched. `npm run e2e:slow` ranks tests by seconds
-from `test-results/results.json`, which every CI run uploads with the
-`flake-report` artifact — unpack it before trimming a spec by guesswork.
+from `test-results/results.json`, which every CI run carries inside the
+`flake-report` artifact (a green run counts too) — unpack it before trimming a
+spec by guesswork.

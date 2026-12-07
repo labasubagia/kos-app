@@ -299,7 +299,10 @@ and at ~2 min of tests it is not worth taking yet.
   hiccup from costing a rerun, but a red→green retry exits the run successfully.
   Every CI run therefore writes `test-results/flaky.json` (artifact
   `flake-report`, empty list included) via `scripts/e2e-flaky-report.mjs`, which
-  also annotates each flaky test.
+  also annotates each flaky test. That artifact is uploaded on every run and
+  carries `test-results/results.json` beside it, so `npm run e2e:slow` can rank
+  the suite from a green run; the larger `test-results` artifact (traces,
+  `playwright-report/`) stays failure-only.
 - **The nightly makes flake red.** It keeps one retry (with retries off a flaky
   test just fails sometimes, indistinguishable from a broken one) and runs the
   report with `--fail`, so a non-empty flake list fails the run. That is the only

@@ -5,8 +5,13 @@
 // test reports one duration per attempt (the retry is part of what it costs the
 // run). Losing either prints a plausible list that is wrong — the most expensive
 // way for a ranking tool to fail, because nothing looks broken.
+//
+// The last case guards the other half of the contract: the missing-file message
+// sends the reader to the `flake-report` artifact, so that upload has to keep
+// carrying `results.json` on every run — a green run is the one worth measuring,
+// and a failure-only artifact would turn the message into a dead end.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -132,5 +137,15 @@ describe("npm run e2e:slow", () => {
 		const { status, err } = run([writeReport({ suites: [] })]);
 		expect(status).toBe(1);
 		expect(err).toContain("no completed test");
+	});
+
+	it("ships in the artifact its own error message points at, on every run", () => {
+		const workflow = readFileSync(new URL("../../.github/workflows/e2e.yml", import.meta.url), "utf8");
+		const start = workflow.indexOf("- name: Upload flake report");
+		expect(start, "e2e.yml no longer uploads a flake report").toBeGreaterThan(-1);
+		const step = workflow.slice(start, workflow.indexOf("- name:", start + 10));
+
+		expect(step, "a green run must carry the report too").toContain("if: always()");
+		expect(step).toContain("test-results/results.json");
 	});
 });

@@ -35,8 +35,8 @@ for (let index = 0; index < argv.length; index += 1) {
 const resultsPath = positional[0] ?? "test-results/results.json";
 
 const MISSING = `e2e durations: ${resultsPath} not found.
-Run the suite first (npm run test:e2e), or download the CI artifact named
-"flake-report" and unpack test-results/results.json.`;
+Run the suite first (npm run test:e2e), or download the "flake-report" artifact of
+any CI run, which carries test-results/results.json.`;
 
 if (!existsSync(resultsPath)) {
 	console.error(MISSING);
