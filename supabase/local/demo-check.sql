@@ -230,6 +230,52 @@ begin
 	) then
 		raise exception 'case S25: the stay that ended before the check-out still holds a bill for its leaving month';
 	end if;
+	-- A stay that ran past its contract end and was never closed. The dashboard flags it
+	-- as ended, the room stays occupied, the end month carries a bill, and no later
+	-- month does.
+	if not exists (
+		select 1 from public.contracts c join public.renters r on r.id = c.renter_id
+		 where r.name = 'Bambang Sutejo' and r.phone = '0812-1000-0031'
+		   and c.active
+		   and c.end_date < public.business_today()
+		   and exists (
+			   select 1 from public.bills b
+				where b.contract_id = c.id and b.period = to_char(c.end_date, 'YYYY-MM'))
+		   and not exists (
+			   select 1 from public.bills b
+				where b.contract_id = c.id and b.period > to_char(c.end_date, 'YYYY-MM'))
+		   and exists (
+			   select 1 from public.rooms rm where rm.id = c.room_id and rm.status = 'occupied')
+	) then
+		raise exception 'case S26: the stay that passed its end date is not open with its end month billed';
+	end if;
+	-- A stay that was closed before its planned end month. The row keeps the later end
+	-- date, and the month it never reached carries no bill.
+	if not exists (
+		select 1 from public.contracts c join public.renters r on r.id = c.renter_id
+		 where r.name = 'Rizky Pratama' and r.phone = '0812-1000-0032'
+		   and not c.active
+		   and c.end_date is not null
+		   and not exists (
+			   select 1 from public.bills b
+				where b.contract_id = c.id and b.period >= to_char(c.end_date, 'YYYY-MM'))
+		   and not exists (
+			   select 1 from public.bills b
+				where b.contract_id = c.id and b.status <> 'paid')
+	) then
+		raise exception 'case S27: no stay is closed before its end month with nothing owed';
+	end if;
+	-- A closed stay that owes more than its deposit. The refund floors at zero and the
+	-- rest stays as an open bill on a contract that no page can pay.
+	if not exists (
+		select 1 from public.contracts c
+		 where not c.active
+		   and c.deposit < coalesce((
+			   select sum(b.amount - coalesce((select sum(p.amount) from public.payments p where p.bill_id = b.id), 0))
+			     from public.bills b where b.contract_id = c.id and b.status <> 'paid'), 0)
+	) then
+		raise exception 'case S28: no closed stay owes more than its deposit';
+	end if;
 end $$;
 
 -- 5. The renters list, the arrears header and the cash flow.

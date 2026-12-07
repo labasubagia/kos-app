@@ -61,6 +61,9 @@ This list gives the shape, and the reason for the shape:
 - a closed stay with nothing owed and a closed stay with a debt
 - a stay that left with nothing owed and no bill after the leaving month
 - a stay that ended before the check-out day, so the bill that starts on its end date is never charged
+- a stay that passed its end date and is still open, so the dashboard flags it and the room stays occupied
+- a stay that is closed before its planned end date, so the row keeps a future end date
+- a closed stay that owes more than its deposit
 - an expense in each category, an expense without a location, and a month with a loss
 - a running balance that goes below zero and comes back
 
@@ -78,6 +81,9 @@ This list gives the shape, and the reason for the shape:
 | Renters | open a renter with a former stay: the two tabs and the total row | `S8`, `S10` |
 | Renters | the two renters with the same name, told apart by the phone | `S13` |
 | Renters | the email and NIK columns: filled on most rows, empty on a few, with a filter on each | `S23` |
+| Dashboard | the contracts card: the row that carries the `ended` flag | `S26` |
+| Dashboard | a month after a stay was closed early: the room still counts as occupied, because the helpers read the dates and not `active` | `S27` |
+| Renters | a closed stay whose arrears are larger than its deposit | `S28` |
 | Bills | the month table, then the arrears table above it | `D1`, `D2`, `D3`, `D7` |
 | Bills | a bill of a later period, already paid | `S5`, `S6` |
 | Bills | the renter who left with nothing owed: no bill after the leaving month | `S24` |
@@ -139,6 +145,10 @@ They are covered by the integration tests and the e2e suite, not by seeded rows:
 - an invite for an account that already owns a workspace
 - the removal of the last owner
 - a room run that repeats a name in the same building
+- a payment against a bill of a closed stay, because no page offers one: the payment
+  picker lists active contracts only
+- a refund and a damage deduction, which `check_out_contract` returns and does not store
+- a check-out that runs while the monthly sweep writes a bill for the same contract
 
 ## Add a case
 

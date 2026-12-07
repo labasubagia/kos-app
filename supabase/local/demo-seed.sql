@@ -210,7 +210,7 @@ select 'd0000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-00000000
 insert into public.rooms (tenant_id, building_id, name, type, capacity, monthly_rent, status)
 select 'd0000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-000000000006',
        'F-' || (100 + i), 'regular', 1, 750000, 'available'
-  from generate_series(1, 5) i;
+  from generate_series(1, 7) i;
 
 -- A VIP room: a different type, room for two, and the highest rent on the list.
 update public.rooms set type = 'vip', capacity = 2, monthly_rent = 1500000 where name = 'C-105';
@@ -250,7 +250,9 @@ insert into public.renters (tenant_id, name, phone, email, nik, notes) values
 	('d0000000-0000-4000-8000-000000000001', 'Bagus Setiawan',   '0812-1000-0027', null, '3273010101010027', 'No contract yet'),
 	('d0000000-0000-4000-8000-000000000001', 'Yusuf Maulana',    '0812-1000-0028', 'yusuf.maulana@example.com',    '3273010101010028', 'Rent is due on the 31st'),
 	('d0000000-0000-4000-8000-000000000001', 'Sari Wulandari',   '0812-1000-0029', 'sari.wulandari@example.com',   '3273010101010029', 'Left on the day the rent was due'),
-	('d0000000-0000-4000-8000-000000000001', 'Wulan Sari',       '0812-1000-0030', 'wulan.sari@example.com',       '3273010101010030', 'Left yesterday, checked out today');
+	('d0000000-0000-4000-8000-000000000001', 'Wulan Sari',       '0812-1000-0030', 'wulan.sari@example.com',       '3273010101010030', 'Left yesterday, checked out today'),
+	('d0000000-0000-4000-8000-000000000001', 'Bambang Sutejo',   '0812-1000-0031', 'bambang.sutejo@example.com',   '3273010101010031', 'Contract ended, still in the room'),
+	('d0000000-0000-4000-8000-000000000001', 'Rizky Pratama',    '0812-1000-0032', 'rizky.pratama@example.com',    '3273010101010032', 'Left before the end date');
 
 -- ------------------------------------------------------------ 7. check-ins ---
 -- A check-in starts a few days before or after today's day of the month, and its
@@ -298,6 +300,16 @@ select pg_temp.check_in('Sari Wulandari',   '0812-1000-0029', 'Gedung F', 'F-104
 -- the end date, so the bill for the leaving month starts exactly on it. Case S25.
 select pg_temp.check_in('Wulan Sari',       '0812-1000-0030', 'Gedung F', 'F-105',
 	pg_temp.day_back(pg_temp.yesterday_day()), public.business_today() - 1);
+-- A bounded stay whose end date passed and nobody closed it. The dashboard flags it
+-- as ended, the room stays occupied, and the end month carries a bill because the
+-- window includes it. Case S26.
+select pg_temp.check_in('Bambang Sutejo',   '0812-1000-0031', 'Gedung F', 'F-106',
+	pg_temp.day_of(-5, 9), pg_temp.day_of(-1, 9));
+-- A stay that is closed before its planned end date, so the row keeps a future end
+-- date. Section 10 closes it, and the reporting helpers then count it for the later
+-- months on the dates alone. Case S27.
+select pg_temp.check_in('Rizky Pratama',    '0812-1000-0032', 'Gedung F', 'F-107',
+	pg_temp.day_off(-2, 3), pg_temp.day_of(1, 28));
 
 -- ------------------------------------------------------- 8. payment policy ---
 -- One row for each room in use. `mode` decides what each period gets:
@@ -343,7 +355,9 @@ insert into seed_plan (room, mode, arg_period, delay_days) values
 	('F-102', 'full',   null, 0),
 	('F-103', 'part',   null, 1),
 	('F-104', 'adv1_upcoming', null, 0),
-	('F-105', 'leave',  null, 0);
+	('F-105', 'leave',  null, 0),
+	('F-106', 'full',   null, 0),
+	('F-107', 'full',   null, 0);
 
 -- -------------------------------------------------------------- 9. billing ---
 -- The periods run in order, and each one is generated and then paid. The late fee
@@ -478,6 +492,12 @@ select public.check_out_contract(
 select public.check_out_contract(
 	(select c.id from public.contracts c join public.rooms rm on rm.id = c.room_id
 	  where rm.name = 'F-105' and c.active), 0);
+
+-- A stay that ends before its planned end date. The end date stays in the future, so
+-- the dashboard and the timeline still count it for the later months. Case S27.
+select public.check_out_contract(
+	(select c.id from public.contracts c join public.rooms rm on rm.id = c.room_id
+	  where rm.name = 'F-107' and c.active), 0);
 
 -- A room out of service: no contract, and it stays off the occupancy count.
 update public.rooms set status = 'maintenance'
