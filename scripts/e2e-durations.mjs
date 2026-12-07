@@ -4,9 +4,10 @@
 //   node scripts/e2e-durations.mjs [results.json] [--top 15]
 //
 // The CI job already writes `test-results/results.json` (the `json` reporter in
-// `playwright.config.ts`) and uploads `test-results/` with the `flake-report`
-// artifact, so nothing has to be recorded to answer "what is actually slow" —
-// only read. Download that artifact, or run the suite locally, then:
+// `playwright.config.ts`) and uploads it inside the always-published
+// `flake-report` artifact, so nothing has to be recorded to answer "what is
+// actually slow" — only read. Download that artifact, or run the suite locally,
+// then:
 //
 //   npm run e2e:slow
 //
