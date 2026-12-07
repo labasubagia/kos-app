@@ -173,6 +173,65 @@ let long = 0;
 let blocked = 0;
 let scanned = 0;
 
+// `--meaning OLD NEW` compares two versions of a page. A rewrite can keep every
+// word and lose a fact, so it prints the words that carry meaning. It also
+// prints the content words that only the old text has. A difference is not a
+// failure: the reviewer explains it in the review comment. See docs-style.md.
+const MEANING = [
+	"must",
+	"never",
+	"only",
+	"not",
+	"cannot",
+	"each",
+	"every",
+	"all",
+	"before",
+	"after",
+	"unless",
+	"instead",
+	"without",
+	"may",
+];
+
+const STOP = new Set(
+	"the and that this these those with from into their there they them then than such when where which what have has been being was were are is not also each every all any one two first after before over under between within across while because since until unless however therefore thus here below above section page docs row column column table view index value type default granted".split(
+		" ",
+	),
+);
+
+const countWord = (text, word) => (text.match(new RegExp(`\\b${word}\\b`, "gi")) ?? []).length;
+
+function contentWords(file) {
+	const text = readFileSync(file, "utf8")
+		.replace(/`[^`]*`/g, " ")
+		.toLowerCase();
+	return new Set((text.match(/[a-z][a-z-]{3,}/g) ?? []).filter((word) => !STOP.has(word)));
+}
+
+if (process.argv.includes("--meaning")) {
+	const [oldFile, newFile] = process.argv.slice(2).filter((arg) => !arg.startsWith("-"));
+	const oldText = readFileSync(oldFile, "utf8");
+	const newText = readFileSync(newFile, "utf8");
+	const count = countWord;
+	let different = 0;
+	console.log("| Word | Old | New | |");
+	console.log("| --- | --- | --- | --- |");
+	for (const word of MEANING) {
+		const before = count(oldText, word);
+		const after = count(newText, word);
+		if (before !== after) different += 1;
+		console.log(`| \`${word}\` | ${before} | ${after} | ${before === after ? "same" : "explain"} |`);
+	}
+	const fresh = contentWords(newFile);
+	const lost = [...contentWords(oldFile)].filter((word) => !fresh.has(word)).toSorted();
+	console.log(`\nOnly in the old text: ${lost.length === 0 ? "none" : lost.join(", ")}`);
+	console.log(
+		`${different} word(s) need an explanation. A lost mechanism, a dropped "only" or a dropped cause is a lost fact.`,
+	);
+	process.exit(strict && different > 0 ? 1 : 0);
+}
+
 for (const file of roots.flatMap(comments ? sourceFiles : markdownFiles)) {
 	scanned += 1;
 	const findings = [];

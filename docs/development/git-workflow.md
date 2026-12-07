@@ -121,13 +121,14 @@ Read the full diff. Do not rely on your memory of the change.
 The writer of the code does the review. A second person is not the reviewer here.
 A change to a migration, to RLS or to a secret still needs a human before the merge.
 
-### The three checks
+### The four checks
 
 1. **Gap.** Read the issue. List each acceptance criterion and each scope or non-goal item.
    Compare each item with the diff. Write one result for each item: the PR implements it, the PR tests it, or the PR departs from it.
 2. **Documentation drift.** Read the fact-owner table in `docs/development/repo-map.md`.
    Update the page that owns each changed fact in the same PR. If no page owns the fact, write the reason in the PR.
 3. **CI.** Read each job when the result is ready. A red job is a finding.
+4. **Meaning.** Do this check when the PR rewrites text: a page, a section or a rule. The sentence check and the identifier diff cannot prove that a fact survived a new sentence. Run the method in `docs/development/docs-style.md`, section "Check the meaning on a rewrite". A dropped `only`, a dropped cause or a dropped mechanism is a finding of kind `docs`.
 
 ### A finding
 
@@ -149,7 +150,7 @@ Do not tick a box to close the loop faster. An unproved box stays empty, and the
 
 ## Step 5: review rounds 2 to 5
 
-Do round 2 only when round 1 finds something. Then repeat the same three checks.
+Do round 2 only when round 1 finds something. Then repeat the same four checks.
 A new round reads the full diff again, not only the last fix.
 
 The limit is 5 rounds. Round 5 with a `blocking` finding stops the loop. Write that result in the PR comment, then ask the user.
@@ -165,7 +166,7 @@ A note in the agent session is not the record, because the next reader cannot se
 ## Review round N — clean or findings
 
 Commit: <sha> · Diff: `git diff origin/main...HEAD`
-Checks: gap issue vs PR · docs drift · CI: pass, fail or pending
+Checks: gap issue vs PR · docs drift · CI: pass, fail or pending · meaning (on a rewrite)
 
 Findings: <count>
 

@@ -98,6 +98,25 @@ A change can make a page wrong. Do these steps before you open the PR.
 Do not copy a fact into a second page. A second copy drifts. If a page needs a fact, point to the owner page.
 An index or a summary can state a fact for orientation, as `AGENTS.md` does for the stack. The owner page is still the authority.
 
+## Check the meaning on a rewrite
+
+A rewrite keeps a fact only when the fact survives the new sentence. The sentence check and the identifier diff cannot prove that.
+Run the helper on the two versions of the page:
+
+```bash
+git show origin/main:docs/03-data-model.md > /tmp/old.md
+node scripts/ste100-check.mjs --meaning /tmp/old.md docs/03-data-model.md
+```
+
+The helper prints the count of each word that carries meaning, and the content words that only the old text has. Then do these steps.
+
+1. Explain each changed count in the review comment: the same claim in a new sentence, or a lost claim.
+2. Check each word that only the old text has. An inflection or a synonym is safe. Read every other one.
+3. Read each sentence whose operator moved. A dropped `only`, a dropped cause and a dropped mechanism are the three ways a fact dies in a rewrite.
+4. Search the new text for the cause word and the mechanism word: `because`, `so`, `since`, and the name of the grant, the trigger or the migration.
+
+A rewrite of a page is clean only when all four steps agree.
+
 ## The machine check
 
 Run the check script on the file you changed:
