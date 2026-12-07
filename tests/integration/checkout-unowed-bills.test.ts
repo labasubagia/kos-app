@@ -93,7 +93,7 @@ describe.skipIf(!hasOwnTenantCreds())("check_out_contract and the bill the stay 
 			p_late_fee_per_period: 0,
 		});
 		if (error) throw new Error(`check_in_contract: ${error.message}`);
-		return { contractId: data as string, roomId: room.data.id as string };
+		return { contractId: data as string, roomId: room.data.id as string, renterId: renter.data.id as string };
 	}
 
 	async function generate(contractId: string, period: string): Promise<void> {
@@ -256,13 +256,20 @@ describe.skipIf(!hasOwnTenantCreds())("check_out_contract and the bill the stay 
 	// --- positive: a bill that is already due is still owed -------------------
 
 	it("deducts a bill that is already due while it drops the bill that is not", async () => {
-		const { contractId } = await seedContract({ deposit: RENT + 150_000 });
+		const { contractId, renterId } = await seedContract({ deposit: RENT + 150_000 });
 		await generate(contractId, shiftPeriod(isoPeriod(), -1));
 		await generate(contractId, shiftPeriod(isoPeriod(), 1));
 
+		// The renters list is one of the surfaces that report arrears, so it is read
+		// here instead of trusting the number in the test (#381).
+		const { data: renterRow } = await c.from("v_renters_list").select("arrears_total").eq("id", renterId).single();
+		expect(Number(renterRow?.arrears_total), "the renters list names the same arrears").toBe(RENT);
+
 		const { refund, error } = await checkOut(contractId);
 		expect(error).toBeNull();
-		expect(refund, "the deposit minus the month that is already due").toBe(150_000);
+		expect(refund, "the deposit minus the same figure the list reports").toBe(
+			RENT + 150_000 - Number(renterRow?.arrears_total),
+		);
 
 		const after = await billsOf(contractId);
 		expect(
