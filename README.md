@@ -49,7 +49,7 @@ npm run e2e:test              # up → full suite → down -v
 E2E_KEEP=1 npm run e2e:test   # keep the stack, for the next run
 ```
 
-`docs/development/e2e-stack.md` owns the rest: the ports, the engine choice, the image, the seed and the fixtures.
+`docs/development/e2e-stack.md` owns the rest: the ports, the engine choice, the image, the containers, the gateway, the seed and the fixtures.
 
 ## Deploy
 
