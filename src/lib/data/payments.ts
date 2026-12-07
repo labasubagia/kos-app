@@ -4,9 +4,9 @@ import { supabase } from "$lib/supabase";
 import { optionalFilter, paged, type ListSortColumn, type PageArgs } from "$lib/data/list";
 import { searchFilter } from "$lib/list-query";
 import { periodRange } from "$lib/logic/bills";
-import type { ContractBill } from "$lib/logic/payments";
+import { closedContractIds, type ContractBill } from "$lib/logic/payments";
 import type { PaymentMethod } from "$lib/data/schema";
-import { listActiveContractDetails } from "$lib/data/contracts";
+import { listActiveContractDetails, listContractDetailsByIds } from "$lib/data/contracts";
 import { listOpenBillBalances } from "$lib/data/bills";
 
 const PAYMENT_SORTS: Record<string, ListSortColumn> = {
@@ -66,10 +66,20 @@ export const listPaymentsPage = (
 // Active contracts with their flat names, rent and open bills, for the bill and
 // payment dialogs. The caller turns the bills into arrears/current with
 // `contractOutstanding()`, so an amount is never read outside this shape.
+//
+// A closed contract keeps its open bills (#388), so it is added to the list while it
+// owes money: the owner has to be able to collect that debt.
 export async function listContractsWithOpenBills() {
-	const [contracts, bills] = await Promise.all([listActiveContractDetails(), listOpenBillBalances()]);
-	const error = contracts.error ?? bills.error;
+	const [active, bills] = await Promise.all([listActiveContractDetails(), listOpenBillBalances()]);
+	const error = active.error ?? bills.error;
 	if (error) return { data: null, error };
+
+	const closedIds = closedContractIds(
+		(active.data ?? []).map((contract) => contract.id),
+		(bills.data ?? []).map((bill) => bill.contract_id),
+	);
+	const closed = await listContractDetailsByIds(closedIds);
+	if (closed.error) return { data: null, error: closed.error };
 
 	const byContract = new Map<string, ContractBill[]>();
 	for (const bill of bills.data ?? []) {
@@ -78,7 +88,7 @@ export async function listContractsWithOpenBills() {
 		byContract.set(bill.contract_id, rows);
 	}
 
-	const data = (contracts.data ?? []).map((contract) => ({
+	const data = [...(active.data ?? []), ...(closed.data ?? [])].map((contract) => ({
 		...contract,
 		bills: byContract.get(contract.id) ?? [],
 	}));
