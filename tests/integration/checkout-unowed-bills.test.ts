@@ -38,6 +38,26 @@ function startOnTodaysDay(): string {
 	throw new Error("no month in the last seven keeps today's day of the month");
 }
 
+/** Yesterday, as `YYYY-MM-DD` in the business timezone. */
+function yesterday(): string {
+	const d = new Date(`${isoDate()}T00:00:00Z`);
+	d.setUTCDate(d.getUTCDate() - 1);
+	return d.toISOString().slice(0, 10);
+}
+
+/**
+ * A check-in date in a past month that keeps yesterday's day of the month, so the
+ * bill for the current period starts on the day the stay ended.
+ */
+function startOnYesterdaysDay(): string {
+	const day = dayOf(yesterday());
+	for (let back = 1; back <= 7; back += 1) {
+		const period = shiftPeriod(isoPeriod(), -back);
+		if (day <= dayOf(periodEnd(period))) return `${period}-${String(day).padStart(2, "0")}`;
+	}
+	throw new Error("no month in the last seven keeps yesterday's day of the month");
+}
+
 type BillRow = { id: string; period: string; amount: number; status: string; due_date: string };
 
 describe.skipIf(!hasOwnTenantCreds())("check_out_contract and the bill the stay never covers", () => {
@@ -54,7 +74,7 @@ describe.skipIf(!hasOwnTenantCreds())("check_out_contract and the bill the stay 
 	}, 60_000);
 
 	/** A location, a building, a room, a renter and the contract that joins them. */
-	async function seedContract(opts: { rent?: number; deposit?: number; startDate?: string } = {}) {
+	async function seedContract(opts: { rent?: number; deposit?: number; startDate?: string; endDate?: string } = {}) {
 		const n = corr();
 		const rent = opts.rent ?? RENT;
 		const loc = await c
@@ -86,7 +106,7 @@ describe.skipIf(!hasOwnTenantCreds())("check_out_contract and the bill the stay 
 			p_renter_id: renter.data.id,
 			p_room_id: room.data.id,
 			p_start_date: opts.startDate ?? PLAIN_START,
-			p_end_date: null,
+			p_end_date: opts.endDate ?? null,
 			p_monthly_rent: rent,
 			p_deposit: opts.deposit ?? DEPOSIT,
 			p_grace_days: 0,
@@ -251,6 +271,60 @@ describe.skipIf(!hasOwnTenantCreds())("check_out_contract and the bill the stay 
 		const { refund, error } = await checkOut(contractId);
 		expect(error).toBeNull();
 		expect(refund).toBe(250_000);
+	}, 60_000);
+
+	// --- positive: the stay ended before the check-out -------------------------
+
+	it("drops a bill that starts after the day the stay ended, when the check-out comes later", async () => {
+		const left = yesterday();
+		const { contractId } = await seedContract({ startDate: startOnYesterdaysDay(), endDate: left });
+		await generate(contractId, shiftPeriod(isoPeriod(), -2));
+		await generate(contractId, shiftPeriod(isoPeriod(), -1));
+		await payDue(contractId);
+
+		// This period starts on the day the renter left, so it covers no time of the
+		// stay, and the check-out runs a day later.
+		await generate(contractId, isoPeriod());
+		const leavingBill = (await billsOf(contractId)).find((b) => b.period === isoPeriod());
+		expect(leavingBill?.due_date, "the bill starts on the leaving day").toBe(left);
+		expect(leavingBill?.status).toBe("unpaid");
+
+		const { refund, error } = await checkOut(contractId);
+		expect(error).toBeNull();
+		expect(refund, "a period that starts on the leaving day is not owed").toBe(DEPOSIT);
+		expect((await billsOf(contractId)).map((b) => b.period)).not.toContain(isoPeriod());
+	}, 60_000);
+
+	it("keeps a settled bill that starts on the day the stay ended", async () => {
+		const left = yesterday();
+		const { contractId } = await seedContract({ startDate: startOnYesterdaysDay(), endDate: left });
+		await generate(contractId, isoPeriod());
+		expect((await billsOf(contractId))[0].due_date, "the bill starts on the leaving day").toBe(left);
+		expect((await pay(contractId, RENT)).error).toBeNull();
+
+		const { refund, error } = await checkOut(contractId);
+		expect(error).toBeNull();
+		expect(refund).toBe(DEPOSIT);
+		const after = await billsOf(contractId);
+		expect(after.length, "a settled bill is never deleted").toBe(1);
+		expect(after[0].status).toBe("paid");
+	}, 60_000);
+
+	it("uses the check-out day when the stay was planned to end later", async () => {
+		// The renter leaves early: the contract still carries a future end date, and the
+		// periods after the check-out day must not be owed either.
+		const { contractId } = await seedContract({
+			startDate: startOnTodaysDay(),
+			endDate: `${shiftPeriod(isoPeriod(), 2)}-15`,
+		});
+		await generate(contractId, isoPeriod());
+		await generate(contractId, shiftPeriod(isoPeriod(), 1));
+		expect((await billsOf(contractId)).length).toBe(2);
+
+		const { refund, error } = await checkOut(contractId);
+		expect(error).toBeNull();
+		expect(refund, "nothing after the check-out day is owed").toBe(DEPOSIT);
+		expect((await billsOf(contractId)).length, "both periods start on or after today").toBe(0);
 	}, 60_000);
 
 	// --- positive: a bill that is already due is still owed -------------------
