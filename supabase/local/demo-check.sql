@@ -52,6 +52,20 @@ begin
 	if not exists (select renter_id from public.contracts group by renter_id having count(*) > 1) then
 		raise exception 'case S8: no renter holds two contracts (the moved renter)';
 	end if;
+	-- Optional fields: most rows carry an email and a NIK, and a few rows leave them
+	-- empty, so the column filter and the empty cell both have a case.
+	if (select count(email)::numeric / count(*) from public.renters) < 0.8
+	   or not exists (select 1 from public.renters where email is null) then
+		raise exception 'case S23: the optional email is on every row or on none';
+	end if;
+	if (select count(nik)::numeric / count(*) from public.renters) < 0.8
+	   or not exists (select 1 from public.renters where nik is null) then
+		raise exception 'case S23: the optional NIK is on every row or on none';
+	end if;
+	-- The check-in day spreads around today, so the due days of this month do too.
+	if (select count(distinct extract(day from start_date)) from public.contracts where active) < 8 then
+		raise exception 'case C1: the check-in days do not spread across the month';
+	end if;
 end $$;
 
 -- 3. Every bill stage is present, and the money on each bill matches its payments.
@@ -95,6 +109,10 @@ begin
 		 where extract(day from c.start_date) > extract(day from b.due_date)
 	) then
 		raise exception 'case C2: no bill shows the clamp of a late check-in day';
+	end if;
+	if (select count(distinct extract(day from due_date)) from public.bills
+	     where period = to_char(public.business_today(), 'YYYY-MM')) < 8 then
+		raise exception 'case C1: the due days of this month do not spread across the month';
 	end if;
 	if not exists (select 1 from public.v_bills_list where due_stage = 'incoming' and status <> 'paid') then
 		raise notice 'case D4: no incoming bill this run (the due date falls too late in the month)';

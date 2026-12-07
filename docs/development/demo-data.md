@@ -50,6 +50,8 @@ This list gives the shape, and the reason for the shape:
 - a stay booked ahead, so the room reads as reserved and the timeline draws an upcoming bar
 - a renter without a contract, for the empty state
 - two renters with the same name and a different phone
+- an email and a NIK on most renters, and a few rows with neither, for the optional columns
+- a check-in date that sits a few days before or after today for each contract, so the due days spread over the month and a start in the last days of a month shows the clamp
 - a check-in on the 31st, so one bill shows the clamp of a short month and the next returns to the 31st
 - a bill in each stage, and one bill of this month that appears in both the month table and the arrears table
 - a renter who pays in full, one who pays part, one who stops paying and one who pays a small part
@@ -73,6 +75,7 @@ This list gives the shape, and the reason for the shape:
 | Renters | the arrears column, its badge, the sort and the `Has arrears` filter | `S3`, `S19` |
 | Renters | open a renter with a former stay: the two tabs and the total row | `S8`, `S10` |
 | Renters | the two renters with the same name, told apart by the phone | `S13` |
+| Renters | the email and NIK columns: filled on most rows, empty on a few, with a filter on each | `S23` |
 | Bills | the month table, then the arrears table above it | `D1`, `D2`, `D3`, `D7` |
 | Bills | a bill of a later period, already paid | `S5`, `S6` |
 | Bills | the amount of the latest bill of the renter with a late fee | `S7` |

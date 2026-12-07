@@ -96,6 +96,16 @@ language sql stable as $$ select to_char(pg_temp.ms(p_offset), 'YYYY-MM'); $$;
 create or replace function pg_temp.today_day() returns int
 language sql stable as $$ select extract(day from public.business_today())::int; $$;
 
+-- A check-in date that sits a few days before or after today, counted back a
+-- number of months. The month offset is negative for a stay that began in the
+-- past. A day offset can cross a month boundary, so a start near the start of a
+-- month does not pile up on the first day. Both numbers are written down in
+-- section 7, so a second run gives the same dates.
+create or replace function pg_temp.day_off(p_month_offset int, p_day_offset int) returns date
+language sql stable as $$
+	select (public.business_today() + make_interval(months => p_month_offset))::date + p_day_offset;
+$$;
+
 create or replace function pg_temp.room(p_bld text, p_room text) returns uuid
 language sql stable as $$
 	select r.id from public.rooms r join public.buildings b on b.id = r.building_id
@@ -188,70 +198,75 @@ update public.rooms set type = 'vip', capacity = 2, monthly_rent = 1500000 where
 
 -- -------------------------------------------------------------- 6. renters ---
 -- Two renters share a name on purpose: the payment picker is keyed by renter_id,
--- and the phone is the hint that tells them apart.
-insert into public.renters (tenant_id, name, phone, nik, notes) values
-	('d0000000-0000-4000-8000-000000000001', 'Rina Wijaya',      '0812-1000-0001', '3273010101010001', null),
-	('d0000000-0000-4000-8000-000000000001', 'Agus Prasetyo',    '0812-1000-0002', null, null),
-	('d0000000-0000-4000-8000-000000000001', 'Siti Nurhaliza',   '0812-1000-0003', '3273010101010003', null),
-	('d0000000-0000-4000-8000-000000000001', 'Dewi Lestari',     '0812-1000-0004', null, null),
-	('d0000000-0000-4000-8000-000000000001', 'Eko Saputra',      '0812-1000-0005', null, 'Pays a quarter in advance'),
-	('d0000000-0000-4000-8000-000000000001', 'Budi Hartono',     '0812-1000-0006', null, null),
-	('d0000000-0000-4000-8000-000000000001', 'Fitri Handayani',  '0812-1000-0007', null, null),
-	('d0000000-0000-4000-8000-000000000001', 'Rudi Hartono',     '0812-1000-0008', null, null),
-	('d0000000-0000-4000-8000-000000000001', 'Siti Nurhaliza',   '0812-1000-0009', null, 'Same name, other phone'),
-	('d0000000-0000-4000-8000-000000000001', 'Andi Wijaya',      '0812-1000-0010', null, null),
-	('d0000000-0000-4000-8000-000000000001', 'Maya Sari',        '0812-1000-0011', null, null),
-	('d0000000-0000-4000-8000-000000000001', 'Bayu Nugroho',     '0812-1000-0012', null, null),
-	('d0000000-0000-4000-8000-000000000001', 'Lina Marlina',     '0812-1000-0013', null, null),
-	('d0000000-0000-4000-8000-000000000001', 'Hendra Gunawan',   '0812-1000-0014', null, 'Pays a small part each month'),
-	('d0000000-0000-4000-8000-000000000001', 'Ratna Kurniawati', '0812-1000-0015', null, null),
-	('d0000000-0000-4000-8000-000000000001', 'Joko Susilo',      '0812-1000-0016', null, 'No deposit'),
-	('d0000000-0000-4000-8000-000000000001', 'Putri Ayu',        '0812-1000-0017', null, 'Moved from Gedung E to Gedung C'),
-	('d0000000-0000-4000-8000-000000000001', 'Slamet Riyadi',    '0812-1000-0018', null, null),
-	('d0000000-0000-4000-8000-000000000001', 'Nur Aisyah',       '0812-1000-0019', null, 'Stayed one month'),
-	('d0000000-0000-4000-8000-000000000001', 'Fajar Ramadhan',   '0812-1000-0020', null, null),
-	('d0000000-0000-4000-8000-000000000001', 'Indah Permata',    '0812-1000-0021', null, 'Left with the deposit paid back'),
-	('d0000000-0000-4000-8000-000000000001', 'Teguh Santoso',    '0812-1000-0022', null, 'Left with a debt'),
-	('d0000000-0000-4000-8000-000000000001', 'Dimas Prakoso',    '0812-1000-0023', null, null),
-	('d0000000-0000-4000-8000-000000000001', 'Yuni Astuti',      '0812-1000-0024', null, 'Left at the end of last month'),
-	('d0000000-0000-4000-8000-000000000001', 'Wahyu Pratama',    '0812-1000-0025', null, 'Booking, not yet checked in'),
-	('d0000000-0000-4000-8000-000000000001', 'Nabila Rahma',     '0812-1000-0026', null, 'Booking, not yet checked in'),
-	('d0000000-0000-4000-8000-000000000001', 'Bagus Setiawan',   '0812-1000-0027', null, 'No contract yet'),
-	('d0000000-0000-4000-8000-000000000001', 'Yusuf Maulana',    '0812-1000-0028', null, 'Rent is due on the 31st');
+-- and the phone is the hint that tells them apart. Email and NIK are optional, so
+-- most rows carry them and a few rows leave them empty; both columns have a filter
+-- and a sort on the renters list.
+insert into public.renters (tenant_id, name, phone, email, nik, notes) values
+	('d0000000-0000-4000-8000-000000000001', 'Rina Wijaya',      '0812-1000-0001', 'rina.wijaya@example.com',      '3273010101010001', null),
+	('d0000000-0000-4000-8000-000000000001', 'Agus Prasetyo',    '0812-1000-0002', 'agus.prasetyo@example.com',    '3273010101010002', null),
+	('d0000000-0000-4000-8000-000000000001', 'Siti Nurhaliza',   '0812-1000-0003', 'siti.nurhaliza@example.com',   '3273010101010003', null),
+	('d0000000-0000-4000-8000-000000000001', 'Dewi Lestari',     '0812-1000-0004', 'dewi.lestari@example.com',     '3273010101010004', null),
+	('d0000000-0000-4000-8000-000000000001', 'Eko Saputra',      '0812-1000-0005', 'eko.saputra@example.com',      '3273010101010005', 'Pays a quarter in advance'),
+	('d0000000-0000-4000-8000-000000000001', 'Budi Hartono',     '0812-1000-0006', 'budi.hartono@example.com',     '3273010101010006', null),
+	('d0000000-0000-4000-8000-000000000001', 'Fitri Handayani',  '0812-1000-0007', 'fitri.handayani@example.com',  '3273010101010007', null),
+	('d0000000-0000-4000-8000-000000000001', 'Rudi Hartono',     '0812-1000-0008', 'rudi.hartono@example.com',     '3273010101010008', null),
+	('d0000000-0000-4000-8000-000000000001', 'Siti Nurhaliza',   '0812-1000-0009', 'siti.nurhaliza2@example.com',  '3273010101010009', 'Same name, other phone'),
+	('d0000000-0000-4000-8000-000000000001', 'Andi Wijaya',      '0812-1000-0010', 'andi.wijaya@example.com',      '3273010101010010', null),
+	('d0000000-0000-4000-8000-000000000001', 'Maya Sari',        '0812-1000-0011', 'maya.sari@example.com',        '3273010101010011', null),
+	('d0000000-0000-4000-8000-000000000001', 'Bayu Nugroho',     '0812-1000-0012', 'bayu.nugroho@example.com',     '3273010101010012', null),
+	('d0000000-0000-4000-8000-000000000001', 'Lina Marlina',     '0812-1000-0013', 'lina.marlina@example.com',     '3273010101010013', null),
+	('d0000000-0000-4000-8000-000000000001', 'Hendra Gunawan',   '0812-1000-0014', 'hendra.gunawan@example.com',   '3273010101010014', 'Pays a small part each month'),
+	('d0000000-0000-4000-8000-000000000001', 'Ratna Kurniawati', '0812-1000-0015', 'ratna.kurniawati@example.com', '3273010101010015', null),
+	('d0000000-0000-4000-8000-000000000001', 'Joko Susilo',      '0812-1000-0016', null, null, 'No deposit, no email, no NIK'),
+	('d0000000-0000-4000-8000-000000000001', 'Putri Ayu',        '0812-1000-0017', 'putri.ayu@example.com',        '3273010101010017', 'Moved from Gedung E to Gedung C'),
+	('d0000000-0000-4000-8000-000000000001', 'Slamet Riyadi',    '0812-1000-0018', 'slamet.riyadi@example.com',    '3273010101010018', null),
+	('d0000000-0000-4000-8000-000000000001', 'Nur Aisyah',       '0812-1000-0019', 'nur.aisyah@example.com',       '3273010101010019', 'Stayed one month'),
+	('d0000000-0000-4000-8000-000000000001', 'Fajar Ramadhan',   '0812-1000-0020', 'fajar.ramadhan@example.com',   '3273010101010020', null),
+	('d0000000-0000-4000-8000-000000000001', 'Indah Permata',    '0812-1000-0021', 'indah.permata@example.com',    '3273010101010021', 'Left with the deposit paid back'),
+	('d0000000-0000-4000-8000-000000000001', 'Teguh Santoso',    '0812-1000-0022', 'teguh.santoso@example.com',    '3273010101010022', 'Left with a debt'),
+	('d0000000-0000-4000-8000-000000000001', 'Dimas Prakoso',    '0812-1000-0023', 'dimas.prakoso@example.com',    '3273010101010023', null),
+	('d0000000-0000-4000-8000-000000000001', 'Yuni Astuti',      '0812-1000-0024', 'yuni.astuti@example.com',      '3273010101010024', 'Left at the end of last month'),
+	('d0000000-0000-4000-8000-000000000001', 'Wahyu Pratama',    '0812-1000-0025', null, null, 'Booking, not yet checked in'),
+	('d0000000-0000-4000-8000-000000000001', 'Nabila Rahma',     '0812-1000-0026', 'nabila.rahma@example.com',     '3273010101010026', 'Booking, not yet checked in'),
+	('d0000000-0000-4000-8000-000000000001', 'Bagus Setiawan',   '0812-1000-0027', null, '3273010101010027', 'No contract yet'),
+	('d0000000-0000-4000-8000-000000000001', 'Yusuf Maulana',    '0812-1000-0028', 'yusuf.maulana@example.com',    '3273010101010028', 'Rent is due on the 31st');
 
 -- ------------------------------------------------------------ 7. check-ins ---
--- `D` is the business day of the month. A contract that starts on D has its rent
--- due on D every month, so the bill of this month is due today (arrears). A start
--- on D+3 puts this month's due date inside the incoming window, and a start on an
--- earlier day keeps the bill in the past.
+-- A check-in starts a few days before or after today's day of the month, and its
+-- rent is due on that day every month after. The offsets are written down, not
+-- drawn at random, so a second run gives the same dates. The spread is deliberate:
+--   a start before today keeps this month's bill in arrears
+--   a start on today's day makes this month's bill due today
+--   a start after today puts this month's bill in incoming or upcoming
 --
 -- One renter (Putri Ayu) has two contracts: the stay in Gedung E ended, and the
 -- stay in Gedung C is running. The timeline draws both bars.
-select pg_temp.check_in('Rina Wijaya',      '0812-1000-0001', 'Gedung A', 'A-101', pg_temp.day_of(-6, pg_temp.today_day()));
-select pg_temp.check_in('Agus Prasetyo',    '0812-1000-0002', 'Gedung A', 'A-102', pg_temp.day_of(-5, pg_temp.today_day()));
-select pg_temp.check_in('Siti Nurhaliza',   '0812-1000-0003', 'Gedung A', 'A-103', pg_temp.day_of(-4, greatest(1, pg_temp.today_day() - 2)));
-select pg_temp.check_in('Dewi Lestari',     '0812-1000-0004', 'Gedung A', 'A-104', pg_temp.day_of(-3, pg_temp.today_day()));
-select pg_temp.check_in('Eko Saputra',      '0812-1000-0005', 'Gedung A', 'A-105', pg_temp.day_of(-6, pg_temp.today_day()));
-select pg_temp.check_in('Budi Hartono',     '0812-1000-0006', 'Gedung B', 'B-101', pg_temp.day_of(-6, pg_temp.today_day()));
-select pg_temp.check_in('Fitri Handayani',  '0812-1000-0007', 'Gedung B', 'B-102', pg_temp.day_of(-2, pg_temp.today_day()));
-select pg_temp.check_in('Rudi Hartono',     '0812-1000-0008', 'Gedung B', 'B-103', pg_temp.day_of(-3, pg_temp.today_day()));
-select pg_temp.check_in('Siti Nurhaliza',   '0812-1000-0009', 'Gedung B', 'B-104', pg_temp.day_of(-2, pg_temp.today_day()));
-select pg_temp.check_in('Andi Wijaya',      '0812-1000-0010', 'Gedung B', 'B-105', pg_temp.day_of(-5, pg_temp.today_day()));
-select pg_temp.check_in('Maya Sari',        '0812-1000-0011', 'Gedung C', 'C-101', pg_temp.day_of(-1, pg_temp.today_day() + 3));
-select pg_temp.check_in('Bayu Nugroho',     '0812-1000-0012', 'Gedung C', 'C-102', pg_temp.day_of(-3, pg_temp.today_day()));
-select pg_temp.check_in('Lina Marlina',     '0812-1000-0013', 'Gedung C', 'C-103', pg_temp.day_of(-6, pg_temp.today_day()));
-select pg_temp.check_in('Hendra Gunawan',   '0812-1000-0014', 'Gedung C', 'C-104', pg_temp.day_of(-4, pg_temp.today_day()), null, 7);
-select pg_temp.check_in('Ratna Kurniawati', '0812-1000-0015', 'Gedung C', 'C-105', pg_temp.day_of(-6, pg_temp.today_day()), null, null, null, 3000000);
-select pg_temp.check_in('Joko Susilo',      '0812-1000-0016', 'Gedung C', 'C-106', pg_temp.day_of(-3, pg_temp.today_day()), null, null, null, 0);
-select pg_temp.check_in('Putri Ayu',        '0812-1000-0017', 'Gedung C', 'C-107', pg_temp.day_of(-1, pg_temp.today_day()));
-select pg_temp.check_in('Slamet Riyadi',    '0812-1000-0018', 'Gedung C', 'C-108', pg_temp.day_of(-6, pg_temp.today_day()), public.business_today() + 15);
+select pg_temp.check_in('Rina Wijaya',      '0812-1000-0001', 'Gedung A', 'A-101', pg_temp.day_off(-6, -9));
+select pg_temp.check_in('Agus Prasetyo',    '0812-1000-0002', 'Gedung A', 'A-102', pg_temp.day_off(-5, -7));
+select pg_temp.check_in('Siti Nurhaliza',   '0812-1000-0003', 'Gedung A', 'A-103', pg_temp.day_off(-4, -5));
+select pg_temp.check_in('Dewi Lestari',     '0812-1000-0004', 'Gedung A', 'A-104', pg_temp.day_off(-3, -3));
+select pg_temp.check_in('Eko Saputra',      '0812-1000-0005', 'Gedung A', 'A-105', pg_temp.day_off(-6, 0));
+select pg_temp.check_in('Budi Hartono',     '0812-1000-0006', 'Gedung B', 'B-101', pg_temp.day_off(-6, -2));
+select pg_temp.check_in('Fitri Handayani',  '0812-1000-0007', 'Gedung B', 'B-102', pg_temp.day_off(-2, 2));
+select pg_temp.check_in('Rudi Hartono',     '0812-1000-0008', 'Gedung B', 'B-103', pg_temp.day_off(-3, 0));
+select pg_temp.check_in('Siti Nurhaliza',   '0812-1000-0009', 'Gedung B', 'B-104', pg_temp.day_off(-2, -1));
+select pg_temp.check_in('Andi Wijaya',      '0812-1000-0010', 'Gedung B', 'B-105', pg_temp.day_off(-5, -4));
+select pg_temp.check_in('Maya Sari',        '0812-1000-0011', 'Gedung C', 'C-101', pg_temp.day_off(-1, 3));
+select pg_temp.check_in('Bayu Nugroho',     '0812-1000-0012', 'Gedung C', 'C-102', pg_temp.day_off(-3, 5));
+select pg_temp.check_in('Lina Marlina',     '0812-1000-0013', 'Gedung C', 'C-103', pg_temp.day_off(-6, 1));
+select pg_temp.check_in('Hendra Gunawan',   '0812-1000-0014', 'Gedung C', 'C-104', pg_temp.day_off(-4, 7), null, 7);
+select pg_temp.check_in('Ratna Kurniawati', '0812-1000-0015', 'Gedung C', 'C-105', pg_temp.day_off(-6, -6), null, null, null, 3000000);
+select pg_temp.check_in('Joko Susilo',      '0812-1000-0016', 'Gedung C', 'C-106', pg_temp.day_off(-3, 4), null, null, null, 0);
+select pg_temp.check_in('Putri Ayu',        '0812-1000-0017', 'Gedung C', 'C-107', pg_temp.day_off(-1, 2));
+select pg_temp.check_in('Slamet Riyadi',    '0812-1000-0018', 'Gedung C', 'C-108', pg_temp.day_off(-6, -8), public.business_today() + 15);
+-- A stay that lasted one month: the start and the end fall in the same month.
+select pg_temp.check_in('Fajar Ramadhan',   '0812-1000-0020', 'Gedung D', 'D-102', pg_temp.day_off(-1, 6));
 select pg_temp.check_in('Nur Aisyah',       '0812-1000-0019', 'Gedung D', 'D-101', pg_temp.day_of(-3, 5), pg_temp.day_of(-3, 25));
-select pg_temp.check_in('Fajar Ramadhan',   '0812-1000-0020', 'Gedung D', 'D-102', pg_temp.day_of(-1, pg_temp.today_day()));
-select pg_temp.check_in('Indah Permata',    '0812-1000-0021', 'Gedung E', 'E-102', pg_temp.day_of(-6, pg_temp.today_day()), pg_temp.day_of(-1, 28));
-select pg_temp.check_in('Teguh Santoso',    '0812-1000-0022', 'Gedung E', 'E-103', pg_temp.day_of(-5, pg_temp.today_day()), pg_temp.day_of(-2, 28));
-select pg_temp.check_in('Putri Ayu',        '0812-1000-0017', 'Gedung E', 'E-104', pg_temp.day_of(-6, pg_temp.today_day()), pg_temp.day_of(-2, 20));
-select pg_temp.check_in('Dimas Prakoso',    '0812-1000-0023', 'Gedung F', 'F-101', pg_temp.day_of(-6, pg_temp.today_day()), public.business_today() + 40);
-select pg_temp.check_in('Yuni Astuti',      '0812-1000-0024', 'Gedung F', 'F-102', pg_temp.day_of(-4, pg_temp.today_day()), pg_temp.day_of(-1, 28));
+select pg_temp.check_in('Indah Permata',    '0812-1000-0021', 'Gedung E', 'E-102', pg_temp.day_off(-6, -10), pg_temp.day_of(-1, 28));
+select pg_temp.check_in('Teguh Santoso',    '0812-1000-0022', 'Gedung E', 'E-103', pg_temp.day_off(-5, -3), pg_temp.day_of(-2, 28));
+select pg_temp.check_in('Putri Ayu',        '0812-1000-0017', 'Gedung E', 'E-104', pg_temp.day_off(-6, -1), pg_temp.day_of(-2, 20));
+select pg_temp.check_in('Dimas Prakoso',    '0812-1000-0023', 'Gedung F', 'F-101', pg_temp.day_off(-6, 8), public.business_today() + 40);
+select pg_temp.check_in('Yuni Astuti',      '0812-1000-0024', 'Gedung F', 'F-102', pg_temp.day_off(-4, 9), pg_temp.day_of(-1, 28));
 -- A check-in on the 31st: the due date clamps to the last day of a short month and
 -- returns to the 31st in a long one. The anchor day never changes.
 select pg_temp.check_in('Yusuf Maulana',    '0812-1000-0028', 'Gedung F', 'F-103', pg_temp.day_of(-4, 31));
