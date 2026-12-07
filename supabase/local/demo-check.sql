@@ -134,6 +134,26 @@ begin
 	if not exists (select 1 from public.contracts where deposit = 0) then
 		raise exception 'case S15: no contract without a deposit';
 	end if;
+	-- The workspace default reaches every contract, and one contract overrides it.
+	if not exists (
+		select 1 from public.contracts c, public.tenants t
+		 where c.tenant_id = t.id and c.grace_days <> t.grace_days
+	) then
+		raise exception 'case C13: no contract overrides the workspace grace period';
+	end if;
+	-- The two alerts the contracts card looks for.
+	if not exists (
+		select 1 from public.contracts
+		 where active and end_date between public.business_today() and public.business_today() + 30
+	) then
+		raise exception 'case C5: no active contract ends within the 30 day alert';
+	end if;
+	if not exists (
+		select 1 from public.contracts
+		 where active and end_date between public.business_today() + 31 and public.business_today() + 60
+	) then
+		raise exception 'case C5: no active contract ends within the 60 day alert';
+	end if;
 	if not exists (select 1 from public.contracts where active and end_date is null) then
 		raise exception 'case C1: no open-ended contract';
 	end if;
