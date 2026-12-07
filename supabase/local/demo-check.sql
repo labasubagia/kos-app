@@ -192,6 +192,22 @@ begin
 	) then
 		raise exception 'case S10: no closed contract left a debt';
 	end if;
+	-- A stay that left on the day its rent fell due. The check-out removed the bills
+	-- that start on or after the leaving day, so the month after it is unbilled and
+	-- nothing is owed. The rule itself is in `check_out_contract` (#381).
+	if not exists (
+		select 1 from public.contracts c
+		 where not c.active
+		   and c.end_date = public.business_today()
+		   and not exists (
+			   select 1 from public.bills b
+				where b.contract_id = c.id and b.period > to_char(c.end_date, 'YYYY-MM'))
+		   and not exists (
+			   select 1 from public.bills b
+				where b.contract_id = c.id and b.status <> 'paid')
+	) then
+		raise exception 'case S24: no closed stay ends today with the month after it unbilled and nothing owed';
+	end if;
 end $$;
 
 -- 5. The renters list, the arrears header and the cash flow.

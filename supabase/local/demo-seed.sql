@@ -229,7 +229,8 @@ insert into public.renters (tenant_id, name, phone, email, nik, notes) values
 	('d0000000-0000-4000-8000-000000000001', 'Wahyu Pratama',    '0812-1000-0025', null, null, 'Booking, not yet checked in'),
 	('d0000000-0000-4000-8000-000000000001', 'Nabila Rahma',     '0812-1000-0026', 'nabila.rahma@example.com',     '3273010101010026', 'Booking, not yet checked in'),
 	('d0000000-0000-4000-8000-000000000001', 'Bagus Setiawan',   '0812-1000-0027', null, '3273010101010027', 'No contract yet'),
-	('d0000000-0000-4000-8000-000000000001', 'Yusuf Maulana',    '0812-1000-0028', 'yusuf.maulana@example.com',    '3273010101010028', 'Rent is due on the 31st');
+	('d0000000-0000-4000-8000-000000000001', 'Yusuf Maulana',    '0812-1000-0028', 'yusuf.maulana@example.com',    '3273010101010028', 'Rent is due on the 31st'),
+	('d0000000-0000-4000-8000-000000000001', 'Sari Wulandari',   '0812-1000-0029', 'sari.wulandari@example.com',   '3273010101010029', 'Left on the day the rent was due');
 
 -- ------------------------------------------------------------ 7. check-ins ---
 -- A check-in starts a few days before or after today's day of the month, and its
@@ -270,6 +271,9 @@ select pg_temp.check_in('Yuni Astuti',      '0812-1000-0024', 'Gedung F', 'F-102
 -- A check-in on the 31st: the due date clamps to the last day of a short month and
 -- returns to the 31st in a long one. The anchor day never changes.
 select pg_temp.check_in('Yusuf Maulana',    '0812-1000-0028', 'Gedung F', 'F-103', pg_temp.day_of(-4, 31));
+-- A stay that leaves on the day its rent falls due. Section 10 closes it through the
+-- RPC, so the month after the leaving day is never charged. Case S24.
+select pg_temp.check_in('Sari Wulandari',   '0812-1000-0029', 'Gedung F', 'F-104', pg_temp.day_off(-2, 0));
 
 -- ------------------------------------------------------- 8. payment policy ---
 -- One row for each room in use. `mode` decides what each period gets:
@@ -311,7 +315,8 @@ insert into seed_plan (room, mode, arg_period, delay_days) values
 	('E-104', 'full',   null, 0),
 	('F-101', 'full',   null, 0),
 	('F-102', 'full',   null, 0),
-	('F-103', 'part',   null, 1);
+	('F-103', 'part',   null, 1),
+	('F-104', 'adv1_upcoming', null, 0);
 
 -- -------------------------------------------------------------- 9. billing ---
 -- The periods run in order, and each one is generated and then paid. The late fee
@@ -428,6 +433,14 @@ update public.contracts set active = false
 update public.rooms set status = 'available'
  where tenant_id = 'd0000000-0000-4000-8000-000000000001'
    and name in ('D-101', 'E-102', 'E-103', 'E-104', 'F-102');
+
+-- A stay that left on the day its rent fell due, with the periods after it still
+-- open. This check-out comes from the RPC and not from the direct write above, so
+-- the function that owns the rule removes the bills that start on or after the
+-- leaving day, frees the room and closes the contract. Case S24.
+select public.check_out_contract(
+	(select c.id from public.contracts c join public.rooms rm on rm.id = c.room_id
+	  where rm.name = 'F-104' and c.active), 0);
 
 -- A room out of service: no contract, and it stays off the occupancy count.
 update public.rooms set status = 'maintenance'

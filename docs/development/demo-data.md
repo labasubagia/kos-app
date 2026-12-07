@@ -59,6 +59,7 @@ This list gives the shape, and the reason for the shape:
 - one payment that settles two periods, so the FIFO run holds one row for each bill
 - a bill with a late fee
 - a closed stay with nothing owed and a closed stay with a debt
+- a stay that left on the day its rent fell due, so the month after the leaving day is never charged
 - an expense in each category, an expense without a location, and a month with a loss
 - a running balance that goes below zero and comes back
 
@@ -78,6 +79,8 @@ This list gives the shape, and the reason for the shape:
 | Renters | the email and NIK columns: filled on most rows, empty on a few, with a filter on each | `S23` |
 | Bills | the month table, then the arrears table above it | `D1`, `D2`, `D3`, `D7` |
 | Bills | a bill of a later period, already paid | `S5`, `S6` |
+| Bills | the renter who left on the day the rent fell due: no bill after the leaving month | `S24` |
+| Renters | that same renter reads no arrears | `S24` |
 | Bills | the amount of the latest bill of the renter with a late fee | `S7` |
 | Bills | the due day of the renter who checked in on the 31st: 30 in a short month | `C2` |
 | Payments | the period picker: FIFO first, then the open periods with their balance | `D2` |
