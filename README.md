@@ -109,7 +109,7 @@ Then export `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`, because `.env`
 **One tenant for each test** (`e2e/support/fixtures.ts`). Each test creates its own user and owner tenant, injects that session before the app's first script, and disposes of both afterwards.
 Tests therefore cannot see the rows of another test, and a retry starts clean. There is no shared account, no setup/teardown project and no `e2e:reset`.
 `e2e/support/global-setup.ts` sweeps the `@test.dev` accounts that a killed worker left behind, and wipes their tenants through `tests/support/tenant-reset.ts`, which is RLS-scoped plus filtered by `tenant_id`.
-An account older than an hour is swept, so a concurrent run is never touched.
+The sweep skips a recent account, so a concurrent run is never touched.
 `auth.spec.ts` and `signup.spec.ts` use the guest fixture, because they exercise the form.
 The suite timeout is in `playwright.config.ts`. A per-test tenant adds one more sign-up to a spec, and the heaviest spec still fits (#211).
 
