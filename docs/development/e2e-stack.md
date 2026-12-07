@@ -18,7 +18,7 @@ It also hid the bugs that appeared in only one environment (UTC vs WIB dates, te
 | `dev:up` / `dev:down`             | `kos-app-dev` | app 5173, api 54321, db 54322 | `kos-app-dev_db-data` — `dev:down` keeps it  |
 | `e2e:test`, `e2e:up` / `e2e:down` | `kos-app-e2e` | app 5175, api 54421, db 54422 | `kos-app-e2e_db-data` — the cycle deletes it |
 
-The e2e app serves the prerendered `build/` (`npm run build` → `vite preview`, `APP_MODE=preview`). That is the artifact that CI and prod serve, so a green suite means the deployed bundle works, not only the dev server.
+The e2e app serves the prerendered `build/` (`npm run build` → `vite preview`, `APP_MODE=preview`). That is the artifact that CI and prod serve, with `adapter-static` and the base path. A green suite therefore means the deployed bundle works, not only the dev server.
 It rebuilds on each `up`, for two reasons. First, the adapter deletes its out dir, and a container cannot delete a mount point. Second, `build/` is shared with the host through the bind mount, where a host build inlines `.env`, the hosted project.
 `dev:up` keeps `vite dev` for hot reload.
 
@@ -33,6 +33,7 @@ npm run e2e:down            # the teardown on its own
 ```
 
 Each command above goes through `scripts/compose.sh`, which picks the engine itself: Docker when its daemon answers, else podman. `COMPOSE_ENGINE=podman` forces podman.
+A `docker --version` check is not enough, because it answers with a dead daemon.
 There is therefore no `:podman` twin to remember, and dev and e2e cannot drift onto different paths.
 
 `e2e:test` is the whole cycle in one command. It tears the stack down even when the suite fails (`trap`), so a run cannot leave containers behind.
@@ -62,6 +63,7 @@ podman volume create kos-app-dev_db-data && podman volume export kos-app-e2e_db-
 **No host browser install.** `e2e:test` runs inside the Playwright image that `compose.e2e.yaml` pins. Its tag is the `@playwright/test` version in `package.json`, and `tests/unit/e2e-image-pin.test.ts` compares the two.
 Chromium and its OS packages are baked in, so there is no host `npx playwright install`. There is also no `--with-deps`, whose `apt-get` step is what hangs on a slow or locked mirror.
 The runner borrows the host's network namespace, so the published ports are the browser's ports, and the CORS list of kong needs nothing extra.
+The alternative is a second app service or a forwarder, plus a second CORS origin, so no URL, app env or session key changes.
 This works on Linux only. Docker Desktop's VM has no host namespace, so the suite stays on the host there.
 
 ## The seed and the keys
