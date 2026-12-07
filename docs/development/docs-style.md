@@ -15,6 +15,7 @@ The rule applies to each text that a person reads. It applies to:
 The rule does not apply to:
 
 - an identifier, a file name or a database name. Follow the naming rule in the code conventions.
+- a diagram source or a pseudocode block, for example a Mermaid block. It is code, not a sentence.
 - a generated review artifact from a skill, for example `docs/ux-paths/`
 - a quotation from a log, a command output or an error message
 
