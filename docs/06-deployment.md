@@ -80,7 +80,6 @@
 - GitHub Pages cannot send a custom header. While Netlify is offline, **production sends none**: no CSP and no frame policy. RLS protects the data, and the app has no raw-HTML sink.
 - The header block in `netlify.toml` takes effect again when the Netlify site is connected.
 
-
 ## E2E gates
 
 | Event | Suite |
