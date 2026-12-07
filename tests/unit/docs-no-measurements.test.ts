@@ -5,8 +5,8 @@
 // body, which has a date and a commit.
 //
 // This test finds the easy case: a number with a time unit, and the same claim
-// in words. An approximate duration rots exactly as fast as an exact one. It is decidable
-// without judgement, which is why it is a test and not a review step. A line
+// in words. An approximate duration rots exactly as fast as an exact one. The check is
+// decidable without judgement, which is why it is a test and not a review step. A line
 // can keep a number with a `<!-- keep: reason -->` marker, the way a secret scan
 // takes a marker with a reason. The test does not check style: a reviewer does.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
