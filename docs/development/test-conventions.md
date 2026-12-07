@@ -20,7 +20,7 @@ deploy.
 
 | Level | Location | Runs against | May touch | Must not | Example |
 |---|---|---|---|---|---|
-| **Unit** | `tests/unit/**` | nothing | pure functions in `src/lib/logic/**`, `src/lib/list-*.ts`, catalogs, formatters | Postgres, a browser, imports from `$lib/data/**` or `src/routes/**` | `list-page.test.ts` — paging state machine |
+| **Unit** | `tests/unit/**` | nothing | pure functions in `src/lib/logic/**`, `src/lib/list-*.ts`, `src/lib/nav.ts`, catalogs, formatters | Postgres, a browser, imports from `$lib/data/**` or `src/routes/**` | `list-page.test.ts` — paging state machine |
 | **Integration** | `tests/integration/**` | local Supabase (SQL + RPC, no browser) | tables, views, constraints, RLS, RPCs | a browser, `@playwright/test` | `rls-isolation.test.ts` — cross-tenant reads |
 | **E2E** | `e2e/**` | the app (CI serves the prerendered `build/`, a local run uses `vite dev`) + local Supabase, in Chromium | everything a visitor can do: hydration, dialogs, navigation, `localStorage`, ARIA | mocks of our own backend, sleeps, geometry | `stale-response.spec.ts` — the last-request-wins wiring |
 
