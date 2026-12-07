@@ -665,7 +665,7 @@
 	{#snippet billRow(b: Bill)}
 		{#if visible.period !== false}<Table.Cell class="px-1.5 tabular-nums">{b.period}</Table.Cell>{/if}
 		{#if visible.renter !== false}
-			<Table.Cell class="px-1.5 py-0">
+			<Table.Cell class="px-1.5">
 				<p class="truncate font-medium" title={b.renter_name}>{b.renter_name}</p>
 				<p class="truncate text-xs text-muted-foreground sm:hidden" title={`${b.room_name} · due ${b.due_date}`}>
 					{b.room_name} · due {b.due_date}
