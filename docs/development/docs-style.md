@@ -124,7 +124,8 @@ The rule is new. These files follow it now.
 | `docs/development/git-workflow.md` | follows the rule |
 | `docs/development/test-conventions.md` | follows the rule |
 | `docs/01-prd.md`, `docs/06-deployment.md` | follow the rule |
-| `docs/02-business-rules.md` to `docs/05-roadmap.md` | need a rewrite (#363) |
+| `docs/04-tech-stack.md`, `docs/05-roadmap.md` | follow the rule |
+| `docs/02-business-rules.md`, `docs/03-data-model.md` | need a rewrite (#363) |
 | `README.md` | needs a rewrite |
 
 Do the rewrite in its own PR. Do not mix a doc rewrite with a code change.
