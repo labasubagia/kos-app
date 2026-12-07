@@ -31,6 +31,12 @@ npm run demo:reset    # remove the workspace and its two accounts
 not needed.
 `demo:seed` starts with a reset, so a second run gives the same data as the first.
 
+The reset finds the workspace three ways: by its id, by its name without case,
+and by one of the two accounts as an owner.
+An older workspace with another name is therefore removed too.
+This is safe because one user holds one workspace, so a second workspace under
+these accounts does not exist by design.
+
 ## What the seed holds
 
 `supabase/local/demo-seed.sql` is the authority for the numbers.
