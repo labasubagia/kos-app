@@ -24,6 +24,8 @@
 - The app reads the `BASE_PATH` env at build time. It is empty (root) by default, and `/kos-app` in the Pages workflow. All internal links respect the base through `import.meta.env.BASE_URL`.
 - These repository settings are necessary. The Pages source is GitHub Actions. The Actions **variables** are `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`, the same names that `ci.yml` uses.
 
+The Supabase CLI is only used by `migrate.yml`, for production.
+
 ## Supabase migrations
 
 - Handle a SQL migration in its PR with `supabase db diff`, and review it before the merge. Make sure it works in both directions.

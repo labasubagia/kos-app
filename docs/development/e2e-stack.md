@@ -130,12 +130,10 @@ These are the details that a broken image, a 401 from the gateway or a missing t
 - Then export `PUBLIC_SUPABASE_URL=http://127.0.0.1:54321` and `PUBLIC_SUPABASE_ANON_KEY`, the demo anon key in `compose.yaml`, because a host dev server reads `.env`, whose URL is the hosted project.
 - Tests do not read `.env` and need neither value. The first request is slow (Vite dependency optimization), and later ones answer in about 150 ms.
 
-## The engines and CI
+## The engines and a hot reload run
 
 Verified locally on both engines, and with Docker in CI.
 `compose.yaml` avoids the swarm keys and `container_name`, so both implementations read it.
-`.github/workflows/image-cache.yml` seeds the image tars that CI restores, keyed on the compose files, because that is where the tags are pinned.
-The Supabase CLI is only used by `migrate.yml`, for production.
 The `app` container listens on the port it publishes, so vite's HMR websocket matches the origin the browser is on.
 For hot reload against the stack, run only the service containers (`… up -d db db-init auth rest gateway migrate seed`) and `npm run dev` on the host.
 Then export `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`, because `.env` points at the hosted project. Tests never read it.

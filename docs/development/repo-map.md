@@ -33,7 +33,7 @@ When two pages give the same fact, the second copy drifts. Point to the owner pa
 | the test level and the e2e rule | `docs/development/test-conventions.md` |
 | the STE100 rule | `docs/development/docs-style.md` |
 | setup and the commands of the app | `README.md` |
-| the local stack and the e2e suite: the projects, the ports, the image, the seed, the fixtures | `docs/development/e2e-stack.md` |
+| the local stack and the e2e suite: the projects, the ports, the image, the containers, the gateway, the seed, the fixtures | `docs/development/e2e-stack.md` |
 
 ## The tree
 
