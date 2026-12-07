@@ -683,8 +683,7 @@
 		{#if visible.room !== false}<Table.Cell class="hidden truncate px-1.5 sm:table-cell" title={b.room_name}
 				>{b.room_name}</Table.Cell
 			>{/if}
-		{#if visible.due !== false}<Table.Cell class="hidden px-1.5 tabular-nums md:table-cell"
-				>{b.due_date}</Table.Cell
+		{#if visible.due !== false}<Table.Cell class="hidden px-1.5 tabular-nums md:table-cell">{b.due_date}</Table.Cell
 			>{/if}
 		{#if visible.amount !== false}<Table.Cell class="hidden px-1.5 text-right tabular-nums md:table-cell"
 				>{formatIDR(b.amount)}</Table.Cell
@@ -747,9 +746,7 @@
 					{#each [1, 2, 3] as _}
 						<Table.Row>
 							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
-								<Table.Cell
-									class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 text-right" : "px-1.5"}
-								>
+								<Table.Cell class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 text-right" : "px-1.5"}>
 									<Skeleton class="h-4 w-16" />
 								</Table.Cell>
 							{/each}
@@ -800,9 +797,7 @@
 					{#each [1, 2, 3] as _}
 						<Table.Row>
 							{#each COLUMNS.filter((c) => visible[c.key] !== false) as col (col.key)}
-								<Table.Cell
-									class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 text-right" : "px-1.5"}
-								>
+								<Table.Cell class={["amount", "paid", "balance"].includes(col.key) ? "px-1.5 text-right" : "px-1.5"}>
 									<Skeleton class="h-4 w-16" />
 								</Table.Cell>
 							{/each}
