@@ -135,8 +135,8 @@ drift onto different paths and there is no `:podman` twin to remember. Neither u
     stack and the all-in-one command is the gate. The entrypoint
     (`scripts/e2e-in-container.sh`) gates on a working sign-in and on the app
     answering, the way `app` gates itself — that is also why `up` needs no
-    `--wait`. Add `-e CI=1` for the CI reporters (`list` + `html` + `json`) and the
-    retry.
+    `--wait`. Every run writes `test-results/results.json` for `npm run e2e:slow`;
+    add `-e CI=1` only for the HTML report and the retry.
   - Rootful Docker writes `test-results/` and `playwright-report/` as root;
     rootless podman leaves them yours. After a Docker run:
     `sudo chown -R "$USER" test-results playwright-report`.

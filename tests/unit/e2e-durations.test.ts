@@ -148,4 +148,15 @@ describe("npm run e2e:slow", () => {
 		expect(step, "a green run must carry the report too").toContain("if: always()");
 		expect(step).toContain("test-results/results.json");
 	});
+
+	it("is written by a local run too, not only in CI", () => {
+		// The reporter used to be `isCI ? […json…] : [["list"]]`, so a run in the dev
+		// loop — exactly where a spec is trimmed — left no report to rank. The JSON
+		// entry has to sit outside the CI branch for this tool to be useful locally.
+		const config = readFileSync(new URL("../../playwright.config.ts", import.meta.url), "utf8");
+		const reporter = config.slice(config.indexOf("reporter:"), config.indexOf("expect:"));
+
+		expect(reporter).toContain('["json", { outputFile: "test-results/results.json" }]');
+		expect(reporter, "the report must not be behind isCI").not.toMatch(/: \[\["list"\]\],/);
+	});
 });
