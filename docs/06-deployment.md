@@ -94,7 +94,7 @@
 
 There is no smoke subset.
 The stack start is what a run pays for, not the suite. A grep split hid coverage and paid that start again.
-A smoke subset hides the suite for a saving too small to keep.
+A smoke subset hides the suite and repeats the stack start for part of it.
 A draft change runs nothing.
 
 **A docs-only change skips the suite. It does not skip the workflow.** `e2e` is a required check.
@@ -156,7 +156,7 @@ Readiness is polled instead: the app URL for `dev up` (`scripts/wait-for-url.mjs
 - That is the artifact that CI and prod serve (adapter-static, base-path aware). A local green therefore means the deployed bundle works.
 - It rebuilds on each `up`, once for each `E2E_KEEP=1` loop. The adapter deletes its out dir, and a mount point cannot be deleted inside a container: `Device or resource busy 'build'`.
 - `build/` is also shared with the host through the bind mount, where a host `npm run build` inlines `.env`, the hosted project. `dev:up` keeps `vite dev` for HMR.
-- **Local iteration runs targeted specs against a dev-mode app, not the full suite**. The full suite is the CI gate, and it runs on every push. The inner loop must not pay for forty-nine other specs.
+- **Local iteration runs targeted specs against a dev-mode app, not the full suite**. The full suite is the CI gate, and it runs on every push. The inner loop must not pay for the specs it does not touch.
 - The loop is:
 
   ```sh
@@ -178,7 +178,7 @@ Readiness is polled instead: the app URL for `dev up` (`scripts/wait-for-url.mjs
 - The dev project uses 5173 and the e2e project uses 5175.
 - `src/lib/supabase.ts` still splits the browser URL (the published `api` port) from SSR (`PUBLIC_SUPABASE_INTERNAL_URL=http://gateway:8000`, unit-tested). Inside the container, `127.0.0.1` is the container.
 - `scripts/app-in-container.sh` runs `npm ci` only when `package-lock.json` changed.
-- Re-installing on each `up` cost time. It also emptied `node_modules` under the Playwright runner, whose `npx` then went to the registry for a browser bundle it already had.
+- Re-installing on each `up` also emptied `node_modules` under the Playwright runner, whose `npx` then went to the registry for a browser bundle it already had.
 - **The account must exist in the stack.** The account in `.env` does not exist locally, and `seed` provisions one. CI keeps provisioning through `scripts/ci-supabase-setup.mjs`.
 - **The keys are the published Supabase local demo pair.** They are hard-coded in `compose.yaml` and mirrored in `tests/support/local-env.ts`.
 - They are not credentials, because they sign nothing outside the container. Each line carries `# ggignore`, because GitGuardian flags the values and the `*PASSWORD:` key names otherwise.
