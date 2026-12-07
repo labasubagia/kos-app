@@ -82,7 +82,7 @@ This list gives the shape, and the reason for the shape:
 | Renters | the two renters with the same name, told apart by the phone | `S13` |
 | Renters | the email and NIK columns: filled on most rows, empty on a few, with a filter on each | `S23` |
 | Dashboard | the contracts card: the row that carries the `ended` flag | `S26` |
-| Dashboard | a month after a stay was closed early: the room still counts as occupied | `S27` |
+| Dashboard | a month after a stay was closed early: the room still counts as occupied, because the helpers read the dates and not `active` | `S27` |
 | Renters | a closed stay whose arrears are larger than its deposit | `S28` |
 | Bills | the month table, then the arrears table above it | `D1`, `D2`, `D3`, `D7` |
 | Bills | a bill of a later period, already paid | `S5`, `S6` |
