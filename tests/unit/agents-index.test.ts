@@ -2,9 +2,9 @@
 //
 // Deliberately two rules, both decidable without judgement: every path the
 // index names exists, and every guide in `docs/development/` is named there.
-// A pointer that rots — a renamed guide, a moved page — fails here instead of
-// silently never being read, which is the one failure mode a prose index cannot
-// avoid on its own. It does not check the wording: style needs a reviewer.
+// A pointer can rot: a guide gets a new name or a page moves. That case fails
+// here. Without this test the pointer stays wrong, and the guide is never read.
+// The test does not check the wording: style needs a reviewer.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 

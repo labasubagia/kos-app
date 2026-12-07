@@ -6,6 +6,7 @@
 //
 // Usage:
 //   node scripts/ste100-check.mjs AGENTS.md docs
+//   node scripts/ste100-check.mjs --comments src/lib/logic/bills.ts scripts
 //   node scripts/ste100-check.mjs --strict docs/development
 //
 // Without `--strict` the exit code is 0. It is a helper, not a CI gate.
@@ -38,8 +39,10 @@ const BLOCKED = [
 ];
 
 const strict = process.argv.includes("--strict");
+const comments = process.argv.includes("--comments");
 const inputs = process.argv.slice(2).filter((arg) => !arg.startsWith("-"));
 const roots = inputs.length > 0 ? inputs : ["AGENTS.md", "README.md", "docs"];
+const SOURCE = [".ts", ".js", ".mjs", ".svelte"];
 
 /** Every Markdown file under the given paths. */
 function markdownFiles(path) {
@@ -48,6 +51,48 @@ function markdownFiles(path) {
 		.filter((name) => name.endsWith(".md"))
 		.map((name) => join(path, name))
 		.toSorted();
+}
+
+/** Every code file under the given paths, for the comment check. */
+function sourceFiles(path) {
+	if (statSync(path).isFile()) return path.endsWith(".md") ? [] : [path];
+	return readdirSync(path, { recursive: true, encoding: "utf8" })
+		.filter((name) => SOURCE.some((suffix) => name.endsWith(suffix)))
+		.filter((name) => !name.includes("node_modules"))
+		.map((name) => join(path, name))
+		.toSorted();
+}
+
+/** The comments of a code file, without the leading `*` of a doc comment. */
+function commentLines(file) {
+	const out = [];
+	let block = false;
+	const push = (number, text) => {
+		const clean = text
+			.trim()
+			.replace(/^\*+\s?/, "")
+			.trim();
+		if (clean !== "") out.push({ number, text: clean });
+	};
+	for (const [index, raw] of readFileSync(file, "utf8").split("\n").entries()) {
+		const text = raw.trim();
+		const number = index + 1;
+		if (block) {
+			const end = text.indexOf("*/");
+			push(number, end === -1 ? text : text.slice(0, end));
+			if (end !== -1) block = false;
+			continue;
+		}
+		if (text.startsWith("/*")) {
+			const end = text.indexOf("*/", 2);
+			push(number, end === -1 ? text.slice(2) : text.slice(2, end));
+			block = end === -1;
+			continue;
+		}
+		const slash = text.indexOf("//");
+		if (slash !== -1 && !text.slice(0, slash).includes("://")) push(number, text.slice(slash + 2));
+	}
+	return out;
 }
 
 /**
@@ -122,9 +167,9 @@ const words = (sentence) => sentence.split(/\s+/).filter((word) => /[\p{L}\p{N}]
 let long = 0;
 let blocked = 0;
 
-for (const file of roots.flatMap(markdownFiles)) {
+for (const file of roots.flatMap(comments ? sourceFiles : markdownFiles)) {
 	const findings = [];
-	for (const unit of units(lines(file))) {
+	for (const unit of units(comments ? commentLines(file) : lines(file))) {
 		for (const sentence of sentences(unit.text)) {
 			const count = words(sentence);
 			if (count > MAX_WORDS) {

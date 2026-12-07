@@ -8,14 +8,15 @@ The hard rules stay here. The other rules live in a document, and the index send
 Apply these rules on every task.
 
 1. Use English for every development artifact: code, identifiers, comments, commits, issues, PRs, docs and discussions.
-2. Write every document in ASD-STE100. Read `docs/development/docs-style.md` before you write or edit a doc.
+2. Write every development artifact in ASD-STE100: docs, code comments, commit messages, issue text, PR text and review replies. Read `docs/development/docs-style.md` before you write.
 3. Open an issue before you start a task. Use one label: `bug`, `enhancement`, `chore` or `docs`.
 4. Do not merge a PR without explicit approval from the user.
 5. Do not merge a PR that has red CI.
 6. Do the issue ↔ PR gap review before the merge. Tick the acceptance criteria yourself.
-7. Do not hardcode `tenant_id`. Take it from the session through `memberships`.
-8. Do not write user-visible text in `src/routes/**` or `src/lib/components/**`.
-9. Do not put a secret in the diff.
+7. Check the documentation on every change. Find the page that owns each changed fact and update it. If no page owns the fact, say so in the PR. Read `docs/development/repo-map.md` for the owner table.
+8. Do not hardcode `tenant_id`. Take it from the session through `memberships`.
+9. Do not write user-visible text in `src/routes/**` or `src/lib/components/**`.
+10. Do not put a secret in the diff.
 
 ## Index
 
@@ -23,11 +24,11 @@ Read the document before you do the work. The document owns the rule.
 
 | Read this | Before you | It owns |
 | --- | --- | --- |
-| `docs/development/repo-map.md` | add, move or delete a file | the purpose of each folder, the shared UI homes, the generated files |
+| `docs/development/repo-map.md` | add, move or delete a file, or change a fact that a page owns | the purpose of each folder, the fact-owner table, the shared UI homes, the generated files |
 | `docs/development/code-conventions.md` | write or change app code | naming, errors, async, state, tenant context, i18n, locale |
-| `docs/development/git-workflow.md` | open an issue, write a PR body or merge | issue and PR templates, branches, gap review, board, merge approval |
+| `docs/development/git-workflow.md` | open an issue, write a PR body or merge | issue and PR templates, branches, the docs check, gap review, board, merge approval |
 | `docs/development/test-conventions.md` | add or change a test | test level, fixtures, locators, e2e rules |
-| `docs/development/docs-style.md` | write or edit a doc | STE100 rules and the doc checks |
+| `docs/development/docs-style.md` | write a doc, a comment, a commit message, an issue or a PR | the STE100 rules and the review checklist |
 | `docs/06-deployment.md` | change CI, e2e, secrets or deploy | workflow triggers, merge queue, release, migrations |
 
 ## Product

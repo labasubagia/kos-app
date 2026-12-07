@@ -15,6 +15,25 @@ Use this list to find the home of a new file. Read the first line that matches.
 6. A schema change goes in `supabase/migrations/`.
 7. A test goes in the level that the test conventions page gives.
 
+## Which page owns which fact
+
+Read this table before you change a fact. Update the owner page in the same PR.
+When two pages give the same fact, the second copy drifts. Point to the owner page.
+
+| Fact | Owner |
+| --- | --- |
+| the product scope and the roadmap | `docs/01-prd.md`, `docs/05-roadmap.md` |
+| a business rule: late fee, arrears, FIFO payment | `docs/02-business-rules.md` |
+| a table, a column, an enum, the RLS policy | `docs/03-data-model.md` |
+| the stack and the reason for each choice | `docs/04-tech-stack.md` |
+| the CI trigger, the e2e gate, the secrets, the release, the migration apply | `docs/06-deployment.md` |
+| the purpose of a folder and the row of this table | `docs/development/repo-map.md` |
+| a rule for app code | `docs/development/code-conventions.md` |
+| an issue, a PR, a branch, a merge, the docs check | `docs/development/git-workflow.md` |
+| the test level and the e2e rule | `docs/development/test-conventions.md` |
+| the STE100 rule | `docs/development/docs-style.md` |
+| setup, the commands of the app and the local stack | `README.md` |
+
 ## The tree
 
 | Path | Purpose | Rule |

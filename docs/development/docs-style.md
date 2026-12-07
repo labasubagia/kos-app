@@ -6,17 +6,19 @@ STE100 is a controlled language for technical text. It gives a short sentence, o
 
 ## Scope
 
-The rule applies to these files:
+The rule applies to each text that a person reads. It applies to:
 
-- each Markdown file in `docs/`
-- `README.md` and `AGENTS.md`
-- the body of an issue and the body of a PR
+- each Markdown file in `docs/`, plus `README.md` and `AGENTS.md`
+- a code comment, a doc comment and a test description
+- a commit message, an issue, a PR body and a review reply
 
-The rule does not apply to these files:
+The rule does not apply to:
 
-- code and comments, which follow the code conventions
+- an identifier, a file name or a database name. Follow the naming rule in the code conventions.
 - a generated review artifact from a skill, for example `docs/ux-paths/`
 - a quotation from a log, a command output or an error message
+
+The rule applies to a comment that you write or change. You do not have to rewrite an old comment in the same PR.
 
 ## Sentence rules
 
@@ -80,6 +82,19 @@ Check these items before you open a PR that contains a document.
 - [ ] Each requirement uses "must", "can" or "do not".
 - [ ] No blocked word from the table is present.
 - [ ] Each list of three items or more is vertical.
+- [ ] I updated the page that owns each changed fact, or the PR gives the reason.
+- [ ] I did not copy a fact into a second page.
+
+## Check the documentation on every change
+
+A change can make a page wrong. Do these steps before you open the PR.
+
+1. Read the fact-owner table in `docs/development/repo-map.md`.
+2. Find the page that owns each fact you changed.
+3. Update that page in the same PR. Do not open a second PR for it.
+4. If no page owns the fact, write the reason in the PR body.
+
+Do not copy a fact into a second page. A second copy drifts. If a page needs a fact, point to the owner page.
 
 ## The machine check
 
@@ -87,6 +102,7 @@ Run the check script on the file you changed:
 
 ```bash
 node scripts/ste100-check.mjs docs/development/docs-style.md
+node scripts/ste100-check.mjs --comments scripts/ste100-check.mjs
 ```
 
 The script reports two things: a sentence with more than 25 words, and a blocked word.

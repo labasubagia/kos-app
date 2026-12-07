@@ -46,7 +46,7 @@ Fill the PR template. Do not replace it with a summary.
 | Changes | the key changes, as a list |
 | Testing | what you ran and what you checked by hand |
 | Database / Migrations | "No DB changes", or the migration name and the compatibility note |
-| Checklist | tick each box |
+| Checklist | tick each box. Give a page for the docs check, or a reason why no page owns the fact. |
 
 The workflow `.github/workflows/pr-validation.yml` fails the PR when one of these sections is missing: Description, Type of change, Changes, Testing, Checklist.
 A body with only "closes #123" and a summary fails.
@@ -56,7 +56,19 @@ Do not put it in code formatting or in a code block. GitHub closes the issue onl
 
 Do not put a secret in the diff. Read the section "secrets" in `docs/06-deployment.md`.
 
-## Step 4: wait for CI
+## Step 4: check the documentation
+
+A change can make a page wrong. Do this step before you wait for CI.
+
+1. Read the fact-owner table in `docs/development/repo-map.md`.
+2. Find the page that owns each fact you changed.
+3. Update that page in the same PR.
+4. If no page owns the fact, write the reason in the PR body.
+
+Do not copy a fact into a second page. If a page needs the fact, point to the owner page.
+The rule is in `docs/development/docs-style.md`, section "Check the documentation on every change".
+
+## Step 5: wait for CI
 
 The check job runs the secret scan, `npm run check`, `npm run lint`, `npm run format:check`, `npm run build` and an online dependency audit.
 The e2e job runs the full Playwright suite.
@@ -65,7 +77,7 @@ Read each job until it passes. Do not merge with a red job. Do not merge with a 
 There is no Netlify preview while the free plan is used up.
 Test UI work on the local stack. Do not test against the staging data or the production data.
 
-## Step 5: review the gap between the issue and the PR
+## Step 6: review the gap between the issue and the PR
 
 Do this review before the merge. It is not optional.
 
@@ -77,13 +89,13 @@ An item that is unimplemented is a gap. An item that is dropped is a gap. An ite
 Fix each gap, or write it in the PR and update the issue. Do this before the merge.
 Put the gap list in the merge summary. Do not report an unchecked item as done.
 
-## Step 6: tick the acceptance criteria
+## Step 7: tick the acceptance criteria
 
 Tick each checkbox in the issue body by hand before the merge.
 GitHub does not tick the box when a PR closes the issue.
 Tick only the item that CI or a manual check verified.
 
-## Step 7: merge
+## Step 8: merge
 
 Do not merge without explicit approval from the user.
 Propose the PR. Then wait for the approval.
