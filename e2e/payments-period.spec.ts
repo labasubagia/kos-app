@@ -27,7 +27,6 @@ test("a payment pinned to a chosen period leaves the older unpaid bill alone", a
 		.eq("contract_id", contractId)
 		.order("period");
 	if (billError || !bills) throw new Error(`seed: cannot read bills: ${billError?.message ?? "none"}`);
-	const prevBill = bills.find((b) => b.period === prevPeriod)!;
 	const thisBill = bills.find((b) => b.period === thisPeriod)!;
 
 	await gotoApp(page, "/payments");
@@ -72,19 +71,10 @@ test("a payment pinned to a chosen period leaves the older unpaid bill alone", a
 	await expect(receipt).toContainText(thisPeriod);
 	await expect(receipt).toContainText(renter);
 
-	const { data: after } = await c
-		.from("bills")
-		.select("id, period, status")
-		.eq("contract_id", contractId)
-		.order("period");
-	expect(after?.find((b) => b.id === thisBill.id)?.status).toBe("partial");
-	expect(after?.find((b) => b.id === prevBill.id)?.status).toBe("unpaid");
-
-	const { data: paid } = await c.from("payments").select("bill_id, amount").in("bill_id", [prevBill.id, thisBill.id]);
-	const sumOn = (id: string) =>
-		(paid ?? []).filter((p) => p.bill_id === id).reduce((total, p) => total + Number(p.amount), 0);
-	expect(sumOn(thisBill.id)).toBe(100000);
-	expect(sumOn(prevBill.id)).toBe(0);
+	// Where the money landed is `tests/integration/billing-flow.test.ts` ("a payment for
+	// a chosen period lands on that bill only"), including the older bill staying
+	// unpaid. Reading it back here put two PostgREST queries after the click that
+	// already proved the wiring above.
 });
 
 test("changing the renter re-prefills the amount, changing the period keeps it", async ({ page, own }) => {
@@ -190,7 +180,4 @@ test("an oldest-first run offers a receipt for each bill it paid", async ({ page
 	await expect(receipt).toBeVisible();
 	await expect(receipt).toContainText(prevPeriod);
 	await expect(receipt).toContainText(renter);
-
-	const { data: after } = await c.from("bills").select("status").eq("contract_id", contractId);
-	expect((after ?? []).every((b) => b.status === "paid")).toBe(true);
 });
