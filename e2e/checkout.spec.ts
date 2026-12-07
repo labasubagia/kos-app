@@ -24,7 +24,10 @@ test("an unpaid bill eats the deposit, so the receipt refunds nothing", async ({
 			room,
 			renter,
 			rent: String(deposit),
-			startDate: `${shiftPeriod(businessMonth, -1)}-01`,
+			// Two months back on the 15th, and the previous period is the one billed, so
+			// the bill is already due on any day this spec runs. Check-out ignores a bill
+			// that starts on its own day, and that would leave no arrears to clamp.
+			startDate: `${shiftPeriod(businessMonth, -2)}-15`,
 		});
 		// `seedFixtures` inserts the contract directly, so it does not occupy the room
 		// the way check-in does. Occupy it here or the last assertion cannot fail.
@@ -33,7 +36,7 @@ test("an unpaid bill eats the deposit, so the receipt refunds nothing", async ({
 		const { error: depositErr } = await c.from("contracts").update({ deposit }).eq("id", seeded.contractId);
 		expect(depositErr).toBeNull();
 		const { error: billErr } = await c.rpc("generate_bills_for_tenant", {
-			p_period: businessMonth,
+			p_period: shiftPeriod(businessMonth, -1),
 		});
 		expect(billErr).toBeNull();
 	});
