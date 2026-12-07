@@ -169,24 +169,23 @@ test("check-in prefills workspace policy and keeps a per-contract override", asy
 	const today = isoDate();
 	const [y, m, d] = today.split("-").map(Number);
 	await pickDate(page, startTrigger, new Date(y, m - 1, d, 12));
+
+	// Wait for the write before reading it back. #269 flaked here because the read
+	// ran before the RPC had answered; a 10 s poll absorbed that symptom for every
+	// later reader. The response is the readiness signal, so one read is enough.
+	const checkedIn = page.waitForResponse(
+		(r) => r.url().includes("/rpc/check_in_contract") && r.request().method() === "POST",
+	);
 	await dlg.getByRole("button", { name: "Check in" }).click();
+	expect((await checkedIn).ok(), "check-in must answer").toBe(true);
 
 	const { data: renterRow, error: renterErr } = await c.from("renters").select("id").eq("name", renter).single();
 	expect(renterErr).toBeNull();
-	// The dialog writes the contract, so the row is visible to PostgREST a moment
-	// after the click, not in the same tick. Poll the read-back: a `.single()` on a
-	// row that does not exist yet returns an error, which is what flaked here (#269).
-	await expect
-		.poll(
-			async () => {
-				const { data } = await c
-					.from("contracts")
-					.select("grace_days, late_fee_per_period")
-					.eq("renter_id", renterRow!.id)
-					.maybeSingle();
-				return data ? [data.grace_days, Number(data.late_fee_per_period)] : null;
-			},
-			{ timeout: 10_000 },
-		)
-		.toEqual([2, 10000]);
+	const { data: contract, error: contractErr } = await c
+		.from("contracts")
+		.select("grace_days, late_fee_per_period")
+		.eq("renter_id", renterRow!.id)
+		.single();
+	expect(contractErr, `read contract: ${contractErr?.message}`).toBeNull();
+	expect([contract!.grace_days, Number(contract!.late_fee_per_period)]).toEqual([2, 10000]);
 });
