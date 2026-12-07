@@ -24,7 +24,7 @@ findings = "not reviewed yet"      # not empty, so the loop must run once
 while round < 5 and findings is not empty:
     round   += 1
     findings = review(pr)          # gap, docs drift, CI
-    tick_verified(issue, pr, ci)   # a box needs the diff and CI as proof
+    tick_verified(issue, pr, ci(pr))  # a box needs the diff and CI as proof
     write_comment(pr, review_log(round, findings))
     if findings has a blocking finding:
         fix(pr)
@@ -34,9 +34,8 @@ if findings is not empty:          # round 5 is not clean
     stop("the loop hit its limit")
     ask_user()
 
-# 6. merge
-if ci(pr, last_commit) is red:     # a red job is a finding, so the loop runs again
-    findings = [ci_finding]
+# 6. merge. A red job on the last commit is a finding, so the loop runs again.
+assert ci(pr, last_commit) is green
 wait_approval(pr)
 merge(pr)
 move_card(issue, "Done")
