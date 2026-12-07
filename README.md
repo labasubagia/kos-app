@@ -54,7 +54,7 @@ It also hid the bugs that appeared in only one environment (UTC vs WIB dates, te
 | `e2e:test`, `e2e:up` / `e2e:down` | `kos-app-e2e` | app 5175, api 54421, db 54422 | `kos-app-e2e_db-data` — the cycle deletes it |
 
 The e2e app serves the prerendered `build/` (`npm run build` → `vite preview`, `APP_MODE=preview`). That is the artifact that CI and prod serve, so a green suite means the deployed bundle works, not only the dev server.
-It rebuilds on each `up` (~10–20 s), for two reasons. The adapter deletes its out dir, and a container cannot delete a mount point. And `build/` is shared with the host through the bind mount, where a host build inlines `.env`, the hosted project.
+It rebuilds on each `up` (~10–20 s), for two reasons. First, the adapter deletes its out dir, and a container cannot delete a mount point. Second, `build/` is shared with the host through the bind mount, where a host build inlines `.env`, the hosted project.
 `dev:up` keeps `vite dev` for hot reload.
 
 ```sh
