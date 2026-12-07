@@ -5,9 +5,12 @@ import { periodEnd, shiftPeriod } from "../tests/support/dates";
 
 // Extending moves a bounded stay's `end_date` forward. The fixture starts in the
 // previous period and has no end date, so the new date is unambiguous on the row.
+//
+// What the RPC accepts and refuses (a closed contract, a date before the start,
+// another tenant's contract) is `tests/integration/extend-contract.test.ts`; this
+// spec owns the picker, the response and the row that survives a reload.
 test("owner extends a contract and the new end date is shown", async ({ page, own }) => {
 	const c = own.client;
-	let contractId = "";
 	let renter = "";
 	let targetIso = "";
 	let target = new Date();
@@ -16,7 +19,7 @@ test("owner extends a contract and the new end date is shown", async ({ page, ow
 		const { data: today } = await c.rpc("business_today");
 		const businessMonth = (today as string).slice(0, 7);
 		renter = uniqueName("Extend renter");
-		const seeded = await seedFixtures(c, {
+		await seedFixtures(c, {
 			location: uniqueName("Extend loc"),
 			building: uniqueName("Extend bld"),
 			room: uniqueName("Extend room"),
@@ -24,7 +27,6 @@ test("owner extends a contract and the new end date is shown", async ({ page, ow
 			rent: "500000",
 			startDate: `${shiftPeriod(businessMonth, -1)}-01`,
 		});
-		contractId = seeded.contractId;
 
 		// Stay inside the month the picker opens on: `pickDate` clicks a cell, it
 		// does not page the calendar, and the last day is after a previous-month start.
@@ -47,11 +49,12 @@ test("owner extends a contract and the new end date is shown", async ({ page, ow
 		expect((await saved).ok()).toBe(true);
 	});
 
-	await test.step("assert the row survives a reload and the stored end date", async () => {
+	await test.step("the new end date survives a reload", async () => {
+		// The row is the assertion: the page reads the stored `end_date`, so a reload
+		// showing the new date is the whole round trip. Reading the column back
+		// through PostgREST here would only repeat `extend-contract.test.ts`.
 		await gotoApp(page, "/contracts");
 		await setPageSize(page);
 		await expect(page.locator("tbody tr", { hasText: renter })).toContainText(targetIso);
-		const { data: contract } = await c.from("contracts").select("end_date").eq("id", contractId).single();
-		expect(contract?.end_date).toBe(targetIso);
 	});
 });
