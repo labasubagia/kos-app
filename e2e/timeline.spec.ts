@@ -122,7 +122,7 @@ test("timeline renders the hierarchy, bars and the current-date line", async ({ 
 	expect(percent).toBeLessThanOrEqual(100);
 
 	// Moving the window shifts the month header without a reload.
-	const firstMonth = page.locator("div.border-l").first();
+	const firstMonth = page.locator("[data-slot=month-track]").first();
 	const before = await firstMonth.textContent();
 	await page.getByRole("button", { name: "Next month" }).click();
 	await expect(firstMonth).not.toHaveText(before ?? "");

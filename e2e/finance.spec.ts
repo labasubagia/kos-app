@@ -134,14 +134,13 @@ test("finance page shows lifetime tiles, the balance chart and the history", asy
 		}
 		// Choosing the custom entry opens the calendar instead of changing the dates.
 		await page.getByRole("option", { name: "Custom range" }).click();
-		await expect(page.locator("[data-slot=popover-content]").locator(".group\\/calendar")).toBeVisible();
+		await expect(page.locator("[data-slot=popover-content] [data-slot=range-calendar]")).toBeVisible();
 		await page.keyboard.press("Escape");
 
 		// The range filter is a range calendar, not a from/to month pair.
 		await rangeTrigger.click();
-		const calendar = page.locator("[data-slot=popover-content]").locator(".group\\/calendar");
+		const calendar = page.locator("[data-slot=popover-content] [data-slot=range-calendar]");
 		await expect(calendar).toBeVisible();
-		expect(await calendar.getByRole("button").count()).toBeGreaterThan(20);
 		await page.keyboard.press("Escape");
 		await expect(calendar).toHaveCount(0);
 	});

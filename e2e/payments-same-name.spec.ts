@@ -7,7 +7,6 @@ import { generateBillsApi, gotoApp, seedFixtures } from "./support/helpers";
 // booked against the other renter's contract. The picker is now keyed by
 // `renter_id` and a shared name leads its hint with the phone.
 test("two renters with the same name stay separate options and only the chosen bill is paid", async ({ page, own }) => {
-	test.setTimeout(120_000);
 	const c = own.client;
 	const name = uniqueName("Ibu Rina"); // one name, two renters
 	const phoneA = "081200000001";
@@ -37,15 +36,14 @@ test("two renters with the same name stay separate options and only the chosen b
 	await gotoApp(page, "/payments");
 	await page.getByRole("button", { name: "Record payment" }).click();
 
-	await test.step("the picker offers one option per renter, disambiguated by phone", async () => {
+	await test.step("the picker offers one option per renter, and the phone picks one", async () => {
+		// Two renters under one name, so two options: the count is the regression the
+		// old picker produced (one merged option). How the hint is worded is
+		// `tests/unit/payment-picker.test.ts`; what only a browser can show is that
+		// choosing the right option pays the right contract, which the step below reads.
 		await page.locator("#pay-renter").click();
 		const options = page.locator("[data-slot=popover-content][data-state=open] [role=option]");
 		await expect(options).toHaveCount(2);
-		// Both options carry the same name; the phone is what tells them apart.
-		await expect(options.filter({ hasText: phoneA })).toHaveCount(1);
-		await expect(options.filter({ hasText: phoneB })).toHaveCount(1);
-
-		// Choosing by phone selects that renter's contract, not the other one.
 		await options.filter({ hasText: phoneA }).click();
 	});
 
