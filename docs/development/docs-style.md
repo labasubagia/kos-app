@@ -95,6 +95,7 @@ A change can make a page wrong. Do these steps before you open the PR.
 4. If no page owns the fact, write the reason in the PR body.
 
 Do not copy a fact into a second page. A second copy drifts. If a page needs a fact, point to the owner page.
+An index or a summary can state a fact for orientation, as `AGENTS.md` does for the stack. The owner page is still the authority.
 
 ## The machine check
 

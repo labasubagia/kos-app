@@ -48,7 +48,7 @@ When two pages give the same fact, the second copy drifts. Point to the owner pa
 | `src/lib/i18n/` | the translation layer: `en.ts` catalog, `id.ts` catalog, `detect.ts`, `locales.ts` | one source catalog. The other catalog is typed against it. |
 | `src/lib/stores/` | the small stores | keep a store small. Use a prop or an event first. |
 | `supabase/migrations/` | the SQL migrations: the source of truth for the schema | review each migration before the merge |
-| `supabase/checks/` | the SQL checks for the local stack | run them against the local stack only |
+| `supabase/checks/` | the RLS and guard audit query | run it as the service role. The reviewed inventory is migration `20260101000027`. |
 | `tests/unit/` | the vitest unit tests | no database, no browser |
 | `tests/integration/` | the vitest tests against the local Postgres | no browser |
 | `e2e/` | the Playwright suites | a real browser and a real stack. No backend mock. |
@@ -72,7 +72,4 @@ Do not commit these files. The repository ignores them on purpose.
 The UI calls the Supabase JavaScript SDK. The SDK calls the API and the RLS policies. Postgres stores the data.
 There is no REST API of our own.
 A heavy rule lives in Postgres (a constraint or an RLS policy) or in an Edge Function (bill generation).
-
-Each owner is a tenant. A business table has a `tenant_id` column.
-The RLS policy on that column is the only data boundary.
-Read the section "Security (RLS)" in `docs/03-data-model.md` for the policy expression and the policy list.
+The tenant rule and the policy expression live in `docs/03-data-model.md`. Do not write them again here.

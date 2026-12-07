@@ -10,6 +10,11 @@
 //   node scripts/ste100-check.mjs --strict docs/development
 //
 // Without `--strict` the exit code is 0. It is a helper, not a CI gate.
+//
+// Known limits, so the output is read with the right trust:
+//   - `--comments` reads `//`, `/* */` and the `*` of a doc comment. A `//`
+//     inside a string is a false hit, and a Svelte markup comment is missed.
+//   - it finds a long sentence and a blocked word. Voice and style need a person.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -166,8 +171,10 @@ const words = (sentence) => sentence.split(/\s+/).filter((word) => /[\p{L}\p{N}]
 
 let long = 0;
 let blocked = 0;
+let scanned = 0;
 
 for (const file of roots.flatMap(comments ? sourceFiles : markdownFiles)) {
+	scanned += 1;
 	const findings = [];
 	for (const unit of units(comments ? commentLines(file) : lines(file))) {
 		for (const sentence of sentences(unit.text)) {
@@ -191,6 +198,10 @@ for (const file of roots.flatMap(comments ? sourceFiles : markdownFiles)) {
 		console.log(`\n${file}`);
 		for (const finding of findings) console.log(finding);
 	}
+}
+
+if (scanned === 0) {
+	console.log(`No file matched. Check the path, or the mode (${comments ? "--comments" : "Markdown"}).`);
 }
 
 console.log(`\n${long} sentence(s) over ${MAX_WORDS} words, ${blocked} blocked word(s).`);
