@@ -29,7 +29,7 @@ When two pages give the same fact, the second copy drifts. Point to the owner pa
 | the CI trigger, the e2e gate, the secrets, the release, the migration apply | `docs/06-deployment.md` |
 | the purpose of a folder and the row of this table | `docs/development/repo-map.md` |
 | a rule for app code | `docs/development/code-conventions.md` |
-| an issue, a PR, a branch, a merge, the docs check | `docs/development/git-workflow.md` |
+| an issue, a PR, a branch, the review rounds, a merge, the docs check | `docs/development/git-workflow.md` |
 | the test level and the e2e rule | `docs/development/test-conventions.md` |
 | the STE100 rule | `docs/development/docs-style.md` |
 | setup, the commands of the app and the local stack | `README.md` |

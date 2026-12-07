@@ -17,7 +17,7 @@ flowchart TD
     CHK --> F{"Finding?"}
     F -->|no| CLEAN["The round is clean<br/>write it as a PR comment"]
     F -->|yes| FIX["Fix it and push<br/>CI restarts"]
-    FIX --> RN["5. Review 2 to 5<br/>same three checks"]
+    FIX --> RN["5. Review 2 to 5<br/>a finding in round 5 stops the loop"]
     RN --> F
     CLEAN --> W{"Approval, and green CI<br/>on the last commit?"}
     W -->|"CI is red"| RN
@@ -34,6 +34,8 @@ Read the flow as six steps:
 4. Do review 1. It always runs.
 5. Do review 2 to 5. Do this step only after a round finds something.
 6. Merge, when the user approves and CI is green on the last commit.
+
+This list is the rule. The flowchart is a view of the same rule, so a detail changes here first.
 
 ## Step 1: open the issue
 
