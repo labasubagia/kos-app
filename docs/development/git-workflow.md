@@ -8,6 +8,42 @@ Read `docs/06-deployment.md` for those items.
 
 ## The flow
 
+```text
+# 1. the issue: the label selects the template
+issue = open_issue(label, template)
+
+# 2. the branch
+branch = create_branch(from="main", type, name)
+
+# 3. the PR. CI starts here, in the background.
+pr = create_pr(branch, template, closes=issue)
+
+# 4. and 5. review 1 always runs, then only while a round finds something
+round    = 0
+findings = "not reviewed yet"      # not empty, so the loop must run once
+while round < 5 and findings is not empty:
+    round   += 1
+    findings = review(pr)          # gap, docs drift, CI
+    tick_verified(issue, pr, ci)   # a box needs the diff and CI as proof
+    write_comment(pr, review_log(round, findings))
+    if findings has a blocking finding:
+        fix(pr)
+        push(pr)                   # CI restarts on the new commit
+
+if findings is not empty:          # round 5 is not clean
+    stop("the loop hit its limit")
+    ask_user()
+
+# 6. merge
+if ci(pr, last_commit) is red:     # a red job is a finding, so the loop runs again
+    findings = [ci_finding]
+wait_approval(pr)
+merge(pr)
+move_card(issue, "Done")
+```
+
+The pseudocode is the rule. The flowchart is a view of it, so a detail changes in the pseudocode first.
+
 ```mermaid
 flowchart TD
     A["1. Open the issue"] --> B["2. Create the branch"]
@@ -25,17 +61,6 @@ flowchart TD
     ASK --> W
     W -->|yes| M["6. Merge<br/>move the card to Done"]
 ```
-
-Read the flow as six steps:
-
-1. Open the issue.
-2. Create the branch.
-3. Create the PR. CI starts here.
-4. Do review 1. It always runs.
-5. Do review 2 to 5. Do this step only after a round finds something.
-6. Merge, when the user approves and CI is green on the last commit.
-
-This list is the rule. The flowchart is a view of the same rule, so a detail changes here first.
 
 ## Step 1: open the issue
 
