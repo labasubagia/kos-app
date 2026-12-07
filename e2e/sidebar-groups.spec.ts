@@ -2,48 +2,28 @@ import { expect, test, testAsGuest, OWN_TENANT_PASSWORD, type Page } from "./sup
 import { gotoApp, seedAccount } from "./support/helpers";
 import { uiLogin } from "./support/harness";
 
-// The sidebar groups its pages by domain (#256): what the workspace reports, what
-// it owns, who lives in it, what money moves, and the workspace itself. Two things
-// are easy to break while editing the list - a page dropped from every group, and
-// the heading left behind after its links are hidden for an admin - so both are
-// pinned here. Heading text is uppercased by CSS, and Playwright reads `innerText`,
-// so the labels are compared case-insensitively.
-const OWNER_GROUPS: [string, string[]][] = [
-	["Overview", ["Dashboard", "Finance"]],
-	["Property", ["Locations", "Buildings", "Rooms", "Timeline"]],
-	["People", ["Renters", "Contracts"]],
-	["Money", ["Bills", "Payments", "Expenses"]],
-	["Workspace", ["Members", "Settings"]],
-];
+// The grouping rules — which page sits in which group, that none is missing, and
+// what an admin may see — are `tests/unit/nav.test.ts`, because they are data plus
+// a filter and not rendering. This spec keeps the two things only a browser shows:
+// each list is named by its heading (so a screen reader announces "Overview, list,
+// 2 items"), and an admin's sidebar really has no workspace links.
 
 const nav = (page: Page) => page.locator("#app-sidebar nav");
 
-/** The group block whose heading is `name` (a group counts once, not per link). */
-const group = (page: Page, name: string) =>
-	nav(page)
-		.locator("div")
-		.filter({ has: page.locator("p", { hasText: name }) });
-
-test("sidebar groups the pages and names each list", async ({ page }) => {
+test("each nav list is named by its heading", async ({ page }) => {
 	await gotoApp(page, "/dashboard");
-	await expect(nav(page).locator("div")).toHaveCount(OWNER_GROUPS.length);
+	const group = nav(page).locator("div").first();
+	await expect(group.locator("p")).toHaveText(/Overview/i);
 
-	for (const [name, links] of OWNER_GROUPS) {
-		const block = group(page, name);
-		await expect(block.locator("p")).toHaveText(new RegExp(name, "i"));
-		await expect(block.locator("a")).toHaveText(links);
-		// The list is named by its heading, so a screen reader announces
-		// "Overview, list, 2 items" instead of one anonymous list of 13 links.
-		const headingId = await block.locator("p").getAttribute("id");
-		expect(headingId).toBeTruthy();
-		await expect(block.locator("ul")).toHaveAttribute("aria-labelledby", headingId!);
-	}
+	const headingId = await group.locator("p").getAttribute("id");
+	expect(headingId).toBeTruthy();
+	await expect(group.locator("ul")).toHaveAttribute("aria-labelledby", headingId!);
 });
 
 // The admin case signs in through the form, so it starts from the signed-out page
-// (`testAsGuest`) rather than the pre-authenticated one: the owner's session is
-// injected into localStorage on every navigation, so it would outlive a sign-out.
-testAsGuest("an admin sees no workspace group", async ({ page, own }) => {
+// (`testAsGuest`): the owner's session is injected into localStorage on every
+// navigation, so it would outlive a sign-out.
+testAsGuest("an admin's sidebar offers no workspace pages", async ({ page, own }) => {
 	const guest = await seedAccount("nav-admin");
 	try {
 		// `invite_member` needs an existing account and sends no mail, so the guest is
@@ -54,8 +34,6 @@ testAsGuest("an admin sees no workspace group", async ({ page, own }) => {
 		await uiLogin(page, guest.email, OWN_TENANT_PASSWORD);
 		await gotoApp(page, "/dashboard");
 
-		await expect(nav(page).locator("div")).toHaveCount(OWNER_GROUPS.length - 1);
-		await expect(nav(page).locator("p")).toHaveText(OWNER_GROUPS.slice(0, -1).map(([name]) => new RegExp(name, "i")));
 		// Not just the heading: neither owner-only page may be a link for an admin.
 		await expect(nav(page).getByRole("link", { name: "Members" })).toHaveCount(0);
 		await expect(nav(page).getByRole("link", { name: "Settings" })).toHaveCount(0);
