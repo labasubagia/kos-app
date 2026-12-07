@@ -103,14 +103,14 @@ The `pull_request` trigger therefore has no path filter. A `changes` job diffs t
 A job skipped in that way reports `success`, and the run summary gives the reason.
 Keep the filter on `push: main`. A docs-only commit there gates nothing.
 
-### Local stacks: dev, and e2e that cannot touch it
+### Container internals and the CI entry point
 
-This section keeps the mechanism that belongs to the containers and to CI.
+This section keeps the mechanism that belongs to the images, the gateway and CI.
 `docs/development/e2e-stack.md` owns the two projects, the commands, the ports, the image, the seed and the fixtures for a developer.
 
 - The migrations record themselves in `_local_migrations`, so `dev:up` then skips them instead of replaying them.
 - The `playwright` service lives in `compose.e2e.yaml`, so it can never take part in `dev:up`. `profiles: [e2e]` also keeps it out of `e2e:up`.
-- The entrypoint (`scripts/e2e-in-container.sh`) gates on a working sign-in and on the app answering, the way `app` gates itself. That is also why `up` needs no `--wait`.
+- The entrypoint (`scripts/e2e-in-container.sh`) gates on a working sign-in and on the app answering, the way `app` gates itself.
 - Each run writes `test-results/results.json` for `npm run e2e:slow`. Add `-e CI=1` only for the HTML report and the retry.
 - Rootful Docker writes `test-results/` and `playwright-report/` as root. Rootless podman leaves them yours.
 - After a Docker run, run `sudo chown -R "$USER" test-results playwright-report`.
