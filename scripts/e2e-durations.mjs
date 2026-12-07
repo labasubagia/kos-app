@@ -4,10 +4,10 @@
 //   node scripts/e2e-durations.mjs [results.json] [--top 15]
 //
 // The CI job already writes `test-results/results.json` (the `json` reporter in
-// `playwright.config.ts`) and uploads it inside the always-published
-// `flake-report` artifact, so nothing has to be recorded to answer "what is
-// actually slow" — only read. Download that artifact, or run the suite locally,
-// then:
+// `playwright.config.ts`) and uploads it as `results.json` inside the
+// always-published `flake-report` artifact, so nothing has to be recorded to
+// answer "what is actually slow" — only read. Run the suite locally, or unpack
+// that artifact and pass the file:
 //
 //   npm run e2e:slow
 //
@@ -15,6 +15,9 @@
 // parallel, so their sum is roughly four times the duration printed above them.
 // Compare one test with another on the same run; take the suite's own cost from
 // `stats.duration`.
+//
+// Paths are the report's own: relative to `testDir`, so a row reading
+// `bills.spec.ts` is `e2e/bills.spec.ts` for `npm run e2e:here`.
 //
 // A retried test contributes every attempt. The retry is part of the cost it
 // charges the suite, and counting only the last attempt would rank a flaky spec
@@ -37,7 +40,7 @@ const resultsPath = positional[0] ?? "test-results/results.json";
 
 const MISSING = `e2e durations: ${resultsPath} not found.
 Run the suite first (npm run test:e2e), or download the "flake-report" artifact of
-any CI run, which carries test-results/results.json.`;
+any CI run — it holds results.json — and pass its path.`;
 
 if (!existsSync(resultsPath)) {
 	console.error(MISSING);
