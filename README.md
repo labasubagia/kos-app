@@ -54,7 +54,7 @@ It also hid the bugs that appeared in only one environment (UTC vs WIB dates, te
 | `e2e:test`, `e2e:up` / `e2e:down` | `kos-app-e2e` | app 5175, api 54421, db 54422 | `kos-app-e2e_db-data` — the cycle deletes it |
 
 The e2e app serves the prerendered `build/` (`npm run build` → `vite preview`, `APP_MODE=preview`). That is the artifact that CI and prod serve, so a green suite means the deployed bundle works, not only the dev server.
-It rebuilds on each `up` (~10–20 s), for two reasons. First, the adapter deletes its out dir, and a container cannot delete a mount point. Second, `build/` is shared with the host through the bind mount, where a host build inlines `.env`, the hosted project.
+It rebuilds on each `up`, for two reasons. First, the adapter deletes its out dir, and a container cannot delete a mount point. Second, `build/` is shared with the host through the bind mount, where a host build inlines `.env`, the hosted project.
 `dev:up` keeps `vite dev` for hot reload.
 
 ```sh
@@ -75,8 +75,8 @@ There is therefore no `:podman` twin to remember, and dev and e2e cannot drift o
 Neither command uses `up --wait`. podman-compose has no `--wait`, and Docker's would trip over the `migrate`/`seed` one-shots that exit 0. Polling gives both engines the same path.
 `e2e:up` and `e2e:down` stay for a warm loop, or for poking at the seeded stack by hand.
 
-Measured on podman 5.7 with a warm volume: `e2e:test` takes ~1 m 30 s for a single spec. That is podman-compose startup, not npm and not the tests.
-The same spec against a kept stack takes ~25 s, of which 5 s is the test. The loop is therefore `E2E_KEEP=1`, and the all-in-one command is the gate.
+`e2e:test` takes a minute or two for a single spec. That is podman-compose startup, not npm and not the tests.
+The same spec against a kept stack takes seconds, because the stack is already up. The loop is therefore `E2E_KEEP=1`, and the all-in-one command is the gate.
 
 **Why two projects.** The suite needs `down -v` to throw its stack away. While dev and e2e were one project, that `-v` also deleted the dev database: "my data is gone after a test run".
 Different project names mean different volume sets. Different ports (`compose.e2e.env`) mean both stacks can be up at once, so you can leave dev running while you iterate on specs.
@@ -98,7 +98,7 @@ The keys are the **published Supabase local demo pair**. They are not credential
 Each line that GitGuardian would flag carries `# ggignore`, so the report stays clean without an explanation in each PR.
 `tests/support/local-env.ts` carries the same pair for the test process, so e2e never reads `.env`. A checkout with a hosted `.env` therefore cannot silently point the suite at staging.
 
-Verified on Podman 5.7 and podman-compose 1.5 locally, and with Docker in CI.
+Verified locally on both engines, and with Docker in CI.
 `compose.yaml` avoids the swarm keys and `container_name`, so both implementations read it.
 `.github/workflows/image-cache.yml` seeds the image tars that CI restores, keyed on the compose files, because that is where the tags are pinned.
 The Supabase CLI is now only used by `migrate.yml`, for production.
@@ -111,7 +111,7 @@ Tests therefore cannot see the rows of another test, and a retry starts clean. T
 `e2e/support/global-setup.ts` sweeps the `@test.dev` accounts that a killed worker left behind, and wipes their tenants through `tests/support/tenant-reset.ts`, which is RLS-scoped plus filtered by `tenant_id`.
 An account older than an hour is swept, so a concurrent run is never touched.
 `auth.spec.ts` and `signup.spec.ts` use the guest fixture, because they exercise the form.
-The suite timeout is 180 s. A per-test tenant plus the cold dependency scan of the dev server measured 1.6 m on the heaviest spec (#211).
+The suite timeout is in `playwright.config.ts`. A per-test tenant costs seconds. The cold dependency scan of the dev server is the slow part of the heaviest spec, and it still fits (#211).
 
 ## Deploy
 

@@ -93,7 +93,8 @@
 | `workflow_dispatch` | full suite (optional `debug` input) |
 
 There is no smoke subset.
-The suite is about 2 min of a 3.5 min job on a warm stack. The stack, not the tests, is the rest of the job. A grep split hid coverage and did not save time.
+The stack is most of the job, not the tests. A grep split hid coverage and did not save time.
+A smoke subset hides the suite for a saving too small to keep.
 A draft change runs nothing.
 
 **A docs-only change skips the suite. It does not skip the workflow.** `e2e` is a required check.
@@ -144,7 +145,7 @@ Readiness is polled instead: the app URL for `dev up` (`scripts/wait-for-url.mjs
 - **One command is the whole cycle.** `e2e:test` runs `scripts/compose.sh e2e run`: `up -d`, the suite, then `down -v` from an `EXIT` trap.
 - A failing run therefore cannot leave containers behind.
 - Arguments pass through. `npm run e2e:test -- npx playwright test e2e/bills.spec.ts` replaces the default `playwright test`. `E2E_KEEP=1` skips the teardown for the iteration loop.
-- Measured on podman 5.7 with a warm volume: about 1 m 30 s all-in for one spec. With the stack kept up it is about 25 s, and 5 s of that is the test.
+- An all-in run takes a minute or two for one spec. With the stack kept up, the test itself takes seconds.
 - The loop therefore keeps the stack, and the all-in-one command is the gate.
 - The entrypoint (`scripts/e2e-in-container.sh`) gates on a working sign-in and on the app answering, the way `app` gates itself. That is also why `up` needs no `--wait`.
 - Each run writes `test-results/results.json` for `npm run e2e:slow`. Add `-e CI=1` only for the HTML report and the retry.
@@ -153,7 +154,7 @@ Readiness is polled instead: the app URL for `dev up` (`scripts/wait-for-url.mjs
 - A host run still works and stays the fallback: `npm run test:e2e`, with `npx playwright install chromium` once and no `--with-deps`.
 - **The e2e app serves the prerendered build. The dev stack serves the dev server.** `compose.e2e.yaml` sets `APP_MODE=preview`, so the app runs `npm run build` and `vite preview`.
 - That is the artifact that CI and prod serve (adapter-static, base-path aware). A local green therefore means the deployed bundle works.
-- It rebuilds on each `up` (about 10 to 20 s, once for each `E2E_KEEP=1` loop). The adapter deletes its out dir, and a mount point cannot be deleted inside a container: `Device or resource busy 'build'`.
+- It rebuilds on each `up`, once for each `E2E_KEEP=1` loop. The adapter deletes its out dir, and a mount point cannot be deleted inside a container: `Device or resource busy 'build'`.
 - `build/` is also shared with the host through the bind mount, where a host `npm run build` inlines `.env`, the hosted project. `dev:up` keeps `vite dev` for HMR.
 - **Local iteration runs targeted specs against a dev-mode app, not the full suite**. The full suite is the CI gate, and it runs on every push. The inner loop must not pay for forty-nine other specs.
 - The loop is:
@@ -177,7 +178,7 @@ Readiness is polled instead: the app URL for `dev up` (`scripts/wait-for-url.mjs
 - The dev project uses 5173 and the e2e project uses 5175.
 - `src/lib/supabase.ts` still splits the browser URL (the published `api` port) from SSR (`PUBLIC_SUPABASE_INTERNAL_URL=http://gateway:8000`, unit-tested). Inside the container, `127.0.0.1` is the container.
 - `scripts/app-in-container.sh` runs `npm ci` only when `package-lock.json` changed.
-- Re-installing on each `up` cost about 40 s. It also emptied `node_modules` under the Playwright runner, whose `npx` then went to the registry for a browser bundle it already had.
+- Re-installing on each `up` cost time. It also emptied `node_modules` under the Playwright runner, whose `npx` then went to the registry for a browser bundle it already had.
 - **The account must exist in the stack.** The account in `.env` does not exist locally, and `seed` provisions one. CI keeps provisioning through `scripts/ci-supabase-setup.mjs`.
 - **The keys are the published Supabase local demo pair.** They are hard-coded in `compose.yaml` and mirrored in `tests/support/local-env.ts`.
 - They are not credentials, because they sign nothing outside the container. Each line carries `# ggignore`, because GitGuardian flags the values and the `*PASSWORD:` key names otherwise.
@@ -224,13 +225,13 @@ An empty range is a failure, not a pass. GitGuardian remains corroboration, not 
 Enable the queue in **Settings → Branches → the `main` protection rule → Require merge queue**. The classic protection REST API does not expose the field, so this is a UI toggle (or a ruleset), not a repository change.
 
 **The queue and the PRs run the same suite.** Each PR push runs the full suite. The queue therefore re-runs what the PR passed, on the merged tree. The queue stays the verdict, not the only coverage.
-To make the suite merge-group-only, drop the `pull_request` trigger. The trade: a broken PR then fails only at queue time. At about 2 min of tests, that trade is not worth taking yet.
+To make the suite merge-group-only, drop the `pull_request` trigger. The trade: a broken PR then fails only at queue time. The suite is short enough to wait for, so that trade is not worth taking yet.
 
 - **One job, one suite, the same containers as the local run.** CI runs `scripts/compose.sh e2e up` and then `… run`. There is no Supabase CLI, no host browser install and no apt.
 - The job therefore validates `compose.yaml` / `compose.e2e.yaml` and the prerendered build on every PR.
 - The prep is the image tars, restored from the cache that `image-cache.yml` seeds on `main` and keyed on the compose files.
-- Then a cold `compose up` runs with the in-container `npm ci` and the `APP_MODE=preview` build. That is about 90 s measured on podman; Docker on `ubuntu-latest` is the unverified side.
-- The tests then take about 2 min on 4 workers. Sharding would duplicate the startup for each shard, so the suite runs as-is on every trigger.
+- Then a cold `compose up` runs with the in-container `npm ci` and the `APP_MODE=preview` build. That cold start is most of the job; Docker on `ubuntu-latest` is the unverified side.
+- The startup is longer than the tests at 4 workers. Sharding would duplicate the startup for each shard, so the suite runs as-is on every trigger.
 - **The container adds two things to the job.** The runner writes `test-results/` and `playwright-report/` as root into the bind-mounted workspace. A `chown` step hands them back before the flake report writes `flaky.json` into them, and that report must run on failure.
 - The vitest DB flows stay on the runner, so `PUBLIC_SUPABASE_URL` is exported with this project's api port (54421). The local defaults point at the dev stack's 54321.
 - Both values are asserted in `tests/unit/e2e-image-pin.test.ts`.
@@ -240,13 +241,9 @@ To make the suite merge-group-only, drop the `pull_request` trigger. The trade: 
 - **The nightly makes flake red.** It keeps one retry. With retries off, a flaky test just fails sometimes, and that is indistinguishable from a broken test.
 - It runs the report with `--fail`, so a non-empty flake list fails the run. It is the only run that turns a retried pass into a signal.
 - **Deferred on purpose**: sharding (see above), and `--fail-on-flaky-tests` on PRs. The second needs a quarantine list, otherwise the first known flake blocks every unrelated PR.
-- **Measured** as job wall clock on `ubuntu-latest`, with the Supabase images and the browsers cached:
-  - full suite 3 m 34 s on #204, with 69 s of tests
-  - after the 2026 e2e cleanup, the test step is 2 m 0 s at 4 workers (was 2 m 45 s)
-  - the removed smoke split ran in 2 m 31 s (#206). That is about a minute saved per intermediate push, which is not worth hiding the rest of the suite
-  - the rest of the job is the stack, which is also why sharding was not worth it
-- **Fixtures are inserted through PostgREST unless the form is the subject.** `seedRoom` / `seedRenter` / `seedFixtures` in `e2e/support/helpers.ts` cost about 0.1 s per row.
-- The same location → building → room → renter through the forms costs about 18 s, and it re-tests CRUD that the dedicated specs already own.
+- **The stack is the cost, not the suite.** The Supabase images and the browsers are cached on `ubuntu-latest`. The stack start is still most of the job. The tests are the smaller part, which is also why sharding was not worth it.
+- **Fixtures are inserted through PostgREST unless the form is the subject.** `seedRoom` / `seedRenter` / `seedFixtures` in `e2e/support/helpers.ts` insert a row in a moment.
+- The same location → building → room → renter through the forms costs much more, and it re-tests CRUD that the dedicated specs already own.
 - The CRUD journeys (`locations`, `renter-room`, `bulk-rooms`) and the check-in dialog keep the form path.
 
 ## Hosted security settings (project owner checklist)

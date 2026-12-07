@@ -85,6 +85,7 @@ Check these items before you open a PR that contains a document.
 - [ ] Each list of three items or more is vertical.
 - [ ] I updated the page that owns each changed fact, or the PR gives the reason.
 - [ ] I did not copy a fact into a second page.
+- [ ] I wrote no measurement and no copy of a config file or of the tree.
 
 ## Check the documentation on every change
 
@@ -97,6 +98,25 @@ A change can make a page wrong. Do these steps before you open the PR.
 
 Do not copy a fact into a second page. A second copy drifts. If a page needs a fact, point to the owner page.
 An index or a summary can state a fact for orientation, as `AGENTS.md` does for the stack. The owner page is still the authority.
+
+## Write an address, not a snapshot
+
+A document owns a decision and the reason for the decision.
+A document does not own a measurement.
+
+| Write this | Not this | Why |
+| --- | --- | --- |
+| a decision and its reason | a duration, a timing, a result count | the number dies on the next run |
+| a folder and its purpose | a list of the files in the folder | the list is a copy of the tree |
+| a point to the file that pins a value | the value itself | the pin is the authority |
+
+A measurement belongs in the PR body, which has a date and a commit. A measurement in a document is a snapshot with no date.
+A version, a port, a timeout and a command list belong to the file that pins them, for example `package.json`, `compose.yaml`, `playwright.config.ts` or `.env.example`.
+An address stays correct while the file or the folder exists. A page reference and a folder reference are therefore good documentation.
+
+Use this test on each sentence. Does the sentence become false when another person edits code?
+If it does, and the sentence gives no reason, it is an observation. Remove the observation, or make a test check it.
+A reader needs an order of magnitude when it changes what the reader does. Write `a minute or two`, not an exact count of seconds.
 
 ## Check the meaning on a rewrite
 

@@ -54,7 +54,7 @@ When an e2e test restates arithmetic that an integration test already proves, th
 ### Data
 
 1. **One tenant for each test. Never share it.** Use the `own` fixture from `e2e/support/fixtures.ts`. It creates the account and the workspace, and it disposes of them afterwards. A test that reads `from("memberships")` is reaching around the fixture.
-2. **Seed what the test does not assert.** `seedRoom`, `seedRenter` and `seedFixtures` insert through PostgREST (about 0.1 s). Keep the form path for the CRUD journeys and for the dialog under test.
+2. **Seed what the test does not assert.** `seedRoom`, `seedRenter` and `seedFixtures` insert through PostgREST, which is fast. Keep the form path for the CRUD journeys and for the dialog under test.
    Which rows a test may seed is a judgement call, so no test can check it. This rule is for the reviewer.
 3. **Each row that a test creates carries a unique name** from `uniqueName()`. A fixed name collides with a retry or with a parallel worker.
 4. **Take a date from `tests/support/dates.ts`** (`isoDate`, `isoPeriod`, `monthDate`, `shiftPeriod`) or from `business_today()`. `new Date().toISOString().slice(0, 10)` names the UTC day, and it fails on a developer's morning run.
