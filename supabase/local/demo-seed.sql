@@ -304,6 +304,7 @@ select pg_temp.check_in('Wulan Sari',       '0812-1000-0030', 'Gedung F', 'F-105
 --   full  the whole bill     part  40% of it      heavy  10% of it
 --   cur_late  nothing this month      fee  nothing for the last two periods
 --   skip  nothing in `arg_period`     stop  nothing from `arg_period` on
+--   leave  nothing in the leaving month, so the check-out in section 10 decides it
 -- The three modes ahead generate the next three periods. `adv1` pays the next one,
 -- `adv3` pays all three, and `adv1_upcoming` pays none of them, so those bills stay
 -- open for the incoming and upcoming stages.
