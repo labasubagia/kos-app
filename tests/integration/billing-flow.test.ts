@@ -4,8 +4,8 @@
 // transitions. Skips locally when credentials are absent; fails in CI.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type SupabaseClient } from "@supabase/supabase-js";
-import { dbClient, generateBillsApi, hasCreds, requireCreds } from "../support/db";
-import { isoDate, shiftPeriod } from "../support/dates";
+import { dbClient, hasCreds, requireCreds } from "../support/db";
+import { isoDate, isoPeriod, shiftPeriod } from "../support/dates";
 requireCreds();
 
 const today = () => isoDate();
@@ -90,7 +90,11 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 
 	it("check-in → bill → exact pay marks paid; overpayment rejected atomically; check-out frees room", async () => {
 		const { renterId, roomId } = await seedRenterRoom(850000);
-		const startDate = isoDate(new Date(Date.now() - 30 * 864e5));
+		// Two months back on the 15th, and the previous period is the one billed, so the
+		// bill is already due on any day this file runs. A start 30 days back puts the
+		// current month's bill on the check-out day itself, where the rule of #381 no
+		// longer counts it as arrears.
+		const startDate = `${shiftPeriod(isoPeriod(), -2)}-15`;
 
 		const { data: contract, error: ci } = await c.rpc("check_in_contract", {
 			p_renter_id: renterId,
@@ -116,7 +120,11 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 		expect(re).toBeNull();
 		expect(fieldString(room, "status")).toBe("occupied");
 
-		await generateBillsApi(c);
+		const { error: genError } = await c.rpc("generate_bills_for_contract", {
+			p_contract_id: contractId,
+			p_period: shiftPeriod(isoPeriod(), -1),
+		});
+		expect(genError).toBeNull();
 
 		const { data: bills } = await c
 			.from("bills")

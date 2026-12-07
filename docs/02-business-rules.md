@@ -126,6 +126,10 @@ Refund = Deposit − (Σ arrears) − damage deductions
 ```
 The refund must be ≥ 0. If it is negative, the renter covers the remainder.
 
+**A bill that starts on the day the stay ends or later is not owed.** The renter never occupies that period, so the refund ignores it. That day is the contract's own end date when the date has passed, and the check-out day otherwise. The refund then subtracts the same bills as the arrears table: the open balance of the bills whose due date has arrived.
+
+**The check-out removes such a bill when it carries no money.** A settled bill stays in the list with its receipt. A bill with an open balance stops the check-out and names the period, because that balance could never be paid after the contract closes.
+
 **A stay cannot end on the day it starts.** A zero-night stay is not a stay, so `check_out_contract` refuses it with that sentence. `contracts` keeps `check (end_date > start_date)` as the last line of defence.
 The check-out date is stamped with `business_today()`, the same clock that the arrears and the refund use.
 
