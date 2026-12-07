@@ -1,0 +1,93 @@
+# The local stack and the e2e suite
+
+This page is for a developer who runs, debugs or changes the local stack.
+To start the app, read `README.md` first. That page gives the setup and the commands.
+This page owns the mechanism: the two compose projects, the ports, the engine choice, the image, the seed and the fixtures.
+
+## Two stacks, one set of services
+
+CI and a developer machine both run compose: the same projects, the same migrations and the same seed.
+A test that passes locally therefore behaves the same on CI.
+The one thing that CI does not do is `dev:up`. It runs the e2e project, which serves the prerendered build.
+
+Never point e2e at staging. That was a second environment, with its own data, its own auth rate limits and its own cleanup.
+It also hid the bugs that appeared in only one environment (UTC vs WIB dates, tenant-wide totals).
+
+| Commands                          | Project       | Ports                         | Data                                         |
+| --------------------------------- | ------------- | ----------------------------- | -------------------------------------------- |
+| `dev:up` / `dev:down`             | `kos-app-dev` | app 5173, api 54321, db 54322 | `kos-app-dev_db-data` — `dev:down` keeps it  |
+| `e2e:test`, `e2e:up` / `e2e:down` | `kos-app-e2e` | app 5175, api 54421, db 54422 | `kos-app-e2e_db-data` — the cycle deletes it |
+
+The e2e app serves the prerendered `build/` (`npm run build` → `vite preview`, `APP_MODE=preview`). That is the artifact that CI and prod serve, with `adapter-static` and the base path. A green suite therefore means the deployed bundle works, not only the dev server.
+It rebuilds on each `up`, for two reasons. First, the adapter deletes its out dir, and a container cannot delete a mount point. Second, `build/` is shared with the host through the bind mount, where a host build inlines `.env`, the hosted project.
+`dev:up` keeps `vite dev` for hot reload.
+
+## The commands
+
+```sh
+npm run dev:up              # dev stack on :5173, keeps its volume across down
+npm run e2e:test            # up → full suite in Playwright's image → down -v
+npm run e2e:test -- npx playwright test e2e/bills.spec.ts   # one spec, same cycle
+E2E_KEEP=1 npm run e2e:test # leave the stack up; the next run is warm
+npm run e2e:down            # the teardown on its own
+```
+
+Each command above goes through `scripts/compose.sh`, which picks the engine itself: Docker when its daemon answers, else podman. `COMPOSE_ENGINE=podman` forces podman.
+A `docker --version` check is not enough, because it answers with a dead daemon.
+There is therefore no `:podman` twin to remember, and dev and e2e cannot drift onto different paths.
+
+`e2e:test` is the whole cycle in one command. It tears the stack down even when the suite fails (`trap`), so a run cannot leave containers behind.
+`test-results/` and `playwright-report/` are bind-mounted, so they survive the teardown.
+`dev:up` returns when the app answers on `:5173` (`scripts/wait-for-url.mjs`).
+
+Neither command uses `up --wait`. podman-compose has no `--wait`, and Docker's would trip over the `migrate`/`seed` one-shots that exit 0. Polling gives both engines the same path.
+`e2e:up` and `e2e:down` stay for a warm loop, or for poking at the seeded stack by hand.
+
+An all-in run pays the podman-compose start for each spec, not the tests.
+A kept stack skips that start. The loop is therefore `E2E_KEEP=1`, and the all-in-one command is the gate.
+
+## Why two projects
+
+The suite needs `down -v` to throw its stack away. While dev and e2e were one project, that `-v` also deleted the dev database: "my data is gone after a test run".
+Different project names mean different volume sets. Different ports (`compose.e2e.env`) mean both stacks can be up at once, so you can leave dev running while you iterate on specs.
+`compose.e2e.yaml` layers only the `playwright` runner over the same services. The ports are interpolated (`APP_PORT`/`API_PORT`/`DB_PORT`, defaulting to the dev numbers), which is what lets one service definition serve both projects.
+
+An existing single-project volume moves over with this command:
+
+```sh
+podman volume create kos-app-dev_db-data && podman volume export kos-app-e2e_db-data -o /tmp/db.tar && podman volume import kos-app-dev_db-data /tmp/db.tar
+```
+
+## The browser and the image
+
+**No host browser install.** `e2e:test` runs inside the Playwright image that `compose.e2e.yaml` pins. Its tag is the `@playwright/test` version in `package.json`, and `tests/unit/e2e-image-pin.test.ts` compares the two.
+Chromium and its OS packages are baked in, so there is no host `npx playwright install`. There is also no `--with-deps`, whose `apt-get` step is what hangs on a slow or locked mirror.
+The runner borrows the host's network namespace, so the published ports are the browser's ports, and the CORS list of kong needs nothing extra.
+The alternative is a second app service or a forwarder, plus a second CORS origin, so no URL, app env or session key changes.
+This works on Linux only. Docker Desktop's VM has no host namespace, so the suite stays on the host there.
+
+## The seed and the keys
+
+`supabase/local/seed.sql` creates the account that the suite signs in as (`e2e-local@test.dev`), with its owner tenant, idempotently. A second `up` on a kept volume is therefore a no-op.
+The keys are the **published Supabase local demo pair**. They are not credentials, and they sign nothing outside the container.
+Each line that GitGuardian would flag carries `# ggignore`, so the report stays clean without an explanation in each PR.
+`tests/support/local-env.ts` carries the same pair for the test process, so e2e never reads `.env`. A checkout with a hosted `.env` therefore cannot silently point the suite at staging.
+
+## One tenant for each test
+
+`e2e/support/fixtures.ts` gives each test its own user and owner tenant. It injects that session before the app's first script, and it disposes of both afterwards.
+Tests therefore cannot see the rows of another test, and a retry starts clean. There is no shared account, no setup/teardown project and no `e2e:reset`.
+`e2e/support/global-setup.ts` sweeps the `@test.dev` accounts that a killed worker left behind, and wipes their tenants through `tests/support/tenant-reset.ts`, which is RLS-scoped plus filtered by `tenant_id`.
+The sweep skips a recent account, so a concurrent run is never touched.
+`auth.spec.ts` and `signup.spec.ts` use the guest fixture, because they exercise the form.
+The suite timeout is in `playwright.config.ts`. A per-test tenant adds one more sign-up to a spec, and the heaviest spec still fits (#211).
+
+## The engines and CI
+
+Verified locally on both engines, and with Docker in CI.
+`compose.yaml` avoids the swarm keys and `container_name`, so both implementations read it.
+`.github/workflows/image-cache.yml` seeds the image tars that CI restores, keyed on the compose files, because that is where the tags are pinned.
+The Supabase CLI is only used by `migrate.yml`, for production.
+The `app` container listens on the port it publishes, so vite's HMR websocket matches the origin the browser is on.
+For hot reload against the stack, run only the service containers (`… up -d db db-init auth rest gateway migrate seed`) and `npm run dev` on the host.
+Then export `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`, because `.env` points at the hosted project. Tests never read it.

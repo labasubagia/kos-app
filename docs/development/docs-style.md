@@ -162,6 +162,7 @@ The rule is new. These files follow it now.
 | `docs/development/code-conventions.md` | follows the rule |
 | `docs/development/git-workflow.md` | follows the rule |
 | `docs/development/test-conventions.md` | follows the rule |
+| `docs/development/e2e-stack.md` | follows the rule |
 | `docs/01-prd.md`, `docs/06-deployment.md` | follow the rule |
 | `docs/04-tech-stack.md`, `docs/05-roadmap.md` | follow the rule |
 | `docs/03-data-model.md` | follows the rule |
