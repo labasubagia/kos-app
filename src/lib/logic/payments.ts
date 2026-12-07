@@ -192,6 +192,25 @@ export function statusFor(amount: number, paid: number): BillStatus {
 	return "unpaid";
 }
 
+/**
+ * The closed contracts that the Record-payment picker must still offer (#388).
+ *
+ * A check-out keeps every bill that was due before the leaving day, so the money
+ * stays owed after the contract closes. The picker read active contracts only, and
+ * those bills became unreachable. A contract that is already among the active ones
+ * is not repeated, and the order of the open bills decides the rest.
+ */
+export function closedContractIds(activeIds: Iterable<string>, openBillContractIds: Iterable<string>): string[] {
+	const seen = new Set(activeIds);
+	const out: string[] = [];
+	for (const id of openBillContractIds) {
+		if (seen.has(id)) continue;
+		seen.add(id);
+		out.push(id);
+	}
+	return out;
+}
+
 /** One contract row as the Record-payment picker needs it. */
 export interface RenterChoiceSource {
 	renter_id: string;

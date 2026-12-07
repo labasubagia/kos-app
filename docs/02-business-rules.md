@@ -59,6 +59,7 @@ Transitions happen only through contracts (Occupied) or an admin action (Availab
 - Bills can be deleted from the bills list for a correction. Deleting a bill also deletes its payments.
 - Payments **can be partial**. The bill status is `Unpaid` / `Partial` / `Paid`.
 - The Record-payment picker is keyed by `renter_id`, never by name: two renters can share a name. The option's hint therefore leads with the phone, the column that the Renters list shows. The contract picker stays the second step, not the only disambiguator.
+- **A closed contract stays payable while it owes money.** The check-out keeps every bill that was due before the leaving day, so the picker lists a closed contract that still has an open bill. A closed contract with nothing owed stays out of the picker.
 - By default a payment goes to the **oldest unpaid bill first** (FIFO).
 - The Record payment dialog has a **Period** field that defaults to `Oldest first (FIFO)`. A period payment allocates the **whole payment to that bill only** (`record_payment(p_bill_id)`).
 - The period picker lists the open bills of the contract, newest period first. Each option carries the due date and the remaining balance, with an `incoming` hint inside the warning window.

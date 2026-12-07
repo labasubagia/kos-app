@@ -61,6 +61,19 @@ export const listActiveContractDetails = () =>
 		.eq("active", true)
 		.order("renter_name");
 
+// The same details for a named set of contracts, whatever their state. The payment
+// picker needs the closed ones that still owe money (#388).
+export const listContractDetailsByIds = (ids: string[]) => {
+	if (ids.length === 0) return Promise.resolve({ data: [], error: null });
+	return supabase
+		.from("v_contracts_list")
+		.select(
+			"id, renter_id, renter_name, room_name, building_name, location_name, monthly_rent, deposit, due_day, start_date, end_date",
+		)
+		.in("id", ids)
+		.order("renter_name");
+};
+
 export const listAvailableRooms = () =>
 	supabase
 		.from("rooms")

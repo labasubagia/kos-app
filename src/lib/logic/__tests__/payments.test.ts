@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	applyPaymentFifo,
 	applyPaymentToBill,
+	closedContractIds,
 	contractOutstanding,
 	payableBills,
 	statusFor,
@@ -204,5 +205,28 @@ describe("contractOutstanding", () => {
 			payable: 0,
 			total: 0,
 		});
+	});
+});
+
+describe("closedContractIds", () => {
+	it("adds a closed contract that still owes money", () => {
+		expect(closedContractIds(["a"], ["a", "b"])).toEqual(["b"]);
+	});
+
+	it("keeps the active contracts out of the list", () => {
+		expect(closedContractIds(["a", "b"], ["a", "b"])).toEqual([]);
+	});
+
+	it("names one contract once, however many open bills it has", () => {
+		expect(closedContractIds([], ["c", "c", "c"])).toEqual(["c"]);
+	});
+
+	it("keeps the order of the open bills", () => {
+		expect(closedContractIds(["a"], ["b", "a", "d", "c"])).toEqual(["b", "d", "c"]);
+	});
+
+	it("returns nothing when there is no open bill", () => {
+		expect(closedContractIds(["a", "b"], [])).toEqual([]);
+		expect(closedContractIds([], [])).toEqual([]);
 	});
 });
