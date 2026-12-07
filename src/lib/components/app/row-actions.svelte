@@ -50,7 +50,7 @@
 	const destructiveClass = "text-destructive hover:bg-destructive/10 hover:text-destructive";
 </script>
 
-<div class="flex items-center justify-end gap-1">
+<div class="-my-1 flex items-center justify-end gap-1">
 	{#each actions as action, index (index)}
 		<Tooltip.Root>
 			<Tooltip.Trigger>

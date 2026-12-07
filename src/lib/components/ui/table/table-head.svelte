@@ -9,8 +9,9 @@
 	bind:this={ref}
 	data-slot="table-head"
 	class={cn(
-		// Shorter than a data row (p-3 cells ≈ 44px), so the header reads as a caption
-		// above the data instead of competing with it.
+		// Same height as a data row (cells carry the matching `h-10` minimum), so a
+		// header and its rows align instead of the header reading as a caption
+		// above them.
 		"text-foreground h-10 px-3 text-left align-middle font-medium whitespace-nowrap [&:has([role=checkbox])]:pr-0",
 		className,
 	)}

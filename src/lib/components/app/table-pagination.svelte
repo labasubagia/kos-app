@@ -44,7 +44,9 @@
 	}
 </script>
 
-<div class="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2">
+<!-- `py-1` keeps the footer on the table's 40px rhythm (32px controls + 8px),
+     so it no longer towers over the rows it follows. -->
+<div class="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-1">
 	<p class="text-sm text-muted-foreground" data-testid="pagination-summary">{summary}</p>
 	<div class="flex items-center gap-2">
 		<!-- The trigger shows the bare number; the "N per page" wording lives in the
@@ -58,7 +60,9 @@
 			}}
 			items={sizeItems}
 		>
-			<SelectTrigger class="h-8 w-14 px-2" aria-label={$t("list.pagination.rowsPerPage")}>
+			<!-- `size="sm"`: the default trigger is 40px tall (`data-[size=default]:h-10`),
+			     which would make the footer taller than the 40px table rows it follows. -->
+			<SelectTrigger size="sm" class="w-14 px-2" aria-label={$t("list.pagination.rowsPerPage")}>
 				<span class="text-sm tabular-nums">{pageSize}</span>
 			</SelectTrigger>
 			<SelectContent>

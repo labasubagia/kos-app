@@ -6,7 +6,7 @@
 	let { count = 1 }: { count?: number } = $props();
 </script>
 
-<div class="flex items-center justify-end gap-1">
+<div class="-my-1 flex items-center justify-end gap-1">
 	{#each Array(count) as _, index (index)}
 		<Skeleton class="size-8" />
 	{/each}

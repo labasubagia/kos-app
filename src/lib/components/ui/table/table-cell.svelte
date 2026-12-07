@@ -8,7 +8,14 @@
 <td
 	bind:this={ref}
 	data-slot="table-cell"
-	class={cn("p-3 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0", className)}
+	class={cn(
+		// `h-10` is border-box and includes the row separator (`border-b`), so a
+		// single-line row is exactly as tall as the `h-10` header, and the 32px
+		// row-action buttons fit inside it with the slim `py-1`. Taller content
+		// (badges, hints) grows the row.
+		"h-10 border-b px-3 py-1 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+		className,
+	)}
 	{...restProps}
 >
 	{@render children?.()}
