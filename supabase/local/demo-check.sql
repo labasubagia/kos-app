@@ -212,6 +212,24 @@ begin
 	) then
 		raise exception 'case S24: the stay that left with nothing owed does not hold its bills';
 	end if;
+	-- A stay that ended before the check-out. The bill for its leaving month starts on
+	-- the end date, so it covers no time of the stay and the check-out removes it. The
+	-- expected day is the day before the seed, so the case reads `end_date` against
+	-- today without pinning the seed day.
+	if not exists (
+		select 1 from public.contracts c join public.renters r on r.id = c.renter_id
+		 where r.name = 'Wulan Sari' and r.phone = '0812-1000-0030'
+		   and not c.active
+		   and c.end_date < public.business_today()
+		   and not exists (
+			   select 1 from public.bills b
+				where b.contract_id = c.id and b.period >= to_char(c.end_date, 'YYYY-MM'))
+		   and not exists (
+			   select 1 from public.bills b
+				where b.contract_id = c.id and b.status <> 'paid')
+	) then
+		raise exception 'case S25: the stay that ended before the check-out still holds a bill for its leaving month';
+	end if;
 end $$;
 
 -- 5. The renters list, the arrears header and the cash flow.
