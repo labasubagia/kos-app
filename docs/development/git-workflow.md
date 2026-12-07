@@ -101,7 +101,7 @@ Fill the PR template. Do not replace it with a summary.
 | Changes | the key changes, as a list |
 | Testing | what you ran and what you checked by hand |
 | Database / Migrations | "No DB changes", or the migration name and the compatibility note |
-| Checklist | tick each box. Give a page for the docs check, or a reason why no page owns the fact. |
+| Checklist | tick each box: the docs page or the reason, and the review-log round |
 
 The workflow `.github/workflows/pr-validation.yml` fails the PR when one of these sections is missing: Description, Type of change, Changes, Testing, Checklist.
 A body with only "closes #123" and a summary fails.
