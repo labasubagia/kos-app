@@ -224,6 +224,26 @@ describe.skipIf(!hasOwnTenantCreds())("check_out_contract and the bill the stay 
 		).toEqual([]);
 	}, 60_000);
 
+	it("keeps a settled bill that starts on the check-out day itself", async () => {
+		const { contractId } = await seedContract({ startDate: startOnTodaysDay() });
+		await generate(contractId, isoPeriod());
+		const bill = (await billsOf(contractId))[0];
+		expect(bill.due_date, "the bill is due on the check-out day").toBe(isoDate());
+		expect((await pay(contractId, RENT)).error).toBeNull();
+
+		// Paying on the due day and leaving on that day is the everyday flow. The
+		// receipt must survive, and the deposit comes back whole.
+		const { refund, error } = await checkOut(contractId);
+		expect(error).toBeNull();
+		expect(refund).toBe(DEPOSIT);
+
+		const after = await billsOf(contractId);
+		expect(after, "a bill with money on it is kept").toEqual([{ ...bill, status: "paid" }]);
+		const receipts = await paymentsOf(contractId);
+		expect(receipts.length, "the bill keeps its receipt").toBe(1);
+		expect(Number(receipts[0].amount)).toBe(RENT);
+	}, 60_000);
+
 	it("checks out a contract that has no bill at all with the whole deposit", async () => {
 		const { contractId } = await seedContract({ deposit: 250_000 });
 		expect(await billsOf(contractId)).toEqual([]);

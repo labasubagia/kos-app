@@ -52,13 +52,16 @@ begin
 
   -- A bill for a period that starts today or later is not owed: the renter never
   -- occupies it. A partly paid one stops the check-out, because the rest of it could
-  -- never be paid after the contract is closed.
+  -- never be paid after the contract is closed. The balance is read here, not
+  -- `status`: the column is a cache, and a payment written outside the RPC would not
+  -- have updated it.
   select b.period into v_open_period
     from public.bills b
    where b.contract_id = p_contract_id
      and b.tenant_id = v_tenant_id
      and b.due_date >= v_today
-     and b.status = 'partial'
+     and b.amount > coalesce((select sum(p.amount) from public.payments p where p.bill_id = b.id), 0)
+     and exists (select 1 from public.payments p where p.bill_id = b.id)
    order by b.period
    limit 1;
   if v_open_period is not null then
