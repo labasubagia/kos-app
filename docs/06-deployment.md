@@ -83,7 +83,7 @@
 ## E2E gates
 
 | Event | Suite |
-|---|---|
+| --- | --- |
 | `pull_request` push (`opened`, `synchronize`, `reopened`, `ready_for_review`) | full suite — the verdict on every head |
 | docs-only PR (nothing outside `**/*.md`, `docs/`, `.github/ISSUE_TEMPLATE/`, `supabase/seed-demo.mjs`) | suite skipped — the workflow still starts, so the required `e2e` check reports `success` instead of hanging pending |
 | `push` to `main` | full suite — the same check the PR passed, re-run on the deployed tree |
@@ -92,97 +92,71 @@
 | nightly `schedule` | full suite, fails when the flake list is non-empty |
 | `workflow_dispatch` | full suite (optional `debug` input) |
 
-There is no smoke subset. The suite is ~2 min of a ~3.5 min job on a warm
-stack; the stack, not the tests, is the rest, so a grep split hid coverage
-without buying time. Draft changes run nothing.
+There is no smoke subset.
+The suite is about 2 min of a 3.5 min job on a warm stack. The stack, not the tests, is the rest of the job. A grep split hid coverage and did not save time.
+A draft change runs nothing.
 
-**Docs-only changes skip the suite, they do not skip the workflow.** `e2e` is a
-required check, and a workflow filtered out by `paths-ignore` never creates its
-check, which leaves the PR blocked forever (#262, seen on #259). So the
-`pull_request` trigger has no path filter: a `changes` job diffs the PR range
-against the same ignore list and the `e2e` job is skipped by `if` when nothing
-outside it changed. A job skipped that way reports `success`, and the run summary
-says why. Keep `push: main` filtered — a docs-only commit there gates nothing.
+**A docs-only change skips the suite. It does not skip the workflow.** `e2e` is a required check.
+A workflow that `paths-ignore` filters out never creates its check, so the PR stays blocked forever (#262, seen on #259).
+The `pull_request` trigger therefore has no path filter. A `changes` job diffs the PR range against the same ignore list, and `if` skips the `e2e` job when nothing outside the list changed.
+A job skipped in that way reports `success`, and the run summary gives the reason.
+Keep the filter on `push: main`. A docs-only commit there gates nothing.
 
 ### Local stacks: dev, and e2e that cannot touch it
 
-Two compose projects over one set of services, and one entry point for both:
-`scripts/compose.sh {dev|e2e} {up|down|run}`. It picks the engine itself — Docker
-when its daemon answers (not just `docker --version`, which answers with a dead
-daemon), else podman; `COMPOSE_ENGINE=podman` to force one — so dev and e2e cannot
-drift onto different paths and there is no `:podman` twin to remember. Neither uses
-`up --wait`: podman-compose has no `--wait`, and Docker's would trip over the
-`migrate`/`seed` one-shots exiting 0, so readiness is polled — the app URL for
-`dev up` (`scripts/wait-for-url.mjs`), the runner's own gate for `e2e run`.
+There are two compose projects over one set of services, and one entry point for both: `scripts/compose.sh {dev|e2e} {up|down|run}`.
+The script picks the engine itself. It uses Docker when its daemon answers, else podman. `COMPOSE_ENGINE=podman` forces podman.
+A `docker --version` check is not enough, because it answers with a dead daemon.
+One entry point means dev and e2e cannot drift onto different paths, and there is no `:podman` twin to remember.
+
+Neither project uses `up --wait`. podman-compose has no `--wait`. Docker's `--wait` would trip over the `migrate`/`seed` one-shots that exit 0.
+Readiness is polled instead: the app URL for `dev up` (`scripts/wait-for-url.mjs`), and the runner's own gate for `e2e run`.
 
 | Commands | Project / files | Ports | Data |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `dev:up` / `dev:down` | `kos-app-dev`, `compose.yaml` | app 5173, api 54321, db 54322 | `kos-app-dev_db-data`, kept by `dev:down` |
 | `e2e:test` (cycle), or `e2e:up` / `e2e:down` | `kos-app-e2e`, `compose.yaml` + `compose.e2e.yaml` | app 5175, api 54421, db 54422 | `kos-app-e2e_db-data`, deleted by the cycle |
 
-- **The e2e volume is disposable on purpose; the dev one is not.** The suite has to
-  be able to throw its stack away (`e2e:down` is `down -v`), and while both were one
-  project that `-v` deleted the `dev:up` database — the "my data is gone after a
-  test run" bug. Two project names = two volume sets, so the `-v` only ever reaches
-  the e2e one; `dev:down` carries no `-v` at all.
-- **Two port sets (`compose.e2e.env`) let both stacks run at once**, so you can keep
-  dev up while iterating on specs. Same migrations, same tables, same seed on both
-  sides, so a test that passes locally behaves the same in CI; pointing e2e at
-  hosted staging is no longer supported. Ports are interpolated
-  (`APP_PORT`/`API_PORT`/`DB_PORT`, defaulting to the dev numbers), which is what
-  lets one service definition serve both projects.
-- Reusing a database from the single-project era: the old volume is
-  `kos-app-e2e_db-data`, the new dev one is `kos-app-dev_db-data` —
-  `podman volume create kos-app-dev_db-data &&
+- **The e2e volume is disposable on purpose. The dev volume is not.** The suite must be able to throw its stack away: `e2e:down` is `down -v`.
+- Both stacks were one project before. In that shape the `-v` deleted the `dev:up` database, which is the "my data is gone after a test run" bug.
+- Two project names give two volume sets, so the `-v` only reaches the e2e one. `dev:down` carries no `-v` at all.
+- **Two port sets (`compose.e2e.env`) let both stacks run at once.** You can keep dev up while you iterate on specs.
+- Both sides run the same migrations, the same tables and the same seed. A test that passes locally therefore behaves the same in CI. Pointing e2e at hosted staging is no longer supported.
+- The ports are interpolated (`APP_PORT`/`API_PORT`/`DB_PORT`, defaulting to the dev numbers). One service definition therefore serves both projects.
+- **This command reuses a database from the single-project era.** The old volume is `kos-app-e2e_db-data`, and the new dev volume is `kos-app-dev_db-data`:
+
+  ```sh
+  podman volume create kos-app-dev_db-data &&
   podman volume export kos-app-e2e_db-data -o /tmp/db.tar &&
-  podman volume import kos-app-dev_db-data /tmp/db.tar` carries it over (the
-  migrations record themselves in `_local_migrations`, so `dev:up` then skips
-  instead of replaying them).
-- **The browser comes from a container, not the host.** `npm run e2e:test` runs the
-  suite inside `mcr.microsoft.com/playwright:v1.65.1-noble`, whose tag is the
-  `@playwright/test` version in `package.json` (a unit test compares the two): the
-  browsers and their OS packages are baked into the image, so there is no host
-  `npx playwright install` — and no `--with-deps`, whose `apt-get` step is what
-  hangs on a slow or locked mirror — and no `~/.cache/ms-playwright` to drift out
-  of version against the runner.
-  - **`network_mode: host` is what keeps it one environment.** In a bridged
-    container `127.0.0.1:54421` is the test container itself, so the app's baked
-    browser URL and kong's CORS origin list would each need a second address (a
-    second app service, or a forwarder). Borrowing the host namespace makes
-    `localhost:5175` and `127.0.0.1:54421` mean exactly what they mean in a host
-    run: no URL, app-env, CORS or session-key change. Linux only — Docker
-    Desktop's VM has no host namespace, so there the suite still runs on the host.
-    (The `playwright` service lives in `compose.e2e.yaml`, so it can never take
-    part in `dev:up`; `profiles: [e2e]` keeps it out of `e2e:up` too.)
-  - **One command is the whole cycle.** `e2e:test` runs
-    `scripts/compose.sh e2e run`: `up -d`, the suite, then `down -v` from an `EXIT` trap, so
-    a failing run cannot leave containers behind. Args are passed through —
-    `npm run e2e:test -- npx playwright test e2e/bills.spec.ts` replaces the default
-    `playwright test` — and `E2E_KEEP=1` skips the teardown for the iteration loop.
-    Measured on podman 5.7 with a warm volume: ~1 m 30 s all-in for a single spec,
-    against ~25 s (5 s of it the test) with the stack kept up, so the loop keeps the
-    stack and the all-in-one command is the gate. The entrypoint
-    (`scripts/e2e-in-container.sh`) gates on a working sign-in and on the app
-    answering, the way `app` gates itself — that is also why `up` needs no
-    `--wait`. Every run writes `test-results/results.json` for `npm run e2e:slow`;
-    add `-e CI=1` only for the HTML report and the retry.
-  - Rootful Docker writes `test-results/` and `playwright-report/` as root;
-    rootless podman leaves them yours. After a Docker run:
-    `sudo chown -R "$USER" test-results playwright-report`.
-  - Host runs still work and stay the fallback: `npm run test:e2e` with
-    `npx playwright install chromium` (no `--with-deps`) once.
-- **The e2e app serves the prerendered build, the dev stack the dev server.**
-  `compose.e2e.yaml` sets `APP_MODE=preview`, so the app runs `npm run build` and
-  `vite preview` — the artifact CI and prod serve (adapter-static, base-path aware) —
-  which is what makes a local green mean the deployed bundle works. It rebuilds on
-  every `up` (~10–20 s, once per `E2E_KEEP=1` loop), because the adapter deletes its
-  out dir (a mount point cannot be deleted inside a container: `Device or resource
-  busy 'build'`) and because `build/` is shared with the host through the bind mount,
-  where a host `npm run build` inlines `.env` — the hosted project. `dev:up` keeps
-  `vite dev` for HMR.
-- **Local iteration runs targeted specs against a dev-mode app, not the full suite.**
-  The full suite is CI's gate (it runs on every push); the inner loop should not pay
-  for forty-nine other specs. The loop is:
+  podman volume import kos-app-dev_db-data /tmp/db.tar
+  ```
+
+- The migrations record themselves in `_local_migrations`, so `dev:up` then skips them instead of replaying them.
+- **The browser comes from a container, not the host.** `npm run e2e:test` runs the suite inside `mcr.microsoft.com/playwright:v1.65.1-noble`.
+- That tag is the `@playwright/test` version in `package.json`, and a unit test compares the two.
+- The browsers and their OS packages are baked into the image. There is therefore no host `npx playwright install`, and no `~/.cache/ms-playwright` to drift out of version against the runner.
+- There is also no `--with-deps`. Its `apt-get` step is what hangs on a slow or locked mirror.
+- **`network_mode: host` keeps it one environment.** In a bridged container, `127.0.0.1:54421` is the test container itself.
+- The app's baked browser URL and the kong CORS origin list would each need a second address: a second app service, or a forwarder.
+- The host namespace makes `localhost:5175` and `127.0.0.1:54421` mean what they mean in a host run. No URL, app-env, CORS or session-key change is necessary.
+- This works on Linux only. Docker Desktop's VM has no host namespace, so the suite runs on the host there.
+- The `playwright` service lives in `compose.e2e.yaml`, so it can never take part in `dev:up`. `profiles: [e2e]` also keeps it out of `e2e:up`.
+- **One command is the whole cycle.** `e2e:test` runs `scripts/compose.sh e2e run`: `up -d`, the suite, then `down -v` from an `EXIT` trap.
+- A failing run therefore cannot leave containers behind.
+- Arguments pass through. `npm run e2e:test -- npx playwright test e2e/bills.spec.ts` replaces the default `playwright test`. `E2E_KEEP=1` skips the teardown for the iteration loop.
+- Measured on podman 5.7 with a warm volume: about 1 m 30 s all-in for one spec. With the stack kept up it is about 25 s, and 5 s of that is the test.
+- The loop therefore keeps the stack, and the all-in-one command is the gate.
+- The entrypoint (`scripts/e2e-in-container.sh`) gates on a working sign-in and on the app answering, the way `app` gates itself. That is also why `up` needs no `--wait`.
+- Each run writes `test-results/results.json` for `npm run e2e:slow`. Add `-e CI=1` only for the HTML report and the retry.
+- Rootful Docker writes `test-results/` and `playwright-report/` as root. Rootless podman leaves them yours.
+- After a Docker run, run `sudo chown -R "$USER" test-results playwright-report`.
+- A host run still works and stays the fallback: `npm run test:e2e`, with `npx playwright install chromium` once and no `--with-deps`.
+- **The e2e app serves the prerendered build. The dev stack serves the dev server.** `compose.e2e.yaml` sets `APP_MODE=preview`, so the app runs `npm run build` and `vite preview`.
+- That is the artifact that CI and prod serve (adapter-static, base-path aware). A local green therefore means the deployed bundle works.
+- It rebuilds on each `up` (about 10 to 20 s, once for each `E2E_KEEP=1` loop). The adapter deletes its out dir, and a mount point cannot be deleted inside a container: `Device or resource busy 'build'`.
+- `build/` is also shared with the host through the bind mount, where a host `npm run build` inlines `.env`, the hosted project. `dev:up` keeps `vite dev` for HMR.
+- **Local iteration runs targeted specs against a dev-mode app, not the full suite**. The full suite is the CI gate, and it runs on every push. The inner loop must not pay for forty-nine other specs.
+- The loop is:
 
   ```sh
   npm run e2e:up        # the stack, once — it stays up until e2e:down
@@ -190,167 +164,91 @@ drift onto different paths and there is no `:podman` twin to remember. Neither u
   npm run e2e:here -- e2e/timeline.spec.ts   # terminal 2: just the spec at hand
   ```
 
-  `dev:e2e` (`scripts/dev-e2e.sh`) runs the app in **dev mode — not the container's
-  preview build** — so edits hot-reload while specs run; it points
-  `PUBLIC_SUPABASE_URL` at the e2e stack's gateway (the `API_PORT` from
-  `compose.e2e.env`) and reads the public local demo anon key from
-  `tests/support/local-env.ts` rather than copying it into a third file. Port 5173
-  is not arbitrary: kong's CORS allowlist (`supabase/local/kong.yml`) covers only
-  5173 and 5175, so a browser on any other origin cannot call the stack.
-  `e2e:here` (`scripts/e2e-here.sh`) exports the same URL for the test process's
-  PostgREST fixtures, refuses to run without a spec argument (the full suite is
-  `test:e2e`'s job), and fails with a hint when nothing answers on 5173.
-  `dev:e2e` also refuses to start when a dev server is already answering on 5173,
-  and names the Supabase URL that server is pointed at: a stale `npm run dev` from
-  an earlier session serves the app built from the repo `.env` (the hosted
-  project), vite then only prints a command-lock error, and the specs run against
-  that app instead of this checkout's — every one of them stopping on `/signup`.
-  Targeted runs inside the container also work when the host dev server is out of
-  the picture: `npm run e2e:test -- npx playwright test e2e/<spec>.spec.ts`.
-- **The app container listens on the port it publishes** (`${APP_PORT}` in and out),
-  so vite's HMR websocket points at the origin the browser is on; the dev project
-  uses 5173, the e2e project 5175. `src/lib/supabase.ts` still splits the browser
-  URL (published `api` port) from SSR (`PUBLIC_SUPABASE_INTERNAL_URL=http://gateway:8000`,
-  unit-tested), because inside the container `127.0.0.1` is the container.
-- `scripts/app-in-container.sh` runs `npm ci` only when `package-lock.json`
-  changed. Re-installing on every `up` cost ~40 s and emptied `node_modules` under
-  the Playwright runner, whose `npx` then went to the registry for a browser bundle
-  it already had.
-- **The account must exist in the stack.** The account in `.env` does not exist
-  locally; `seed` provisions one. CI keeps provisioning through
-  `scripts/ci-supabase-setup.mjs`.
-- Keys are the **published Supabase local demo pair**, hard-coded in `compose.yaml`
-  and mirrored in `tests/support/local-env.ts`. They are not credentials — they sign
-  nothing outside the container — and each line carries `# ggignore` because
-  GitGuardian flags the values and the `*PASSWORD:` key names otherwise. A
-  generator plus `--env-file` was the previous shape: two commands and a file to
-  keep in sync for values that are public anyway.
-- **`supabase/local/seed.sql`** creates the suite's account (`e2e-local@test.dev`)
-  and its owner tenant as part of `up`, idempotently. Two details GoTrue needs:
-  `confirmation_token`/`recovery_token`/`email_change*` must be `''` and not NULL
-  (it scans them into strings; NULL is a 500), and the `auth.identities` row must
-  point at the user for a password login.
-- **Tests ignore `.env`.** `process.env` wins (the e2e runner passes this project's
-  ports; CI derives real values from `supabase status`), otherwise the local
-  defaults apply, so a checkout with a hosted `.env` cannot silently run e2e
-  against staging.
-- The gateway omits Kong's key-auth/ACL plugins on purpose: PostgREST still
-  verifies the JWT and RLS is the boundary, and a second consumers list next to
-  `supabase/config.toml` would only drift. Its CORS list carries every origin the
-  browser can be on (5173 for dev, 5175 for the e2e app) plus the headers
-  supabase-js sends: without `accept-profile`/`content-profile` the preflight fails
-  (`request header field accept-profile is not allowed`) and the app looks broken
-  in the browser while curl works.
-- Verified with `podman compose up -d` (Podman 5.7, podman-compose 1.5). Three
-  things that are easy to get wrong and are now explicit in the files:
-  - **Images are fully qualified**, and the supabase ones use the same
-    `public.ecr.aws/supabase/*` mirror the CLI pulls from: podman-compose does not
-    resolve short names on a machine without `unqualified-search-registries`, and
-    Docker Hub's `supabase/kong:2.8.1` denies access.
-  - **`db-init` sets role passwords.** The image creates `authenticator`,
-    `supabase_auth_admin` and `supabase_storage_admin` with no password while
-    `pg_hba`'s catch-all rule is `scram-sha-256`, so GoTrue and PostgREST die with
-    `failed SASL auth`. It connects as `supabase_admin` (the image's superuser;
-    `postgres` is not one until `db-init` promotes it) and is idempotent.
-  - **`migrate` records what it applied** in `_local_migrations`, so `up` on an
-    existing volume skips instead of replaying `create type role_type` and dying —
-    the CLI keeps the same state in `supabase_migrations.schema_migrations`.
-  - **No service is two one-shots deep.** podman-compose follows one
-    `service_completed_successfully` hop and leaves the next dependent `Created`
-    (verified with a 4-service repro: `a → b` ran, `c → b` never started). So
-    `migrate` and `seed` hang off `db: service_healthy` and order themselves by
-    polling (`auth.users`, then the last row of `_local_migrations`), and `app`
-    depends on `gateway` only, gating itself with
-    `scripts/wait-for-e2e-stack.mjs` on a successful sign-in.
-- `dev:up` starts the app too (5173). For hot reload against the stack instead,
-  bring up only the service containers
-  (`podman compose up -d db db-init auth rest gateway migrate seed`) and run
-  `npm run dev` on the host — but then export
-  `PUBLIC_SUPABASE_URL=http://127.0.0.1:54321` and `PUBLIC_SUPABASE_ANON_KEY` (the
-  demo anon key in `compose.yaml`), because a host dev server reads `.env`, whose
-  URL is the hosted project. Tests do not read `.env` and need neither. The first
-  request is slow (Vite dependency optimization); later ones answer in ~150 ms.
+- `dev:e2e` (`scripts/dev-e2e.sh`) runs the app in **dev mode**, not the container's preview build, so edits hot-reload while specs run.
+- It points `PUBLIC_SUPABASE_URL` at the e2e stack's gateway (the `API_PORT` from `compose.e2e.env`). It reads the public local demo anon key from `tests/support/local-env.ts` instead of copying it into a third file.
+- Port 5173 is not arbitrary. The kong CORS allowlist (`supabase/local/kong.yml`) covers only 5173 and 5175, so a browser on another origin cannot call the stack.
+- `e2e:here` (`scripts/e2e-here.sh`) exports the same URL for the test process's PostgREST fixtures.
+- It refuses to run without a spec argument, because the full suite is `test:e2e`'s job. It fails with a hint when nothing answers on 5173.
+- `dev:e2e` also refuses to start when a dev server already answers on 5173. It names the Supabase URL that server points at.
+- The reason: a stale `npm run dev` from an earlier session serves the app built from the repo `.env`, the hosted project.
+- vite then only prints a command-lock error, and the specs run against that app instead of this checkout's. Each one stops on `/signup`.
+- A targeted run inside the container also works when the host dev server is out of the picture: `npm run e2e:test -- npx playwright test e2e/<spec>.spec.ts`.
+- **The app container listens on the port it publishes** (`${APP_PORT}` in and out), so vite's HMR websocket points at the origin the browser is on.
+- The dev project uses 5173 and the e2e project uses 5175.
+- `src/lib/supabase.ts` still splits the browser URL (the published `api` port) from SSR (`PUBLIC_SUPABASE_INTERNAL_URL=http://gateway:8000`, unit-tested). Inside the container, `127.0.0.1` is the container.
+- `scripts/app-in-container.sh` runs `npm ci` only when `package-lock.json` changed.
+- Re-installing on each `up` cost about 40 s. It also emptied `node_modules` under the Playwright runner, whose `npx` then went to the registry for a browser bundle it already had.
+- **The account must exist in the stack.** The account in `.env` does not exist locally, and `seed` provisions one. CI keeps provisioning through `scripts/ci-supabase-setup.mjs`.
+- **The keys are the published Supabase local demo pair.** They are hard-coded in `compose.yaml` and mirrored in `tests/support/local-env.ts`.
+- They are not credentials, because they sign nothing outside the container. Each line carries `# ggignore`, because GitGuardian flags the values and the `*PASSWORD:` key names otherwise.
+- A generator plus `--env-file` was the previous shape: two commands and a file to keep in sync, for values that are public anyway.
+- **`supabase/local/seed.sql`** creates the suite's account (`e2e-local@test.dev`) and its owner tenant as part of `up`, idempotently.
+- GoTrue needs two details. `confirmation_token`/`recovery_token`/`email_change*` must be `''` and not NULL: it scans them into strings, and NULL is a 500.
+- The `auth.identities` row must point at the user for a password login.
+- **Tests ignore `.env`.** `process.env` wins: the e2e runner passes this project's ports, and CI derives real values from `supabase status`. Otherwise the local defaults apply.
+- A checkout with a hosted `.env` therefore cannot silently run e2e against staging.
+- The gateway omits Kong's key-auth/ACL plugins on purpose. PostgREST still verifies the JWT and RLS is the boundary, and a second consumers list next to `supabase/config.toml` would only drift.
+- Its CORS list carries every origin the browser can be on: 5173 for dev, and 5175 for the e2e app. It also carries the headers that supabase-js sends.
+- Without `accept-profile`/`content-profile` the preflight fails with `request header field accept-profile is not allowed`. The app then looks broken in the browser while curl works.
+- **These files were verified with `podman compose up -d`** (Podman 5.7, podman-compose 1.5). Four things are easy to get wrong, and the files now state them.
+  - **Images are fully qualified.** The supabase images use the same `public.ecr.aws/supabase/*` mirror that the CLI pulls from. podman-compose does not resolve a short name on a machine without `unqualified-search-registries`, and Docker Hub's `supabase/kong:2.8.1` denies access.
+  - **`db-init` sets role passwords.** The image creates `authenticator`, `supabase_auth_admin` and `supabase_storage_admin` with no password, while `pg_hba`'s catch-all rule is `scram-sha-256`. GoTrue and PostgREST therefore die with `failed SASL auth`. The step connects as `supabase_admin`, the image's superuser, and it is idempotent. `postgres` is not a superuser until `db-init` promotes it.
+  - **`migrate` records what it applied** in `_local_migrations`. `up` on an existing volume then skips instead of replaying `create type role_type` and dying. The CLI keeps the same state in `supabase_migrations.schema_migrations`.
+  - **No service is two one-shots deep.** podman-compose follows one `service_completed_successfully` hop and leaves the next dependent `Created`. A 4-service repro verified it: `a → b` ran, `c → b` never started.
+  - `migrate` and `seed` therefore hang off `db: service_healthy` and order themselves by polling: `auth.users`, then the last row of `_local_migrations`. `app` depends on `gateway` only, and gates itself with `scripts/wait-for-e2e-stack.mjs` on a successful sign-in.
+- `dev:up` also starts the app (5173). For hot reload against the stack, bring up only the service containers (`podman compose up -d db db-init auth rest gateway migrate seed`) and run `npm run dev` on the host.
+- Then export `PUBLIC_SUPABASE_URL=http://127.0.0.1:54321` and `PUBLIC_SUPABASE_ANON_KEY`, the demo anon key in `compose.yaml`, because a host dev server reads `.env`, whose URL is the hosted project.
+- Tests do not read `.env` and need neither value. The first request is slow (Vite dependency optimization), and later ones answer in about 150 ms.
 
 ### Merge queue (the full-suite gate)
 
-`merge_group` is the only event that runs on the **merged tree** (`main` + the PR,
-batched with up to 5 other queue entries), so it catches what two
-individually-green PRs break together. `main` also requires `strict: true`
-(branch up to date), which costs a rebase per merge without a queue.
+`merge_group` is the only event that runs on the **merged tree**: `main` plus the PR, batched with up to 5 other queue entries.
+It therefore catches what two individually-green PRs break together.
+`main` also requires `strict: true` (the branch is up to date), which costs a rebase for each merge when no queue exists.
 
-**Secret scanning is part of `check (24)`.** `scripts/scan-secrets.sh` downloads
-gitleaks 8.30.1, verifies its SHA-256, and scans the PR range (`origin/<base>..HEAD`),
-`origin/main..HEAD` on the merge queue, or full history on `main` and manual runs.
-Nothing scans on a timer: `check (24)` is the gate, and the scheduled copy that used to
-sit in `e2e.yml` only added a permanent `skipping` row to every PR's checks. `.gitleaks.toml` extends the default rules and allowlists only the
-published Supabase local demo pair by its `supabase-demo` issuer fragment plus
-`*.env.local`; the scan fails on any other finding. An empty range is a failure,
-not a pass. GitGuardian remains corroboration, not the gate.
+**Secret scanning is part of `check (24)`.** `scripts/scan-secrets.sh` downloads gitleaks 8.30.1, checks its SHA-256, and scans a range.
+The range is the PR range (`origin/<base>..HEAD`), `origin/main..HEAD` on the merge queue, or the full history on `main` and on a manual run.
+Nothing scans on a timer. `check (24)` is the gate. The scheduled copy in `e2e.yml` only added a permanent `skipping` row to each PR's checks.
+`.gitleaks.toml` extends the default rules. It allowlists only the published Supabase local demo pair, by the `supabase-demo` issuer fragment, plus `*.env.local`. The scan fails on any other finding.
+An empty range is a failure, not a pass. GitGuardian remains corroboration, not the gate.
 
-**Before enabling it**, every required check on `main` must report on the queue
-ref — a required check that stays silent there leaves the entry waiting and
-blocks every merge:
+**Before you enable the queue**, each required check on `main` must report on the queue ref. A required check that stays silent there leaves the entry waiting and blocks all merges:
 
 | Required check | Reports on `merge_group`? |
-|---|---|
+| --- | --- |
 | `check (24)` — `ci.yml` | yes, trigger added with this section |
 | `validate` — `pr-validation.yml` | yes, trigger plus an early success when there is no `pull_request` payload |
 | `e2e` — `e2e.yml` | yes, full suite (the gate this exists for) |
 | `GitGuardian Security Checks` (app) | **verify**: if the app does not report on `gh-readonly-queue/…`, drop it from the required list or keep it non-required |
 
-Enable it in **Settings → Branches → the `main` protection rule → Require merge
-queue**. The classic protection REST API does not expose the field, so this is a
-UI toggle (or a ruleset), not a repo change.
+Enable the queue in **Settings → Branches → the `main` protection rule → Require merge queue**. The classic protection REST API does not expose the field, so this is a UI toggle (or a ruleset), not a repository change.
 
-**The queue and PRs run the same suite.** Every PR push runs the full suite, so
-the queue re-runs exactly what the PR passed on the merged tree; the queue stays
-the verdict, not the only coverage. To make it merge-group-only, drop the
-`pull_request` trigger — the trade is that a broken PR only fails at queue time,
-and at ~2 min of tests it is not worth taking yet.
+**The queue and the PRs run the same suite.** Each PR push runs the full suite. The queue therefore re-runs what the PR passed, on the merged tree. The queue stays the verdict, not the only coverage.
+To make the suite merge-group-only, drop the `pull_request` trigger. The trade: a broken PR then fails only at queue time. At about 2 min of tests, that trade is not worth taking yet.
 
-- **One job, one suite, the same containers as local.** CI runs
-  `scripts/compose.sh e2e up` and then `… run` — no Supabase CLI, no host browser
-  install, no apt — so the job validates `compose.yaml` / `compose.e2e.yaml` and the
-  prerendered build on every PR. The prep is the image tars (restored from the
-  cache `image-cache.yml` seeds on main, keyed on the compose files), a cold
-  `compose up` with the in-container `npm ci` and the `APP_MODE=preview` build
-  (~90 s measured on podman; Docker on `ubuntu-latest` is the unverified side), then
-  ~2 min of tests on 4 workers. Sharding would duplicate that startup per shard, so
-  the suite runs as-is on every trigger.
-- **Two things the container adds to the job.** The runner writes `test-results/`
-  and `playwright-report/` as root into the bind-mounted workspace, so a `chown`
-  step hands them back before the flake report (which must run on failure) writes
-  `flaky.json` into them; and the vitest DB flows stay on the runner, so
-  `PUBLIC_SUPABASE_URL` is exported with this project's api port (54421) — the
-  local defaults point at the dev stack's 54321. Both are asserted in
-  `tests/unit/e2e-image-pin.test.ts`.
-- **Retries are visible, not silent.** `retries: 1` keeps an infrastructure
-  hiccup from costing a rerun, but a red→green retry exits the run successfully.
-  Every CI run therefore writes `test-results/flaky.json` (artifact
-  `flake-report`, empty list included) via `scripts/e2e-flaky-report.mjs`, which
-  also annotates each flaky test. That artifact is uploaded on every run and
-  carries `results.json` beside `flaky.json`, so `npm run e2e:slow` can rank the
-  suite from a green run; the larger `test-results` artifact (traces,
-  `playwright-report/`) stays failure-only.
-- **The nightly makes flake red.** It keeps one retry (with retries off a flaky
-  test just fails sometimes, indistinguishable from a broken one) and runs the
-  report with `--fail`, so a non-empty flake list fails the run. That is the only
-  run that turns a retried pass into a signal.
-- **Deferred on purpose**: sharding (see above), and `--fail-on-flaky-tests` on
-  PRs — that needs a quarantine list, otherwise the first known flake blocks
-  every unrelated PR.
-- **Measured** (job wall clock, `ubuntu-latest`, cached Supabase images and
-  browsers): full suite 3 m 34 s on #204 (69 s of tests). After the 2026 e2e
-  cleanup the test step is 2 m 0 s at 4 workers (was 2 m 45 s). The removed
-  smoke split ran in 2 m 31 s (#206) — about a minute saved per intermediate
-  push, which is not worth hiding the rest of the suite. The rest of the job is
-  the stack, which is why sharding was not worth it either.
-- **Fixtures are inserted through PostgREST unless the form is the subject.**
-  `seedRoom` / `seedRenter` / `seedFixtures` in `e2e/support/helpers.ts` cost
-  ~0.1 s per row; the same location → building → room → renter through the forms
-  costs ~18 s and re-tests CRUD the dedicated specs already own. The CRUD
-  journeys (`locations`, `renter-room`, `bulk-rooms`) and the check-in dialog keep
-  the form path.
+- **One job, one suite, the same containers as the local run.** CI runs `scripts/compose.sh e2e up` and then `… run`. There is no Supabase CLI, no host browser install and no apt.
+- The job therefore validates `compose.yaml` / `compose.e2e.yaml` and the prerendered build on every PR.
+- The prep is the image tars, restored from the cache that `image-cache.yml` seeds on `main` and keyed on the compose files.
+- Then a cold `compose up` runs with the in-container `npm ci` and the `APP_MODE=preview` build. That is about 90 s measured on podman; Docker on `ubuntu-latest` is the unverified side.
+- The tests then take about 2 min on 4 workers. Sharding would duplicate the startup for each shard, so the suite runs as-is on every trigger.
+- **The container adds two things to the job.** The runner writes `test-results/` and `playwright-report/` as root into the bind-mounted workspace. A `chown` step hands them back before the flake report writes `flaky.json` into them, and that report must run on failure.
+- The vitest DB flows stay on the runner, so `PUBLIC_SUPABASE_URL` is exported with this project's api port (54421). The local defaults point at the dev stack's 54321.
+- Both values are asserted in `tests/unit/e2e-image-pin.test.ts`.
+- **Retries are visible, not silent.** `retries: 1` stops an infrastructure hiccup from costing a rerun, but a red→green retry exits the run successfully.
+- Each CI run therefore writes `test-results/flaky.json` (artifact `flake-report`, empty list included) through `scripts/e2e-flaky-report.mjs`, which also annotates each flaky test.
+- That artifact is uploaded on each run and carries `results.json` beside `flaky.json`, so `npm run e2e:slow` can rank the suite from a green run. The larger `test-results` artifact (traces, `playwright-report/`) stays failure-only.
+- **The nightly makes flake red.** It keeps one retry. With retries off, a flaky test just fails sometimes, and that is indistinguishable from a broken test.
+- It runs the report with `--fail`, so a non-empty flake list fails the run. It is the only run that turns a retried pass into a signal.
+- **Deferred on purpose**: sharding (see above), and `--fail-on-flaky-tests` on PRs. The second needs a quarantine list, otherwise the first known flake blocks every unrelated PR.
+- **Measured** as job wall clock on `ubuntu-latest`, with the Supabase images and the browsers cached:
+  - full suite 3 m 34 s on #204, with 69 s of tests
+  - after the 2026 e2e cleanup, the test step is 2 m 0 s at 4 workers (was 2 m 45 s)
+  - the removed smoke split ran in 2 m 31 s (#206). That is about a minute saved per intermediate push, which is not worth hiding the rest of the suite
+  - the rest of the job is the stack, which is also why sharding was not worth it
+- **Fixtures are inserted through PostgREST unless the form is the subject.** `seedRoom` / `seedRenter` / `seedFixtures` in `e2e/support/helpers.ts` cost about 0.1 s per row.
+- The same location → building → room → renter through the forms costs about 18 s, and it re-tests CRUD that the dedicated specs already own.
+- The CRUD journeys (`locations`, `renter-room`, `bulk-rooms`) and the check-in dialog keep the form path.
+
 ## Hosted security settings (project owner checklist)
 
 These settings live in the Supabase dashboard, not in this repository. CI cannot assert them.
