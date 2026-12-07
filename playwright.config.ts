@@ -35,12 +35,18 @@ export default defineConfig({
 	globalTimeout: isCI ? envInt("E2E_GLOBAL_TIMEOUT_MS", 8 * 60_000) : 0,
 	// CI defaults to the `dot` reporter, which prints nothing until a test
 	// finishes -- so a stuck run shows an empty log. `list` prints one line per
-	// test as it ends; the HTML report is what the artifact upload needs; the JSON
-	// report is the only place a retried (flaky) test is still visible, because a
-	// retry that turns red→green exits the run successfully.
-	reporter: isCI
-		? [["list"], ["html", { open: "never" }], ["json", { outputFile: "test-results/results.json" }]]
-		: [["list"]],
+	// test as it ends; the JSON report is the only place a retried (flaky) test is
+	// still visible, because a retry that turns red→green exits the run
+	// successfully, and it is what `npm run e2e:slow` ranks.
+	//
+	// The JSON report is written on every run, local included: a ranking tool that
+	// only works on CI output cannot answer "which spec is slow" in the loop where
+	// specs are trimmed. The HTML report stays CI-only -- nothing opens it locally.
+	reporter: [
+		["list"],
+		["json", { outputFile: "test-results/results.json" }],
+		...(isCI ? [["html", { open: "never" }] as const] : []),
+	],
 	// Lists re-fetch every row on each mutation; against a tenant with hundreds of
 	// rows one round trip is a few seconds, so the 5s default is too tight.
 	expect: { timeout: 15_000 },
