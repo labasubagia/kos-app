@@ -30,7 +30,7 @@ RLS enforces the isolation.
 - A guard in `invite_member` names the workspace that the invitee already belongs to.
 - The rule, its rationale and its reopen criteria are in `docs/02-business-rules.md` → *Workspace model*.
 - **A tenant always keeps at least one owner.** The `memberships_guard_last_owner` trigger rejects a delete, a demotion or a move of the last owner (`20260101000026_memberships_last_owner_guard.sql`).
-- The UI also hides self-removal, but the database is the boundary. RLS authorizes *who* may write, and never decides what the write leaves behind. Promote or invite another owner first. Deleting the tenant itself (cascade) is still allowed.
+- The UI also hides self-removal, but the database is the boundary. RLS only authorizes *who* may write, and never decides what the write leaves behind. Promote or invite another owner first. Deleting the tenant itself (cascade) is still allowed.
 
 ## Business tables
 All data tables carry **`tenant_id`** (fk→tenants): `locations`, `buildings`, `rooms`, `renters`, `contracts`, `bills`, `payments`.
@@ -157,7 +157,7 @@ The list pages filter, sort and page in PostgREST. They therefore read flat read
 
 - `v_locations_list`, `v_buildings_list`, `v_rooms_list` hold the hierarchy names and the child counts.
 - `v_locations_list` carries `building_count`, `room_count`, `occupied_room_count` and `occupancy_rate`. `v_buildings_list` carries `room_count`, `occupied_room_count` and `occupancy_rate` (`20260101000030_occupancy_counts.sql`, `20260101000033_occupancy_rate_sort.sql`).
-- Occupancy is the live room status (`rooms.status = 'occupied'`), the same rule that the dashboard uses for `All months`. These lists have no month filter to anchor a period on.
+- Occupancy is the live room status (`rooms.status = 'occupied'`), the same rule that the dashboard uses for `All months`. The reason: these lists have no month filter to anchor a period on.
 - `occupancy_rate` is the occupied/total ratio that the pages display. It is a stored column, because PostgREST cannot order by an expression.
 - `v_contracts_list`, `v_bills_list`, `v_payments_list`, `v_expenses_list` hold flat renter, room, building and location names.
 - `v_contracts_list` also carries `renter_id` (since `20260101000016_due_date_billing.sql`), so the payment picker can tell two same-name renters apart. It reads the disambiguating phone from `renters` (`listRenters`), rather than adding a view column that a deployed bundle could race.
