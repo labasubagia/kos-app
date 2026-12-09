@@ -39,7 +39,7 @@ test("a stay walks check-in → bill → payments → check-out and leaves nothi
 	await test.step("check in through the dialog, with a deposit", async () => {
 		await gotoApp(page, "/contracts");
 		await setPageSize(page);
-		await page.getByRole("button", { name: "Check-in" }).click();
+		await page.getByRole("button", { name: "Check-in", exact: true }).click();
 		const dlg = dialog(page);
 		await selectOption(page, "Renter", renter);
 		await selectOption(page, "Room", room);

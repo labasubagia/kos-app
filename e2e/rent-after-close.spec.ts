@@ -37,7 +37,7 @@ test("a room freed by an ended stay shows up in the check-in room list", async (
 	await test.step("the room is not offered while the ended stay is still open", async () => {
 		await gotoApp(page, "/contracts");
 		await setPageSize(page);
-		await page.getByRole("button", { name: "Check-in" }).click();
+		await page.getByRole("button", { name: "Check-in", exact: true }).click();
 		await dialog(page).getByLabel("Room").click();
 		await expect(
 			page.locator("[role=option]", { hasText: room }),
@@ -65,7 +65,7 @@ test("a room freed by an ended stay shows up in the check-in room list", async (
 	await test.step("the room appears in the check-in room list", async () => {
 		await gotoApp(page, "/contracts");
 		await setPageSize(page);
-		await page.getByRole("button", { name: "Check-in" }).click();
+		await page.getByRole("button", { name: "Check-in", exact: true }).click();
 		await dialog(page).getByLabel("Room").click();
 		await expect(
 			page.locator("[role=option]", { hasText: room }),
@@ -76,7 +76,7 @@ test("a room freed by an ended stay shows up in the check-in room list", async (
 	});
 
 	await test.step("the check-in through the dialog takes the room", async () => {
-		await page.getByRole("button", { name: "Check-in" }).click();
+		await page.getByRole("button", { name: "Check-in", exact: true }).click();
 		const dlg = dialog(page);
 		await selectOption(page, "Renter", nextRenter);
 		await selectOption(page, "Room", room);

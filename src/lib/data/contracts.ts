@@ -117,6 +117,11 @@ export const checkInContractWithRenter = (input: {
 export const extendContract = (input: { p_contract_id: string; p_new_end_date: string }) =>
 	supabase.rpc("extend_contract", input);
 
+/** Move a stay's check-in day, and its bill periods and due dates with it (#403). The
+ * end date stays as it is. Refuses a day past a bill that holds a payment. */
+export const shiftContract = (input: { p_contract_id: string; p_new_start: string }) =>
+	supabase.rpc("shift_contract", input);
+
 /** Remove a booking that has not started (#392). Refuses when the stay started or a
  * bill holds a payment. */
 export const cancelBooking = (p_contract_id: string) => supabase.rpc("cancel_booking", { p_contract_id });

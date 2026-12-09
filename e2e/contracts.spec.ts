@@ -22,7 +22,7 @@ test("check-in dialog shows names, prefills the rent and books a calendar start 
 	const { room, renter } = await seedFreeRoomAndRenter(own);
 
 	await gotoApp(page, "/contracts");
-	await page.getByRole("button", { name: "Check-in" }).click();
+	await page.getByRole("button", { name: "Check-in", exact: true }).click();
 	const dlg = dialog(page);
 	const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/;
 
@@ -79,7 +79,7 @@ test("check-in narrows the room list by the chosen building", async ({ page, own
 	await seedRenter(c, { name: renter });
 
 	await gotoApp(page, "/contracts");
-	await page.getByRole("button", { name: "Check-in" }).click();
+	await page.getByRole("button", { name: "Check-in", exact: true }).click();
 	const dlg = dialog(page);
 
 	await selectOption(page, "Building", building);
@@ -105,7 +105,7 @@ test("first-time renter can be created inside the check-in dialog", async ({ pag
 
 	await test.step("Cancel after typing a new renter leaves no row", async () => {
 		await gotoApp(page, "/contracts");
-		await page.getByRole("button", { name: "Check-in" }).click();
+		await page.getByRole("button", { name: "Check-in", exact: true }).click();
 		const dlg = dialog(page);
 		await selectOption(page, "Renter", "Add new renter…");
 		await fillByLabel(page, "New renter name", cancelledName);
@@ -119,7 +119,7 @@ test("first-time renter can be created inside the check-in dialog", async ({ pag
 
 	await test.step("the renter and contract are created together on submit", async () => {
 		await gotoApp(page, "/contracts");
-		await page.getByRole("button", { name: "Check-in" }).click();
+		await page.getByRole("button", { name: "Check-in", exact: true }).click();
 		const dlg = dialog(page);
 		await selectOption(page, "Renter", "Add new renter…");
 		await fillByLabel(page, "New renter name", renter);
@@ -156,7 +156,7 @@ test("check-in prefills workspace policy and keeps a per-contract override", asy
 	expect(error).toBeNull();
 
 	await gotoApp(page, "/contracts");
-	await page.getByRole("button", { name: "Check-in" }).click();
+	await page.getByRole("button", { name: "Check-in", exact: true }).click();
 	const dlg = dialog(page);
 	await selectOption(page, "Renter", renter);
 	await selectOption(page, "Room", room);

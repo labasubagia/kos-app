@@ -58,6 +58,7 @@ This list gives the shape, and the reason for the shape:
 - a renter who pays one period ahead and a renter who pays three periods ahead
 - one payment that settles two periods, so the FIFO run holds one row for each bill
 - a bill with a late fee
+- a stay whose check-in day the owner moved forward, so its bills read a later month and a different day
 - a closed stay with nothing owed and a closed stay with a debt
 - a stay that left with nothing owed and no bill after the leaving month
 - a stay that ended before the check-out day, so the bill that starts on its end date is never charged
@@ -99,6 +100,7 @@ This list gives the shape, and the reason for the shape:
 | Renters | a closed stay whose arrears are larger than its deposit | `S28` |
 | Contracts | the row of a booking that has not started (`Wahyu Pratama`, `Nabila Rahma`): `Cancel booking` in the row actions, then the confirm frees the room | — |
 | Contracts | a booking that already holds a payment: the cancel refuses it and names the period | `S33` |
+| Contracts | a stay whose check-in day moved forward: the row reads the new day, and its bills read the month of that day | `S37` |
 | Finance | the money log: a settlement line with the deposit and the arrears, and the deduction line for a withheld deposit, with `Broken window latch` as the reason | `S29` |
 | Bills | a bill that holds a payment: the delete refuses it and names the amount | `S5`, `S6` |
 | Bills | the month table, then the arrears table above it | `D1`, `D2`, `D3`, `D7` |

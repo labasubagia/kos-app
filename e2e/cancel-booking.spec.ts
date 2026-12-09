@@ -63,7 +63,7 @@ test("a booking that has not started cancels from its row and frees the room", a
 		const { data: roomRow } = await c.from("v_rooms_list").select("status").eq("name", room).single();
 		expect(roomRow?.status, "the cancel frees the room").toBe("available");
 
-		await page.getByRole("button", { name: "Check-in" }).click();
+		await page.getByRole("button", { name: "Check-in", exact: true }).click();
 		await dialog(page).getByLabel("Room").click();
 		await expect(
 			page.locator("[role=option]", { hasText: room }),

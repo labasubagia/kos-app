@@ -227,6 +227,18 @@ Four RPCs write it: `check_out_contract` (`checked_out`, and `deduction` when th
 `cancel_booking(p_contract_id)` (`20260101000045`) removes a contract whose stay has not started, with its bills. It is `security definer`, sets `search_path = public`, and checks `public.is_member` on the contract's tenant.
 It refuses a contract that is already closed, a stay whose start date has arrived, and a bill that holds a payment, naming that bill's period. It writes no room state: `v_rooms_list` derives the room from the active contracts, so the delete frees the room.
 
+### Moving the check-in day
+`shift_contract(p_contract_id uuid, p_new_start date)` (`20260101000048`) moves a stay's check-in day, and the periods and due dates of its bills with it. It is `security definer`, sets `search_path = public`, and checks `public.is_member` on the contract's tenant.
+The schedule hangs off the check-in day, so one column drives all of it:
+
+- `contracts.due_day` is a generated column of `start_date`, so no write touches it.
+- `bills.period` moves by the number of months between the two check-in days, and `bills.due_date` is `due_date_for` of the new period and the new day.
+- `bills.amount`, `bills.status` and the `payments` rows do not change. The call writes no line of the money log.
+
+The function writes the periods one bill at a time, newest first for a move forward and oldest first for a move backward. The unique constraint on `(contract_id, period)` stays as it is, so the order carries that rule.
+It refuses a closed contract, a new day on or after `end_date`, and a new day after a bill that already holds a payment. It removes a bill that falls due on or after `end_date` when that bill holds no payment. It refuses such a bill while an open balance remains.
+A period that the new window leaves without a bill is not written here, because `Generate bills` owns that action.
+
 ### Bill generation RPCs
 `generate_bills(p_period, p_contract_id)` (`20260101000016`) keeps its signature for the monthly cron. With no JWT (cron or service role) it iterates every active contract.
 It is **service-role only** since `20260101000029_service_role_only_bills.sql`, because the unscoped branch must not be reachable from a browser. `authenticated` lost its EXECUTE grant, and that holds for the caller's own tenants too. An older cached bundle gets `permission denied`, which is the intended outcome.

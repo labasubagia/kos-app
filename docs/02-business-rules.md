@@ -172,6 +172,11 @@ The function refuses two calls. A stay whose start date has arrived belongs to t
 
 **A cancelled booking leaves no row.** The row is deleted, not closed. A closed row with a future start would still draw a bar in the timeline, and its bills would sit on a contract that never ran. A stay that never started has no occupied day to keep.
 
+**A check-in day can move, and the bills move with it.** `shift_contract` writes a new check-in day for a stay that is still open. The owner corrects the day after a handover, or after a wrong entry.
+A bill keeps its amount, its status and its payments. The month of the bill and its due date move by the same number of months as the check-in day. The day of the month comes from the new check-in day, through `due_date_for`.
+The stays that hold money pin the direction. A move forward stops at a bill that already holds a payment, because the money log keeps the month it wrote. A move backward passes that bill and keeps its money.
+`end_date` does not move. The new check-in day must stay before it. A bill that the move pushes to the end date is not owed, so the call removes it. A bill that holds money stays with its receipt.
+
 **Extending only moves an end date forward.** `extend_contract` refuses a date that is not after the stay's start. A same-day or earlier date gives the same sentence as check-out.
 When an end date already exists, it also refuses one that is not after the current end.
 An open-ended stay has no current end, so any date after its start sets one. The previous version compared against `NULL`, accepted even a date before the start, and left `check (end_date > start_date)` to answer with a constraint violation.

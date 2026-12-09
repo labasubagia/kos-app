@@ -25,14 +25,14 @@
 	// part of the width: `default` assumes `px-3` (the table default), `compact`
 	// assumes `px-1.5` (the dense bills table, which keeps its own rhythm).
 	const ACTION_WIDTH: Record<"default" | "compact", Record<number, string>> = {
-		default: { 1: "w-14", 2: "w-24", 3: "w-32", 4: "w-44" },
-		compact: { 1: "w-12", 2: "w-21", 3: "w-30", 4: "w-39" },
+		default: { 1: "w-14", 2: "w-24", 3: "w-32", 4: "w-44", 5: "w-50" },
+		compact: { 1: "w-12", 2: "w-21", 3: "w-30", 4: "w-39", 5: "w-47" },
 	};
 
 	/** Width class for the actions `<th>`, matching the buttons rendered in the row. */
 	export function actionsColumnClass(count: number, padding: "default" | "compact" = "default"): string {
 		const widths = ACTION_WIDTH[padding];
-		const width = widths[Math.min(Math.max(count, 1), 4)] ?? widths[4];
+		const width = widths[Math.min(Math.max(count, 1), 5)] ?? widths[5];
 		return `${width} text-right`;
 	}
 </script>
