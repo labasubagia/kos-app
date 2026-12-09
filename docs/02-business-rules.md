@@ -158,7 +158,7 @@ The day in `checked_out_on` is the day the stay ended, not the day the owner pre
 
 **A booking can be cancelled while its stay has not started.** A check-in accepts a start date in the future, so the room reads `upcoming` and the contract holds it. `cancel_booking` removes that contract and its bills, and the room returns to the list by itself, because the room state follows the active contracts (#396).
 
-The function refuses two calls. A stay whose start date has arrived belongs to the check-out, which owns the refund, the leaving day and the bills after it. A bill that already holds a payment stops the cancel and names the period, so money never leaves with a booking.
+The function refuses two calls. A stay whose start date has arrived belongs to the check-out, which owns the refund, the leaving day and the bills after it. A bill that already holds a payment stops the cancel and names the period, so money never leaves with a booking. The app has no way to return a payment yet, so such a booking stays until the money is settled outside it; the money log that would record a refund is #393.
 
 **A cancelled booking leaves no row.** The row is deleted, not closed. A closed row with a future start would still draw a bar in the timeline, and its bills would sit on a contract that never ran. A stay that never started has no occupied day to keep.
 
