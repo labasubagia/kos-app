@@ -1038,7 +1038,7 @@
 				<Dialog.Description>{$t("contracts.endDateDescription")}</Dialog.Description>
 			</Dialog.Header>
 			<div class="grid gap-2 py-4">
-				<Label for="end-date">{$t("contracts.endDate")}</Label>
+				<Label for="end-date">{$t("field.endDate")}</Label>
 				<DatePicker id="end-date" bind:value={endDateValue} placeholder={$t("contracts.selectEndDate")} />
 				<p class="text-muted-foreground text-xs">{$t("contracts.endDateHelp")}</p>
 			</div>

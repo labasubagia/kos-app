@@ -463,7 +463,6 @@ export const id: Messages = {
 		searchRooms: "Cari kamar...",
 		endDateTitle: "Ubah tanggal selesai",
 		endDateDescription: "Perbaiki tanggal rencana sewa berakhir",
-		endDate: "Tanggal selesai",
 		shiftDates: "Geser tanggal masuk",
 		shiftTitle: "Geser tanggal masuk",
 		shiftDescription: "Perbaiki hari mulai sewa",

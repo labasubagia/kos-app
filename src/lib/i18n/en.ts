@@ -458,7 +458,6 @@ export const en = {
 		searchRooms: "Search rooms...",
 		endDateTitle: "Edit the end date",
 		endDateDescription: "Correct the day the stay is planned to end",
-		endDate: "End date",
 		endDateHelp:
 			"The date can move earlier or later. The due date does not change: every bill still falls due on the check-in day. A shorter stay drops the bills after it, unless one already holds a payment.",
 		shiftDates: "Move check-in day",
