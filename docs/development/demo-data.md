@@ -63,6 +63,7 @@ This list gives the shape, and the reason for the shape:
 - a stay that ended before the check-out day, so the bill that starts on its end date is never charged
 - a stay that passed its end date and is still open, so the dashboard lists it with the `room locked` note, the close action and the room held
 - a stay that passed its end date, is still open and owes rent, so its dashboard row carries arrears and a close that refunds nothing
+- a stay whose end date passed before the timeline's default window, so the timeline shows a held room only if a held bar draws to today
 - a stay that is closed before its planned end date, so the row states a plan in the future and the day it really ended
 - a stay closed with the leaving day corrected in the dialog, so the two dates differ
 - a stay that ran past its plan and was closed later, so the leaving day is the plan
@@ -87,6 +88,8 @@ This list gives the shape, and the reason for the shape:
 | Dashboard | the contracts card on the current month: the ended row that does not cover that month, its `room locked` note and its `Close stay` action | `S26`, `S31` |
 | Dashboard | a closed stay that covers the month: no badge and no action, because nothing is left to do | `S24`, `S25` |
 | Dashboard | an open stay that ends later in the selected month: the badge counts from today, so it reads `30d` | `C-108` |
+| Timeline | a room held past its plan: the bar reaches today and is labelled `Past end date`, and the row is not `Vacant now` | `S26`, `S31` |
+| Timeline | the same, when the plan ended before the visible window: the bar still covers the window up to today | `S32` |
 | Dashboard | a month after a stay was closed early: the room reads free, although the planned end date reaches that month | `S27` |
 | Contracts | the row of a closed stay: the planned end date, and the day it ended under it | `S29` |
 | Contracts | the check-out dialog: the day the stay ends, filled with today, and the plan when the plan has passed | `S30` |

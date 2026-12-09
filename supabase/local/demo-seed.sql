@@ -255,7 +255,8 @@ insert into public.renters (tenant_id, name, phone, email, nik, notes) values
 	('d0000000-0000-4000-8000-000000000001', 'Rizky Pratama',    '0812-1000-0032', 'rizky.pratama@example.com',    '3273010101010032', 'Left before the end date'),
 	('d0000000-0000-4000-8000-000000000001', 'Yuliana Sari',     '0812-1000-0033', 'yuliana.sari@example.com',     '3273010101010033', 'Left five days before the owner closed the stay'),
 	('d0000000-0000-4000-8000-000000000001', 'Hasan Basri',      '0812-1000-0034', 'hasan.basri@example.com',      '3273010101010034', 'Contract ended a month ago, closed today'),
-	('d0000000-0000-4000-8000-000000000001', 'Firman Nugroho',   '0812-1000-0035', 'firman.nugroho@example.com',   '3273010101010035', 'Contract ended, owes rent, still in the room');
+	('d0000000-0000-4000-8000-000000000001', 'Firman Nugroho',   '0812-1000-0035', 'firman.nugroho@example.com',   '3273010101010035', 'Contract ended, owes rent, still in the room'),
+	('d0000000-0000-4000-8000-000000000001', 'Bagas Prasetya',   '0812-1000-0036', 'bagas.prasetya@example.com',   '3273010101010036', 'Contract ended months ago, still in the room');
 
 -- ------------------------------------------------------------ 7. check-ins ---
 -- A check-in starts a few days before or after today's day of the month, and its
@@ -572,6 +573,28 @@ begin
 	   and b.period in (pg_temp.period(-5), pg_temp.period(-4));
 
 	perform public.record_payment(v_id, v_paid, 'transfer', public.business_today(), 'Demo dataset');
+end $$;
+
+-- A stay that passed its end date months ago and nobody closed it. The plan ends before
+-- the timeline's default window, so the bar only reaches today because a held stay draws
+-- to today and not to its agreed end date. Every bill is paid, so the row owes nothing
+-- and the only action it needs is the close. Case S32.
+do $$
+declare
+	v_id uuid;
+	v_total numeric;
+begin
+	v_id := pg_temp.check_in('Bagas Prasetya', '0812-1000-0036', 'Gedung E', 'E-103',
+		pg_temp.day_of(-10, 8), pg_temp.day_of(-4, 8));
+
+	perform public.generate_bills_for_contract(pg_temp.period(off), v_id)
+	  from generate_series(-10, -4) as off;
+
+	select coalesce(sum(b.amount), 0) into v_total
+	  from public.bills b
+	 where b.contract_id = v_id and b.status <> 'paid';
+
+	perform public.record_payment(v_id, v_total, 'transfer', public.business_today(), 'Demo dataset');
 end $$;
 
 -- A room out of service: no contract, and it stays off the occupancy count.
