@@ -40,7 +40,8 @@
 		id: string;
 		status: OverviewRoom["status"];
 		name: string;
-		buildings: { name: string; locations: { name: string } | null } | null;
+		building_name: string;
+		location_name: string;
 	};
 
 	type Bill = {
@@ -149,8 +150,8 @@
 		rooms.map((r) => ({
 			id: r.id,
 			status: r.status,
-			location: r.buildings?.locations?.name ?? null,
-			building: r.buildings?.name ?? null,
+			location: r.location_name ?? null,
+			building: r.building_name ?? null,
 		})),
 	);
 

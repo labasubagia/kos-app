@@ -96,6 +96,15 @@ test("an ended stay stays on the dashboard and closes from its row", async ({ pa
 		await expect(row).not.toContainText("ended");
 	});
 
+	await test.step("all months counts the rooms the open stays hold", async () => {
+		// The derived room state, not a column: two of the three rooms of this tenant hold
+		// a stay that has started, and the third one closed (#396).
+		await gotoApp(page, "/dashboard");
+		await page.locator("[data-testid=month-filter]").first().click();
+		await page.getByRole("button", { name: "All months" }).click();
+		await expect(page.locator("[data-slot=card]", { hasText: "Occupancy" })).toContainText("2 / 3");
+	});
+
 	await test.step("the row closes the stay through the shared dialog", async () => {
 		await page
 			.getByRole("region", { name: "Contracts" })

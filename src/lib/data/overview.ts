@@ -2,7 +2,9 @@
 // occupancy, arrears and contract counters.
 import { supabase } from "$lib/supabase";
 
-export const listRooms = () => supabase.from("rooms").select("id, name, status, buildings(name, locations(name))");
+// The derived room state, so "all months" counts the rooms a stay holds today and
+// not a column somebody wrote by hand (#396).
+export const listRooms = () => supabase.from("v_rooms_list").select("id, name, status, building_name, location_name");
 
 // Unpaid/partial bills up to `upToPeriod` (YYYY-MM) with the due stage computed
 // in Postgres; omit the period for all of them.
