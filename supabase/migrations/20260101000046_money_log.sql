@@ -240,6 +240,10 @@ grant execute on function public.check_out_contract(uuid, numeric, date, text) t
 -- first; the reversal belongs to the money log (#393), which this migration starts.
 -- A bill with no payment deletes as before, and writes one line that keeps its period,
 -- its amount and the renter it was charged to.
+--
+-- One line per bill and not one per payment, because a bill that holds money never
+-- reaches the delete: the guard answers with the total it holds, and the owner has to
+-- reverse that money before the question can be asked again.
 
 create or replace function public.delete_bill(p_bill_id uuid)
 returns void

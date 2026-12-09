@@ -522,7 +522,7 @@ export const en = {
 		detailHeading: "Bill {period} — {renter}",
 		deleteTitle: "Delete bill?",
 		deleteBody:
-			"Delete bill for {period}? A bill that already holds a payment cannot be deleted, so nothing is lost without a line.",
+			"Delete bill for {period}? A bill that already holds a payment cannot be deleted; one without money leaves a line in the money log.",
 		deleteAria: "Delete bill {period}",
 		errors: {
 			load: "Failed to load bills",

@@ -218,7 +218,7 @@ Each RPC is `security definer`, `set search_path = public`, and granted to `auth
 - RLS gives a member a SELECT on its own tenant only. No app role has INSERT, UPDATE or DELETE, so the RPCs below are the only writers.
 - `money_events_guard` refuses every UPDATE and every DELETE, except two cases: the foreign key clearing `contract_id` or `bill_id`, and the cascade of a deleted tenant.
 
-Four RPCs write it: `check_out_contract` (`checked_out`, and `deduction` when the owner withholds something), `delete_bill`, `delete_expense`, and nothing else. `delete_bill` refuses a bill that holds a payment and names the amount.
+Four RPCs write it: `check_out_contract` (`checked_out`, and `deduction` when the owner withholds something), `delete_bill`, `delete_expense`, and nothing else. `delete_bill` refuses a bill that holds a payment and names the amount, so the log holds one line per deleted bill and never a line for money that already moved.
 
 ### Cancelling a booking
 `cancel_booking(p_contract_id)` (`20260101000045`) removes a contract whose stay has not started, with its bills. It is `security definer`, sets `search_path = public`, and checks `public.is_member` on the contract's tenant.

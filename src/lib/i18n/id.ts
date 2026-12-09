@@ -526,7 +526,7 @@ export const id: Messages = {
 		detailHeading: "Tagihan {period} — {renter}",
 		deleteTitle: "Hapus tagihan?",
 		deleteBody:
-			"Hapus tagihan {period}? Tagihan yang sudah menerima pembayaran tidak bisa dihapus, jadi tidak ada yang hilang tanpa catatan.",
+			"Hapus tagihan {period}? Tagihan yang sudah menerima pembayaran tidak bisa dihapus; yang belum ada uangnya meninggalkan catatan di log uang.",
 		deleteAria: "Hapus tagihan {period}",
 		errors: {
 			load: "Gagal memuat tagihan",
