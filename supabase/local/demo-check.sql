@@ -411,6 +411,24 @@ begin
 	) then
 		raise exception 'case S37: no stay carries a check-in day that moved forward with its bills';
 	end if;
+	-- A stay the owner shortened after the check-in day moved. The bills whose due day
+	-- comes after the new end date are gone, so one period is left, and its due date is
+	-- still the check-in day. Case S38.
+	if not exists (
+		select 1 from public.contracts c join public.renters r on r.id = c.renter_id
+		 where r.name = 'Dian Puspita' and r.phone = '0812-1000-0039'
+		   and c.active
+		   and c.end_date = (date_trunc('month', public.business_today()))::date + 9
+		   and (select count(*) from public.bills b where b.contract_id = c.id) = 1
+		   and not exists (
+			   select 1 from public.bills b
+				where b.contract_id = c.id and b.due_date >= c.end_date)
+		   and exists (
+			   select 1 from public.bills b
+				where b.contract_id = c.id and b.period = to_char(c.start_date, 'YYYY-MM'))
+	) then
+		raise exception 'case S38: no shortened stay keeps its bills inside the new end date';
+	end if;
 	-- Every check-out the RPC performed leaves one settlement line. The five stays that
 	-- closed before the log existed leave none, which the dataset documents. Case S35.
 	if (select count(*) from public.money_events where kind = 'checked_out') <> 5 then

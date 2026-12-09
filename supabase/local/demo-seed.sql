@@ -490,6 +490,15 @@ select public.shift_contract(
 	  where rm.name = 'D-105' and c.active),
 	pg_temp.day_of(-1, 15));
 
+-- ---------------------------------------- 9c. a shortened, bounded stay ---
+-- The same owner writes the end date afterwards, and the shorter stay leaves the last
+-- bills outside it: their due day is the 15th, and the stay now ends on the 10th. Only
+-- the bill of the check-in month is left, and its due date did not change. Case S38.
+select public.set_contract_end_date(
+	(select c.id from public.contracts c join public.rooms rm on rm.id = c.room_id
+	  where rm.name = 'D-105' and c.active),
+	pg_temp.day_of(0, 10));
+
 -- ------------------------------------------------- 10. departures and rooms ---
 -- direct write: `check_out_contract` stamps today, so a stay that ended last month
 -- cannot come from it. The room needs no write: closing the contract is what frees it,
