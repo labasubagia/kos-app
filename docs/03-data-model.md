@@ -80,7 +80,8 @@ All data tables carry **`tenant_id`** (fk→tenants): `locations`, `buildings`, 
 | renter_id | fk→renters | |
 | room_id | fk→rooms | |
 | start_date | date | Check-in date |
-| end_date | date | nullable; null = indefinite |
+| end_date | date | nullable; null = indefinite. The **plan**: written by the check-in and `extend_contract` |
+| checked_out_on | date | nullable; the day the stay really ended. Written by `check_out_contract` only; `>= start_date`. Readers of the stay window use `coalesce(checked_out_on, end_date)` |
 | monthly_rent | numeric | |
 | deposit | numeric | Security deposit |
 | due_day | int | **Derived**: `extract(day from start_date)`, a generated column. `start_date` is the source of truth; do not write |

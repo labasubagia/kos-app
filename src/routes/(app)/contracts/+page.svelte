@@ -25,13 +25,13 @@
 	import DatePicker from "$lib/components/date-picker.svelte";
 	import { toast } from "svelte-sonner";
 	import { t } from "svelte-i18n";
-	import { depositRefund, isValidContractDates } from "$lib/logic/contracts";
+	import { depositRefund, defaultLeavingDay, isValidContractDates } from "$lib/logic/contracts";
 	import { MAX_GRACE_DAYS } from "$lib/logic/limits";
 	import { dueDateFor, formatIDR } from "$lib/logic/bills";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { type SortState } from "$lib/sorting";
 	import { debouncedValue } from "$lib/debounced.svelte";
-	import { tenant } from "$lib/stores/auth.svelte";
+	import { businessToday, tenant } from "$lib/stores/auth.svelte";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
@@ -62,6 +62,8 @@
 		id: string;
 		start_date: string;
 		end_date: string | null;
+		/** The day the stay really ended. Null while it runs (#390). */
+		checked_out_on: string | null;
 		monthly_rent: number;
 		deposit: number;
 		due_day: number;
@@ -257,6 +259,7 @@
 		{ label: $t("field.room"), value: c.room_name },
 		{ label: $t("field.startDate"), value: c.start_date },
 		{ label: $t("field.endDate"), value: c.end_date },
+		...(c.checked_out_on ? [{ label: $t("contracts.leftOn"), value: c.checked_out_on }] : []),
 		{ label: $t("field.monthlyRent"), value: idr(c.monthly_rent) },
 		{ label: $t("field.deposit"), value: idr(c.deposit) },
 		{ label: $t("contracts.dueDayFromStart"), value: c.due_day },
@@ -471,11 +474,14 @@
 	let openCheckout = $state(false);
 	let checkoutTarget = $state<Contract | null>(null);
 	let coDeductions = $state<number | null>(null);
+	/** The day the stay ends. The owner can correct it: a row can be closed days late (#390). */
+	let coLeaving = $state("");
 	let coBusy = $state(false);
 
 	function startCheckout(c: Contract) {
 		checkoutTarget = c;
 		coDeductions = null;
+		coLeaving = defaultLeavingDay(c.end_date, $businessToday ?? "");
 		openCheckout = true;
 	}
 
@@ -486,6 +492,7 @@
 			const { data, error } = await checkOutContract({
 				p_contract_id: checkoutTarget.id,
 				p_deductions: Number(coDeductions ?? 0),
+				p_leaving_day: coLeaving || null,
 			});
 			coBusy = false;
 			if (error) {
@@ -666,7 +673,17 @@
 								<Table.Cell title={contractPlace(c)}>{c.room_name}</Table.Cell>
 							{/if}
 							{#if visible.start !== false}<Table.Cell>{c.start_date}</Table.Cell>{/if}
-							{#if visible.end !== false}<Table.Cell>{c.end_date ?? "—"}</Table.Cell>{/if}
+							{#if visible.end !== false}
+								<Table.Cell>
+									{c.end_date ?? "—"}
+									{#if c.checked_out_on && c.checked_out_on !== c.end_date}
+										<span class="block text-xs text-muted-foreground">
+											{$t("contracts.leftOn")}
+											{c.checked_out_on}
+										</span>
+									{/if}
+								</Table.Cell>
+							{/if}
 							{#if visible.rent !== false}<Table.Cell class="text-right">{idr(c.monthly_rent)}</Table.Cell>{/if}
 							{#if visible.deposit !== false}<Table.Cell class="text-right">{idr(c.deposit)}</Table.Cell>{/if}
 							{#if visible.status !== false}
@@ -1000,6 +1017,11 @@
 						<span class="text-muted-foreground">{$t("contracts.estimateRefund")}</span><span
 							>{idr(depositRefund(checkoutTarget.deposit, 0, 0))}</span
 						>
+					</div>
+					<div class="grid gap-2 pt-2">
+						<Label for="co-leaving">{$t("contracts.leavingDay")}</Label>
+						<DatePicker id="co-leaving" bind:value={coLeaving} placeholder={$t("contracts.leavingDay")} />
+						<p class="text-xs text-muted-foreground">{$t("contracts.leavingDayHelp")}</p>
 					</div>
 					<div class="grid gap-2 pt-2">
 						<Label for="co-deductions">{$t("contracts.deductions")}</Label>

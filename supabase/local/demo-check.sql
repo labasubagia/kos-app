@@ -256,6 +256,7 @@ begin
 		 where r.name = 'Rizky Pratama' and r.phone = '0812-1000-0032'
 		   and not c.active
 		   and c.end_date is not null
+		   and c.checked_out_on = public.business_today()
 		   and not exists (
 			   select 1 from public.bills b
 				where b.contract_id = c.id and b.period >= to_char(c.end_date, 'YYYY-MM'))
@@ -275,6 +276,31 @@ begin
 			     from public.bills b where b.contract_id = c.id and b.status <> 'paid'), 0)
 	) then
 		raise exception 'case S28: no closed stay owes more than its deposit';
+	end if;
+	-- A stay closed with the leaving day corrected in the dialog. The plan stays in the
+	-- future and the day it ended is written apart, so the month view counts the room up
+	-- to that day only. Case S29.
+	if not exists (
+		select 1 from public.contracts c join public.renters r on r.id = c.renter_id
+		 where r.name = 'Yuliana Sari' and r.phone = '0812-1000-0033'
+		   and not c.active
+		   and c.checked_out_on = public.business_today() - 5
+		   and c.end_date > public.business_today()
+		   and not exists (select 1 from public.bills b where b.contract_id = c.id and b.status <> 'paid')
+	) then
+		raise exception 'case S29: no stay is closed with a corrected leaving day and its plan kept';
+	end if;
+	-- A stay that ran past its plan and was closed later. The leaving day is the plan,
+	-- not the day of the click. Case S30.
+	if not exists (
+		select 1 from public.contracts c join public.renters r on r.id = c.renter_id
+		 where r.name = 'Hasan Basri' and r.phone = '0812-1000-0034'
+		   and not c.active
+		   and c.checked_out_on = c.end_date
+		   and c.end_date < public.business_today()
+		   and not exists (select 1 from public.bills b where b.contract_id = c.id and b.status <> 'paid')
+	) then
+		raise exception 'case S30: no stay closed after its plan records the plan as its leaving day';
 	end if;
 end $$;
 

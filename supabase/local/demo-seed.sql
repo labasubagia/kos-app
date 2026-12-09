@@ -252,7 +252,9 @@ insert into public.renters (tenant_id, name, phone, email, nik, notes) values
 	('d0000000-0000-4000-8000-000000000001', 'Sari Wulandari',   '0812-1000-0029', 'sari.wulandari@example.com',   '3273010101010029', 'Left on the day the rent was due'),
 	('d0000000-0000-4000-8000-000000000001', 'Wulan Sari',       '0812-1000-0030', 'wulan.sari@example.com',       '3273010101010030', 'Left yesterday, checked out today'),
 	('d0000000-0000-4000-8000-000000000001', 'Bambang Sutejo',   '0812-1000-0031', 'bambang.sutejo@example.com',   '3273010101010031', 'Contract ended, still in the room'),
-	('d0000000-0000-4000-8000-000000000001', 'Rizky Pratama',    '0812-1000-0032', 'rizky.pratama@example.com',    '3273010101010032', 'Left before the end date');
+	('d0000000-0000-4000-8000-000000000001', 'Rizky Pratama',    '0812-1000-0032', 'rizky.pratama@example.com',    '3273010101010032', 'Left before the end date'),
+	('d0000000-0000-4000-8000-000000000001', 'Yuliana Sari',     '0812-1000-0033', 'yuliana.sari@example.com',     '3273010101010033', 'Left five days before the owner closed the stay'),
+	('d0000000-0000-4000-8000-000000000001', 'Hasan Basri',      '0812-1000-0034', 'hasan.basri@example.com',      '3273010101010034', 'Contract ended a month ago, closed today');
 
 -- ------------------------------------------------------------ 7. check-ins ---
 -- A check-in starts a few days before or after today's day of the month, and its
@@ -493,11 +495,59 @@ select public.check_out_contract(
 	(select c.id from public.contracts c join public.rooms rm on rm.id = c.room_id
 	  where rm.name = 'F-105' and c.active), 0);
 
--- A stay that ends before its planned end date. The end date stays in the future, so
--- the dashboard and the timeline still count it for the later months. Case S27.
+-- A stay that ends before its planned end date. The ended date keeps the plan, and the
+-- check-out records the day it really ended, so the dashboard counts the room up to
+-- that day and no further. Case S27.
 select public.check_out_contract(
 	(select c.id from public.contracts c join public.rooms rm on rm.id = c.room_id
 	  where rm.name = 'F-107' and c.active), 0);
+
+-- A stay the owner closed five days after the renter left, with the day corrected in
+-- the dialog. The plan stays in the future for the later months, and the row states
+-- the two dates apart: planned until next month, left five days ago. Case S29.
+do $$
+declare
+	v_id uuid;
+	v_leaving date := public.business_today() - 5;
+begin
+	v_id := pg_temp.check_in('Yuliana Sari', '0812-1000-0033', 'Gedung E', 'E-104',
+		pg_temp.day_of(-3, 3), pg_temp.day_of(1, 3));
+
+	perform public.generate_bills_for_contract(pg_temp.period(off), v_id)
+	  from generate_series(-3, 0) as off;
+
+	-- Settle what fell due before the leaving day, so the check-out has no open
+	-- balance to stop on. FIFO applies the total to the oldest bill first, and the
+	-- total is exactly those bills.
+	perform public.record_payment(v_id, sum(b.amount), 'transfer', public.business_today(), 'Demo dataset')
+	  from public.bills b
+	 where b.contract_id = v_id and b.due_date < v_leaving and b.status <> 'paid'
+	having sum(b.amount) > 0;
+
+	perform public.check_out_contract(v_id, 0, v_leaving);
+end $$;
+
+-- A stay that ran past its plan and the owner closes it today. The leaving day is the
+-- plan, not the day of the click, so the room counts as empty from the day after the
+-- plan. The bill for the leaving month starts on that day and is not owed. Case S30.
+do $$
+declare
+	v_id uuid;
+	v_plan_end date := pg_temp.day_of(-1, 20);
+begin
+	v_id := pg_temp.check_in('Hasan Basri', '0812-1000-0034', 'Gedung D', 'D-101',
+		pg_temp.day_of(-4, 20), v_plan_end);
+
+	perform public.generate_bills_for_contract(pg_temp.period(off), v_id)
+	  from generate_series(-4, -1) as off;
+
+	perform public.record_payment(v_id, sum(b.amount), 'transfer', public.business_today(), 'Demo dataset')
+	  from public.bills b
+	 where b.contract_id = v_id and b.due_date < v_plan_end and b.status <> 'paid'
+	having sum(b.amount) > 0;
+
+	perform public.check_out_contract(v_id, 0);
+end $$;
 
 -- A room out of service: no contract, and it stays off the occupancy count.
 update public.rooms set status = 'maintenance'

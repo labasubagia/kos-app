@@ -10,6 +10,16 @@ export function checkoutBalance(deposit: number, arrears: number, deductions: nu
 	return arrears + deductions - deposit;
 }
 
+/**
+ * The day the stay ends, offered in the check-out dialog (#390). A stay that passed its
+ * planned end date ended on that date, not when the owner closes the row; any other
+ * stay ends today. The caller can always overwrite the value.
+ */
+export function defaultLeavingDay(endDate: string | null, today: string): string {
+	if (!endDate) return today;
+	return endDate < today ? endDate : today;
+}
+
 export function isValidContractDates(start: string, end: string | null): boolean {
 	if (!end) return true;
 	return end > start;

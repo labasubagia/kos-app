@@ -63,6 +63,7 @@
 		room_id: string;
 		start_date: string;
 		end_date: string | null;
+		checked_out_on: string | null;
 		active: boolean;
 		rooms: { name: string } | null;
 		renters: { name: string } | null;
