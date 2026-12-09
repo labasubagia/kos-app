@@ -182,6 +182,11 @@
 			{$t("timeline.legendUpcoming")}
 		</span>
 		<span class="inline-flex items-center gap-1.5">
+			<!-- The same dashed edge the held bar carries at its right end (#397). -->
+			<span class="inline-block h-2.5 w-1.5 rounded-sm border-r-2 border-dashed border-destructive/70"></span>
+			{$t("timeline.statePastEnd")}
+		</span>
+		<span class="inline-flex items-center gap-1.5">
 			<span class="inline-block h-3 w-px bg-red-600"></span>
 			{$t("timeline.today")}
 		</span>

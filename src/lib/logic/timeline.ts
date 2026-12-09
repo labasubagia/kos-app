@@ -170,13 +170,17 @@ export function nameColumnPx(labels: string[]): number {
 	return Math.round(Math.min(MAX, Math.max(MIN, chrome + longest * perChar)));
 }
 
-/** Inclusive overlap between the stay and the window; an open end stays open. */
-export function overlapsWindow(
-	contract: { start_date: string; end_date: string | null },
-	from: string,
-	to: string,
+/**
+ * Inclusive overlap between a bar and the window. The overlap uses the end the bar
+ * draws to, so an open stay past its plan is part of a window that started after that
+ * plan: the room is still held (#397).
+ */
+export function overlapsBar(
+	contract: { start_date: string; end_date: string | null; active: boolean },
+	window: TimelineWindow,
+	today: string,
 ): boolean {
-	return contract.start_date <= to && (contract.end_date === null || contract.end_date >= from);
+	return contract.start_date <= window.to && barEndDate(contract, window, today) >= window.from;
 }
 
 /** Days between two YYYY-MM-DD dates, inclusive. */
@@ -570,7 +574,7 @@ export function timelineRows(rooms: TimelineRoom[], window: TimelineWindow, toda
 			building_name: room.building_name,
 			location_name: room.location_name,
 			bars: room.contracts
-				.filter((c) => overlapsWindow(c, window.from, window.to))
+				.filter((c) => overlapsBar(c, window, today))
 				.map((c) => {
 					const span = clampedSpan(c, window, today);
 					if (!span) return null;

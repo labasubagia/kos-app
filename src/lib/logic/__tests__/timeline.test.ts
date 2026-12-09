@@ -14,7 +14,7 @@ import {
 	segmentZones,
 	paymentState,
 	roomStatus,
-	overlapsWindow,
+	overlapsBar,
 	shiftMonth,
 	timelineRows,
 	todayPct,
@@ -50,7 +50,11 @@ describe("monthWindow", () => {
 
 // Module-scope helpers (unicorn/consistent-function-scoping): they capture
 // nothing from their describe block.
-const contract = (start_date: string, end_date: string | null) => ({ start_date, end_date });
+const contract = (start_date: string, end_date: string | null, active = false) => ({
+	start_date,
+	end_date,
+	active,
+});
 
 const vacantRoom = (id: string, name: string, building: string, location: string): TimelineRoom => ({
 	id,
@@ -60,34 +64,40 @@ const vacantRoom = (id: string, name: string, building: string, location: string
 	contracts: [],
 });
 
-describe("overlapsWindow", () => {
+describe("overlapsBar", () => {
+	const today = "2026-12-05";
+
 	it("matches a stay fully inside the window", () => {
-		expect(overlapsWindow(contract("2026-12-05", "2026-12-20"), DEC.from, DEC.to)).toBe(true);
+		expect(overlapsBar(contract("2026-12-05", "2026-12-20"), DEC, today)).toBe(true);
 	});
 
 	it("matches a stay that started before and ends inside", () => {
-		expect(overlapsWindow(contract("2026-10-01", "2026-12-10"), DEC.from, DEC.to)).toBe(true);
+		expect(overlapsBar(contract("2026-10-01", "2026-12-10"), DEC, today)).toBe(true);
 	});
 
 	it("matches an open-ended stay that started before the window", () => {
-		expect(overlapsWindow(contract("2026-06-01", null), DEC.from, DEC.to)).toBe(true);
+		expect(overlapsBar(contract("2026-06-01", null), DEC, today)).toBe(true);
 	});
 
 	it("matches a stay that starts inside and ends after the window", () => {
-		expect(overlapsWindow(contract("2026-12-20", "2027-06-30"), DEC.from, DEC.to)).toBe(true);
+		expect(overlapsBar(contract("2026-12-20", "2027-06-30"), DEC, today)).toBe(true);
 	});
 
-	it("rejects a stay that ended before the window", () => {
-		expect(overlapsWindow(contract("2026-01-01", "2026-11-30"), DEC.from, DEC.to)).toBe(false);
+	it("rejects a closed stay that ended before the window", () => {
+		expect(overlapsBar(contract("2026-01-01", "2026-11-30"), DEC, today)).toBe(false);
+	});
+
+	it("keeps an open stay past its plan in a window that starts after it (#397)", () => {
+		expect(overlapsBar(contract("2026-01-01", "2026-11-30", true), DEC, today)).toBe(true);
 	});
 
 	it("rejects a stay that starts after the window", () => {
-		expect(overlapsWindow(contract("2027-01-01", null), DEC.from, DEC.to)).toBe(false);
+		expect(overlapsBar(contract("2027-01-01", null), DEC, today)).toBe(false);
 	});
 
 	it("treats the window bounds as inclusive", () => {
-		expect(overlapsWindow(contract("2026-01-01", "2026-12-01"), DEC.from, DEC.to)).toBe(true);
-		expect(overlapsWindow(contract("2026-12-31", "2027-03-01"), DEC.from, DEC.to)).toBe(true);
+		expect(overlapsBar(contract("2026-01-01", "2026-12-01"), DEC, today)).toBe(true);
+		expect(overlapsBar(contract("2026-12-31", "2027-03-01"), DEC, today)).toBe(true);
 	});
 });
 
