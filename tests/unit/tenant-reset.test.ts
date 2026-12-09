@@ -157,8 +157,12 @@ describe("tenant table coverage", () => {
 		.map((f) => readFileSync(join(dir, f), "utf8"))
 		.join("\n");
 
-	/** Carries a `tenant_id` but is kept on purpose: it links the account to its tenant. */
-	const kept = new Set(["memberships"]);
+	/**
+	 * Carries a `tenant_id` but is kept on purpose. `memberships` links the account to
+	 * its tenant. `money_events` is append-only (#393): the reset leaves it alone and
+	 * the tenant delete takes it, which is the one delete the guard allows.
+	 */
+	const kept = new Set(["memberships", "money_events"]);
 
 	const declared = [...migrations.matchAll(/create table public\.(\w+)\s*\(([\s\S]*?)\n\);/g)]
 		.filter(([, , body]) => body.includes("tenant_id"))

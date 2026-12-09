@@ -209,6 +209,17 @@ Each RPC is `security definer`, `set search_path = public`, and granted to `auth
 - All guard checks run before the first insert, so a rejected payment has no side effect.
 - **The five-argument signature is dropped.** A sixth parameter would otherwise make a named-argument call ambiguous.
 
+### The money log
+`money_events` (`20260101000046`) is the append-only record of money that leaves the workspace. One row per event, with four kinds: `checked_out`, `deduction`, `bill_deleted` and `expense_deleted`.
+
+- `amount` is signed by its effect on the workspace cash. A refund, a deleted charge and a deduction are negative; a deleted expense is positive.
+- `renter_name`, `room_name` and `period` are snapshots, so a line reads after its contract or its bill is gone. `contract_id` and `bill_id` are `on delete set null`, and the guard below is the only thing that may clear them.
+- `at` is the day the money moved, which is the leaving day for a check-out, and `recorded_at` orders two lines of the same day.
+- RLS gives a member a SELECT on its own tenant only. No app role has INSERT, UPDATE or DELETE, so the RPCs below are the only writers.
+- `money_events_guard` refuses every UPDATE and every DELETE, except two cases: the foreign key clearing `contract_id` or `bill_id`, and the cascade of a deleted tenant.
+
+Four RPCs write it: `check_out_contract` (`checked_out`, and `deduction` when the owner withholds something), `delete_bill`, `delete_expense`, and nothing else. `delete_bill` refuses a bill that holds a payment and names the amount, so the log holds one line per deleted bill and never a line for money that already moved.
+
 ### Cancelling a booking
 `cancel_booking(p_contract_id)` (`20260101000045`) removes a contract whose stay has not started, with its bills. It is `security definer`, sets `search_path = public`, and checks `public.is_member` on the contract's tenant.
 It refuses a contract that is already closed, a stay whose start date has arrived, and a bill that holds a payment, naming that bill's period. It writes no room state: `v_rooms_list` derives the room from the active contracts, so the delete frees the room.

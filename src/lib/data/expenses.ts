@@ -43,4 +43,6 @@ export const listExpensesPage = (
 export const createExpense = (payload: ExpenseInsert) => supabase.from("expenses").insert(payload);
 export const updateExpense = (id: string, payload: ExpenseUpdate) =>
 	supabase.from("expenses").update(payload).eq("id", id);
-export const removeExpense = (id: string) => supabase.from("expenses").delete().eq("id", id);
+// One line in the money log per delete, so the spending on the Finance page never
+// drops without a reason (#393).
+export const removeExpense = (id: string) => supabase.rpc("delete_expense", { p_expense_id: id });

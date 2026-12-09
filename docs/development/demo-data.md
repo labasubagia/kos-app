@@ -96,6 +96,8 @@ This list gives the shape, and the reason for the shape:
 | Renters | a closed stay whose arrears are larger than its deposit | `S28` |
 | Contracts | the row of a booking that has not started (`Wahyu Pratama`, `Nabila Rahma`): `Cancel booking` in the row actions, then the confirm frees the room | — |
 | Contracts | a booking that already holds a payment: the cancel refuses it and names the period | `S33` |
+| Finance | the money log: a settlement line with the deposit and the arrears, and the deduction line for a withheld deposit, with `Broken window latch` as the reason | `S29` |
+| Bills | a bill that holds a payment: the delete refuses it and names the amount | `S5`, `S6` |
 | Bills | the month table, then the arrears table above it | `D1`, `D2`, `D3`, `D7` |
 | Bills | a bill of a later period, already paid | `S5`, `S6` |
 | Bills | the renter who left with nothing owed: no bill after the leaving month | `S24` |

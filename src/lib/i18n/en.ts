@@ -467,6 +467,9 @@ export const en = {
 		checkoutDescription: "Close the contract and return the room",
 		leavingDay: "Day the stay ends",
 		leavingDayHelp: "The day the renter left. It sets the bills that are owed and the day the room is free.",
+		settlementNote: "Reason for the deduction",
+		settlementNotePlaceholder: "For example: broken window latch",
+		settlementNoteHelp: "The reason is kept in the money log, so the renter can be shown it later.",
 		leftOn: "Left on",
 		plannedUntil: "Planned until",
 		estimateRefund: "Est. refund (no arrears/deductions)",
@@ -518,7 +521,8 @@ export const en = {
 		detailDescription: "Bill details",
 		detailHeading: "Bill {period} — {renter}",
 		deleteTitle: "Delete bill?",
-		deleteBody: "Delete bill for {period}? Its payments will also be removed.",
+		deleteBody:
+			"Delete bill for {period}? A bill that already holds a payment cannot be deleted; one without money leaves a line in the money log.",
 		deleteAria: "Delete bill {period}",
 		errors: {
 			load: "Failed to load bills",
@@ -680,6 +684,12 @@ export const en = {
 		roomLocked: "room locked",
 		flagIndefinite: "indefinite",
 	},
+	moneyKind: {
+		checkedOut: "Checked out",
+		deduction: "Deduction",
+		billDeleted: "Bill deleted",
+		expenseDeleted: "Expense deleted",
+	},
 	finance: {
 		title: "Finance",
 		subtitle: "Lifetime totals and how the balance moves",
@@ -703,6 +713,13 @@ export const en = {
 		history: "Cash flow history",
 		historyRange: "Income and expenses from {range}",
 		noEntries: "No income or expense in this range.",
+		moneyLog: "Money log",
+		moneyLogRange: "Money that left the workspace from {range}",
+		moneyLogEmpty: "No money left the workspace in this range.",
+		moneyLogLimit:
+			"The newest {limit} lines of the range. The log records a decision; it does not change the totals above.",
+		moneyWho: "Who",
+		moneyWhy: "Why",
 		type: "Type",
 		description: "Description",
 		income: "Income",

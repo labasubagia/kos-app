@@ -14,6 +14,7 @@ export * from "$lib/data/finance";
 export * from "$lib/data/list";
 export * from "$lib/data/locations";
 export * from "$lib/data/members";
+export * from "$lib/data/money";
 export * from "$lib/data/overview";
 export * from "$lib/data/payments";
 export * from "$lib/data/renters";

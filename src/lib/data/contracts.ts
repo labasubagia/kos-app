@@ -126,4 +126,6 @@ export const checkOutContract = (input: {
 	p_deductions: number;
 	/** The day the stay really ended. Null lets the RPC apply its own rule (#390). */
 	p_leaving_day?: string | null;
+	/** Why money was withheld. It lands in the money log line (#393). */
+	p_note?: string | null;
 }) => supabase.rpc("check_out_contract", input);

@@ -470,6 +470,9 @@ export const id: Messages = {
 		checkoutDescription: "Tutup kontrak dan kembalikan kamar",
 		leavingDay: "Tanggal keluar",
 		leavingDayHelp: "Hari terakhir renter tinggal. Ini menentukan tagihan yang wajib dibayar dan hari kamar kosong.",
+		settlementNote: "Alasan potongan",
+		settlementNotePlaceholder: "Misalnya: kait jendela rusak",
+		settlementNoteHelp: "Alasan tersimpan di log uang, jadi bisa ditunjukkan lagi ke penyewa.",
 		leftOn: "Keluar pada",
 		plannedUntil: "Rencana sampai",
 		estimateRefund: "Perkiraan kembali (tanpa tunggakan/potongan)",
@@ -522,7 +525,8 @@ export const id: Messages = {
 		detailDescription: "Detail tagihan",
 		detailHeading: "Tagihan {period} — {renter}",
 		deleteTitle: "Hapus tagihan?",
-		deleteBody: "Hapus tagihan {period}? Pembayarannya juga akan dihapus.",
+		deleteBody:
+			"Hapus tagihan {period}? Tagihan yang sudah menerima pembayaran tidak bisa dihapus; yang belum ada uangnya meninggalkan catatan di log uang.",
 		deleteAria: "Hapus tagihan {period}",
 		errors: {
 			load: "Gagal memuat tagihan",
@@ -684,6 +688,12 @@ export const id: Messages = {
 		roomLocked: "kamar terkunci",
 		flagIndefinite: "tanpa batas",
 	},
+	moneyKind: {
+		checkedOut: "Check-out",
+		deduction: "Potongan",
+		billDeleted: "Tagihan dihapus",
+		expenseDeleted: "Pengeluaran dihapus",
+	},
 	finance: {
 		title: "Keuangan",
 		subtitle: "Total sepanjang waktu dan pergerakan saldo",
@@ -707,6 +717,13 @@ export const id: Messages = {
 		history: "Riwayat arus kas",
 		historyRange: "Pendapatan dan pengeluaran dari {range}",
 		noEntries: "Tidak ada pendapatan atau pengeluaran di rentang ini.",
+		moneyLog: "Log uang",
+		moneyLogRange: "Uang yang keluar dari workspace sejak {range}",
+		moneyLogEmpty: "Tidak ada uang yang keluar di rentang ini.",
+		moneyLogLimit:
+			"Baris terbaru {limit} pada rentang ini. Log mencatat keputusan; angkanya tidak mengubah total di atas.",
+		moneyWho: "Siapa",
+		moneyWhy: "Alasan",
 		type: "Jenis",
 		description: "Keterangan",
 		income: "Pendapatan",
