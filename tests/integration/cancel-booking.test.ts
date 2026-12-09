@@ -15,7 +15,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { hasOwnTenantCreds, ownTenantClient, type OwnTenant } from "../support/own-tenant";
-import { LOCAL_SUPABASE_ANON_KEY, LOCAL_SUPABASE_URL } from "../support/local-env";
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../support/db";
 import { isoDate, isoPeriod, shiftPeriod } from "../support/dates";
 
 const RENT = 900_000;
@@ -197,7 +197,8 @@ describe.skipIf(!hasOwnTenantCreds())("cancel_booking", () => {
 	});
 
 	it("is not callable without a session", async () => {
-		const anon = createClient(LOCAL_SUPABASE_URL, LOCAL_SUPABASE_ANON_KEY, {
+		// The same host and key the other helpers read, so CI's own stack answers too.
+		const anon = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 			auth: { persistSession: false, autoRefreshToken: false },
 		});
 		const { error } = await anon.rpc("cancel_booking", {
