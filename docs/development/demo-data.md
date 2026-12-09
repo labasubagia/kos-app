@@ -94,6 +94,8 @@ This list gives the shape, and the reason for the shape:
 | Contracts | the row of a closed stay: the planned end date, and the day it ended under it | `S29` |
 | Contracts | the check-out dialog: the day the stay ends, filled with today, and the plan when the plan has passed | `S30` |
 | Renters | a closed stay whose arrears are larger than its deposit | `S28` |
+| Contracts | the row of a booking that has not started (`Wahyu Pratama`, `Nabila Rahma`): `Cancel booking` in the row actions, then the confirm frees the room | — |
+| Contracts | a booking that already holds a payment: the cancel refuses it and names the period | `S33` |
 | Bills | the month table, then the arrears table above it | `D1`, `D2`, `D3`, `D7` |
 | Bills | a bill of a later period, already paid | `S5`, `S6` |
 | Bills | the renter who left with nothing owed: no bill after the leaving month | `S24` |
@@ -140,7 +142,7 @@ Three states cannot come from an RPC:
 | State | Why | Where |
 | --- | --- | --- |
 | a check-out in the past | `check_out_contract` stamps the business day and stores no refund | `direct write` in section 10 |
-| a reservation | `check_in_contract` sets the room to occupied even for a stay that starts later | `pg_temp.book()` |
+| a reservation | a contract that starts later, so the room reads `upcoming` from the contract | `pg_temp.book()` |
 | a room out of service | no RPC changes a room to maintenance | `direct write` in section 10 |
 
 ## What the dataset cannot show

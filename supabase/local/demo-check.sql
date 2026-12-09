@@ -341,6 +341,21 @@ begin
 	) then
 		raise exception 'case S32: no open stay past its end date from before the timeline window holds its room';
 	end if;
+	-- A booking that starts later and already holds a payment. The cancel refuses it
+	-- and names the period, and the room stays with the booking. Case S33.
+	if not exists (
+		select 1 from public.contracts c join public.renters r on r.id = c.renter_id
+		 where r.name = 'Siti Aminah' and r.phone = '0812-1000-0037'
+		   and c.active
+		   and c.start_date > public.business_today()
+		   and exists (
+				select 1 from public.bills b
+				 where b.contract_id = c.id
+				   and exists (select 1 from public.payments p where p.bill_id = b.id))
+		   and exists (select 1 from public.v_rooms_list rm where rm.id = c.room_id and rm.status = 'upcoming')
+	) then
+		raise exception 'case S33: no booking ahead carries a paid bill while holding its room';
+	end if;
 end $$;
 
 -- 5. The renters list, the arrears header and the cash flow.

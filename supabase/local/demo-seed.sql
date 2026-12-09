@@ -210,7 +210,7 @@ select 'd0000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-00000000
 insert into public.rooms (tenant_id, building_id, name, type, capacity, monthly_rent, status)
 select 'd0000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-000000000006',
        'F-' || (100 + i), 'regular', 1, 750000, 'available'
-  from generate_series(1, 7) i;
+  from generate_series(1, 8) i;
 
 -- A VIP room: a different type, room for two, and the highest rent on the list.
 update public.rooms set type = 'vip', capacity = 2, monthly_rent = 1500000 where name = 'C-105';
@@ -256,7 +256,8 @@ insert into public.renters (tenant_id, name, phone, email, nik, notes) values
 	('d0000000-0000-4000-8000-000000000001', 'Yuliana Sari',     '0812-1000-0033', 'yuliana.sari@example.com',     '3273010101010033', 'Left five days before the owner closed the stay'),
 	('d0000000-0000-4000-8000-000000000001', 'Hasan Basri',      '0812-1000-0034', 'hasan.basri@example.com',      '3273010101010034', 'Contract ended a month ago, closed today'),
 	('d0000000-0000-4000-8000-000000000001', 'Firman Nugroho',   '0812-1000-0035', 'firman.nugroho@example.com',   '3273010101010035', 'Contract ended, owes rent, still in the room'),
-	('d0000000-0000-4000-8000-000000000001', 'Bagas Prasetya',   '0812-1000-0036', 'bagas.prasetya@example.com',   '3273010101010036', 'Contract ended months ago, still in the room');
+	('d0000000-0000-4000-8000-000000000001', 'Bagas Prasetya',   '0812-1000-0036', 'bagas.prasetya@example.com',   '3273010101010036', 'Contract ended months ago, still in the room'),
+	('d0000000-0000-4000-8000-000000000001', 'Siti Aminah',      '0812-1000-0037', 'siti.aminah@example.com',      '3273010101010037', 'Booking ahead, first bill paid');
 
 -- ------------------------------------------------------------ 7. check-ins ---
 -- A check-in starts a few days before or after today's day of the month, and its
@@ -598,12 +599,31 @@ end $$;
 update public.rooms set status = 'maintenance'
  where tenant_id = 'd0000000-0000-4000-8000-000000000001' and name = 'E-101';
 
--- Two stays booked ahead. The room is held, so the reservation reads as reserved
--- and not as an occupied room.
+-- Three stays booked ahead. The room is held, so the booking reads `upcoming` and
+-- not as an occupied room. The first two carry no bill, so the owner can cancel
+-- either of them by hand.
 select pg_temp.book('Wahyu Pratama', '0812-1000-0025', 'Gedung D', 'D-103',
 	least(public.business_today() + 10, (pg_temp.ms(1) - 1)::date));
 select pg_temp.book('Nabila Rahma', '0812-1000-0026', 'Gedung D', 'D-104',
 	public.business_today() + 20);
+
+-- The third booking already holds money: its first bill is paid. The cancel refuses
+-- it and names the period, because a payment must not leave with the booking. Case
+-- S33.
+do $$
+declare
+	v_id uuid;
+	v_period text := to_char(public.business_today() + 45, 'YYYY-MM');
+	v_amount numeric;
+begin
+	v_id := pg_temp.book('Siti Aminah', '0812-1000-0037', 'Gedung F', 'F-108',
+		public.business_today() + 45);
+	perform public.generate_bills_for_contract(p_contract_id => v_id, p_period => v_period);
+	select amount into v_amount
+	  from public.bills where contract_id = v_id order by period limit 1;
+	perform public.record_payment(v_id, v_amount, 'transfer', public.business_today(),
+		'Paid ahead of the move-in');
+end $$;
 
 -- ------------------------------------------------------------- 11. expenses ---
 -- A fixed cost for each location, a fixed cost for each building, and a repair
