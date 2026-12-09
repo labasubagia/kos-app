@@ -421,6 +421,7 @@ export const en = {
 		detailTitle: "Contract",
 		extend: "Extend",
 		checkOut: "Check out",
+		closeStay: "Close stay",
 		selectRenter: "Select renter",
 		addNewRenter: "Add new renter…",
 		onlyWithoutContract: "Only renters without an active contract are listed.",
@@ -668,6 +669,7 @@ export const en = {
 		flag30: "30d",
 		flag60: "60d",
 		flagEnded: "ended",
+		roomLocked: "room locked",
 		flagIndefinite: "indefinite",
 	},
 	finance: {
