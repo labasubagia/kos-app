@@ -4,7 +4,7 @@
 		cancelBooking,
 		checkInContract,
 		checkInContractWithRenter,
-		extendContract,
+		setContractEndDate,
 		getTenantSettings,
 		listAvailableRooms,
 		listContractsPage,
@@ -440,37 +440,39 @@
 		await Promise.all([list.load(loadPage), loadOptions()]);
 	}
 
-	// ---- extend dialog ----
-	let openExtend = $state(false);
-	let extendTarget = $state<Contract | null>(null);
-	let extEnd = $state("");
-	let extBusy = $state(false);
+	// ---- edit the end date (#405) ----
+	// The end date can move either way, so a wrong day is corrected here instead of by
+	// closing the stay. The due date is not part of the edit: it follows the check-in day.
+	let openEndDate = $state(false);
+	let endDateTarget = $state<Contract | null>(null);
+	let endDateValue = $state("");
+	let endDateBusy = $state(false);
 
-	function startExtend(c: Contract) {
-		extendTarget = c;
-		extEnd = "";
-		openExtend = true;
+	function startEndDate(c: Contract) {
+		endDateTarget = c;
+		endDateValue = c.end_date ?? "";
+		openEndDate = true;
 	}
 
-	function submitExtend() {
-		if (!extendTarget || !extEnd) {
+	function submitEndDate() {
+		if (!endDateTarget || !endDateValue) {
 			toast.error($t("contracts.errors.newEndRequired"));
 			return;
 		}
 		void (async () => {
-			extBusy = true;
-			const { error } = await extendContract({
-				p_contract_id: extendTarget.id,
-				p_new_end_date: extEnd,
+			endDateBusy = true;
+			const { error } = await setContractEndDate({
+				p_contract_id: endDateTarget.id,
+				p_new_end: endDateValue,
 			});
-			extBusy = false;
+			endDateBusy = false;
 			if (error) {
 				toast.error(error.message);
 				return;
 			}
-			toast.success($t("contracts.extended"));
-			openExtend = false;
-			extendTarget = null;
+			toast.success($t("contracts.endDateSaved"));
+			openEndDate = false;
+			endDateTarget = null;
 			await Promise.all([list.load(loadPage), loadOptions()]);
 		})();
 	}
@@ -744,9 +746,9 @@
 										...(c.active
 											? [
 													{
-														label: $t("contracts.extend"),
+														label: $t("contracts.editEndDate"),
 														icon: CalendarPlus,
-														onclick: () => startExtend(c),
+														onclick: () => startEndDate(c),
 													},
 													{
 														label: $t("contracts.shiftDates"),
@@ -1028,27 +1030,28 @@
 		</Dialog.Content>
 	</Dialog.Root>
 
-	<!-- Extend dialog -->
-	<Dialog.Root bind:open={openExtend}>
+	<!-- Edit the end date (#405) -->
+	<Dialog.Root bind:open={openEndDate}>
 		<Dialog.Content>
 			<Dialog.Header>
-				<Dialog.Title>{$t("contracts.extendTitle")}</Dialog.Title>
-				<Dialog.Description>{$t("contracts.extendDescription")}</Dialog.Description>
+				<Dialog.Title>{$t("contracts.endDateTitle")}</Dialog.Title>
+				<Dialog.Description>{$t("contracts.endDateDescription")}</Dialog.Description>
 			</Dialog.Header>
 			<div class="grid gap-2 py-4">
-				<Label for="ext-end">{$t("contracts.newEndDate")}</Label>
-				<DatePicker id="ext-end" bind:value={extEnd} placeholder={$t("contracts.selectNewEndDate")} />
+				<Label for="end-date">{$t("field.endDate")}</Label>
+				<DatePicker id="end-date" bind:value={endDateValue} placeholder={$t("contracts.selectEndDate")} />
+				<p class="text-muted-foreground text-xs">{$t("contracts.endDateHelp")}</p>
 			</div>
 			<Dialog.Footer>
 				<Button
 					variant="outline"
 					onclick={() => {
-						openExtend = false;
-						extendTarget = null;
+						openEndDate = false;
+						endDateTarget = null;
 					}}>{$t("common.cancel")}</Button
 				>
-				<Button onclick={submitExtend} disabled={extBusy}
-					>{extBusy ? $t("common.saving") : $t("contracts.extend")}</Button
+				<Button onclick={submitEndDate} disabled={endDateBusy}
+					>{endDateBusy ? $t("common.saving") : $t("contracts.editEndDate")}</Button
 				>
 			</Dialog.Footer>
 		</Dialog.Content>

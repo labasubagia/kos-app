@@ -160,7 +160,7 @@ The refund must be ≥ 0. If it is negative, the renter covers the remainder.
 
 **A stay cannot end on the day it starts.** A zero-night stay is not a stay, so `check_out_contract` refuses it with that sentence. `contracts` keeps `check (end_date > start_date)` as the last line of defence.
 
-**The plan and the day the stay ended are two columns.** `end_date` holds the plan: the check-in and `extend_contract` write it. `checked_out_on` holds the day the stay really ended, and only the check-out writes it. The check-out does not move an existing `end_date`; it only fills the end date of a stay that had none. A closed row therefore states both dates: the plan, and the day it ended.
+**The plan and the day the stay ended are two columns.** `end_date` holds the plan: the check-in and `set_contract_end_date` write it. `checked_out_on` holds the day the stay really ended, and only the check-out writes it. The check-out does not move an existing `end_date`; it only fills the end date of a stay that had none. A closed row therefore states both dates: the plan, and the day it ended.
 
 The day in `checked_out_on` is the day the stay ended, not the day the owner pressed the button. The check-out dialog asks for it, holds `business_today()` as its value, and offers the plan instead when the plan has passed. The function refuses a day before the start, a day on the start, and a day after today.
 
@@ -177,9 +177,21 @@ A bill keeps its amount, its status and its payments. The month of the bill and 
 The stays that hold money pin the direction. A move forward stops at a bill that already holds a payment, because the money log keeps the month it wrote. A move backward passes that bill and keeps its money.
 `end_date` does not move. The new check-in day must stay before it. A bill that the move pushes to the end date is not owed, so the call removes it. A bill that holds money stays with its receipt.
 
-**Extending only moves an end date forward.** `extend_contract` refuses a date that is not after the stay's start. A same-day or earlier date gives the same sentence as check-out.
-When an end date already exists, it also refuses one that is not after the current end.
-An open-ended stay has no current end, so any date after its start sets one. The previous version compared against `NULL`, accepted even a date before the start, and left `check (end_date > start_date)` to answer with a constraint violation.
+**The owner can move an end date in either direction.** `set_contract_end_date` writes the day the stay is planned to end.
+It refuses a date on or before the start day, with the sentence the check-out uses. It accepts an earlier day and a later day.
+An open-ended stay has no current end, so any date after its start sets one.
+A later end date writes no bill. The periods the longer stay covers wait for `Generate bills`.
+
+**A shorter stay keeps every bill it still covers.** A bill is owed while its due date is before the end date.
+The new end date therefore decides which bills stay.
+The call removes a bill that holds no payment. A settled bill stays with its receipt.
+A bill with an open balance stops the call. That balance could never be paid once the period sits outside the stay.
+
+**The due date does not follow the end date.** `bills.due_date` comes from the check-in day alone.
+A check-in shift moves the due day. An end date edit never moves it.
+
+**`extend_contract` stays as the narrow entry point.** It keeps its forward-only refusal for an older bundle.
+It then calls `set_contract_end_date`, so one function owns the bill rule. The app no longer calls it.
 
 ## Reports
 

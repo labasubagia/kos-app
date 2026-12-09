@@ -80,7 +80,7 @@ All data tables carry **`tenant_id`** (fk→tenants): `locations`, `buildings`, 
 | renter_id | fk→renters | |
 | room_id | fk→rooms | |
 | start_date | date | Check-in date |
-| end_date | date | nullable; null = indefinite. The **plan**: written by the check-in and `extend_contract` |
+| end_date | date | nullable; null = indefinite. The **plan**: written by the check-in and `set_contract_end_date` |
 | checked_out_on | date | nullable; the day the stay really ended. Written by `check_out_contract` only; `>= start_date`. Readers of the stay window use `coalesce(checked_out_on, end_date)` |
 | monthly_rent | numeric | |
 | deposit | numeric | Security deposit |
@@ -238,6 +238,19 @@ The schedule hangs off the check-in day, so one column drives all of it:
 The function writes the periods one bill at a time, newest first for a move forward and oldest first for a move backward. The unique constraint on `(contract_id, period)` stays as it is, so the order carries that rule.
 It refuses a closed contract, a new day on or after `end_date`, and a new day after a bill that already holds a payment. It removes a bill that falls due on or after `end_date` when that bill holds no payment. It refuses such a bill while an open balance remains.
 A period that the new window leaves without a bill is not written here, because `Generate bills` owns that action.
+
+### Editing the end date
+`set_contract_end_date(p_contract_id uuid, p_new_end date)` (`20260101000049`) writes the day a stay is planned to end, earlier or later. It is `security definer`, sets `search_path = public`, and checks `public.is_member` on the contract's tenant.
+It refuses a date on or before `start_date`, a null date, and a closed contract.
+It returns without a write when the day is already stored.
+The end date is the planning day, so the stay window decides which bills survive:
+- a bill whose `due_date` is on or after the new end date and that holds no payment is deleted;
+- such a bill that is settled stays with its receipt;
+- such a bill that still has an open balance stops the call, and the message names the period.
+
+`bills.due_date` is never written here, because the due date comes from the check-in day alone.
+A later end date writes no bill: the periods the longer stay now covers wait for `Generate bills`.
+`extend_contract` (`20260101000005`) keeps its forward-only refusal for an older bundle and then calls this function, so one function owns the bill rule. The app no longer calls it.
 
 ### Bill generation RPCs
 `generate_bills(p_period, p_contract_id)` (`20260101000016`) keeps its signature for the monthly cron. With no JWT (cron or service role) it iterates every active contract.
