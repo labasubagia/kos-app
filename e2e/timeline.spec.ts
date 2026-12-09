@@ -35,7 +35,11 @@ async function seedTimeline(own: OwnTenant) {
 		room: name.occupied,
 		renter: name.renter,
 		rent: "750000",
-		startDate: isoDate(),
+		// The first billing cycle runs from the check-in day to the same day of the next
+		// month, and the one below holds the bill of the previous period. A check-in on
+		// the business day therefore ends that cycle on the bar's left edge from the tenth
+		// day of a month, and the bar keeps no slice for the bill (#407).
+		startDate: isoDate(monthDate(-1, 10)),
 		endDate: null,
 	});
 
