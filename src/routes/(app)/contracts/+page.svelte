@@ -866,6 +866,7 @@
 					<div class="grid content-start gap-2">
 						<Label for="ci-end">{$t("contracts.endDateOptional")}</Label>
 						<DatePicker id="ci-end" bind:value={ciEnd} placeholder={$t("contracts.selectEndDate")} />
+						<p class="text-xs text-muted-foreground">{$t("field.endDateHelp")}</p>
 					</div>
 				</div>
 				<!-- The rent/deposit and grace/fee boxes share one shape: a bordered

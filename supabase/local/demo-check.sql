@@ -252,16 +252,15 @@ begin
 		 where r.name = 'Bambang Sutejo' and r.phone = '0812-1000-0031'
 		   and c.active
 		   and c.end_date < public.business_today()
-		   and exists (
-			   select 1 from public.bills b
-				where b.contract_id = c.id and b.period = to_char(c.end_date, 'YYYY-MM'))
+		   and exists (select 1 from public.bills b where b.contract_id = c.id)
 		   and not exists (
 			   select 1 from public.bills b
-				where b.contract_id = c.id and b.period > to_char(c.end_date, 'YYYY-MM'))
+				where b.contract_id = c.id
+				  and b.period >= to_char(c.end_date, 'YYYY-MM'))
 		   and exists (
 			   select 1 from public.v_rooms_list rm where rm.id = c.room_id and rm.status = 'occupied')
 	) then
-		raise exception 'case S26: the stay that passed its end date is not open with its end month billed';
+		raise exception 'case S26: the stay that passed its end date is not open with its last month billed';
 	end if;
 	-- A stay that was closed before its planned end month. The row keeps the later end
 	-- date, and the month it never reached carries no bill.

@@ -72,8 +72,11 @@ A room therefore cannot disagree with its contract: closing the stay frees the r
 - One bill for each period for each contract. The period is marked `year-month`.
 - **A sweep is not all-or-nothing.** An owner can delete a workspace at month-end, exactly when the cron fires. The workspace is then skipped with a warning, and the remaining contracts are still billed. The returned count covers only what was written.
 - Only the tenant and contract foreign keys are treated as that race. Any other integrity error still aborts the call.
-- Bill generation is restricted to periods inside the contract's stay window: never earlier than the check-in month, and never after the check-out month. `generate_bills` rejects such periods.
-- Bills can be deleted from the bills list for a correction. Deleting a bill also deletes its payments.
+- **A bill follows the stay, not the calendar.** A period is billable when the day it falls due is inside the stay: not before the day the stay starts, and before the day the stay ends. `generate_bills` refuses the other periods, and the Add-bill dialog applies the same rule before it calls the RPC.
+- **`contracts.end_date` is the day the stay ends.** The renter still occupies the day before it and does not occupy that day. A stay from 02 Oct 2026 to 02 Oct 2027 therefore carries twelve bills, from 2026-10 to 2027-09, because the October 2027 bill falls due on the day the stay ends.
+- **The check-in writes the bill of its own month.** The sweep runs on the first day of a month, so a check-in on any other day would otherwise have no bill for its first month until the owner pressed *Generate bills* by hand. The sweep stays idempotent on `(contract_id, period)`, so a second press adds nothing.
+- **The final partial month is charged in full.** The workspace has no proration rule, and a bill covers one full month of rent whatever day the stay ends.
+- Bills can be deleted from the bills list for a correction. A bill that holds a payment cannot be deleted: the delete refuses it and names the amount.
 - Payments **can be partial**. The bill status is `Unpaid` / `Partial` / `Paid`.
 - The Record-payment picker is keyed by `renter_id`, never by name: two renters can share a name. The option's hint therefore leads with the phone, the column that the Renters list shows. The contract picker stays the second step, not the only disambiguator.
 - **A closed contract stays payable while it owes money.** The check-out keeps every bill that was due before the leaving day, so the picker lists a closed contract that still has an open bill. A closed contract with nothing owed stays out of the picker.

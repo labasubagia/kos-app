@@ -89,6 +89,8 @@ This list gives the shape, and the reason for the shape:
 | Dashboard | a closed stay that covers the month: no badge and no action, because nothing is left to do | `S24`, `S25` |
 | Dashboard | an open stay that ends later in the selected month: the badge counts from today, so it reads `30d` | `C-108` |
 | Timeline | a room held past its plan: the bar reaches today and is labelled `Past end date`, and the row is not `Vacant now` | `S26`, `S31` |
+| Bills | a stay past its plan: the bills stop at the month before the leaving day, so the last month of the stay is not billed | `S26` |
+| Bills | a renter checked in this month: the first bill exists without pressing `Generate bills` | `S24`, `S25` |
 | Timeline | the same, when the plan ended before the visible window: the bar still covers the window up to today | `S32` |
 | Dashboard | a month after a stay was closed early: the room reads free, although the planned end date reaches that month | `S27` |
 | Contracts | the row of a closed stay: the planned end date, and the day it ended under it | `S29` |

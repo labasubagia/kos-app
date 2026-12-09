@@ -144,7 +144,9 @@ describe.skipIf(!hasCreds)("renter arrears aggregation", () => {
 
 		const generated = await c.rpc("generate_bills_for_contract", { p_period: overdue, p_contract_id: contractId });
 		expect(generated.error).toBeNull();
-		expect(generated.data).toBe(1);
+		// The check-in wrote the bill of its own month (#382), and the generator is
+		// idempotent on `(contract_id, period)`, so this call adds nothing.
+		expect(generated.data).toBe(0);
 		const { data: bills } = await c
 			.from("bills")
 			.select("id, period, amount")

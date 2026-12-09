@@ -113,7 +113,26 @@ describe.skipIf(!hasOwnTenantCreds())("check_out_contract and the bill the stay 
 			p_late_fee_per_period: 0,
 		});
 		if (error) throw new Error(`check_in_contract: ${error.message}`);
+		// The check-in writes the bill of its own month (#382). A case that asserts an
+		// exact bill set removes it first, so the check-out rules stay the subject here;
+		// `bills-window.test.ts` holds the check-in bill.
+		await c
+			.from("bills")
+			.delete()
+			.eq("contract_id", data as string);
 		return { contractId: data as string, roomId: room.data.id as string, renterId: renter.data.id as string };
+	}
+
+	/**
+	 * A bill the window of #382 refuses to generate, written straight into the table.
+	 * The check-out still has to handle it: a bill created before the window followed the
+	 * bill can sit on a period the stay never covers.
+	 */
+	async function insertBill(contractId: string, period: string, dueDate: string, amount = RENT) {
+		const { error } = await c
+			.from("bills")
+			.insert({ tenant_id: own.tenantId, contract_id: contractId, period, amount, due_date: dueDate });
+		if (error) throw new Error(`insert bill ${period}: ${error.message}`);
 	}
 
 	async function generate(contractId: string, period: string): Promise<void> {
@@ -283,8 +302,9 @@ describe.skipIf(!hasOwnTenantCreds())("check_out_contract and the bill the stay 
 		await payDue(contractId);
 
 		// This period starts on the day the renter left, so it covers no time of the
-		// stay, and the check-out runs a day later.
-		await generate(contractId, isoPeriod());
+		// stay, and the check-out runs a day later. The window refuses to generate it, so
+		// it is written straight into the table, the way an older workspace holds it.
+		await insertBill(contractId, isoPeriod(), left);
 		const leavingBill = (await billsOf(contractId)).find((b) => b.period === isoPeriod());
 		expect(leavingBill?.due_date, "the bill starts on the leaving day").toBe(left);
 		expect(leavingBill?.status).toBe("unpaid");
@@ -298,7 +318,7 @@ describe.skipIf(!hasOwnTenantCreds())("check_out_contract and the bill the stay 
 	it("keeps a settled bill that starts on the day the stay ended", async () => {
 		const left = yesterday();
 		const { contractId } = await seedContract({ startDate: startOnYesterdaysDay(), endDate: left });
-		await generate(contractId, isoPeriod());
+		await insertBill(contractId, isoPeriod(), left);
 		expect((await billsOf(contractId))[0].due_date, "the bill starts on the leaving day").toBe(left);
 		expect((await pay(contractId, RENT)).error).toBeNull();
 

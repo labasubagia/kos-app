@@ -227,6 +227,7 @@ export const id: Messages = {
 		rent: "Sewa",
 		startDate: "Tanggal mulai",
 		endDate: "Tanggal selesai",
+		endDateHelp: "Hari stay berakhir. Penyewa keluar pada hari itu, dan tagihan terakhir menutup bulan sebelumnya.",
 		contractId: "ID Kontrak",
 	},
 	locations: {

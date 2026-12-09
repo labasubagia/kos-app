@@ -10,12 +10,15 @@ export interface BillInput {
 }
 
 /**
- * A period (YYYY-MM) is billable for a contract only when it falls inside the
- * stay window: >= check-in month and <= check-out month (or open-ended).
- * Mirrors the SQL guard in generate_bills.
+ * A period (YYYY-MM) is billable for a contract when the day it falls due is inside
+ * the stay: not before the day the stay starts, and before the day it ends. The due
+ * date follows the check-in day, so a stay of one year from 02 Oct ends with twelve
+ * bills and not thirteen (#382). `endDate` is the day the renter leaves.
+ * Mirrors the SQL window in `generate_bills_in_scope`.
  */
 export function isWithinStayWindow(period: string, startDate: string, endDate: string | null): boolean {
-	return period >= startDate.slice(0, 7) && (endDate === null || period <= endDate.slice(0, 7));
+	const due = dueDateFor(period, startDate);
+	return due >= startDate && (endDate === null || due < endDate);
 }
 
 /**
