@@ -15,6 +15,8 @@ test("an ended stay stays on the dashboard and closes from its row", async ({ pa
 	const renter = uniqueName("Ended renter");
 	const closedRoom = uniqueName("Closed room");
 	const closedRenter = uniqueName("Closed renter");
+	const soonRoom = uniqueName("Soon room");
+	const soonRenter = uniqueName("Soon renter");
 
 	await test.step("seed a stay that ended last month and still holds its room", async () => {
 		const { data: today } = await c.rpc("business_today");
@@ -52,6 +54,26 @@ test("an ended stay stays on the dashboard and closes from its row", async ({ pa
 		expect(error).toBeNull();
 	});
 
+	await test.step("seed an open stay that ends inside this month", async () => {
+		const { data: today } = await c.rpc("business_today");
+		const day = Number((today as string).slice(8, 10));
+		// Three days ahead stays inside this month for every day up to the 28th; the last
+		// three days of a month borrow the next one, and the badge is 30 either way.
+		const endDate = new Date(`${today as string}T00:00:00Z`);
+		endDate.setUTCDate(endDate.getUTCDate() + 3);
+		const seeded = await seedFixtures(c, {
+			location: uniqueName("Soon loc"),
+			building: uniqueName("Soon bld"),
+			room: soonRoom,
+			renter: soonRenter,
+			rent: "700000",
+			startDate: `${shiftPeriod((today as string).slice(0, 7), -2)}-${String(day).padStart(2, "0")}`,
+			endDate: endDate.toISOString().slice(0, 10),
+		});
+		const { error } = await c.from("rooms").update({ status: "occupied" }).eq("id", seeded.roomId);
+		expect(error).toBeNull();
+	});
+
 	await test.step("the ended row is on the default month, with its reason and its action", async () => {
 		await gotoApp(page, "/dashboard");
 		const card = page.getByRole("region", { name: "Contracts" });
@@ -68,6 +90,15 @@ test("an ended stay stays on the dashboard and closes from its row", async ({ pa
 		await expect(row).toHaveCount(1);
 		await expect(row).not.toContainText("ended");
 		await expect(row.getByRole("button", { name: "Close stay" })).toHaveCount(0);
+	});
+
+	await test.step("an open stay that ends soon counts its days from today", async () => {
+		// The badge used to be measured against the last day of the selected month, so this
+		// row read `ended` although the stay still runs. It now reads the days it has left.
+		await page.reload();
+		const row = page.getByRole("region", { name: "Contracts" }).locator("li", { hasText: soonRenter });
+		await expect(row).toContainText("30d");
+		await expect(row).not.toContainText("ended");
 	});
 
 	await test.step("the row closes the stay through the shared dialog", async () => {
