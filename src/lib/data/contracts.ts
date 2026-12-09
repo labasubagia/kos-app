@@ -114,5 +114,9 @@ export const checkInContractWithRenter = (input: {
 export const extendContract = (input: { p_contract_id: string; p_new_end_date: string }) =>
 	supabase.rpc("extend_contract", input);
 
-export const checkOutContract = (input: { p_contract_id: string; p_deductions: number }) =>
-	supabase.rpc("check_out_contract", input);
+export const checkOutContract = (input: {
+	p_contract_id: string;
+	p_deductions: number;
+	/** The day the stay really ended. Null lets the RPC apply its own rule (#390). */
+	p_leaving_day?: string | null;
+}) => supabase.rpc("check_out_contract", input);

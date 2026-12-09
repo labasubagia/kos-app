@@ -15,6 +15,8 @@ export interface OverviewContract {
 	room_id: string;
 	start_date: string;
 	end_date: string | null;
+	/** The day the stay really ended. Null while it runs (#390). */
+	checked_out_on?: string | null;
 	active: boolean;
 }
 
@@ -25,15 +27,27 @@ export function periodEndDate(period: string): string {
 	return `${period}-${String(lastDay).padStart(2, "0")}`;
 }
 
-/** A contract counts for a month when it covers at least one day of it. */
-export function contractCoversPeriod(c: { start_date: string; end_date: string | null }, period: string): boolean {
-	return c.start_date <= periodEndDate(period) && (c.end_date === null || c.end_date >= `${period}-01`);
+/**
+ * The last day the stay really covers: the recorded close, else the plan (#390).
+ * A stay closed before its planned end date therefore stops counting in the month
+ * it left, and the plan stays readable on the row.
+ */
+export function effectiveEndDate(c: { end_date: string | null; checked_out_on?: string | null }): string | null {
+	return c.checked_out_on ?? c.end_date;
 }
 
-export function contractsForPeriod<T extends { start_date: string; end_date: string | null }>(
-	contracts: T[],
+/** A contract counts for a month when it covers at least one day of it. */
+export function contractCoversPeriod(
+	c: { start_date: string; end_date: string | null; checked_out_on?: string | null },
 	period: string,
-): T[] {
+): boolean {
+	const end = effectiveEndDate(c);
+	return c.start_date <= periodEndDate(period) && (end === null || end >= `${period}-01`);
+}
+
+export function contractsForPeriod<
+	T extends { start_date: string; end_date: string | null; checked_out_on?: string | null },
+>(contracts: T[], period: string): T[] {
 	return contracts.filter((c) => contractCoversPeriod(c, period));
 }
 

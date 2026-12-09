@@ -132,7 +132,12 @@ The refund must be ≥ 0. If it is negative, the renter covers the remainder.
 **The check-out removes such a bill when it carries no money.** A settled bill stays in the list with its receipt. A bill with an open balance stops the check-out and names the period, because that balance could never be paid after the contract closes.
 
 **A stay cannot end on the day it starts.** A zero-night stay is not a stay, so `check_out_contract` refuses it with that sentence. `contracts` keeps `check (end_date > start_date)` as the last line of defence.
-The check-out date is stamped with `business_today()`, the same clock that the arrears and the refund use.
+
+**The plan and the day the stay ended are two columns.** `end_date` holds the plan: the check-in and `extend_contract` write it. `checked_out_on` holds the day the stay really ended, and only the check-out writes it. The check-out never edits `end_date`, so a closed row states both dates.
+
+The day in `checked_out_on` is the day the stay ended, not the day the owner pressed the button. The check-out dialog asks for it, holds `business_today()` as its value, and offers the plan instead when the plan has passed. The function refuses a day before the start, a day on the start, and a day after today.
+
+**Readers of the stay window use the recorded day first.** The occupancy of a month, the contracts of a month and the arrears of a month read `coalesce(checked_out_on, end_date)`. A stay that closed before its plan therefore stops counting in the month after it left, while the plan stays readable on the row.
 
 **Extending only moves an end date forward.** `extend_contract` refuses a date that is not after the stay's start. A same-day or earlier date gives the same sentence as check-out.
 When an end date already exists, it also refuses one that is not after the current end.

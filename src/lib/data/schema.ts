@@ -141,6 +141,8 @@ export interface ContractRow {
 	grace_days: number;
 	late_fee_per_period: number;
 	active: boolean;
+	/** The day the stay really ended. Null while it runs (#390). */
+	checked_out_on: string | null;
 }
 export interface ContractInsert {
 	id?: string;

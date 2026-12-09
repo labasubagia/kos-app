@@ -19,4 +19,6 @@ export const listOpenBills = (upToPeriod?: string) => {
 // Every contract with its stay window, so occupancy/contracts can be evaluated
 // for a past or future month instead of only the live state.
 export const listContractsForOverview = () =>
-	supabase.from("contracts").select("id, room_id, start_date, end_date, active, rooms(name), renters(name)");
+	supabase
+		.from("contracts")
+		.select("id, room_id, start_date, end_date, checked_out_on, active, rooms(name), renters(name)");

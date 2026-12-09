@@ -4,6 +4,7 @@ import {
 	balanceAfter,
 	contractCoversPeriod,
 	contractsForPeriod,
+	effectiveEndDate,
 	expiryFlag,
 	expiryWeight,
 	occupiedRoomIds,
@@ -48,6 +49,52 @@ describe("contractCoversPeriod", () => {
 	it("counts boundaries: check-in on the last day and check-out on the first", () => {
 		expect(contractCoversPeriod({ start_date: "2026-05-31", end_date: null }, period)).toBe(true);
 		expect(contractCoversPeriod({ start_date: "2025-01-01", end_date: "2026-05-01" }, period)).toBe(true);
+	});
+});
+
+describe("effectiveEndDate", () => {
+	it("uses the plan while the stay runs", () => {
+		expect(effectiveEndDate({ end_date: "2027-01-28", checked_out_on: null })).toBe("2027-01-28");
+		expect(effectiveEndDate({ end_date: null })).toBeNull();
+	});
+	it("uses the recorded close after it, whatever the plan says", () => {
+		expect(effectiveEndDate({ end_date: "2027-01-28", checked_out_on: "2026-12-09" })).toBe("2026-12-09");
+		expect(effectiveEndDate({ end_date: null, checked_out_on: "2026-12-09" })).toBe("2026-12-09");
+	});
+	it("keeps a close after the plan, because that stay ran long", () => {
+		expect(effectiveEndDate({ end_date: "2026-11-09", checked_out_on: "2026-11-20" })).toBe("2026-11-20");
+	});
+});
+
+describe("contractCoversPeriod with a recorded close (#390)", () => {
+	const contract = { start_date: "2026-10-11", end_date: "2027-01-28", checked_out_on: "2026-12-09" };
+	it("counts the month the renter left", () => {
+		expect(contractCoversPeriod(contract, "2026-12")).toBe(true);
+	});
+	it("does not count a month after the close, although the plan reaches it", () => {
+		expect(contractCoversPeriod(contract, "2027-01")).toBe(false);
+		expect(contractCoversPeriod(contract, "2027-02")).toBe(false);
+	});
+	it("still counts a month before the start as empty", () => {
+		expect(contractCoversPeriod(contract, "2026-09")).toBe(false);
+	});
+	it("filters a list through the same rule", () => {
+		const rows = [contract, { start_date: "2026-01-01", end_date: null, checked_out_on: null }];
+		expect(contractsForPeriod(rows, "2027-01")).toHaveLength(1);
+	});
+	it("counts the room once when a new contract follows the closed one", () => {
+		const rows = [
+			{ room_id: "r1", start_date: "2026-10-11", end_date: "2027-01-28", checked_out_on: "2026-12-09", active: false },
+			{ room_id: "r1", start_date: "2026-12-20", end_date: null, checked_out_on: null, active: true },
+		];
+		expect(occupiedRoomIds(rows, "2027-01")).toEqual(["r1"]);
+		expect(occupiedRoomIds(rows, "2027-03")).toEqual(["r1"]);
+	});
+	it("drops the room in a month the closed stay alone covered", () => {
+		const rows = [
+			{ room_id: "r1", start_date: "2026-10-11", end_date: "2027-01-28", checked_out_on: "2026-12-09", active: false },
+		];
+		expect(occupiedRoomIds(rows, "2027-01")).toEqual([]);
 	});
 });
 
