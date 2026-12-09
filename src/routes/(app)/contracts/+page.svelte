@@ -481,7 +481,7 @@
 	function startCheckout(c: Contract) {
 		checkoutTarget = c;
 		coDeductions = null;
-		coLeaving = defaultLeavingDay(c.end_date, $businessToday ?? c.start_date);
+		coLeaving = defaultLeavingDay(c.end_date, $businessToday ?? "");
 		openCheckout = true;
 	}
 

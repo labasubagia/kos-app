@@ -133,7 +133,7 @@ The refund must be ≥ 0. If it is negative, the renter covers the remainder.
 
 **A stay cannot end on the day it starts.** A zero-night stay is not a stay, so `check_out_contract` refuses it with that sentence. `contracts` keeps `check (end_date > start_date)` as the last line of defence.
 
-**The plan and the day the stay ended are two columns.** `end_date` holds the plan: the check-in and `extend_contract` write it. `checked_out_on` holds the day the stay really ended, and only the check-out writes it. The check-out never edits `end_date`, so a closed row states both dates.
+**The plan and the day the stay ended are two columns.** `end_date` holds the plan: the check-in and `extend_contract` write it. `checked_out_on` holds the day the stay really ended, and only the check-out writes it. The check-out does not move an existing `end_date`; it only fills the end date of a stay that had none. A closed row therefore states both dates: the plan, and the day it ended.
 
 The day in `checked_out_on` is the day the stay ended, not the day the owner pressed the button. The check-out dialog asks for it, holds `business_today()` as its value, and offers the plan instead when the plan has passed. The function refuses a day before the start, a day on the start, and a day after today.
 

@@ -164,8 +164,9 @@ begin
 
   v_refund := greatest(0, v_deposit - v_arrears - p_deductions);
 
-  -- `end_date` keeps the plan (#390): the row now states both what the owner agreed
-  -- and what happened. The room is free from the day after `checked_out_on`.
+  -- `end_date` keeps the plan (#390): the row states both what the owner agreed and
+  -- what happened. The one write left is the stay that had no plan, so its column is
+  -- not null after the close. The room is free from the day after `checked_out_on`.
   update public.contracts
      set active = false,
          checked_out_on = v_leaving,
