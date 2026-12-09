@@ -197,8 +197,8 @@ select 'd0000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-00000000
        'C-' || (100 + i), 'regular', 1, 800000, 'available'
   from generate_series(1, 8) i;
 
--- One room more than the building holds stays: the corrected check-in day of section 9b
--- needs a room of its own, and case B6 needs one room left free.
+-- This run holds one room more than the stays fill: case S37 needs a room of its own in
+-- section 9b, and case B6 needs one room left free.
 insert into public.rooms (tenant_id, building_id, name, type, capacity, monthly_rent, status)
 select 'd0000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-000000000004',
        'D-' || (100 + i), 'regular', 1, 650000 + (i - 1) * 25000, 'available'
@@ -370,8 +370,8 @@ insert into seed_plan (room, mode, arg_period, delay_days) values
 	('F-105', 'leave',  null, 0),
 	('F-106', 'full',   null, 0),
 	('F-107', 'full',   null, 0),
-	-- Nothing is paid, so the corrected check-in day in section 9b passes every guard.
-	('D-103', 'stop',   pg_temp.period(-6), 0);
+	-- Nothing is paid, so the corrected check-in day of section 9b passes every guard.
+	('D-105', 'stop',   pg_temp.period(-6), 0);
 
 -- -------------------------------------------------------------- 9. billing ---
 -- The periods run in order, and each one is generated and then paid. The late fee

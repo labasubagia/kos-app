@@ -497,7 +497,7 @@
 		void (async () => {
 			shiftBusy = true;
 			const { error } = await shiftContract({
-				p_contract_id: shiftTarget!.id,
+				p_contract_id: shiftTarget.id,
 				p_new_start: shiftStart,
 			});
 			shiftBusy = false;
