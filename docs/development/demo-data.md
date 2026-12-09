@@ -91,6 +91,7 @@ This list gives the shape, and the reason for the shape:
 | Timeline | a room held past its plan: the bar reaches today and is labelled `Past end date`, and the row is not `Vacant now` | `S26`, `S31` |
 | Bills | a stay past its plan: the bills stop at the month before the leaving day, so the last month of the stay is not billed | `S26` |
 | Bills | a renter checked in this month: the first bill exists without pressing `Generate bills` | `S24`, `S25` |
+| Bills | a stay of one year from a mid-month check-in: twelve bills, all paid, and no bill for the month the stay ends in | `S36` |
 | Timeline | the same, when the plan ended before the visible window: the bar still covers the window up to today | `S32` |
 | Dashboard | a month after a stay was closed early: the room reads free, although the planned end date reaches that month | `S27` |
 | Contracts | the row of a closed stay: the planned end date, and the day it ended under it | `S29` |
