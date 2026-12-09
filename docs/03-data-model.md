@@ -220,6 +220,9 @@ Each RPC is `security definer`, `set search_path = public`, and granted to `auth
 
 Four RPCs write it: `check_out_contract` (`checked_out`, and `deduction` when the owner withholds something), `delete_bill`, `delete_expense`, and nothing else. `delete_bill` refuses a bill that holds a payment and names the amount, so the log holds one line per deleted bill and never a line for money that already moved.
 
+### The check-in bill
+`check_in_contract` writes the bill of the month it starts in, through `generate_bills_in_scope`, so the first month exists the moment the stay does (#382). `(contract_id, period)` makes the call idempotent, so the sweep and *Generate bills* add nothing for that month.
+
 ### Cancelling a booking
 `cancel_booking(p_contract_id)` (`20260101000045`) removes a contract whose stay has not started, with its bills. It is `security definer`, sets `search_path = public`, and checks `public.is_member` on the contract's tenant.
 It refuses a contract that is already closed, a stay whose start date has arrived, and a bill that holds a payment, naming that bill's period. It writes no room state: `v_rooms_list` derives the room from the active contracts, so the delete frees the room.
@@ -232,6 +235,6 @@ The UI uses two explicit tenant-scoped entry points. Both are `security definer`
 - `generate_bills_for_contract(p_period, p_contract_id)` — one contract; derives the tenant from the contract.
 - `generate_bills_for_tenant(p_period, p_tenant_id default null)` — the named tenant when supplied (still checked with `is_member`), otherwise every tenant the caller belongs to. The Bills page passes the active workspace id from `20260101000024_bulk_bill_active_tenant.sql`.
 
-Both delegate to a private `generate_bills_in_scope` helper that holds the due-date and late-fee rules, so the calculation stays single-source.
+Both delegate to a private `generate_bills_in_scope` helper that holds the due-date and late-fee rules, so the calculation stays single-source. The helper also holds the stay window (#382): a period is billable when `due_date_for(period, start_date)` is not before `start_date` and is before `end_date`. The window reads the due date, never the calendar month, so a stay of one year from a mid-month check-in carries twelve bills.
 The helper has no EXECUTE grant for `anon`/`authenticated`/`PUBLIC`, and it refuses an unscoped call while a JWT is present. The "every tenant" loop is therefore reachable only from the scheduler.
 `schema_guard_report()` lists `generate_bills` with the internal functions, so a returning grant fails the guard check.

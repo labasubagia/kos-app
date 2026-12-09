@@ -111,6 +111,11 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 		const contractId = contract as string;
 		created.push({ kind: "contracts", id: contractId });
 
+		// The check-in writes the bill of its own month (#382). This flow is about one bill,
+		// one exact payment and one refused overpayment, so the fixture starts from no bill.
+		const { error: dropCheckInBill } = await c.from("bills").delete().eq("contract_id", contractId);
+		expect(dropCheckInBill).toBeNull();
+
 		// due_day is derived from the check-in day and cannot be written.
 		const { data: contractRow } = await c.from("contracts").select("due_day, start_date").eq("id", contractId).single();
 		expect(contractRow?.start_date).toBe(startDate);

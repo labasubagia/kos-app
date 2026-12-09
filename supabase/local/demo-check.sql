@@ -252,16 +252,15 @@ begin
 		 where r.name = 'Bambang Sutejo' and r.phone = '0812-1000-0031'
 		   and c.active
 		   and c.end_date < public.business_today()
-		   and exists (
-			   select 1 from public.bills b
-				where b.contract_id = c.id and b.period = to_char(c.end_date, 'YYYY-MM'))
+		   and exists (select 1 from public.bills b where b.contract_id = c.id)
 		   and not exists (
 			   select 1 from public.bills b
-				where b.contract_id = c.id and b.period > to_char(c.end_date, 'YYYY-MM'))
+				where b.contract_id = c.id
+				  and b.period >= to_char(c.end_date, 'YYYY-MM'))
 		   and exists (
 			   select 1 from public.v_rooms_list rm where rm.id = c.room_id and rm.status = 'occupied')
 	) then
-		raise exception 'case S26: the stay that passed its end date is not open with its end month billed';
+		raise exception 'case S26: the stay that passed its end date is not open with its last month billed';
 	end if;
 	-- A stay that was closed before its planned end month. The row keeps the later end
 	-- date, and the month it never reached carries no bill.
@@ -376,6 +375,21 @@ begin
 		   and e.note like '%deposit 775000.00%deduction 200000%'
 	) then
 		raise exception 'case S29: no settlement line for the refund and the numbers behind it';
+	end if;
+	-- A stay of one year from a mid-month check-in. Twelve bills, all paid, the last one for
+	-- the month before the leaving day, and no bill for the month the stay ends in. Case S36.
+	if not exists (
+		select 1 from public.contracts c join public.renters r on r.id = c.renter_id
+		 where r.name = 'Ayu Lestari' and r.phone = '0812-1000-0038'
+		   and c.active
+		   and (select count(*) from public.bills b where b.contract_id = c.id) = 12
+		   and not exists (
+			   select 1 from public.bills b
+				where b.contract_id = c.id and b.period >= to_char(c.end_date, 'YYYY-MM'))
+		   and not exists (
+			   select 1 from public.bills b where b.contract_id = c.id and b.status <> 'paid')
+	) then
+		raise exception 'case S36: no one-year stay from a mid-month check-in with twelve paid bills';
 	end if;
 	-- Every check-out the RPC performed leaves one settlement line. The five stays that
 	-- closed before the log existed leave none, which the dataset documents. Case S35.

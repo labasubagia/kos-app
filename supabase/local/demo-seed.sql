@@ -210,7 +210,7 @@ select 'd0000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-00000000
 insert into public.rooms (tenant_id, building_id, name, type, capacity, monthly_rent, status)
 select 'd0000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-000000000006',
        'F-' || (100 + i), 'regular', 1, 750000, 'available'
-  from generate_series(1, 8) i;
+  from generate_series(1, 9) i;
 
 -- A VIP room: a different type, room for two, and the highest rent on the list.
 update public.rooms set type = 'vip', capacity = 2, monthly_rent = 1500000 where name = 'C-105';
@@ -257,7 +257,8 @@ insert into public.renters (tenant_id, name, phone, email, nik, notes) values
 	('d0000000-0000-4000-8000-000000000001', 'Hasan Basri',      '0812-1000-0034', 'hasan.basri@example.com',      '3273010101010034', 'Contract ended a month ago, closed today'),
 	('d0000000-0000-4000-8000-000000000001', 'Firman Nugroho',   '0812-1000-0035', 'firman.nugroho@example.com',   '3273010101010035', 'Contract ended, owes rent, still in the room'),
 	('d0000000-0000-4000-8000-000000000001', 'Bagas Prasetya',   '0812-1000-0036', 'bagas.prasetya@example.com',   '3273010101010036', 'Contract ended months ago, still in the room'),
-	('d0000000-0000-4000-8000-000000000001', 'Siti Aminah',      '0812-1000-0037', 'siti.aminah@example.com',      '3273010101010037', 'Booking ahead, first bill paid');
+	('d0000000-0000-4000-8000-000000000001', 'Siti Aminah',      '0812-1000-0037', 'siti.aminah@example.com',      '3273010101010037', 'Booking ahead, first bill paid'),
+	('d0000000-0000-4000-8000-000000000001', 'Ayu Lestari',      '0812-1000-0038', 'ayu.lestari@example.com',      '3273010101010038', 'A year from a mid-month check-in');
 
 -- ------------------------------------------------------------ 7. check-ins ---
 -- A check-in starts a few days before or after today's day of the month, and its
@@ -306,8 +307,8 @@ select pg_temp.check_in('Sari Wulandari',   '0812-1000-0029', 'Gedung F', 'F-104
 select pg_temp.check_in('Wulan Sari',       '0812-1000-0030', 'Gedung F', 'F-105',
 	pg_temp.day_back(pg_temp.yesterday_day()), public.business_today() - 1);
 -- A bounded stay whose end date passed and nobody closed it. The dashboard flags it
--- as ended, the room stays occupied, and the end month carries a bill because the
--- window includes it. Case S26.
+-- as ended, the room stays occupied, and the bills stop at the month before the leaving
+-- day: the period that falls due on that day covers no time of the stay. Case S26.
 select pg_temp.check_in('Bambang Sutejo',   '0812-1000-0031', 'Gedung F', 'F-106',
 	pg_temp.day_of(-5, 9), pg_temp.day_of(-1, 9));
 -- A stay that is closed before its planned end date, so the row keeps a future end
@@ -626,6 +627,34 @@ begin
 	  from public.bills where contract_id = v_id order by period limit 1;
 	perform public.record_payment(v_id, v_amount, 'transfer', public.business_today(),
 		'Paid ahead of the move-in');
+end $$;
+
+-- A stay of one year from a mid-month check-in, still running, with every bill paid on
+-- its due date. The bills stop at the month before the leaving day, so the year carries
+-- twelve of them and not thirteen (#382). The renter reads as a good payer with a year of
+-- history, and the last month of the stay is not charged. Case S36.
+do $$
+declare
+	v_id uuid;
+	v_start date := ((public.business_today() - interval '12 months')::date + 6);
+	v_end date := (v_start + interval '12 months')::date;
+	v_period text;
+	v_amount numeric;
+begin
+	v_id := pg_temp.check_in('Ayu Lestari', '0812-1000-0038', 'Gedung F', 'F-109', v_start, v_end);
+
+	for v_period in
+		select to_char(m, 'YYYY-MM')
+		  from generate_series(date_trunc('month', v_start), date_trunc('month', v_end), interval '1 month') m
+		 where public.due_date_for(to_char(m, 'YYYY-MM'), v_start) >= v_start
+		   and public.due_date_for(to_char(m, 'YYYY-MM'), v_start) < v_end
+		 order by 1
+	loop
+		perform public.generate_bills_for_contract(p_contract_id => v_id, p_period => v_period);
+		select amount into v_amount from public.bills where contract_id = v_id and period = v_period;
+		perform public.record_payment(v_id, v_amount, 'transfer',
+			public.due_date_for(v_period, v_start), 'A year of rent, paid on time');
+	end loop;
 end $$;
 
 -- ------------------------------------------------------------- 11. expenses ---

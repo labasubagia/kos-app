@@ -224,6 +224,7 @@ export const en = {
 		rent: "Rent",
 		startDate: "Start date",
 		endDate: "End date",
+		endDateHelp: "The day the stay ends. The renter leaves that day, and the last bill covers the month before it.",
 		contractId: "Contract ID",
 	},
 	locations: {

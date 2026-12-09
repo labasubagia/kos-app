@@ -170,8 +170,18 @@ describe.skipIf(!hasOwnTenantCreds())("cancel_booking", () => {
 		});
 		expect(payError).toBeNull();
 
+		// The payment lands on the oldest bill of the booking, which is the bill the check-in
+		// wrote for its own month (#382), and the refusal names that period.
+		const { data: paidRow } = await c
+			.from("bills")
+			.select("period")
+			.eq("contract_id", contractId)
+			.neq("status", "unpaid")
+			.order("period")
+			.limit(1)
+			.maybeSingle();
 		const { error } = await c.rpc("cancel_booking", { p_contract_id: contractId });
-		expect(error?.message).toContain(period);
+		expect(error?.message).toContain(paidRow?.period ?? period);
 		expect(error?.message).toContain("the cancel would remove that money");
 
 		const kept = await c.from("contracts").select("id").eq("id", contractId).maybeSingle();

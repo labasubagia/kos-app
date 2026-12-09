@@ -82,6 +82,12 @@ describe.skipIf(!hasOwnTenantCreds())("check_out_contract and the day the stay e
 			p_late_fee_per_period: 0,
 		});
 		if (error) throw new Error(`check_in_contract: ${error.message}`);
+		// The check-in writes the bill of its own month (#382). This file is about the day
+		// the stay ended, so the fixture starts from no bill.
+		await c
+			.from("bills")
+			.delete()
+			.eq("contract_id", data as string);
 		return { contractId: data as string, roomId: room.data.id as string };
 	}
 

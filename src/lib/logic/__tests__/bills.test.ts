@@ -100,6 +100,29 @@ describe("isWithinStayWindow", () => {
 		expect(isWithinStayWindow("2026-11", "2026-11-01", null)).toBe(true);
 		expect(isWithinStayWindow("2026-11", "2026-12-01", null)).toBe(false);
 	});
+	// The window follows the bill, not the calendar: a stay of one year from a
+	// mid-month check-in pays twelve months, not thirteen (#382).
+	it("stops at the month whose due date has reached the leaving day", () => {
+		expect(isWithinStayWindow("2027-09", "2026-10-02", "2027-10-02")).toBe(true);
+		expect(isWithinStayWindow("2027-10", "2026-10-02", "2027-10-02")).toBe(false);
+	});
+	it("stops one day before the anniversary too", () => {
+		expect(isWithinStayWindow("2027-09", "2026-10-02", "2027-10-01")).toBe(true);
+		expect(isWithinStayWindow("2027-10", "2026-10-02", "2027-10-01")).toBe(false);
+	});
+	it("counts one month for a short stay that crosses a boundary", () => {
+		// The November bill falls due on 30 Nov, after the renter left on 2 Nov, so three
+		// nights cost one month and not two.
+		expect(isWithinStayWindow("2026-10", "2026-10-30", "2026-11-02")).toBe(true);
+		expect(isWithinStayWindow("2026-11", "2026-10-30", "2026-11-02")).toBe(false);
+		expect(isWithinStayWindow("2026-12", "2026-10-30", "2026-11-02")).toBe(false);
+	});
+	it("keeps a check-in on the 31st inside its own month", () => {
+		// The due date clamps to 30 April, which is still after the start.
+		expect(isWithinStayWindow("2027-04", "2027-03-31", null)).toBe(true);
+		// ... and clamps to 28 February, which is still before a March leaving day.
+		expect(isWithinStayWindow("2027-02", "2027-01-31", "2027-03-01")).toBe(true);
+	});
 });
 
 describe("payment sums", () => {

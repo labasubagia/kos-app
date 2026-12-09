@@ -78,6 +78,13 @@ describe.skipIf(!hasOwnTenantCreds())("money_events", () => {
 			p_late_fee_per_period: 0,
 		});
 		if (error) throw new Error(`check_in_contract: ${error.message}`);
+		// The check-in writes the bill of its own month (#382). This file is about the
+		// money that moves, so the fixture starts from no bill; the check-in bill has its
+		// case in `generate-bills-rules.test.ts`.
+		await c
+			.from("bills")
+			.delete()
+			.eq("contract_id", data as string);
 		return {
 			contractId: data as string,
 			roomId: room.data.id as string,
