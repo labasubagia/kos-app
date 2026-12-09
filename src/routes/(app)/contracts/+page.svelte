@@ -41,14 +41,14 @@
 	import RowActionsSkeleton from "$lib/components/app/row-actions-skeleton.svelte";
 	import { CalendarPlus, CalendarRange, Check, Info, LogOut, Pencil, SlidersHorizontal } from "@lucide/svelte";
 
-	type Building = { name: string; locations: { name: string } };
 	type Room = {
 		id: string;
 		name: string;
 		status: string;
 		monthly_rent: number;
 		building_id: string;
-		buildings: Building | null;
+		building_name: string;
+		location_name: string;
 	};
 	type Renter = { id: string; name: string };
 	type Placement = {
@@ -316,26 +316,20 @@
 
 	// Placement pickers narrow top-down: location -> building -> room. Leaving a
 	// level empty keeps every option of the level below it.
-	const ciLocations = $derived(
-		Array.from(new Set(rooms.map((r) => r.buildings?.locations?.name).filter(Boolean))) as string[],
-	);
+	const ciLocations = $derived(Array.from(new Set(rooms.map((r) => r.location_name).filter(Boolean))) as string[]);
 	// Keyed by id: two buildings in different locations may share a name.
 	const ciBuildings = $derived(
 		Array.from(
 			new Map(
 				rooms
-					.filter((r) => r.buildings && (!ciLocation || r.buildings.locations?.name === ciLocation))
-					.map((r) => [
-						r.building_id,
-						{ id: r.building_id, name: r.buildings!.name, location: r.buildings!.locations?.name ?? "" },
-					]),
+					.filter((r) => r.building_name && (!ciLocation || r.location_name === ciLocation))
+					.map((r) => [r.building_id, { id: r.building_id, name: r.building_name, location: r.location_name ?? "" }]),
 			).values(),
 		).toSorted((a, b) => a.name.localeCompare(b.name)),
 	);
 	const ciRooms = $derived(
 		rooms.filter(
-			(r) =>
-				(!ciLocation || r.buildings?.locations?.name === ciLocation) && (!ciBuilding || r.building_id === ciBuilding),
+			(r) => (!ciLocation || r.location_name === ciLocation) && (!ciBuilding || r.building_id === ciBuilding),
 		),
 	);
 
@@ -836,7 +830,7 @@
 						items={ciRooms.map((r) => ({
 							value: r.id,
 							label: r.name,
-							hint: [r.buildings?.name, r.buildings?.locations?.name].filter(Boolean).join(" · "),
+							hint: [r.building_name, r.location_name].filter(Boolean).join(" · "),
 						}))}
 						placeholder={$t("contracts.selectAvailableRoom")}
 						searchPlaceholder={$t("contracts.searchRooms")}

@@ -134,7 +134,7 @@ describe.skipIf(!hasOwnTenantCreds())("check_out_contract and the day the stay e
 		expect(state.checked_out_on, "the day the stay ended is written down").toBe(isoDate());
 		expect(state.end_date, "the plan is not overwritten").toBe(plannedEnd);
 
-		const { data: room } = await c.from("rooms").select("status").eq("id", roomId).single();
+		const { data: room } = await c.from("v_rooms_list").select("status").eq("id", roomId).single();
 		expect(room?.status).toBe("available");
 	}, 60_000);
 
@@ -220,7 +220,7 @@ describe.skipIf(!hasOwnTenantCreds())("check_out_contract and the day the stay e
 		const state = await contractState(contractId);
 		expect(state.active, "the contract stays open").toBe(true);
 		expect(state.checked_out_on, "nothing is stamped").toBeNull();
-		const { data: room } = await c.from("rooms").select("status").eq("id", roomId).single();
+		const { data: room } = await c.from("v_rooms_list").select("status").eq("id", roomId).single();
 		expect(room?.status, "the room stays occupied").toBe("occupied");
 	}, 60_000);
 

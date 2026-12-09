@@ -44,10 +44,10 @@ This list gives the shape, and the reason for the shape:
 
 - one workspace with more than one location, so a property is not the same thing as a tenant
 - a building with a numbered room run, and a room name that repeats in another building
-- a room in each status: available, reserved, occupied and maintenance
+- a room in each state: available, upcoming, occupied and maintenance
 - an open-ended stay, a bounded stay and a stay that lasted one month
 - a renter who moved to another room, so one renter holds two contracts and the timeline draws two bars
-- a stay booked ahead, so the room reads as reserved and the timeline draws an upcoming bar
+- a stay booked ahead, so the room reads as upcoming and the timeline draws an upcoming bar
 - a renter without a contract, for the empty state
 - two renters with the same name and a different phone
 - an email and a NIK on most renters, and a few rows with neither, for the optional columns

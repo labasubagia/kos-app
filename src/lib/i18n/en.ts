@@ -163,7 +163,7 @@ export const en = {
 	status: {
 		bill: { unpaid: "Unpaid", partial: "Partial", paid: "Paid" },
 		due: { paid: "paid", upcoming: "not due yet", incoming: "incoming", arrears: "arrears" },
-		room: { available: "available", reserved: "reserved", occupied: "occupied", maintenance: "maintenance" },
+		room: { available: "available", upcoming: "upcoming", occupied: "occupied", maintenance: "maintenance" },
 		contract: { active: "Active", closed: "Closed" },
 		method: { cash: "Cash", transfer: "Transfer" },
 		expense: { water: "Water", electricity: "Electricity", maintenance: "Maintenance", other: "Other" },
@@ -368,7 +368,11 @@ export const en = {
 		buildingLabel: "Building *",
 		selectBuilding: "Select building",
 		typeLabel: "Type *",
-		statusLabel: "Status *",
+		statusLabel: "Service state *",
+		serviceInService: "In service",
+		serviceOutOfService: "Out of service",
+		occupancyNote:
+			"Occupancy comes from the contracts: a stay that runs reads Occupied, a stay booked ahead reads Upcoming.",
 		capacityLabel: "Capacity *",
 		rentLabel: "Monthly rent (IDR)",
 		saveLabel: "Save changes",

@@ -85,7 +85,7 @@ describe("i18n catalogs", () => {
 			"status.bill.partial",
 			"status.bill.paid",
 			"status.room.available",
-			"status.room.reserved",
+			"status.room.upcoming",
 			"status.room.occupied",
 			"status.room.maintenance",
 			"status.roomType.regular",

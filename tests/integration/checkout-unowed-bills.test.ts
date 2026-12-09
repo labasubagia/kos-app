@@ -183,7 +183,7 @@ describe.skipIf(!hasOwnTenantCreds())("check_out_contract and the bill the stay 
 		if (error) throw error;
 		expect(contract?.active, "the contract stays open").toBe(true);
 		expect(contract?.end_date, "the end date stays empty").toBeNull();
-		const { data: room } = await c.from("rooms").select("status").eq("id", roomId).single();
+		const { data: room } = await c.from("v_rooms_list").select("status").eq("id", roomId).single();
 		expect(room?.status, "the room stays occupied").toBe("occupied");
 	}
 
@@ -218,7 +218,7 @@ describe.skipIf(!hasOwnTenantCreds())("check_out_contract and the bill the stay 
 		expect(after.length, "no other bill is touched").toBe(before.length - 1);
 		expect(await paymentsOf(contractId), "the payments of the bills that stay are intact").toEqual(paymentsBefore);
 
-		const { data: room } = await c.from("rooms").select("status").eq("id", roomId).single();
+		const { data: room } = await c.from("v_rooms_list").select("status").eq("id", roomId).single();
 		expect(room?.status, "the room is free again").toBe("available");
 		const { data: closed } = await c.from("contracts").select("active, end_date").eq("id", contractId).single();
 		expect(closed?.active).toBe(false);

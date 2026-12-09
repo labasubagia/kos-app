@@ -44,11 +44,22 @@ Invariant 6 is the rule. This section gives the reasoning, what enforces it, and
 - It reports partial results by name when a later insert is rejected, because the run is N inserts and not one transaction.
 
 ## Room status
+
+The state of a room is derived from its contract. The owner decides one thing only: whether the room is in service.
+
 ```
-Available → Reserved → Occupied → Available
-Available → Maintenance → Available
+maintenance                     the owner put the room out of service
+available   no active contract   the check-in can take it
+upcoming    active contract, stay not started   booked, its first bill exists
+occupied    active contract, stay started       a renter lives here
 ```
-Transitions happen only through contracts (Occupied) or an admin action (Available/Maintenance).
+
+- `rooms.status` holds the service state: `available` (in service) or `maintenance` (out of service). A check constraint refuses the other two values, so nothing can write occupancy by hand.
+- `v_rooms_list` derives the other three from the active contract, and every page reads that view: the Rooms list and its filter, the check-in room picker, the location and building occupancy counts, the dashboard and the timeline.
+- `upcoming` replaced `reserved`: a booking is not a property of the room, it is a contract whose stay has not started.
+- The check-in refuses a room for two reasons, and it names which: the room is out of service, or a stay already holds it.
+
+A room therefore cannot disagree with its contract: closing the stay frees the room, and no write is left to forget.
 
 **A stay that passes its end date keeps the room.** The contract is open, so the renter is in the room and a new check-in is refused. Every page that reports the room must say that:
 

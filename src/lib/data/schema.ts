@@ -18,7 +18,7 @@
 // ---- enums -------------------------------------------------------------------
 export type RoleType = "owner" | "admin";
 export type RoomType = "regular" | "vip";
-export type RoomStatus = "available" | "reserved" | "occupied" | "maintenance";
+export type RoomStatus = "available" | "upcoming" | "occupied" | "maintenance";
 export type BillStatus = "unpaid" | "partial" | "paid";
 export type PaymentMethod = "cash" | "transfer";
 export type ExpenseCategory = "water" | "electricity" | "maintenance" | "other";

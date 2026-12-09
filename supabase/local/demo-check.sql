@@ -17,8 +17,8 @@ begin
 	if (select count(*) from public.memberships where role = 'admin') < 1 then
 		raise exception 'case A2: the tenant has no admin';
 	end if;
-	if (select count(distinct status) from public.rooms) < 4 then
-		raise exception 'case B6: a room status is missing (available, reserved, occupied, maintenance)';
+	if (select count(distinct status) from public.v_rooms_list) < 4 then
+		raise exception 'case B6: a room state is missing (available, upcoming, occupied, maintenance)';
 	end if;
 	if (select count(distinct location_id) from public.buildings) < 2 then
 		raise exception 'case B1: the tenant owns one location only';
@@ -39,11 +39,25 @@ begin
 	if exists (select 1 from public.contracts where due_day <> extract(day from start_date)::int) then
 		raise exception 'case C1: due_day is not derived from start_date';
 	end if;
+	-- The room state is derived from the contract (#396), so this can only fail if the
+	-- view stops reading the contract: a started stay must read `occupied`, a later one
+	-- `upcoming`, and a room with no active stay must not read either.
 	if exists (
-		select 1 from public.contracts c join public.rooms r on r.id = c.room_id
-		 where c.active and r.status not in ('occupied', 'reserved')
+		select 1 from public.contracts c join public.v_rooms_list r on r.id = c.room_id
+		 where c.active
+		   and (
+			   (c.start_date <= public.business_today() and r.status <> 'occupied')
+			   or (c.start_date > public.business_today() and r.status <> 'upcoming')
+		   )
 	) then
-		raise exception 'case C9: an active contract sits on a room that is not occupied or reserved';
+		raise exception 'case C9: a room state does not follow its active contract';
+	end if;
+	if exists (
+		select 1 from public.v_rooms_list r
+		 where r.status in ('occupied', 'upcoming')
+		   and not exists (select 1 from public.contracts c where c.room_id = r.id and c.active)
+	) then
+		raise exception 'case C9: a room reads occupied or upcoming with no active contract';
 	end if;
 	if not exists (select 1 from public.renters r
 	                where not exists (select 1 from public.contracts c where c.renter_id = r.id)) then
@@ -245,7 +259,7 @@ begin
 			   select 1 from public.bills b
 				where b.contract_id = c.id and b.period > to_char(c.end_date, 'YYYY-MM'))
 		   and exists (
-			   select 1 from public.rooms rm where rm.id = c.room_id and rm.status = 'occupied')
+			   select 1 from public.v_rooms_list rm where rm.id = c.room_id and rm.status = 'occupied')
 	) then
 		raise exception 'case S26: the stay that passed its end date is not open with its end month billed';
 	end if;
@@ -310,7 +324,7 @@ begin
 		   and c.active
 		   and c.end_date < public.business_today()
 		   and exists (select 1 from public.bills b where b.contract_id = c.id and b.status <> 'paid')
-		   and exists (select 1 from public.rooms rm where rm.id = c.room_id and rm.status = 'occupied')
+		   and exists (select 1 from public.v_rooms_list rm where rm.id = c.room_id and rm.status = 'occupied')
 	) then
 		raise exception 'case S31: no open stay past its end date owes money while holding its room';
 	end if;
@@ -323,7 +337,7 @@ begin
 		   and c.active
 		   and c.end_date < (public.business_today() - interval '3 months')::date
 		   and not exists (select 1 from public.bills b where b.contract_id = c.id and b.status <> 'paid')
-		   and exists (select 1 from public.rooms rm where rm.id = c.room_id and rm.status = 'occupied')
+		   and exists (select 1 from public.v_rooms_list rm where rm.id = c.room_id and rm.status = 'occupied')
 	) then
 		raise exception 'case S32: no open stay past its end date from before the timeline window holds its room';
 	end if;

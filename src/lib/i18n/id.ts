@@ -166,7 +166,7 @@ export const id: Messages = {
 	status: {
 		bill: { unpaid: "Belum dibayar", partial: "Sebagian", paid: "Lunas" },
 		due: { paid: "Lunas", upcoming: "Belum jatuh tempo", incoming: "Masuk", arrears: "Tunggakan" },
-		room: { available: "Kosong", reserved: "Dipesan", occupied: "Terisi", maintenance: "Perbaikan" },
+		room: { available: "Kosong", upcoming: "Akan datang", occupied: "Terisi", maintenance: "Perbaikan" },
 		contract: { active: "Aktif", closed: "Selesai" },
 		method: { cash: "Tunai", transfer: "Transfer" },
 		expense: { water: "Air", electricity: "Listrik", maintenance: "Perawatan", other: "Lainnya" },
@@ -371,7 +371,11 @@ export const id: Messages = {
 		buildingLabel: "Gedung *",
 		selectBuilding: "Pilih gedung",
 		typeLabel: "Tipe *",
-		statusLabel: "Status *",
+		statusLabel: "Status layanan *",
+		serviceInService: "Dalam layanan",
+		serviceOutOfService: "Tidak disewakan",
+		occupancyNote:
+			"Keterisian mengikuti kontrak: stay yang sedang berjalan tampil Terisi, yang dipesan lebih dulu tampil Akan datang.",
 		capacityLabel: "Kapasitas *",
 		rentLabel: "Sewa bulanan (IDR)",
 		saveLabel: "Simpan perubahan",

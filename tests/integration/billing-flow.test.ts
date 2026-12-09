@@ -116,7 +116,7 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 		expect(contractRow?.start_date).toBe(startDate);
 		expect(contractRow?.due_day).toBe(Number(startDate.slice(8, 10)));
 
-		const { data: room, error: re } = await c.from("rooms").select("status").eq("id", roomId).single();
+		const { data: room, error: re } = await c.from("v_rooms_list").select("status").eq("id", roomId).single();
 		expect(re).toBeNull();
 		expect(fieldString(room, "status")).toBe("occupied");
 
@@ -179,7 +179,7 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 		const co = await c.rpc("check_out_contract", { p_contract_id: contractId, p_deductions: 0 });
 		expect(co.error).toBeNull();
 		expect(Number(co.data)).toBeGreaterThanOrEqual(0);
-		const { data: roomAfter } = await c.from("rooms").select("status").eq("id", roomId).single();
+		const { data: roomAfter } = await c.from("v_rooms_list").select("status").eq("id", roomId).single();
 		expect(fieldString(roomAfter, "status")).toBe("available");
 	}, 60_000);
 
@@ -208,7 +208,7 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 		const { data: after } = await c.from("contracts").select("active, end_date").eq("id", contractId).single();
 		expect(after?.active).toBe(true);
 		expect(after?.end_date).toBeNull();
-		const { data: room } = await c.from("rooms").select("status").eq("id", roomId).single();
+		const { data: room } = await c.from("v_rooms_list").select("status").eq("id", roomId).single();
 		expect(fieldString(room, "status")).toBe("occupied");
 	});
 

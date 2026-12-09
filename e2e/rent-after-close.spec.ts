@@ -18,7 +18,7 @@ test("a room freed by an ended stay shows up in the check-in room list", async (
 	await test.step("seed an open stay that passed its end date and holds the room", async () => {
 		const { data: today } = await c.rpc("business_today");
 		const businessMonth = (today as string).slice(0, 7);
-		const seeded = await seedFixtures(c, {
+		await seedFixtures(c, {
 			location: uniqueName("Freed loc"),
 			building: uniqueName("Freed bld"),
 			room,
@@ -27,8 +27,6 @@ test("a room freed by an ended stay shows up in the check-in room list", async (
 			startDate: `${shiftPeriod(businessMonth, -3)}-15`,
 			endDate: `${shiftPeriod(businessMonth, -1)}-15`,
 		});
-		const { error: occupyErr } = await c.from("rooms").update({ status: "occupied" }).eq("id", seeded.roomId);
-		expect(occupyErr).toBeNull();
 		// A renter with no contract, so the check-in list offers somebody.
 		const { error: renterErr } = await c
 			.from("renters")
@@ -60,7 +58,7 @@ test("a room freed by an ended stay shows up in the check-in room list", async (
 		await dialog(page).getByRole("button", { name: "Check out" }).click();
 		expect((await saved).ok()).toBe(true);
 
-		const { data: roomRow } = await c.from("rooms").select("status").eq("name", room).single();
+		const { data: roomRow } = await c.from("v_rooms_list").select("status").eq("name", room).single();
 		expect(roomRow?.status, "the close frees the room").toBe("available");
 	});
 
@@ -87,7 +85,7 @@ test("a room freed by an ended stay shows up in the check-in room list", async (
 		await dlg.getByRole("button", { name: "Check in" }).click();
 
 		await expect(page.locator("tbody tr", { hasText: nextRenter })).toContainText("Active");
-		const { data: roomRow } = await c.from("rooms").select("status").eq("name", room).single();
+		const { data: roomRow } = await c.from("v_rooms_list").select("status").eq("name", room).single();
 		expect(roomRow?.status, "the room is taken again").toBe("occupied");
 	});
 });

@@ -74,10 +74,13 @@ export const listContractDetailsByIds = async (ids: string[]) => {
 		.order("renter_name");
 };
 
+// Rooms the check-in can take: no active stay holds them and nobody put them out of
+// service. The state is derived by the view, so it cannot disagree with the contracts
+// (#396).
 export const listAvailableRooms = () =>
 	supabase
-		.from("rooms")
-		.select("id, name, status, monthly_rent, building_id, buildings(locations(name), name)")
+		.from("v_rooms_list")
+		.select("id, name, status, monthly_rent, building_id, building_name, location_name")
 		.eq("status", "available")
 		.order("name");
 

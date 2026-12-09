@@ -21,7 +21,7 @@ test("the check-out takes the day the stay ended and keeps the planned end date"
 		// A plan in the past, so the dialog offers the plan and the owner can correct it.
 		plannedEnd = `${shiftPeriod(businessMonth, -1)}-15`;
 		leavingDay = `${shiftPeriod(businessMonth, -1)}-05`;
-		const seeded = await seedFixtures(c, {
+		await seedFixtures(c, {
 			location: uniqueName("Leaving loc"),
 			building: uniqueName("Leaving bld"),
 			room,
@@ -30,9 +30,6 @@ test("the check-out takes the day the stay ended and keeps the planned end date"
 			startDate: `${shiftPeriod(businessMonth, -3)}-15`,
 			endDate: plannedEnd,
 		});
-		// `seedFixtures` inserts the contract directly, so the room is not occupied yet.
-		const { error } = await c.from("rooms").update({ status: "occupied" }).eq("id", seeded.roomId);
-		expect(error).toBeNull();
 	});
 
 	await test.step("check out with an earlier leaving day", async () => {
