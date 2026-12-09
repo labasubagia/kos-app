@@ -5,6 +5,7 @@ import {
 	barState,
 	billingSummary,
 	dateLabel,
+	isPastEnd,
 	isVacantNow,
 	monthLabel,
 	monthWindow,
@@ -124,8 +125,10 @@ describe("barGeometry", () => {
 	});
 
 	it("returns null for a stay entirely outside the window", () => {
+		// Closed, so the bar stops at its end date and the window is past it. An open stay
+		// past its end date still runs today: the cases of #397 below read that shape.
 		expect(
-			barGeometry({ start_date: "2026-01-01", end_date: "2026-11-30", active: true }, DEC, "2026-12-05"),
+			barGeometry({ start_date: "2026-01-01", end_date: "2026-11-30", active: false }, DEC, "2026-12-05"),
 		).toBeNull();
 		expect(barGeometry({ start_date: "2027-02-01", end_date: null, active: true }, DEC, "2026-12-05")).toBeNull();
 	});
@@ -170,12 +173,75 @@ describe("barState", () => {
 		expect(barState({ start_date: "2027-01-01", end_date: null, active: true }, today)).toBe("upcoming");
 	});
 
-	it("is ended when the stay ended before today", () => {
-		expect(barState({ start_date: "2026-10-01", end_date: "2026-11-30", active: true }, today)).toBe("ended");
+	it("stays active past its end date while the contract is open (#397)", () => {
+		// The renter is still in the room: the plan ran out, the stay did not.
+		expect(barState({ start_date: "2026-10-01", end_date: "2026-11-30", active: true }, today)).toBe("active");
+	});
+
+	it("is ended only when the contract is closed", () => {
+		expect(barState({ start_date: "2026-10-01", end_date: "2026-11-30", active: false }, today)).toBe("ended");
 	});
 
 	it("is ended when the contract was checked out, even with a future end_date", () => {
 		expect(barState({ start_date: "2026-11-01", end_date: "2026-12-10", active: false }, today)).toBe("ended");
+	});
+});
+
+describe("isPastEnd (#397)", () => {
+	const today = "2026-12-05";
+	it("is true for an open stay whose agreed end date passed", () => {
+		expect(isPastEnd({ end_date: "2026-11-30", active: true }, today)).toBe(true);
+	});
+	it("is false for a closed stay, because the bar says Checked out", () => {
+		expect(isPastEnd({ end_date: "2026-11-30", active: false }, today)).toBe(false);
+	});
+	it("is false while the plan still runs, and for an open-ended stay", () => {
+		expect(isPastEnd({ end_date: "2026-12-05", active: true }, today)).toBe(false);
+		expect(isPastEnd({ end_date: null, active: true }, today)).toBe(false);
+	});
+});
+
+describe("the bar of an open stay past its end date (#397)", () => {
+	const today = "2026-12-05";
+	const held = { start_date: "2026-10-01", end_date: "2026-11-30", active: true };
+
+	it("runs to today, so the current month is not blank", () => {
+		const bar = barGeometry(held, DEC, today);
+		expect(bar, "the bar covers the window").not.toBeNull();
+		// From the first day of the window to today: five days of December.
+		expect(bar?.left_pct).toBe(0);
+		expect(bar?.width_pct).toBeCloseTo((5 / 31) * 100, 6);
+	});
+	it("keeps the room out of the vacant list", () => {
+		const row = {
+			room_id: "r1",
+			room_name: "F-106",
+			building_name: "F",
+			location_name: "L",
+			bars: [
+				{
+					contract_id: "c1",
+					renter_name: "Bambang",
+					monthly_rent: 750000,
+					start: "2026-10-01",
+					end: today,
+					contract_start: "2026-10-01",
+					left_pct: 0,
+					width_pct: 16,
+					state: barState(held, today) as "active",
+					indefinite: false,
+					past_end: true,
+					continues_start: false,
+					continues_end: false,
+				},
+			],
+		};
+		expect(isVacantNow(row)).toBe(false);
+	});
+	it("stops a closed stay at its end date", () => {
+		const closed = { ...held, active: false };
+		const bar = barGeometry(closed, DEC, today);
+		expect(bar, "a closed stay that ended before the window has no bar").toBeNull();
 	});
 });
 

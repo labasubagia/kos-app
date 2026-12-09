@@ -193,16 +193,31 @@ function daysInclusive(from: string, to: string): number {
  * (which used to read as a vacant room when navigating past today). Null when
  * the stay does not overlap the window at all.
  */
+/**
+ * The end a bar draws to. An open stay runs to today at least: the renter is still in
+ * the room although the agreed end date has passed, so the bar must not stop there and
+ * leave the current month blank (#397). An indefinite stay runs through the window.
+ */
+export function barEndDate(
+	contract: { end_date: string | null; active: boolean },
+	window: TimelineWindow,
+	today: string,
+): string {
+	if (contract.end_date === null) return window.to;
+	if (contract.active && contract.end_date < today) return today;
+	return contract.end_date;
+}
+
 function clampedSpan(
 	contract: { start_date: string; end_date: string | null; active: boolean },
 	window: TimelineWindow,
-	// Kept in the signature for the public barGeometry API; since round five an
-	// indefinite stay continues regardless of today, so this is unused.
-	_today: string,
+	today: string,
 ): { start: string; end: string } | null {
-	if (!overlapsWindow(contract, window.from, window.to)) return null;
+	// The overlap is decided on the end the bar draws to, not on the agreed end date:
+	// an open stay past its plan still runs today, so its bar belongs in this window.
+	const rawEnd = barEndDate(contract, window, today);
+	if (contract.start_date > window.to || rawEnd < window.from) return null;
 	const start = contract.start_date < window.from ? window.from : contract.start_date;
-	const rawEnd = contract.end_date ?? window.to;
 	const end = rawEnd > window.to ? window.to : rawEnd;
 	if (start > end) return null;
 	return { start, end };
@@ -225,14 +240,25 @@ export function barGeometry(
 	return { left_pct: left_pct * 100, width_pct: width_pct * 100 };
 }
 
-/** Visual state of a bar relative to today: upcoming, currently occupied, or over. */
+/**
+ * Visual state of a bar relative to today: upcoming, currently occupied, or over.
+ *
+ * A closed stay is the only one that reads `ended`. An open stay runs today whatever
+ * its end date says, so it stays `active`; `isPastEnd()` tells the reader that the
+ * agreed end date has passed (#397).
+ */
 export function barState(
 	contract: { start_date: string; end_date: string | null; active: boolean },
 	today: string,
 ): TimelineBarState {
 	if (contract.start_date > today) return "upcoming";
-	if (!contract.active || (contract.end_date !== null && contract.end_date < today)) return "ended";
+	if (!contract.active) return "ended";
 	return "active";
+}
+
+/** An open stay whose agreed end date has passed: the room is held past its plan. */
+export function isPastEnd(contract: { end_date: string | null; active: boolean }, today: string): boolean {
+	return contract.active && contract.end_date !== null && contract.end_date < today;
 }
 
 export type TimelineBar = {
@@ -251,6 +277,8 @@ export type TimelineBar = {
 	state: TimelineBarState;
 	/** The contract has no end date (the hover card labels it "Indefinite"). */
 	indefinite: boolean;
+	/** An open stay past its agreed end date: the room is held past its plan (#397). */
+	past_end: boolean;
 	/** The stay began before the visible window, so the bar is cut on the left. */
 	continues_start: boolean;
 	/** The stay runs past the visible window (indefinite or later checkout). */
@@ -558,6 +586,7 @@ export function timelineRows(rooms: TimelineRoom[], window: TimelineWindow, toda
 						width_pct: geometry?.width_pct ?? 0,
 						state: barState(c, today),
 						indefinite: c.end_date === null,
+						past_end: isPastEnd(c, today),
 						continues_start: c.start_date < window.from,
 						continues_end: c.end_date === null || c.end_date > window.to,
 					};

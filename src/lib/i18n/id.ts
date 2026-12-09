@@ -730,6 +730,7 @@ export const id: Messages = {
 		legendVacant: "Kosong sekarang",
 		stateActive: "Aktif",
 		stateCheckedOut: "Sudah keluar",
+		statePastEnd: "Lewat tanggal rencana",
 		stateUpcoming: "Akan datang",
 		billFor: "Tagihan {period}",
 		noBillYet: "Belum ada tagihan",
