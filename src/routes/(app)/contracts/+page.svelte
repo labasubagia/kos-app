@@ -11,6 +11,7 @@
 		listPlacementOptions,
 		listRenters,
 		listRentersWithoutActiveContract,
+		shiftContract,
 	} from "$lib/db";
 	import * as Table from "$lib/components/ui/table";
 	import { Skeleton } from "$lib/components/ui/skeleton";
@@ -474,6 +475,43 @@
 		})();
 	}
 
+	// ---- move the check-in day (#403) ----
+	// The bills hang off the check-in day, so the owner corrects the day and the RPC
+	// takes the periods and the due dates with it.
+	let openShift = $state(false);
+	let shiftTarget = $state<Contract | null>(null);
+	let shiftStart = $state("");
+	let shiftBusy = $state(false);
+
+	function startShift(c: Contract) {
+		shiftTarget = c;
+		shiftStart = c.start_date;
+		openShift = true;
+	}
+
+	function submitShift() {
+		if (!shiftTarget || !shiftStart) {
+			toast.error($t("contracts.errors.newStartRequired"));
+			return;
+		}
+		void (async () => {
+			shiftBusy = true;
+			const { error } = await shiftContract({
+				p_contract_id: shiftTarget!.id,
+				p_new_start: shiftStart,
+			});
+			shiftBusy = false;
+			if (error) {
+				toast.error(error.message);
+				return;
+			}
+			toast.success($t("contracts.shifted"));
+			openShift = false;
+			shiftTarget = null;
+			await Promise.all([list.load(loadPage), loadOptions()]);
+		})();
+	}
+
 	// ---- check-out dialog ----
 	// The dialog is shared with the dashboard row that passed its end date (#391), so
 	// the rule that picks the day the stay ends lives in one place (#390).
@@ -642,7 +680,7 @@
 									<Skeleton class="ml-auto h-4 w-20" />
 								</Table.Cell>
 							{/each}
-							<Table.Cell><RowActionsSkeleton count={3} /></Table.Cell>
+							<Table.Cell><RowActionsSkeleton count={5} /></Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Body>
@@ -659,7 +697,7 @@
 						{#if visible.rent !== false}<Table.Head class="text-right">{$t("field.rent")}</Table.Head>{/if}
 						{#if visible.deposit !== false}<Table.Head class="text-right">{$t("field.deposit")}</Table.Head>{/if}
 						{#if visible.status !== false}<Table.Head>{$t("field.status")}</Table.Head>{/if}
-						<Table.Head class={actionsColumnClass(4)}>{$t("field.actions")}</Table.Head>
+						<Table.Head class={actionsColumnClass(5)}>{$t("field.actions")}</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
@@ -709,6 +747,11 @@
 														label: $t("contracts.extend"),
 														icon: CalendarPlus,
 														onclick: () => startExtend(c),
+													},
+													{
+														label: $t("contracts.shiftDates"),
+														icon: CalendarRange,
+														onclick: () => startShift(c),
 													},
 													{
 														label: $t("contracts.checkOut"),
@@ -1006,6 +1049,33 @@
 				>
 				<Button onclick={submitExtend} disabled={extBusy}
 					>{extBusy ? $t("common.saving") : $t("contracts.extend")}</Button
+				>
+			</Dialog.Footer>
+		</Dialog.Content>
+	</Dialog.Root>
+
+	<!-- Move the check-in day (#403) -->
+	<Dialog.Root bind:open={openShift}>
+		<Dialog.Content>
+			<Dialog.Header>
+				<Dialog.Title>{$t("contracts.shiftTitle")}</Dialog.Title>
+				<Dialog.Description>{$t("contracts.shiftDescription")}</Dialog.Description>
+			</Dialog.Header>
+			<div class="grid gap-2 py-4">
+				<Label for="shift-start">{$t("contracts.newStartDate")}</Label>
+				<DatePicker id="shift-start" bind:value={shiftStart} placeholder={$t("contracts.selectNewStartDate")} />
+				<p class="text-xs text-muted-foreground">{$t("contracts.shiftHelp")}</p>
+			</div>
+			<Dialog.Footer>
+				<Button
+					variant="outline"
+					onclick={() => {
+						openShift = false;
+						shiftTarget = null;
+					}}>{$t("common.cancel")}</Button
+				>
+				<Button onclick={submitShift} disabled={shiftBusy}
+					>{shiftBusy ? $t("common.saving") : $t("contracts.shiftDates")}</Button
 				>
 			</Dialog.Footer>
 		</Dialog.Content>
