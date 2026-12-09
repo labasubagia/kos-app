@@ -314,6 +314,19 @@ begin
 	) then
 		raise exception 'case S31: no open stay past its end date owes money while holding its room';
 	end if;
+	-- A stay that passed its end date before the timeline's default window. It holds its
+	-- room, it owes nothing, and its bar reaches today only because a held stay draws to
+	-- today. Case S32.
+	if not exists (
+		select 1 from public.contracts c join public.renters r on r.id = c.renter_id
+		 where r.name = 'Bagas Prasetya' and r.phone = '0812-1000-0036'
+		   and c.active
+		   and c.end_date < (public.business_today() - interval '3 months')::date
+		   and not exists (select 1 from public.bills b where b.contract_id = c.id and b.status <> 'paid')
+		   and exists (select 1 from public.rooms rm where rm.id = c.room_id and rm.status = 'occupied')
+	) then
+		raise exception 'case S32: no open stay past its end date from before the timeline window holds its room';
+	end if;
 end $$;
 
 -- 5. The renters list, the arrears header and the cash flow.

@@ -136,6 +136,10 @@
 		upcoming: $t("timeline.stateUpcoming"),
 	});
 
+	// A stay whose agreed end date has passed is still running, so it is not `ended`:
+	// the bar keeps its billing fill and the card says what is wrong with it (#397).
+	const barLabel = (bar: TimelineBar) => (bar.past_end ? $t("timeline.statePastEnd") : stateLabel[bar.state]);
+
 	// The row's left-border strip: green while a contract runs today, red once
 	// the room sits empty — a checked-out stay leaves the room vacant.
 	const statusBorder = {
@@ -176,6 +180,11 @@
 		<span class="inline-flex items-center gap-1.5">
 			<span class="inline-block size-2.5 rounded-sm border border-dashed border-primary/50"></span>
 			{$t("timeline.legendUpcoming")}
+		</span>
+		<span class="inline-flex items-center gap-1.5">
+			<!-- The same dashed edge the held bar carries at its right end (#397). -->
+			<span class="inline-block h-2.5 w-1.5 rounded-sm border-r-2 border-dashed border-destructive/70"></span>
+			{$t("timeline.statePastEnd")}
 		</span>
 		<span class="inline-flex items-center gap-1.5">
 			<span class="inline-block h-3 w-px bg-red-600"></span>
@@ -303,7 +312,7 @@
 														<span class="text-sm font-semibold">{bar.renter_name}</span>
 														<span
 															class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-															>{stateLabel[bar.state]}</span
+															>{barLabel(bar)}</span
 														>
 													</div>
 													<div class="text-muted-foreground">
@@ -420,6 +429,14 @@
 												class="pointer-events-none relative z-10 max-w-full truncate bg-background px-1 text-foreground"
 												>{bar.renter_name}</span
 											>
+											{#if bar.past_end}
+												<!-- The stay runs past its plan: a dashed edge at the bar's right end, which
+												is today and not the date the owner agreed. -->
+												<span
+													class="pointer-events-none absolute inset-y-0 right-0 w-1.5 border-r-2 border-dashed border-destructive/70"
+													aria-hidden="true"
+												></span>
+											{/if}
 											{#if bar.state === "ended"}
 												<!-- Checkout marker: a darker tick at the bar's right edge,
 											which for an ended bar is the checkout date. -->

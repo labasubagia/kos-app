@@ -50,6 +50,12 @@ Available → Maintenance → Available
 ```
 Transitions happen only through contracts (Occupied) or an admin action (Available/Maintenance).
 
+**A stay that passes its end date keeps the room.** The contract is open, so the renter is in the room and a new check-in is refused. Every page that reports the room must say that:
+
+- the timeline draws the bar to today and labels it `Past end date`; the bar does not stop at the agreed end date, and the room is not `Vacant now`;
+- the dashboard lists the row with the note `room locked` and the action `Close stay`;
+- the room reads `Occupied` until somebody closes the stay.
+
 ## Bills & payments
 
 - One bill for each period for each contract. The period is marked `year-month`.
