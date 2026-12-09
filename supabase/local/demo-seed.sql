@@ -306,8 +306,8 @@ select pg_temp.check_in('Sari Wulandari',   '0812-1000-0029', 'Gedung F', 'F-104
 select pg_temp.check_in('Wulan Sari',       '0812-1000-0030', 'Gedung F', 'F-105',
 	pg_temp.day_back(pg_temp.yesterday_day()), public.business_today() - 1);
 -- A bounded stay whose end date passed and nobody closed it. The dashboard flags it
--- as ended, the room stays occupied, and the end month carries a bill because the
--- window includes it. Case S26.
+-- as ended, the room stays occupied, and the bills stop at the month before the leaving
+-- day: the period that falls due on that day covers no time of the stay. Case S26.
 select pg_temp.check_in('Bambang Sutejo',   '0812-1000-0031', 'Gedung F', 'F-106',
 	pg_temp.day_of(-5, 9), pg_temp.day_of(-1, 9));
 -- A stay that is closed before its planned end date, so the row keeps a future end
