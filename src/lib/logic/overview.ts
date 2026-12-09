@@ -55,6 +55,35 @@ export function occupiedRoomIds(contracts: OverviewContract[], period: string): 
 	return [...new Set(contracts.filter((c) => contractCoversPeriod(c, period)).map((c) => c.room_id))];
 }
 
+type StayRow = { start_date: string; end_date: string | null; checked_out_on?: string | null; active: boolean };
+
+/**
+ * A stay that passed its end date and nobody closed: it holds a room now (#391).
+ * The space it occupies is real, so it is not a matter of which month is on screen.
+ */
+export function holdsRoomPastEnd(c: { end_date: string | null; active: boolean }, asOf: string): boolean {
+	return c.active && expiryFlag(c.end_date, asOf) === "ended";
+}
+
+/**
+ * The rows a month shows. A month lists the stays that cover it, and it also lists a
+ * stay that is still open past its end date: that row answers "this room cannot be let"
+ * and it would be invisible in every month it does not cover (#391).
+ */
+export function rowsForMonth<T extends StayRow>(contracts: T[], period: string, asOf: string): T[] {
+	return contracts.filter((c) => contractCoversPeriod(c, period) || holdsRoomPastEnd(c, asOf));
+}
+
+/**
+ * The badge of a row. A closed stay needs nothing, so it carries none; an open stay
+ * carries the days it has left, counted against today and not against the month on
+ * screen (#391).
+ */
+export function badgeFor(c: { end_date: string | null; active: boolean }, asOf: string): ExpiryFlag | null {
+	if (!c.active) return null;
+	return expiryFlag(c.end_date, asOf);
+}
+
 export interface OccupancyGroup {
 	name: string;
 	occupied: number;

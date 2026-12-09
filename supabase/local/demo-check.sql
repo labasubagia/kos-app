@@ -302,6 +302,18 @@ begin
 	) then
 		raise exception 'case S30: no stay closed after its plan records the plan as its leaving day';
 	end if;
+	-- A stay that passed its end date, still open, and it owes money. The dashboard row
+	-- carries the flag, the arrears and the close action, and the room is held. Case S31.
+	if not exists (
+		select 1 from public.contracts c join public.renters r on r.id = c.renter_id
+		 where r.name = 'Firman Nugroho' and r.phone = '0812-1000-0035'
+		   and c.active
+		   and c.end_date < public.business_today()
+		   and exists (select 1 from public.bills b where b.contract_id = c.id and b.status <> 'paid')
+		   and exists (select 1 from public.rooms rm where rm.id = c.room_id and rm.status = 'occupied')
+	) then
+		raise exception 'case S31: no open stay past its end date owes money while holding its room';
+	end if;
 end $$;
 
 -- 5. The renters list, the arrears header and the cash flow.

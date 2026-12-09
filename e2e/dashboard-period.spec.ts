@@ -77,7 +77,10 @@ test("dashboard evaluates occupancy, arrears and contracts as of the selected mo
 		).toBeVisible();
 
 		const contractCard = page.getByTestId("dashboard-contracts-card");
-		await expect(contractCard.locator("li", { hasText: renter }).getByText("30d")).toBeVisible();
+		await expect(contractCard.locator("li", { hasText: renter })).toHaveCount(1);
+		// A closed stay carries no badge, because nothing is left to do (#391). The row is
+		// here because it covers this month, and that is what this step reads.
+		await expect(contractCard.locator("li", { hasText: renter })).not.toContainText("30d");
 	});
 
 	await test.step("the month before it counts nothing and owes nothing", async () => {

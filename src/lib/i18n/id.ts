@@ -424,6 +424,7 @@ export const id: Messages = {
 		detailTitle: "Kontrak",
 		extend: "Perpanjang",
 		checkOut: "Keluar",
+		closeStay: "Tutup kontrak",
 		selectRenter: "Pilih penyewa",
 		addNewRenter: "Tambah penyewa baru…",
 		onlyWithoutContract: "Hanya penyewa tanpa kontrak aktif yang ditampilkan.",
@@ -672,6 +673,7 @@ export const id: Messages = {
 		flag30: "30h",
 		flag60: "60h",
 		flagEnded: "berakhir",
+		roomLocked: "kamar terkunci",
 		flagIndefinite: "tanpa batas",
 	},
 	finance: {

@@ -189,9 +189,11 @@ One page answers "how is the business doing financially?": the lifetime totals, 
   - the card total sums past-due balances only, and the card footer reports the incoming amount separately, never in the total
   - at most 5 rows are visible, and further rows scroll inside the card, while the header total and the bill count stay visible
   - a partially paid bill shows its remaining balance, not the original amount
-- **Contracts card** lists the contracts that cover the selected month (all active contracts for `All months`):
+- **Contracts card** lists the contracts that cover the selected month (all active contracts for `All months`), and it also lists an open stay that passed its end date, in every month:
   - each row shows the arrears total of the contract, the sum of its past-due balances, or `Rp 0` when there is none
   - rows sort by arrears descending (who owes most first), then by expiry flag (ended, 30d, 60d, indefinite), then by end date
+  - the expiry badge belongs to an open stay and it counts the days against today, never against the month on screen. A closed stay carries no badge, because nothing is left to do
+  - a row that passed its end date while the stay is open carries the note `room locked` and a `Close stay` action, which opens the same check-out dialog as the Contracts page. The room stays locked for a new check-in until that close runs
   - at most 5 rows are visible, and further rows scroll inside the card
 - Both lists are keyboard scrollable: the list becomes a focusable region with a visible focus ring only when it overflows.
 - A hidden-rows hint (`+N more … · scroll`) always sits under each list, so a truncated list is never mistaken for the whole list.

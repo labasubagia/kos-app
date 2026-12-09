@@ -21,4 +21,4 @@ export const listOpenBills = (upToPeriod?: string) => {
 export const listContractsForOverview = () =>
 	supabase
 		.from("contracts")
-		.select("id, room_id, start_date, end_date, checked_out_on, active, rooms(name), renters(name)");
+		.select("id, room_id, start_date, end_date, checked_out_on, deposit, active, rooms(name), renters(name)");

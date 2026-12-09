@@ -19,15 +19,14 @@
 	import { businessToday } from "$lib/stores/auth.svelte.ts";
 	import {
 		arrearsByContract,
+		badgeFor,
 		balanceAfter,
-		contractsForPeriod,
 		DASHBOARD_LIST_ROWS,
 		DASHBOARD_ROW_REM,
-		expiryFlag,
 		occupiedRoomIds,
 		overflowRowCount,
-		periodEndDate,
 		previousBalance,
+		rowsForMonth,
 		sortContractRows,
 		sortDueRows,
 		summarizeOccupancy,
@@ -35,6 +34,7 @@
 		type OverviewRoom,
 	} from "$lib/logic/overview";
 	import MonthFilter from "$lib/components/month-filter.svelte";
+	import CheckoutDialog, { type CheckoutTarget } from "$lib/components/app/checkout-dialog.svelte";
 
 	type Room = {
 		id: string;
@@ -64,6 +64,7 @@
 		start_date: string;
 		end_date: string | null;
 		checked_out_on: string | null;
+		deposit: number;
 		active: boolean;
 		rooms: { name: string } | null;
 		renters: { name: string } | null;
@@ -198,31 +199,58 @@
 	const totalArrears = $derived(arrearsRows.reduce((sum, r) => sum + r.outstanding, 0));
 	const totalIncoming = $derived(incomingRows.reduce((sum, r) => sum + r.outstanding, 0));
 
-	// Contracts covering the month (or currently active), with expiry measured
-	// from the end of that month. The arrears figure is the contract's past-due
+	// Contracts covering the month (or currently active), plus the open stay that passed
+	// its end date and holds a room (#391). The badge counts against today, never
+	// against the month on screen. The arrears figure is the contract's past-due
 	// balance from the open bills already fetched above — one query, no join.
-	const asOf = $derived(month ? periodEndDate(month) : today);
 	const contractArrears = $derived(arrearsByContract(bills));
 	type ContractRow = {
 		id: string;
 		renter: string;
 		room: string;
+		start_date: string;
 		end_date: string | null;
+		deposit: number;
+		active: boolean;
 		flag: ExpiryFlag | null;
 		arrears: number;
 	};
 	const contractRows = $derived<ContractRow[]>(
 		sortContractRows(
-			(month ? contractsForPeriod(contracts, month) : contracts.filter((c) => c.active)).map((c) => ({
+			(month ? rowsForMonth(contracts, month, today) : contracts.filter((c) => c.active)).map((c) => ({
 				id: c.id,
 				renter: c.renters?.name ?? "Unknown renter",
 				room: c.rooms?.name ?? "Unknown room",
+				start_date: c.start_date,
 				end_date: c.end_date,
-				flag: expiryFlag(c.end_date, asOf),
+				deposit: c.deposit,
+				active: c.active,
+				flag: badgeFor(c, today),
 				arrears: contractArrears.get(c.id) ?? 0,
 			})),
 		),
 	);
+
+	// A row that passed its end date opens the same check-out the Contracts page uses.
+	let checkoutTarget = $state<CheckoutTarget | null>(null);
+	let openCheckout = $state(false);
+	function startCheckout(c: ContractRow) {
+		checkoutTarget = {
+			id: c.id,
+			renter_name: c.renter,
+			room_name: c.room,
+			deposit: c.deposit,
+			start_date: c.start_date,
+			end_date: c.end_date,
+		};
+		openCheckout = true;
+	}
+	async function afterCheckout() {
+		const [r, c] = await Promise.all([listRooms(), listContractsForOverview()]);
+		rooms = (r.data ?? []) as unknown as Room[];
+		contracts = (c.data ?? []) as unknown as Contract[];
+		await loadPeriodData();
+	}
 
 	const flagVariant = { 30: "destructive", 60: "secondary", ended: "outline", indefinite: "outline" } as const;
 	const flagLabel = $derived({
@@ -598,6 +626,9 @@
 										<p class="truncate font-medium">{c.renter}</p>
 										<p class="truncate text-xs text-muted-foreground">
 											{c.room} · {c.end_date ?? $t("dashboard.indefinite")}
+											{#if c.flag === "ended"}
+												· {$t("dashboard.roomLocked")}
+											{/if}
 										</p>
 									</div>
 									<div class="flex shrink-0 items-center gap-2">
@@ -609,6 +640,11 @@
 											<Badge variant={flagVariant[c.flag]} class="shrink-0">
 												{flagLabel[c.flag]}
 											</Badge>
+										{/if}
+										{#if c.flag === "ended"}
+											<Button size="sm" variant="outline" class="h-7 px-2 text-xs" onclick={() => startCheckout(c)}
+												>{$t("contracts.closeStay")}</Button
+											>
 										{/if}
 									</div>
 								</li>
@@ -622,4 +658,6 @@
 			</Card.Content>
 		</Card.Root>
 	</div>
+
+	<CheckoutDialog bind:open={openCheckout} contract={checkoutTarget} onClosed={afterCheckout} />
 </div>

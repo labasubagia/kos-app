@@ -254,7 +254,8 @@ insert into public.renters (tenant_id, name, phone, email, nik, notes) values
 	('d0000000-0000-4000-8000-000000000001', 'Bambang Sutejo',   '0812-1000-0031', 'bambang.sutejo@example.com',   '3273010101010031', 'Contract ended, still in the room'),
 	('d0000000-0000-4000-8000-000000000001', 'Rizky Pratama',    '0812-1000-0032', 'rizky.pratama@example.com',    '3273010101010032', 'Left before the end date'),
 	('d0000000-0000-4000-8000-000000000001', 'Yuliana Sari',     '0812-1000-0033', 'yuliana.sari@example.com',     '3273010101010033', 'Left five days before the owner closed the stay'),
-	('d0000000-0000-4000-8000-000000000001', 'Hasan Basri',      '0812-1000-0034', 'hasan.basri@example.com',      '3273010101010034', 'Contract ended a month ago, closed today');
+	('d0000000-0000-4000-8000-000000000001', 'Hasan Basri',      '0812-1000-0034', 'hasan.basri@example.com',      '3273010101010034', 'Contract ended a month ago, closed today'),
+	('d0000000-0000-4000-8000-000000000001', 'Firman Nugroho',   '0812-1000-0035', 'firman.nugroho@example.com',   '3273010101010035', 'Contract ended, owes rent, still in the room');
 
 -- ------------------------------------------------------------ 7. check-ins ---
 -- A check-in starts a few days before or after today's day of the month, and its
@@ -547,6 +548,30 @@ begin
 	having sum(b.amount) > 0;
 
 	perform public.check_out_contract(v_id, 0);
+end $$;
+
+-- A stay that passed its end date and also owes money. The dashboard row carries the
+-- flag, the arrears and the close action, and the room stays occupied. Closing it
+-- refunds nothing and leaves the open bills on a closed contract, which the payments
+-- page can still collect. Case S31.
+do $$
+declare
+	v_id uuid;
+	v_paid numeric;
+begin
+	v_id := pg_temp.check_in('Firman Nugroho', '0812-1000-0035', 'Gedung F', 'F-102',
+		pg_temp.day_of(-5, 12), pg_temp.day_of(-1, 12));
+
+	perform public.generate_bills_for_contract(pg_temp.period(off), v_id)
+	  from generate_series(-5, -1) as off;
+
+	-- The two oldest bills are settled, and the rest stay open, so the row owes money.
+	select coalesce(sum(b.amount), 0) into v_paid
+	  from public.bills b
+	 where b.contract_id = v_id
+	   and b.period in (pg_temp.period(-5), pg_temp.period(-4));
+
+	perform public.record_payment(v_id, v_paid, 'transfer', public.business_today(), 'Demo dataset');
 end $$;
 
 -- A room out of service: no contract, and it stays off the occupancy count.

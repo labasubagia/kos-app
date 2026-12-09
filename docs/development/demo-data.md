@@ -61,7 +61,8 @@ This list gives the shape, and the reason for the shape:
 - a closed stay with nothing owed and a closed stay with a debt
 - a stay that left with nothing owed and no bill after the leaving month
 - a stay that ended before the check-out day, so the bill that starts on its end date is never charged
-- a stay that passed its end date and is still open, so the dashboard flags it and the room stays occupied
+- a stay that passed its end date and is still open, so the dashboard lists it with the `room locked` note, the close action and the room held
+- a stay that passed its end date, is still open and owes rent, so its dashboard row carries arrears and a close that refunds nothing
 - a stay that is closed before its planned end date, so the row states a plan in the future and the day it really ended
 - a stay closed with the leaving day corrected in the dialog, so the two dates differ
 - a stay that ran past its plan and was closed later, so the leaving day is the plan
@@ -83,7 +84,9 @@ This list gives the shape, and the reason for the shape:
 | Renters | open a renter with a former stay: the two tabs and the total row | `S8`, `S10` |
 | Renters | the two renters with the same name, told apart by the phone | `S13` |
 | Renters | the email and NIK columns: filled on most rows, empty on a few, with a filter on each | `S23` |
-| Dashboard | the contracts card: the row that carries the `ended` flag | `S26` |
+| Dashboard | the contracts card on the current month: the ended row that does not cover that month, its `room locked` note and its `Close stay` action | `S26`, `S31` |
+| Dashboard | a closed stay that covers the month: no badge and no action, because nothing is left to do | `S24`, `S25` |
+| Dashboard | an open stay that ends later in the selected month: the badge counts from today, so it reads `30d` | `C-108` |
 | Dashboard | a month after a stay was closed early: the room reads free, although the planned end date reaches that month | `S27` |
 | Contracts | the row of a closed stay: the planned end date, and the day it ended under it | `S29` |
 | Contracts | the check-out dialog: the day the stay ends, filled with today, and the plan when the plan has passed | `S30` |

@@ -2,14 +2,17 @@ import { describe, expect, it } from "vitest";
 import {
 	arrearsByContract,
 	balanceAfter,
+	badgeFor,
 	contractCoversPeriod,
 	contractsForPeriod,
 	effectiveEndDate,
+	holdsRoomPastEnd,
 	expiryFlag,
 	expiryWeight,
 	occupiedRoomIds,
 	overflowRowCount,
 	periodEndDate,
+	rowsForMonth,
 	previousBalance,
 	sortContractRows,
 	sortDueRows,
@@ -273,5 +276,73 @@ describe("sortContractRows", () => {
 	it("breaks flag ties by the earliest end date", () => {
 		const rows = [contractRow("late", 100, 60, "2026-07-20"), contractRow("early", 100, 60, "2026-07-01")];
 		expect(sortContractRows(rows).map((r) => r.id)).toEqual(["early", "late"]);
+	});
+});
+
+describe("holdsRoomPastEnd", () => {
+	const asOf = "2026-12-09";
+	it("is true for an open stay whose plan has passed", () => {
+		expect(holdsRoomPastEnd({ end_date: "2026-11-09", active: true }, asOf)).toBe(true);
+	});
+	it("is false for a closed stay, because nothing is left to do", () => {
+		expect(holdsRoomPastEnd({ end_date: "2026-11-09", active: false }, asOf)).toBe(false);
+	});
+	it("is false while the plan is ahead", () => {
+		expect(holdsRoomPastEnd({ end_date: "2027-01-28", active: true }, asOf)).toBe(false);
+	});
+	it("is false for an open-ended stay", () => {
+		expect(holdsRoomPastEnd({ end_date: null, active: true }, asOf)).toBe(false);
+	});
+});
+
+describe("rowsForMonth (#391)", () => {
+	const asOf = "2026-12-09";
+	const ended = { id: "ended", start_date: "2026-07-09", end_date: "2026-11-09", active: true };
+	const closedEnded = { id: "closed", start_date: "2026-07-09", end_date: "2026-11-09", active: false };
+	const running = { id: "running", start_date: "2026-10-01", end_date: null, active: true };
+	const futurePlan = { id: "future", start_date: "2026-10-11", end_date: "2027-01-28", active: true };
+	const rows = [ended, closedEnded, running, futurePlan];
+
+	it("keeps an open stay past its end date in a month it does not cover", () => {
+		expect(rowsForMonth(rows, "2026-12", asOf).map((r) => r.id)).toContain("ended");
+	});
+	it("drops a closed stay from a month it does not cover", () => {
+		expect(rowsForMonth(rows, "2026-12", asOf).map((r) => r.id)).not.toContain("closed");
+	});
+	it("keeps the stays that cover the month", () => {
+		expect(rowsForMonth(rows, "2026-12", asOf).map((r) => r.id)).toEqual(expect.arrayContaining(["running", "future"]));
+	});
+	it("keeps the row in every month until it closes", () => {
+		// Before the stay started, and after every other row ended: the row is still there,
+		// because the room is still taken.
+		expect(rowsForMonth(rows, "2026-03", asOf).map((r) => r.id)).toEqual(["ended"]);
+		expect(rowsForMonth(rows, "2027-06", asOf).map((r) => r.id)).toEqual(["ended", "running"]);
+	});
+	it("drops the row once the stay is closed", () => {
+		const closedNow = [{ ...ended, active: false, checked_out_on: "2026-11-09" }];
+		expect(rowsForMonth(closedNow, "2026-12", asOf)).toHaveLength(0);
+	});
+});
+
+describe("badgeFor (#391)", () => {
+	const asOf = "2026-12-09";
+	it("answers null for a closed stay, whatever the dates say", () => {
+		expect(badgeFor({ end_date: "2026-11-09", active: false }, asOf)).toBeNull();
+		expect(badgeFor({ end_date: "2027-03-01", active: false }, asOf)).toBeNull();
+	});
+	it("marks an open stay that passed its end date", () => {
+		expect(badgeFor({ end_date: "2026-11-09", active: true }, asOf)).toBe("ended");
+	});
+	it("counts the days left of an open stay", () => {
+		expect(badgeFor({ end_date: "2026-12-19", active: true }, asOf)).toBe(30);
+		expect(badgeFor({ end_date: "2027-01-20", active: true }, asOf)).toBe(60);
+	});
+	it("reads an open-ended stay as indefinite", () => {
+		expect(badgeFor({ end_date: null, active: true }, asOf)).toBe("indefinite");
+	});
+	it("does not measure against the month on screen", () => {
+		const c = { end_date: "2026-12-24", active: true };
+		expect(badgeFor(c, asOf)).toBe(30);
+		expect(badgeFor(c, "2026-12-31")).toBe("ended");
 	});
 });
