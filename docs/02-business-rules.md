@@ -156,6 +156,12 @@ The day in `checked_out_on` is the day the stay ended, not the day the owner pre
 
 **Readers of the stay window use the recorded day first.** The occupancy of a month, the contracts of a month and the arrears of a month read `coalesce(checked_out_on, end_date)`. A stay that closed before its plan therefore stops counting in the month after it left, while the plan stays readable on the row.
 
+**A booking can be cancelled while its stay has not started.** A check-in accepts a start date in the future, so the room reads `upcoming` and the contract holds it. `cancel_booking` removes that contract and its bills, and the room returns to the list by itself, because the room state follows the active contracts (#396).
+
+The function refuses two calls. A stay whose start date has arrived belongs to the check-out, which owns the refund, the leaving day and the bills after it. A bill that already holds a payment stops the cancel and names the period, so money never leaves with a booking. The app has no way to return a payment yet, so such a booking stays until the money is settled outside it; the money log that would record a refund is #393.
+
+**A cancelled booking leaves no row.** The row is deleted, not closed. A closed row with a future start would still draw a bar in the timeline, and its bills would sit on a contract that never ran. A stay that never started has no occupied day to keep.
+
 **Extending only moves an end date forward.** `extend_contract` refuses a date that is not after the stay's start. A same-day or earlier date gives the same sentence as check-out.
 When an end date already exists, it also refuses one that is not after the current end.
 An open-ended stay has no current end, so any date after its start sets one. The previous version compared against `NULL`, accepted even a date before the start, and left `check (end_date > start_date)` to answer with a constraint violation.

@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount, type ComponentProps } from "svelte";
 	import {
+		cancelBooking,
 		checkInContract,
 		checkInContractWithRenter,
-		checkOutContract,
 		extendContract,
 		getTenantSettings,
 		listAvailableRooms,
@@ -25,13 +25,14 @@
 	import DatePicker from "$lib/components/date-picker.svelte";
 	import { toast } from "svelte-sonner";
 	import { t } from "svelte-i18n";
-	import { depositRefund, defaultLeavingDay, isValidContractDates } from "$lib/logic/contracts";
+	import { isValidContractDates } from "$lib/logic/contracts";
 	import { MAX_GRACE_DAYS } from "$lib/logic/limits";
 	import { dueDateFor, formatIDR } from "$lib/logic/bills";
 	import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover/index.js";
 	import { type SortState } from "$lib/sorting";
 	import { debouncedValue } from "$lib/debounced.svelte";
 	import { businessToday, tenant } from "$lib/stores/auth.svelte";
+	import CheckoutDialog, { type CheckoutTarget } from "$lib/components/app/checkout-dialog.svelte";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
@@ -39,7 +40,16 @@
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
 	import RowActions, { actionsColumnClass } from "$lib/components/app/row-actions.svelte";
 	import RowActionsSkeleton from "$lib/components/app/row-actions-skeleton.svelte";
-	import { CalendarPlus, CalendarRange, Check, Info, LogOut, Pencil, SlidersHorizontal } from "@lucide/svelte";
+	import {
+		CalendarPlus,
+		CalendarRange,
+		CalendarX,
+		Check,
+		Info,
+		LogOut,
+		Pencil,
+		SlidersHorizontal,
+	} from "@lucide/svelte";
 
 	type Room = {
 		id: string;
@@ -465,39 +475,34 @@
 	}
 
 	// ---- check-out dialog ----
+	// The dialog is shared with the dashboard row that passed its end date (#391), so
+	// the rule that picks the day the stay ends lives in one place (#390).
 	let openCheckout = $state(false);
-	let checkoutTarget = $state<Contract | null>(null);
-	let coDeductions = $state<number | null>(null);
-	/** The day the stay ends. The owner can correct it: a row can be closed days late (#390). */
-	let coLeaving = $state("");
-	let coBusy = $state(false);
+	let checkoutTarget = $state<CheckoutTarget | null>(null);
 
 	function startCheckout(c: Contract) {
 		checkoutTarget = c;
-		coDeductions = null;
-		coLeaving = defaultLeavingDay(c.end_date, $businessToday ?? "");
 		openCheckout = true;
 	}
 
-	function submitCheckout() {
-		if (!checkoutTarget) return;
-		void (async () => {
-			coBusy = true;
-			const { data, error } = await checkOutContract({
-				p_contract_id: checkoutTarget.id,
-				p_deductions: Number(coDeductions ?? 0),
-				p_leaving_day: coLeaving || null,
-			});
-			coBusy = false;
-			if (error) {
-				toast.error(error.message);
-				return;
-			}
-			toast.success($t("contracts.checkedOut", { values: { amount: idr(Number(data)) } }));
-			openCheckout = false;
-			checkoutTarget = null;
-			await Promise.all([list.load(loadPage), loadOptions()]);
-		})();
+	// ---- cancel a booking that has not started (#392) ----
+	let cancelTarget = $state<Contract | null>(null);
+	let cancelling = $state(false);
+	/** A stay that starts after today is a booking, so it can be cancelled. */
+	const isBooking = (c: Contract) => c.active && c.start_date > ($businessToday ?? "");
+
+	async function confirmCancel() {
+		if (!cancelTarget) return;
+		cancelling = true;
+		const { error } = await cancelBooking(cancelTarget.id);
+		cancelling = false;
+		if (error) {
+			toast.error(error.message);
+			return;
+		}
+		toast.success($t("contracts.cancelled"));
+		cancelTarget = null;
+		await Promise.all([list.load(loadPage), loadOptions()]);
 	}
 </script>
 
@@ -654,7 +659,7 @@
 						{#if visible.rent !== false}<Table.Head class="text-right">{$t("field.rent")}</Table.Head>{/if}
 						{#if visible.deposit !== false}<Table.Head class="text-right">{$t("field.deposit")}</Table.Head>{/if}
 						{#if visible.status !== false}<Table.Head>{$t("field.status")}</Table.Head>{/if}
-						<Table.Head class={actionsColumnClass(3)}>{$t("field.actions")}</Table.Head>
+						<Table.Head class={actionsColumnClass(4)}>{$t("field.actions")}</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
@@ -709,6 +714,16 @@
 														label: $t("contracts.checkOut"),
 														icon: LogOut,
 														onclick: () => startCheckout(c),
+													},
+												]
+											: []),
+										...(isBooking(c)
+											? [
+													{
+														label: $t("contracts.cancelBooking"),
+														icon: CalendarX,
+														tone: "destructive" as const,
+														onclick: () => (cancelTarget = c),
 													},
 												]
 											: []),
@@ -995,44 +1010,37 @@
 		</Dialog.Content>
 	</Dialog.Root>
 
-	<!-- Check-out dialog -->
-	<Dialog.Root bind:open={openCheckout}>
-		<Dialog.Content>
+	<!-- Check-out dialog, shared with the dashboard row past its end date (#391) -->
+	<CheckoutDialog
+		bind:open={openCheckout}
+		contract={checkoutTarget}
+		onClosed={() => {
+			checkoutTarget = null;
+			list.load(loadPage);
+			loadOptions();
+		}}
+	/>
+
+	<!-- Cancel a booking that has not started (#392) -->
+	<Dialog.Root
+		open={cancelTarget !== null}
+		onOpenChange={(o) => {
+			if (!o) cancelTarget = null;
+		}}
+	>
+		<Dialog.Content class="sm:max-w-sm">
 			<Dialog.Header>
-				<Dialog.Title>{$t("contracts.checkoutTitle")}</Dialog.Title>
-				<Dialog.Description>{$t("contracts.checkoutDescription")}</Dialog.Description>
+				<Dialog.Title>{$t("contracts.cancelTitle")}</Dialog.Title>
+				<Dialog.Description>
+					{$t("contracts.cancelBody", {
+						values: { room: cancelTarget?.room_name ?? "", date: cancelTarget?.start_date ?? "" },
+					})}
+				</Dialog.Description>
 			</Dialog.Header>
-			{#if checkoutTarget}
-				<div class="space-y-2 py-4 text-sm">
-					<div class="flex justify-between">
-						<span class="text-muted-foreground">{$t("field.deposit")}</span><span>{idr(checkoutTarget.deposit)}</span>
-					</div>
-					<div class="flex justify-between">
-						<span class="text-muted-foreground">{$t("contracts.estimateRefund")}</span><span
-							>{idr(depositRefund(checkoutTarget.deposit, 0, 0))}</span
-						>
-					</div>
-					<div class="grid gap-2 pt-2">
-						<Label for="co-leaving">{$t("contracts.leavingDay")}</Label>
-						<DatePicker id="co-leaving" bind:value={coLeaving} placeholder={$t("contracts.leavingDay")} />
-						<p class="text-xs text-muted-foreground">{$t("contracts.leavingDayHelp")}</p>
-					</div>
-					<div class="grid gap-2 pt-2">
-						<Label for="co-deductions">{$t("contracts.deductions")}</Label>
-						<Input.Root id="co-deductions" type="number" min="0" bind:value={coDeductions} placeholder="0" />
-					</div>
-				</div>
-			{/if}
 			<Dialog.Footer>
-				<Button
-					variant="outline"
-					onclick={() => {
-						openCheckout = false;
-						checkoutTarget = null;
-					}}>{$t("common.cancel")}</Button
-				>
-				<Button variant="destructive" onclick={submitCheckout} disabled={coBusy}
-					>{coBusy ? $t("common.saving") : $t("contracts.checkOut")}</Button
+				<Button variant="outline" onclick={() => (cancelTarget = null)}>{$t("common.cancel")}</Button>
+				<Button variant="destructive" onclick={confirmCancel} disabled={cancelling}
+					>{cancelling ? $t("common.saving") : $t("contracts.cancelBooking")}</Button
 				>
 			</Dialog.Footer>
 		</Dialog.Content>
