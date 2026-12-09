@@ -473,11 +473,12 @@ begin
 end $$;
 
 -- ------------------------------------------------- 10. departures and rooms ---
--- direct write: `check_out_contract` stamps today and returns the refund without
--- storing it, so a stay that ended last month cannot come from it. The room needs no
--- write: closing the contract is what frees it, because the view derives the state
--- (#396).
-update public.contracts set active = false
+-- direct write: `check_out_contract` stamps today, so a stay that ended last month
+-- cannot come from it. The room needs no write: closing the contract is what frees it,
+-- because the view derives the state (#396). These five close before the money log
+-- existed, so they carry no settlement line; they state the day they ended as their
+-- plan, which is the fact the dataset knows.
+update public.contracts set active = false, checked_out_on = end_date
  where tenant_id = 'd0000000-0000-4000-8000-000000000001' and active
    and room_id in (select id from public.rooms where name in ('D-101', 'E-102', 'E-103', 'E-104', 'F-102'));
 
@@ -504,7 +505,9 @@ select public.check_out_contract(
 
 -- A stay the owner closed five days after the renter left, with the day corrected in
 -- the dialog. The plan stays in the future for the later months, and the row states
--- the two dates apart: planned until next month, left five days ago. Case S29.
+-- the two dates apart: planned until next month, left five days ago. The owner withholds
+-- part of the deposit and says why, so the money log carries a deduction and a refund.
+-- Case S29.
 do $$
 declare
 	v_id uuid;
@@ -524,7 +527,7 @@ begin
 	 where b.contract_id = v_id and b.due_date < v_leaving and b.status <> 'paid'
 	having sum(b.amount) > 0;
 
-	perform public.check_out_contract(v_id, 0, v_leaving);
+	perform public.check_out_contract(v_id, 200000, v_leaving, 'Broken window latch');
 end $$;
 
 -- A stay that ran past its plan and the owner closes it today. The leaving day is the

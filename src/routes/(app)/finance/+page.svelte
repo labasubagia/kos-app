@@ -6,7 +6,11 @@
 		getDailyCashflow,
 		getMonthlyCashflow,
 		listCashflowEntriesPage,
+		listMoneyEvents,
+		MONEY_LOG_LIMIT,
 		type CashflowEntry,
+		type MoneyEventKind,
+		type MoneyEventRow,
 		type DailyCashflowRow,
 		type MonthlyCashflowRow,
 	} from "$lib/db";
@@ -195,6 +199,42 @@
 			page: request.page,
 			pageSize: request.pageSize,
 		});
+
+	// ---- money log ----
+	// Why a number moved: a refund, a withheld deposit, a deleted bill or a deleted
+	// expense. Read only, newest first, capped; the log records a decision and never
+	// adds to the totals above (#393).
+	let moneyRows = $state<MoneyEventRow[]>([]);
+	let moneyLoading = $state(true);
+	let moneySeq = 0;
+
+	const KIND_KEY: Record<MoneyEventKind, string> = {
+		checked_out: "moneyKind.checkedOut",
+		deduction: "moneyKind.deduction",
+		bill_deleted: "moneyKind.billDeleted",
+		expense_deleted: "moneyKind.expenseDeleted",
+	};
+
+	async function loadMoneyLog(nextFrom: string, nextTo: string) {
+		const seq = ++moneySeq;
+		moneyLoading = true;
+		try {
+			const { data, error } = await listMoneyEvents({ from: nextFrom, to: nextTo });
+			if (seq !== moneySeq) return;
+			if (error) {
+				toast.error($t("finance.moneyLog"), { description: error.message });
+				moneyRows = [];
+				return;
+			}
+			moneyRows = data ?? [];
+		} finally {
+			if (seq === moneySeq) moneyLoading = false;
+		}
+	}
+
+	$effect(() => {
+		void loadMoneyLog(window.from, window.to);
+	});
 
 	$effect(() => {
 		void ledger.load(loadEntries);
@@ -429,4 +469,79 @@
 			</Card.Content>
 		</Card.Root>
 	{/if}
+
+	<!-- Why a number moved: the money log of the same range -->
+	<Card.Root>
+		<Card.Header>
+			<Card.Title>{$t("finance.moneyLog")}</Card.Title>
+			<Card.Description>
+				{$t("finance.moneyLogRange", { values: { range: rangeLabel } })}
+			</Card.Description>
+		</Card.Header>
+		<Card.Content class="px-0">
+			{#if moneyLoading}
+				<Table>
+					<TableBody>
+						{#each [1, 2] as _}
+							<TableRow>
+								<TableCell><Skeleton class="h-4 w-24" /></TableCell>
+								<TableCell><Skeleton class="h-4 w-24" /></TableCell>
+								<TableCell><Skeleton class="h-4 w-40" /></TableCell>
+								<TableCell class="text-right"><Skeleton class="ml-auto h-4 w-24" /></TableCell>
+							</TableRow>
+						{/each}
+					</TableBody>
+				</Table>
+			{:else if moneyRows.length === 0}
+				<div class="flex h-24 items-center justify-center px-4 text-center text-sm text-muted-foreground">
+					{$t("finance.moneyLogEmpty")}
+				</div>
+			{:else}
+				<Table data-testid="finance-money-log">
+					<TableHeader>
+						<TableRow>
+							<TableHead class="w-28">{$t("field.date")}</TableHead>
+							<TableHead class="w-40">{$t("finance.type")}</TableHead>
+							<TableHead>{$t("finance.moneyWho")}</TableHead>
+							<TableHead class="hidden md:table-cell">{$t("finance.moneyWhy")}</TableHead>
+							<TableHead class="text-right">{$t("field.amount")}</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{#each moneyRows as line (line.id)}
+							<TableRow>
+								<TableCell class="whitespace-nowrap tabular-nums">{line.at}</TableCell>
+								<TableCell>
+									<Badge variant="outline" class="whitespace-nowrap">{$t(KIND_KEY[line.kind])}</Badge>
+								</TableCell>
+								<TableCell>
+									<p class="truncate font-medium">
+										{line.renter_name ?? line.room_name ?? "—"}
+									</p>
+									<p class="truncate text-xs text-muted-foreground">
+										{[line.room_name, line.period].filter(Boolean).join(" · ")}
+									</p>
+								</TableCell>
+								<TableCell class="hidden md:table-cell">
+									<p class="truncate text-sm text-muted-foreground" title={line.note ?? ""}>
+										{line.note ?? "—"}
+									</p>
+								</TableCell>
+								<TableCell
+									class="text-right font-medium whitespace-nowrap tabular-nums {line.amount < 0
+										? 'text-destructive'
+										: 'text-chart-2'}"
+								>
+									{line.amount < 0 ? "−" : "+"}{idr(Math.abs(Number(line.amount)))}
+								</TableCell>
+							</TableRow>
+						{/each}
+					</TableBody>
+				</Table>
+				<p class="px-4 pt-2 text-xs text-muted-foreground">
+					{$t("finance.moneyLogLimit", { values: { limit: MONEY_LOG_LIMIT } })}
+				</p>
+			{/if}
+		</Card.Content>
+	</Card.Root>
 </div>

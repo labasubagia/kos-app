@@ -224,3 +224,31 @@ export interface ExpenseInsert {
 	notes?: string | null;
 }
 export type ExpenseUpdate = Partial<Omit<ExpenseInsert, "id" | "tenant_id">>;
+
+// ---- money_events -------------------------------------------------------------
+/** The four ways money leaves the workspace and leaves a line (#393). */
+export type MoneyEventKind = "checked_out" | "deduction" | "bill_deleted" | "expense_deleted";
+
+/**
+ * The append-only money log. No app role inserts, updates or deletes a row: the
+ * check-out and the two delete RPCs write it. `renter_name`, `room_name` and
+ * `period` are snapshots, so a line still reads after its contract or bill is gone.
+ */
+export interface MoneyEventRow {
+	id: string;
+	tenant_id: string;
+	kind: MoneyEventKind;
+	contract_id: string | null;
+	bill_id: string | null;
+	renter_name: string | null;
+	room_name: string | null;
+	period: string | null;
+	/** Signed effect on the workspace cash: a refund and a deleted charge negative,
+	 * a deleted expense positive. */
+	amount: number;
+	note: string | null;
+	actor: string | null;
+	/** The day the money moved, not the day of the click. */
+	at: string;
+	recorded_at: string;
+}

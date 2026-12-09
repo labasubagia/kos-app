@@ -356,6 +356,32 @@ begin
 	) then
 		raise exception 'case S33: no booking ahead carries a paid bill while holding its room';
 	end if;
+	-- A check-out that withheld part of the deposit keeps the settlement, the deduction
+	-- and the reason, and the two lines name the renter and the room. Case S29.
+	if not exists (
+		select 1 from public.money_events e
+		 where e.kind = 'deduction'
+		   and e.renter_name = 'Yuliana Sari'
+		   and e.room_name = 'E-104'
+		   and e.amount = -200000
+		   and e.note = 'Broken window latch'
+	) then
+		raise exception 'case S29: no money log line for a withheld deposit';
+	end if;
+	if not exists (
+		select 1 from public.money_events e
+		 where e.kind = 'checked_out'
+		   and e.renter_name = 'Yuliana Sari'
+		   and e.amount = -575000
+		   and e.note like '%deposit 775000.00%deduction 200000%'
+	) then
+		raise exception 'case S29: no settlement line for the refund and the numbers behind it';
+	end if;
+	-- Every check-out the RPC performed leaves one settlement line. The five stays that
+	-- closed before the log existed leave none, which the dataset documents. Case S35.
+	if (select count(*) from public.money_events where kind = 'checked_out') <> 5 then
+		raise exception 'case S35: the number of settlement lines does not match the five check-outs of the dataset';
+	end if;
 end $$;
 
 -- 5. The renters list, the arrears header and the cash flow.

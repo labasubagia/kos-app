@@ -127,7 +127,9 @@ export const listBilledContractIds = async (period: string) => {
 	return { data: (data ?? []).map((row) => row.contract_id as string), error: null };
 };
 
-export const deleteBill = (id: string) => supabase.from("bills").delete().eq("id", id);
+// A bill that holds a payment is not deleted: the RPC refuses it and names the money,
+// because `payments.bill_id` cascades and the income would drop with no line (#393).
+export const deleteBill = (id: string) => supabase.rpc("delete_bill", { p_bill_id: id });
 
 /** An open bill row as the payment picker needs it: addressable and dated. */
 export interface ContractBillRow extends ContractBill {

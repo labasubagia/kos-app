@@ -38,6 +38,8 @@
 
 	let deductions = $state<number | null>(null);
 	let leaving = $state("");
+	/** The owner's reason for the deduction. It goes into the money log line (#393). */
+	let note = $state("");
 	let busy = $state(false);
 
 	// Reset each time the dialog opens, so a second close never inherits the values
@@ -45,6 +47,7 @@
 	$effect(() => {
 		if (!open) return;
 		deductions = null;
+		note = "";
 		leaving = defaultLeavingDay(contract?.end_date ?? null, $businessToday ?? "");
 	});
 
@@ -57,6 +60,7 @@
 			p_contract_id: contract.id,
 			p_deductions: Number(deductions ?? 0),
 			p_leaving_day: leaving || null,
+			p_note: note.trim() || null,
 		});
 		busy = false;
 		if (error) {
@@ -93,6 +97,11 @@
 				<div class="grid gap-2 pt-2">
 					<Label for="co-deductions">{$t("contracts.deductions")}</Label>
 					<Input.Root id="co-deductions" type="number" min="0" bind:value={deductions} placeholder="0" />
+				</div>
+				<div class="grid gap-2 pt-2">
+					<Label for="co-note">{$t("contracts.settlementNote")}</Label>
+					<Input.Root id="co-note" bind:value={note} placeholder={$t("contracts.settlementNotePlaceholder")} />
+					<p class="text-xs text-muted-foreground">{$t("contracts.settlementNoteHelp")}</p>
 				</div>
 			</div>
 		{/if}

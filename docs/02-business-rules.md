@@ -148,6 +148,12 @@ The refund must be ≥ 0. If it is negative, the renter covers the remainder.
 
 **The check-out removes such a bill when it carries no money.** A settled bill stays in the list with its receipt. A bill with an open balance stops the check-out and names the period, because that balance could never be paid after the contract closes.
 
+**The check-out keeps its settlement.** The call stores what the refund was made of: the deposit, the arrears, the deduction and the amount returned, with the owner's reason and the day the stay ended. The line survives the contract, because it snapshots the renter and the room. A deduction of zero writes no deduction line.
+
+**A bill that holds a payment cannot be deleted.** The delete refuses it and names the amount, because `payments.bill_id` cascades: the bill, its payments and the month's income would disappear together. A bill with no payment deletes, and the delete leaves a line with its period and its amount.
+
+**Money that leaves the workspace leaves a line.** The money log holds one row per event: a check-out settlement, a deduction, a deleted bill and a deleted expense. A line cannot be changed or removed by any role, and the four RPCs that write it are the only writers. The log explains the Finance totals; it does not add to them.
+
 **A stay cannot end on the day it starts.** A zero-night stay is not a stay, so `check_out_contract` refuses it with that sentence. `contracts` keeps `check (end_date > start_date)` as the last line of defence.
 
 **The plan and the day the stay ended are two columns.** `end_date` holds the plan: the check-in and `extend_contract` write it. `checked_out_on` holds the day the stay really ended, and only the check-out writes it. The check-out does not move an existing `end_date`; it only fills the end date of a stay that had none. A closed row therefore states both dates: the plan, and the day it ended.
@@ -158,7 +164,7 @@ The day in `checked_out_on` is the day the stay ended, not the day the owner pre
 
 **A booking can be cancelled while its stay has not started.** A check-in accepts a start date in the future, so the room reads `upcoming` and the contract holds it. `cancel_booking` removes that contract and its bills, and the room returns to the list by itself, because the room state follows the active contracts (#396).
 
-The function refuses two calls. A stay whose start date has arrived belongs to the check-out, which owns the refund, the leaving day and the bills after it. A bill that already holds a payment stops the cancel and names the period, so money never leaves with a booking. The app has no way to return a payment yet, so such a booking stays until the money is settled outside it; the money log that would record a refund is #393.
+The function refuses two calls. A stay whose start date has arrived belongs to the check-out, which owns the refund, the leaving day and the bills after it. A bill that already holds a payment stops the cancel and names the period, so money never leaves with a booking. The app has no way to return a payment yet, so such a booking stays until the money is settled outside it.
 
 **A cancelled booking leaves no row.** The row is deleted, not closed. A closed row with a future start would still draw a bar in the timeline, and its bills would sit on a contract that never ran. A stay that never started has no occupied day to keep.
 
@@ -177,6 +183,8 @@ An open-ended stay has no current end, so any date after its start sets one. The
 ### Finance page
 
 One page answers "how is the business doing financially?": the lifetime totals, how the balance moves, and the rows behind it.
+
+The page closes with the **money log** of the selected range: the newest lines that explain why a number moved, each with the renter or the place, the room, the period, the reason and the signed amount. The card is shown even when the range has no income, because money can leave a workspace that earned nothing that month.
 
 - **Lifetime tiles** are all-time and never range-filtered. The four tiles are:
   - **Total income** (Σ every payment)
