@@ -42,8 +42,10 @@ begin
     raise exception 'the stay started on %; close it with the check-out', v_start_date;
   end if;
 
-  -- Money never leaves with the booking. The bill is named, so the owner can refund it
-  -- and cancel afterwards.
+  -- Money never leaves with the booking. The bill is named, because `payments` hangs
+  -- off `bills` with ON DELETE CASCADE and a delete here would take the payment with
+  -- it. The app has no refund yet, so this call is the end of the road until the money
+  -- is settled outside it; the trace of that settlement belongs to the money log.
   select b.period into v_paid_period
     from public.bills b
    where b.contract_id = p_contract_id
@@ -52,7 +54,7 @@ begin
    order by b.period
    limit 1;
   if v_paid_period is not null then
-    raise exception 'the bill for % already holds a payment; refund it before the cancel', v_paid_period;
+    raise exception 'the bill for % already holds a payment; the cancel would remove that money', v_paid_period;
   end if;
 
   -- The bills go with the booking: they belong to a stay that never ran. None of them

@@ -172,7 +172,7 @@ describe.skipIf(!hasOwnTenantCreds())("cancel_booking", () => {
 
 		const { error } = await c.rpc("cancel_booking", { p_contract_id: contractId });
 		expect(error?.message).toContain(period);
-		expect(error?.message).toContain("refund it before the cancel");
+		expect(error?.message).toContain("the cancel would remove that money");
 
 		const kept = await c.from("contracts").select("id").eq("id", contractId).maybeSingle();
 		expect(kept.data?.id).toBe(contractId);
