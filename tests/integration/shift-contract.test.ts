@@ -164,6 +164,34 @@ describe.skipIf(!hasOwnTenantCreds())("shift_contract", () => {
 		expect((await billsOf(contractId)).map((b) => b.period)).toEqual(periods("2026-12", 10));
 	});
 
+	it("refuses to drop a bill that still has an open balance", async () => {
+		const contractId = await seedContract("2026-10-02", "2027-03-02");
+		await fillBills(contractId, periods("2026-11", 4));
+
+		// A part payment on the last period, and a new day before it, so the first guard
+		// (a paid bill before the new start) does not answer first.
+		const { data: last } = await c
+			.from("bills")
+			.select("id, period")
+			.eq("contract_id", contractId)
+			.order("period", { ascending: false })
+			.limit(1)
+			.single();
+		const paid = await c.rpc("record_payment", {
+			p_contract_id: contractId,
+			p_amount: 100_000,
+			p_bill_id: last!.id,
+		});
+		expect(paid.error, "a bill id pays that bill only").toBeNull();
+
+		// Two months forward puts that period on the planning day. Its balance could
+		// never be paid once the period sits outside the stay.
+		const { error } = await c.rpc("shift_contract", { p_contract_id: contractId, p_new_start: "2026-12-02" });
+		expect(error?.message).toMatch(/open balance/);
+		expect(await startOf(contractId), "a refused shift writes nothing").toBe("2026-10-02");
+		expect((await billsOf(contractId)).map((b) => b.period)).toEqual(periods("2026-10", 5));
+	});
+
 	it("refuses a new day that would pass a bill holding a payment", async () => {
 		const contractId = await seedContract("2026-10-02", null);
 		await fillBills(contractId, periods("2026-11", 3));
