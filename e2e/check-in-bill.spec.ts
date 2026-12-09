@@ -29,7 +29,7 @@ test("a check-in leaves a bill for the month it starts in", async ({ page, own }
 	await test.step("check the renter in today", async () => {
 		await gotoApp(page, "/contracts");
 		await setPageSize(page);
-		await page.getByRole("button", { name: "Check-in" }).click();
+		await page.getByRole("button", { name: "Check-in", exact: true }).click();
 		const dlg = dialog(page);
 		await selectOption(page, "Renter", renter);
 		await selectOption(page, "Room", room);
