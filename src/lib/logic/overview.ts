@@ -2,7 +2,7 @@
 // one testable place: occupancy, arrears and contracts can be evaluated for the
 // selected period instead of only the live state.
 
-export type RoomStatus = "available" | "reserved" | "occupied" | "maintenance";
+export type RoomStatus = "available" | "upcoming" | "occupied" | "maintenance";
 
 export interface OverviewRoom {
 	id: string;

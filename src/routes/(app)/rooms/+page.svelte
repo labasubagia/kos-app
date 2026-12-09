@@ -41,7 +41,7 @@
 		type: "regular" | "vip";
 		capacity: number;
 		monthly_rent: number;
-		status: "available" | "reserved" | "occupied" | "maintenance";
+		status: "available" | "upcoming" | "occupied" | "maintenance";
 		building_name: string;
 		location_name: string;
 	};
@@ -57,11 +57,11 @@
 		{ value: "vip", label: $t("status.roomType.vip") },
 	] as const);
 
-	const ROOM_STATUSES = $derived([
-		{ value: "available", label: $t("status.room.available") },
-		{ value: "reserved", label: $t("status.room.reserved") },
-		{ value: "occupied", label: $t("status.room.occupied") },
-		{ value: "maintenance", label: $t("status.room.maintenance") },
+	// The dialog edits what a contract cannot state. Occupancy is not editable: the
+	// server derives it from the active contract (#396).
+	const ROOM_SERVICE_STATES = $derived([
+		{ value: "available", label: $t("rooms.serviceInService") },
+		{ value: "maintenance", label: $t("rooms.serviceOutOfService") },
 	] as const);
 
 	// The race guard and page clamping live in createListPage; these are the
@@ -91,7 +91,8 @@
 		type: "regular" as "regular" | "vip",
 		capacity: "" as string,
 		monthly_rent: "" as string,
-		status: "available" as "available" | "reserved" | "occupied" | "maintenance",
+		/** The service state the owner decides. Occupancy is derived (#396). */
+		status: "available" as "available" | "maintenance",
 	});
 	let form = $state(emptyForm());
 	let dialogOpen = $state(false);
@@ -178,7 +179,7 @@
 			type: room.type,
 			capacity: String(room.capacity),
 			monthly_rent: String(room.monthly_rent),
-			status: room.status,
+			status: room.status === "maintenance" ? "maintenance" : "available",
 		};
 		formError = "";
 		runMode = false;
@@ -383,7 +384,7 @@
 	const ROOM_STATUS_BADGE: Record<Room["status"], string> = {
 		available:
 			"border-emerald-300 bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-		reserved:
+		upcoming:
 			"border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300",
 		occupied: "border-sky-300 bg-sky-100 text-sky-800 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300",
 		maintenance: "border-border bg-muted text-muted-foreground",
@@ -706,16 +707,17 @@
 			</div>
 			<div class="grid content-start gap-2">
 				<Label for="room-status">{$t("rooms.statusLabel")}</Label>
-				<Select type="single" bind:value={form.status} items={[...ROOM_STATUSES]} disabled={submitting}>
+				<Select type="single" bind:value={form.status} items={[...ROOM_SERVICE_STATES]} disabled={submitting}>
 					<SelectTrigger id="room-status" class="w-full">
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
-						{#each ROOM_STATUSES as option (option.value)}
+						{#each ROOM_SERVICE_STATES as option (option.value)}
 							<SelectItem value={option.value} label={option.label}>{option.label}</SelectItem>
 						{/each}
 					</SelectContent>
 				</Select>
+				<p class="text-xs text-muted-foreground">{$t("rooms.occupancyNote")}</p>
 			</div>
 		</div>
 

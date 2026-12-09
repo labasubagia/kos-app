@@ -162,7 +162,7 @@ declare
 	v_id uuid;
 begin
 	v_id := pg_temp.check_in(p_name, p_phone, p_bld, p_room, p_start);
-	update public.rooms set status = 'reserved' where id = pg_temp.room(p_bld, p_room);
+	-- No room write: the view derives `upcoming` from the contract that starts later (#396).
 	return v_id;
 end $$;
 
@@ -473,15 +473,12 @@ end $$;
 
 -- ------------------------------------------------- 10. departures and rooms ---
 -- direct write: `check_out_contract` stamps today and returns the refund without
--- storing it, so a stay that ended last month cannot come from it. The room is
--- freed here for the same reason: the RPC does it, and this path does not call it.
+-- storing it, so a stay that ended last month cannot come from it. The room needs no
+-- write: closing the contract is what frees it, because the view derives the state
+-- (#396).
 update public.contracts set active = false
  where tenant_id = 'd0000000-0000-4000-8000-000000000001' and active
    and room_id in (select id from public.rooms where name in ('D-101', 'E-102', 'E-103', 'E-104', 'F-102'));
-
-update public.rooms set status = 'available'
- where tenant_id = 'd0000000-0000-4000-8000-000000000001'
-   and name in ('D-101', 'E-102', 'E-103', 'E-104', 'F-102');
 
 -- A stay that left on the day its rent fell due, with the periods after it still
 -- open. This check-out comes from the RPC and not from the direct write above, so

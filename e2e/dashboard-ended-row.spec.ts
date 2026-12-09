@@ -21,7 +21,7 @@ test("an ended stay stays on the dashboard and closes from its row", async ({ pa
 	await test.step("seed a stay that ended last month and still holds its room", async () => {
 		const { data: today } = await c.rpc("business_today");
 		const businessMonth = (today as string).slice(0, 7);
-		const seeded = await seedFixtures(c, {
+		await seedFixtures(c, {
 			location: uniqueName("Ended loc"),
 			building: uniqueName("Ended bld"),
 			room,
@@ -30,9 +30,6 @@ test("an ended stay stays on the dashboard and closes from its row", async ({ pa
 			startDate: `${shiftPeriod(businessMonth, -3)}-15`,
 			endDate: `${shiftPeriod(businessMonth, -1)}-15`,
 		});
-		// `seedFixtures` inserts the contract directly, so the room is not occupied yet.
-		const { error } = await c.from("rooms").update({ status: "occupied" }).eq("id", seeded.roomId);
-		expect(error).toBeNull();
 	});
 
 	await test.step("seed a closed stay that covers this month, so its badge can be checked", async () => {
@@ -61,7 +58,7 @@ test("an ended stay stays on the dashboard and closes from its row", async ({ pa
 		// three days of a month borrow the next one, and the badge is 30 either way.
 		const endDate = new Date(`${today as string}T00:00:00Z`);
 		endDate.setUTCDate(endDate.getUTCDate() + 3);
-		const seeded = await seedFixtures(c, {
+		await seedFixtures(c, {
 			location: uniqueName("Soon loc"),
 			building: uniqueName("Soon bld"),
 			room: soonRoom,
@@ -70,8 +67,6 @@ test("an ended stay stays on the dashboard and closes from its row", async ({ pa
 			startDate: `${shiftPeriod((today as string).slice(0, 7), -2)}-${String(day).padStart(2, "0")}`,
 			endDate: endDate.toISOString().slice(0, 10),
 		});
-		const { error } = await c.from("rooms").update({ status: "occupied" }).eq("id", seeded.roomId);
-		expect(error).toBeNull();
 	});
 
 	await test.step("the ended row is on the default month, with its reason and its action", async () => {
@@ -118,7 +113,7 @@ test("an ended stay stays on the dashboard and closes from its row", async ({ pa
 	});
 
 	await test.step("the row leaves the month, the room frees, and a new stay can start", async () => {
-		const { data: roomRow } = await c.from("rooms").select("status").eq("name", room).single();
+		const { data: roomRow } = await c.from("v_rooms_list").select("status").eq("name", room).single();
 		expect(roomRow?.status, "the room is free again").toBe("available");
 
 		await page.reload();

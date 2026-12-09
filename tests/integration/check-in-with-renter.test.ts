@@ -97,7 +97,7 @@ describe.skipIf(!hasOwnTenantCreds())("check_in_contract_with_renter", () => {
 		expect(Number(row?.monthly_rent)).toBe(RENT);
 		expect(row?.active).toBe(true);
 
-		const { data: room } = await c.from("rooms").select("status").eq("id", roomId).single();
+		const { data: room } = await c.from("v_rooms_list").select("status").eq("id", roomId).single();
 		expect(room?.status).toBe("occupied");
 	});
 
@@ -110,7 +110,7 @@ describe.skipIf(!hasOwnTenantCreds())("check_in_contract_with_renter", () => {
 		const noPhone = await checkInWithRenter(roomId, `No phone ${corr()}`, "  ");
 		expect(noPhone.error?.message).toMatch(/renter phone required/);
 
-		const { data: room } = await c.from("rooms").select("status").eq("id", roomId).single();
+		const { data: room } = await c.from("v_rooms_list").select("status").eq("id", roomId).single();
 		expect(room?.status, "a refused check-in leaves the room free").toBe("available");
 	});
 
@@ -123,7 +123,7 @@ describe.skipIf(!hasOwnTenantCreds())("check_in_contract_with_renter", () => {
 		// by the wrapper must go with it — one transaction, or a phantom renter remains.
 		const secondName = `Second ${corr()}`;
 		const second = await checkInWithRenter(roomId, secondName, "081200000005");
-		expect(second.error?.message).toMatch(/room is not available/);
+		expect(second.error?.message).toMatch(/a stay already holds this room/);
 		expect(await rentersNamed(secondName), "the refused call left no renter behind").toEqual([]);
 	});
 });

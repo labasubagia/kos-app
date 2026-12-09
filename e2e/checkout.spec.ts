@@ -29,10 +29,7 @@ test("an unpaid bill eats the deposit, so the receipt refunds nothing", async ({
 			// that starts on its own day, and that would leave no arrears to clamp.
 			startDate: `${shiftPeriod(businessMonth, -2)}-15`,
 		});
-		// `seedFixtures` inserts the contract directly, so it does not occupy the room
 		// the way check-in does. Occupy it here or the last assertion cannot fail.
-		const { error: occupyErr } = await c.from("rooms").update({ status: "occupied" }).eq("id", seeded.roomId);
-		expect(occupyErr).toBeNull();
 		const { error: depositErr } = await c.from("contracts").update({ deposit }).eq("id", seeded.contractId);
 		expect(depositErr).toBeNull();
 		const { error: billErr } = await c.rpc("generate_bills_for_tenant", {

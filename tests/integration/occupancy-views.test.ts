@@ -40,30 +40,54 @@ describe.skipIf(!hasCreds)("occupancy counts in the list views", () => {
 		expect(building.error).toBeNull();
 		buildingId = building.data!.id as string;
 
-		const rooms = await c.from("rooms").insert([
-			{
-				tenant_id: tenantId,
-				building_id: buildingId,
-				name: `OccA_${suffix}`,
-				monthly_rent: 500_000,
-				status: "occupied",
-			},
-			{
-				tenant_id: tenantId,
-				building_id: buildingId,
-				name: `OccB_${suffix}`,
-				monthly_rent: 500_000,
-				status: "available",
-			},
-			{
-				tenant_id: tenantId,
-				building_id: buildingId,
-				name: `OccC_${suffix}`,
-				monthly_rent: 500_000,
-				status: "maintenance",
-			},
-		]);
+		const rooms = await c
+			.from("rooms")
+			.insert([
+				{
+					tenant_id: tenantId,
+					building_id: buildingId,
+					name: `OccA_${suffix}`,
+					monthly_rent: 500_000,
+					status: "available",
+				},
+				{
+					tenant_id: tenantId,
+					building_id: buildingId,
+					name: `OccB_${suffix}`,
+					monthly_rent: 500_000,
+					status: "available",
+				},
+				{
+					tenant_id: tenantId,
+					building_id: buildingId,
+					name: `OccC_${suffix}`,
+					monthly_rent: 500_000,
+					status: "maintenance",
+				},
+			])
+			.select("id, name");
 		expect(rooms.error).toBeNull();
+
+		// A room is occupied because a stay runs in it, not because a column says so
+		// (#396). The first room gets a contract that started last month.
+		const renter = await c
+			.from("renters")
+			.insert({ tenant_id: tenantId, name: `OccRenter_${suffix}`, phone: "081200000031" })
+			.select("id")
+			.single();
+		expect(renter.error).toBeNull();
+		const occupiedRoom = (rooms.data ?? []).find((r) => (r.name as string).startsWith("OccA"))!;
+		const start = new Date();
+		start.setUTCDate(1);
+		start.setUTCMonth(start.getUTCMonth() - 1);
+		const contract = await c.from("contracts").insert({
+			tenant_id: tenantId,
+			renter_id: renter.data!.id,
+			room_id: occupiedRoom.id,
+			start_date: start.toISOString().slice(0, 10),
+			monthly_rent: 500_000,
+		});
+		expect(contract.error).toBeNull();
 	}, 30_000);
 
 	afterAll(async () => {

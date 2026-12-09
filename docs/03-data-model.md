@@ -60,7 +60,7 @@ All data tables carry **`tenant_id`** (fk→tenants): `locations`, `buildings`, 
 | type | enum | `regular` \| `vip` |
 | capacity | int | Default 1 |
 | monthly_rent | numeric | IDR/month |
-| status | enum | `available` \| `reserved` \| `occupied` \| `maintenance` |
+| status | enum | The **service state**: `available` (in service) or `maintenance` (out of service), enforced by `rooms_service_state_check`. Occupancy is not stored here: `v_rooms_list` derives `occupied` and `upcoming` from the active contract (#396). The enum still carries the retired labels `reserved` and `occupied` because Postgres cannot remove one |
 
 ### `renters`
 | Column | Type | Notes |
