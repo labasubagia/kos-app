@@ -94,7 +94,7 @@ test("owner moves an end date forward and backward", async ({ page, own }) => {
 		await setPageSize(page);
 		const row = page.locator("tbody tr", { hasText: renter });
 		await row.getByRole("button", { name: "Edit end date", exact: true }).click();
-		await dialog(page).getByRole("button", { name: "Clear end date", exact: true }).click();
+		await dialog(page).getByRole("button", { name: "Clear date", exact: true }).click();
 
 		const saved = page.waitForResponse(
 			(r) => r.url().includes("/rpc/set_contract_end_date") && r.request().method() === "POST",

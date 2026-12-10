@@ -1037,16 +1037,7 @@
 			</Dialog.Header>
 			<div class="grid gap-2 py-4">
 				<Label for="end-date">{$t("field.endDate")}</Label>
-				<div class="flex items-center gap-2">
-					<div class="flex-1">
-						<DatePicker id="end-date" bind:value={endDateValue} placeholder={$t("contracts.endDateIndefinite")} />
-					</div>
-					{#if endDateValue}
-						<Button variant="outline" size="sm" onclick={() => (endDateValue = "")}>
-							{$t("contracts.clearEndDate")}
-						</Button>
-					{/if}
-				</div>
+				<DatePicker id="end-date" bind:value={endDateValue} placeholder={$t("contracts.endDateIndefinite")} clearable />
 				<p class="text-muted-foreground text-xs">{$t("contracts.endDateHelp")}</p>
 			</div>
 			<Dialog.Footer>

@@ -150,6 +150,7 @@ export const id: Messages = {
 		previousYear: "Tahun sebelumnya",
 		nextYear: "Tahun berikutnya",
 		pickDate: "Pilih tanggal",
+		clearDate: "Kosongkan tanggal",
 		pickRange: "Pilih rentang tanggal",
 	},
 	billing: {
@@ -445,7 +446,6 @@ export const id: Messages = {
 		endDateOptional: "Tanggal selesai (opsional)",
 		selectEndDate: "Pilih tanggal selesai",
 		endDateIndefinite: "Tanpa tanggal selesai, sewa berjalan sampai ditutup",
-		clearEndDate: "Kosongkan tanggal selesai",
 		endDateHelp:
 			"Biarkan kosong untuk membuat sewa tanpa batas. Tanggal jatuh tempo tidak berubah: semua tagihan tetap jatuh tempo pada tanggal masuk. Sewa yang lebih pendek menghapus tagihan sesudahnya, kecuali tagihan yang sudah memiliki pembayaran.",
 		changeRentDeposit: "Ubah sewa/deposit",
