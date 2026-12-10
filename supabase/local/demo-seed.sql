@@ -305,7 +305,10 @@ select pg_temp.check_in('Fajar Ramadhan',   '0812-1000-0020', 'Gedung D', 'D-102
 -- The one-month stay sits before the next stay of the room, because a room holds one
 -- stay at a time (#412).
 select pg_temp.check_in('Nur Aisyah',       '0812-1000-0019', 'Gedung D', 'D-101', pg_temp.day_of(-5, 5), pg_temp.day_of(-5, 25));
-select pg_temp.check_in('Indah Permata',    '0812-1000-0021', 'Gedung E', 'E-102', pg_temp.day_off(-6, -10), pg_temp.day_of(-1, 28));
+-- The start stays inside the first period the billing loop covers (six months back):
+-- a bill for an earlier month would be the oldest open one, and a payment for this
+-- month cannot pass it (#413).
+select pg_temp.check_in('Indah Permata',    '0812-1000-0021', 'Gedung E', 'E-102', pg_temp.day_off(-6, -9), pg_temp.day_of(-1, 28));
 select pg_temp.check_in('Teguh Santoso',    '0812-1000-0022', 'Gedung E', 'E-103', pg_temp.day_off(-5, -3), pg_temp.day_of(-2, 28));
 select pg_temp.check_in('Putri Ayu',        '0812-1000-0017', 'Gedung E', 'E-104', pg_temp.day_off(-6, -1), pg_temp.day_of(-2, 20));
 select pg_temp.check_in('Dimas Prakoso',    '0812-1000-0023', 'Gedung F', 'F-101', pg_temp.day_off(-6, 8), public.business_today() + 40);
@@ -340,10 +343,15 @@ select pg_temp.check_in('Taufik Hidayat',   '0812-1000-0040', 'Gedung D', 'D-106
 
 -- ------------------------------------------------------- 8. payment policy ---
 -- One row for each room in use. `mode` decides what each period gets:
---   full  the whole bill     part  40% of it      heavy  10% of it
+--   full  the whole bill
+--   part  40% of this month's bill, the whole of every earlier one
+--   heavy 10% of this month's bill, the whole of every earlier one
 --   cur_late  nothing this month      fee  nothing for the last two periods
---   skip  nothing in `arg_period`     stop  nothing from `arg_period` on
+--   stop  nothing from `arg_period` on
 --   leave  nothing in the leaving month, so the check-out in section 10 decides it
+-- A payment fills the oldest open bill first (#413), so a month can stay partial only
+-- while no earlier month is open. `part` and `heavy` therefore leave the money of every
+-- earlier month in full, and a later month never holds money that an earlier one waits for.
 -- The three modes ahead generate the next three periods. `adv1` pays the next one,
 -- `adv3` pays all three, and `adv1_upcoming` pays none of them, so those bills stay
 -- open for the incoming and upcoming stages.
@@ -367,7 +375,7 @@ insert into seed_plan (room, mode, arg_period, delay_days) values
 	('B-105', 'fifo',   null, 0),
 	('C-101', 'fee',    null, 0),
 	('C-102', 'adv1_upcoming', null, 0),
-	('C-103', 'skip',   pg_temp.period(-3), 0),
+	('C-103', 'stop',   pg_temp.period(-3), 0),
 	('C-104', 'heavy',  null, 2),
 	('C-105', 'full',   null, 0),
 	('C-106', 'full',   null, 0),
@@ -419,12 +427,13 @@ begin
 		loop
 			v_ratio := case r.mode
 				when 'full' then 1
-				when 'part' then 0.4
-				when 'heavy' then 0.1
+				when 'part' then case when v_period = pg_temp.period(0) then 0.4 else 1 end
+				when 'heavy' then case when v_period = pg_temp.period(0) then 0.1 else 1 end
 				when 'cur_late' then case when v_period = pg_temp.period(0) then 0 else 1 end
 				when 'fee' then case when v_period in (pg_temp.period(-1), pg_temp.period(0)) then 0 else 1 end
-				when 'skip' then case when v_period = r.arg_period then 0 else 1 end
-				when 'fifo' then case when v_period in (pg_temp.period(-2), pg_temp.period(-1)) then 0 else 1 end
+				-- Nothing from the two periods before this month: the FIFO run at the end of
+				-- section 9 pays the oldest bills first, which is the case this mode shows.
+				when 'fifo' then case when v_period >= pg_temp.period(-2) then 0 else 1 end
 				when 'stop' then case when v_period >= r.arg_period then 0 else 1 end
 				-- The leaving month is left open, so the check-out in section 10 decides it.
 				when 'leave' then case when v_period = (

@@ -29,7 +29,13 @@
 	import { toast } from "svelte-sonner";
 	import { t } from "svelte-i18n";
 	import { formatIDR, periodLabel } from "$lib/logic/bills";
-	import { buildRenterChoices, contractOutstanding, payableBills, type ContractOutstanding } from "$lib/logic/payments";
+	import {
+		buildRenterChoices,
+		contractOutstanding,
+		oldestOpenBill,
+		payableBills,
+		type ContractOutstanding,
+	} from "$lib/logic/payments";
 	import { type SortState } from "$lib/sorting";
 	import { debouncedValue } from "$lib/debounced.svelte";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
@@ -363,18 +369,26 @@
 	// What one click should be able to settle: the payable split, never `total`,
 	// because a bill that is not owed yet is not part of what the owner is paying.
 	const payFull = $derived(paySelected?.outstanding.payable ?? 0);
+	// The oldest open bill is the only period a payment may address (#413): money fills
+	// the oldest month first, so a later month waits while an earlier bill is open. The
+	// option names the rule, or the owner looks for a month the list does not hold.
+	const payOldest = $derived(oldestOpenBill(payBills));
 	const payPeriodItems = $derived(
-		payBills.map((b) => ({
-			value: b.id,
-			label: [
-				b.period,
-				b.due_date ? $t("billing.dueOn", { values: { date: b.due_date } }) : "",
-				idr(b.balance),
-				b.due_stage === "incoming" ? $t("billing.incoming") : "",
-			]
-				.filter(Boolean)
-				.join(" · "),
-		})),
+		payOldest === null
+			? []
+			: [
+					{
+						value: payOldest.id,
+						label: [
+							payOldest.period,
+							payOldest.due_date ? $t("billing.dueOn", { values: { date: payOldest.due_date } }) : "",
+							idr(payOldest.balance),
+							$t("payments.oldestOpenHint"),
+						]
+							.filter(Boolean)
+							.join(" · "),
+					},
+				],
 	);
 	const payAllocationItems = $derived([{ value: FIFO, label: $t("payments.oldestFirst") }, ...payPeriodItems]);
 

@@ -153,6 +153,7 @@ erDiagram
 - The hierarchy foreign key chain enforces `location` > `building` > `room`, with a unique `(tenant_id,name)` / `(location_id,name)` / `(building_id,name)`. One tenant may hold multiple locations.
 - Payment cap: `record_payment` rejects a payment that would push the sum of payments on a bill above the bill amount. That is the overpayment exception, and it holds for one payment and for the cumulative installments.
 - With `p_bill_id` set, the cap is that bill's remaining balance. Without it, the cap is the contract's total outstanding balance.
+- With `p_bill_id` set, `record_payment` also refuses a bill that a later one would pass: the oldest bill with an open balance must be the chosen one (`supabase/migrations/20260101000052_payment_oldest_first.sql`).
 
 ## List views (paged lists)
 The list pages filter, sort and page in PostgREST. They therefore read flat read-only views instead of joining through `bills → contracts → rooms → buildings → locations` (see `supabase/migrations/20260101000015_list_views.sql`):

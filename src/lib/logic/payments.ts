@@ -136,15 +136,24 @@ export interface PayableBill {
 }
 
 /**
- * The open bills of a contract, newest period first — the order the payment
- * period picker lists them in, so the month being paid sits at the top instead
- * of behind the arrears (which is what FIFO is for). A bill with no balance is
- * not payable and is dropped.
+ * The open bills of a contract, newest period first, so the running month sits at
+ * the top instead of behind the arrears. A bill with no balance is not payable and
+ * is dropped. `oldestOpenBill` reads the other end of this list: the one bill the
+ * payment order lets a period payment address (#413).
  */
 export function payableBills<T extends PayableBill>(bills: T[]): T[] {
 	return bills
 		.filter((b) => b.due_stage !== "paid" && Number(b.balance) > 0)
 		.toSorted((a, b) => b.period.localeCompare(a.period) || a.id.localeCompare(b.id));
+}
+
+/**
+ * The one bill a period payment may address: the oldest open bill of the contract
+ * (#413). Money fills the oldest month first, so a later month waits while an earlier
+ * bill still holds a balance. Null when nothing is open.
+ */
+export function oldestOpenBill<T extends PayableBill>(bills: T[]): T | null {
+	return payableBills(bills).at(-1) ?? null;
 }
 
 /**

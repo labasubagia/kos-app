@@ -120,6 +120,22 @@ begin
 	if not exists (select 1 from public.v_bills_list where status = 'partial' and period = v_month) then
 		raise exception 'case S2: the current month has no partial bill';
 	end if;
+	-- A payment fills the oldest open bill first (#413): no later bill holds money while
+	-- an earlier bill still has a balance.
+	if exists (
+		select 1
+		  from public.bills b
+		 where b.amount > coalesce((select sum(p.amount) from public.payments p where p.bill_id = b.id), 0)
+		   and exists (
+			   select 1
+			     from public.bills later
+			     join public.payments p on p.bill_id = later.id
+			    where later.contract_id = b.contract_id
+			      and later.due_date > b.due_date
+		   )
+	) then
+		raise exception 'case D8: a later bill holds money while an earlier bill is open';
+	end if;
 	-- The due date of every bill is derived from the check-in day, clamped to the
 	-- billed month. A contract that started on the 31st therefore has a bill whose
 	-- due day is not the 31st.

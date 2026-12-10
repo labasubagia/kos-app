@@ -17,10 +17,11 @@ test("a payment pinned to a chosen period books against that period's bill", asy
 		room: uniqueName("Rm"),
 		renter,
 		rent: "900000",
-		// Two months of stay, so both periods can be billed.
 		startDate: `${prevPeriod}-01`,
 	});
-	for (const period of [prevPeriod, thisPeriod]) {
+	// One open month only: a payment fills the oldest open bill first (#413), so the
+	// period the picker offers is this month once the month before it is settled.
+	for (const period of [prevPeriod]) {
 		const { error } = await c.rpc("generate_bills_for_contract", { p_period: period, p_contract_id: contractId });
 		if (error) throw new Error(`seed: cannot bill ${period}: ${error.message}`);
 	}
@@ -31,13 +32,33 @@ test("a payment pinned to a chosen period books against that period's bill", asy
 		.eq("contract_id", contractId)
 		.order("period");
 	if (billError || !bills) throw new Error(`seed: cannot read bills: ${billError?.message ?? "none"}`);
-	const thisBill = bills.find((b) => b.period === thisPeriod)!;
+	const prevBill = bills.find((b) => b.period === prevPeriod)!;
+	// Settle the older month first, so this month becomes the oldest open bill.
+	const { error: paid } = await c.rpc("record_payment", {
+		p_contract_id: contractId,
+		p_amount: prevBill.amount,
+		p_method: "cash",
+		p_bill_id: prevBill.id,
+	});
+	if (paid) throw new Error(`seed: cannot pay ${prevPeriod}: ${paid.message}`);
+	const { error: bill } = await c.rpc("generate_bills_for_contract", {
+		p_period: thisPeriod,
+		p_contract_id: contractId,
+	});
+	if (bill) throw new Error(`seed: cannot bill ${thisPeriod}: ${bill.message}`);
+	const { data: openBills } = await c
+		.from("bills")
+		.select("id, period, amount")
+		.eq("contract_id", contractId)
+		.eq("status", "unpaid")
+		.order("period");
+	const thisBill = (openBills ?? []).find((b) => b.period === thisPeriod)!;
 
 	await gotoApp(page, "/payments");
 	await page.getByRole("button", { name: "Record payment" }).click();
 	await selectOption(page, "Renter", renter);
 	// Oldest-first is the default and lives inside the closed allocation disclosure;
-	// choosing the newer period is the point of this spec.
+	// pinning the run to the one open period is the point of this spec.
 	const toggle = page.getByTestId("allocation-toggle");
 	await expect(toggle).toContainText("oldest bills first");
 	await pinPeriod(page, thisPeriod);

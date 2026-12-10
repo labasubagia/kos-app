@@ -10,6 +10,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { hasOwnTenantCreds, ownTenantClient, type OwnTenant } from "../support/own-tenant";
+import { isoDate } from "../support/dates";
 
 const corr = () => `${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
 const RENT = 500_000;
@@ -95,6 +96,26 @@ describe.skipIf(!hasOwnTenantCreds())("shift_contract", () => {
 		}
 	}
 
+	/**
+	 * A payment written straight into the table, with the bill status the RPC sets.
+	 * `record_payment` fills the oldest open bill first (#413), so money on a later bill
+	 * while an earlier one is open is a state only an older release could write — and
+	 * this case is about what the date change does with that money.
+	 */
+	async function payDirectly(billId: string, amount: number): Promise<void> {
+		const pay = await c
+			.from("payments")
+			.insert({ tenant_id: own.tenantId, bill_id: billId, date: isoDate(), amount, method: "cash" });
+		if (pay.error) throw pay.error;
+		const { data: bill } = await c.from("bills").select("amount").eq("id", billId).single();
+		const { data: rows } = await c.from("payments").select("amount").eq("bill_id", billId);
+		const paid = (rows ?? []).reduce((sum, p) => sum + Number(p.amount), 0);
+		await c
+			.from("bills")
+			.update({ status: paid >= Number(bill?.amount) ? "paid" : "partial" })
+			.eq("id", billId);
+	}
+
 	async function billsOf(contractId: string): Promise<Bill[]> {
 		const { data, error } = await c
 			.from("bills")
@@ -177,12 +198,7 @@ describe.skipIf(!hasOwnTenantCreds())("shift_contract", () => {
 			.order("period", { ascending: false })
 			.limit(1)
 			.single();
-		const paid = await c.rpc("record_payment", {
-			p_contract_id: contractId,
-			p_amount: 100_000,
-			p_bill_id: last!.id,
-		});
-		expect(paid.error, "a bill id pays that bill only").toBeNull();
+		await payDirectly(last!.id, 100_000);
 
 		// Two months forward puts that period on the planning day. Its balance could
 		// never be paid once the period sits outside the stay.

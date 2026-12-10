@@ -555,7 +555,7 @@ export const id: Messages = {
 	},
 	payments: {
 		title: "Pembayaran",
-		subtitle: "Catat pembayaran — tagihan terlama dulu, atau satu periode saja",
+		subtitle: "Catat pembayaran — tagihan terlama yang terbuka dulu",
 		searchPlaceholder: "Cari pembayaran...",
 		searchAria: "Cari pembayaran",
 		allPeriods: "Semua periode",
@@ -588,6 +588,7 @@ export const id: Messages = {
 		applyTo: "Terapkan ke",
 		renterHolds: "Penyewa ini punya {count} kontrak — pilih yang sedang dibayar.",
 		oldestFirst: "Tagihan terlama dulu",
+		oldestOpenHint: "periode terlama yang terbuka",
 		oldestFirstInline: "tagihan terlama dulu",
 		allocation: "Alokasi: {value}",
 		periodOnly: "{period} saja",
