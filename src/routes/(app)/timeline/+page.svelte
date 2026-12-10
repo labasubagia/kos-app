@@ -15,10 +15,9 @@
 	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "$lib/components/ui/select";
 	import OccupancyTimeline from "$lib/components/app/occupancy-timeline.svelte";
 
-	// Window spans the chart offers, in months, ending at the anchor month (the
-	// default "last 3 months"). Cycles that continue past its right edge still
-	// paint their visible share correctly, so the bars read as continuing
-	// rather than cut off.
+	// Window spans the chart offers, in months. The last month is the one after the
+	// anchor, so a stay that continues into next month is drawn whole (#419); a bar
+	// that still runs past that month carries a marker at the cut edge.
 	const SPAN_OPTIONS = [3, 6, 12] as const;
 
 	let rooms: TimelineRoom[] = $state([]);
@@ -26,12 +25,14 @@
 	let loading = $state(true);
 	let error = $state("");
 	let spanPicker = $state("3");
-	// The window always ends at the anchor month: prev/next shift it, Today and
-	// the span control keep it pinned to the business month.
+	// The window is pinned to the business month: prev/next shift it, Today and the
+	// span control bring it back.
 	let anchor = $state(($businessToday ?? "").slice(0, 7));
 
 	const spanMonths = $derived(Number(spanPicker));
-	const range = $derived(monthWindow(anchor, spanMonths - 1, 0));
+	// The anchor month is the second-to-last of the window, so the window shows one
+	// month ahead of the running one (#419).
+	const range = $derived(monthWindow(anchor, spanMonths - 2, 1));
 	const rows = $derived($businessToday ? timelineRows(rooms, range, $businessToday) : []);
 	const currentPeriod = $derived(($businessToday ?? "").slice(0, 7));
 

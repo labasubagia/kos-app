@@ -768,6 +768,12 @@ export const en = {
 		billFor: "Bill {period}",
 		noBillYet: "No bill yet",
 		checkIn: "Check-in {date}",
+		continuesBefore: "Continues from before this window",
+		continuesAfter: "Continues after this window",
+		stayRange: "Stay",
+		stayOpen: "ongoing",
+		cycleRange: "Billing cycle",
+		unbilledRange: "Unbilled period",
 	},
 	members: {
 		title: "Members",
