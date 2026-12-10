@@ -38,6 +38,18 @@ function placeholders(message: string): string {
 const enFlat = flatten(en as unknown as Dict);
 const idFlat = flatten(id as unknown as Dict);
 
+/** Remove `{…}` blocks at any depth, so a scan sees only the markup text. */
+function stripBraces(source: string): string {
+	let out = "";
+	let depth = 0;
+	for (const ch of source) {
+		if (ch === "{") depth += 1;
+		else if (ch === "}") depth = Math.max(0, depth - 1);
+		else if (depth === 0) out += ch;
+	}
+	return out;
+}
+
 describe("i18n catalogs", () => {
 	it("translates every English key", () => {
 		const missing = Object.keys(enFlat).filter((key) => !(key in idFlat));
@@ -98,5 +110,27 @@ describe("i18n catalogs", () => {
 			"status.expense.other",
 		];
 		expect(expected.filter((key) => !(key in enFlat) || !(key in idFlat))).toEqual([]);
+	});
+
+	it("renders no user-visible word from a literal in a route or component", () => {
+		// The invariant: a word in a markup text node must come from the catalog
+		// through `$t`. The scan strips comments, script and style blocks and `{…}`
+		// expressions, then flags a text node that still holds a word. It reads only
+		// `.svelte` markup, and the generated `src/lib/components/ui/` is out of scope.
+		const offenders: string[] = [];
+		for (const file of [...sources("src/routes"), ...sources("src/lib/components")]) {
+			if (!file.endsWith(".svelte") || /[/\\]ui[/\\]/.test(file)) continue;
+			let markup = readFileSync(file, "utf8");
+			markup = markup.replace(/<!--[\s\S]*?-->/g, " ");
+			markup = markup.replace(/<script[^>]*>[\s\S]*?<\/script>/g, " ");
+			markup = markup.replace(/<style[^>]*>[\s\S]*?<\/style>/g, " ");
+			markup = stripBraces(markup).replace(/&[a-zA-Z]+;/g, " ");
+			for (const match of markup.matchAll(/>([^<>]+)</g)) {
+				if (/[A-Za-z]{2,}/.test(match[1])) {
+					offenders.push(`${file}: ${match[1].trim().replace(/\s+/g, " ").slice(0, 60)}`);
+				}
+			}
+		}
+		expect(offenders).toEqual([]);
 	});
 });

@@ -556,7 +556,7 @@
 									</div>
 									<div class="flex shrink-0 items-center gap-2">
 										{#if r.stage === "incoming"}
-											<Badge variant="secondary">incoming</Badge>
+											<Badge variant="secondary">{$t("billing.incoming")}</Badge>
 										{/if}
 										<span class="font-medium">{idr(r.outstanding)}</span>
 									</div>
@@ -653,7 +653,9 @@
 						</ul>
 					</div>
 					<div class="mt-1.5 h-4 truncate text-xs text-muted-foreground">
-						{hiddenContractCount > 0 ? `+${hiddenContractCount} more contracts · scroll` : ""}
+						{hiddenContractCount > 0
+							? $t("dashboard.moreContractsHidden", { values: { count: hiddenContractCount } })
+							: ""}
 					</div>
 				{/if}
 			</Card.Content>
