@@ -436,7 +436,7 @@
 		{ label: $t("field.location"), value: r.location_name },
 		{ label: $t("field.type"), value: $t(`status.roomType.${r.type}`) },
 		{ label: $t("field.capacity"), value: r.capacity },
-		{ label: $t("field.monthlyRent"), value: `Rp ${formatIDR(r.monthly_rent)}` },
+		{ label: $t("field.monthlyRent"), value: formatIDR(r.monthly_rent) },
 		{ label: $t("field.status"), value: $t(`status.room.${r.status}`) },
 		{ label: $t("field.roomId"), value: r.id, mono: true, full: true },
 	];
@@ -547,7 +547,7 @@
 									><Badge variant="outline">{$t(`status.roomType.${room.type}`)}</Badge></TableCell
 								>{/if}
 							{#if visible.capacity !== false}<TableCell>{room.capacity}</TableCell>{/if}
-							{#if visible.rent !== false}<TableCell>Rp {formatIDR(room.monthly_rent)}</TableCell>{/if}
+							{#if visible.rent !== false}<TableCell>{formatIDR(room.monthly_rent)}</TableCell>{/if}
 							{#if visible.status !== false}
 								<TableCell>
 									<Badge variant="outline" class={ROOM_STATUS_BADGE[room.status]}

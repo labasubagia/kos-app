@@ -703,16 +703,19 @@
 								<p class="text-sm font-medium text-foreground">{$t("payments.noMatchTitle")}</p>
 								<p class="text-sm">{$t("list.filteredText")}</p>
 								<Button variant="outline" size="sm" class="mt-2" onclick={clearFilters}>
-									<X class="h-4 w-4 mr-2" /> Clear filters
+									<X class="h-4 w-4 mr-2" />
+									{$t("list.clearFilters")}
 								</Button>
 							</Table.Cell>
 						</Table.Row>
 					{:else if total === 0}
 						<Table.Row>
 							<Table.Cell colspan={columnCount} class="h-24 text-center text-muted-foreground">
-								<p class="text-sm font-medium text-foreground">No payments in {periodLabel(month)}</p>
+								<p class="text-sm font-medium text-foreground">
+									{$t("payments.noPaymentsIn", { values: { period: periodLabel(month) } })}
+								</p>
 								<p class="text-sm">
-									{month ? "Pick another month or show all months." : "Record a payment to see it here."}
+									{month ? $t("payments.pickAnotherMonth") : $t("payments.recordFirst")}
 								</p>
 							</Table.Cell>
 						</Table.Row>

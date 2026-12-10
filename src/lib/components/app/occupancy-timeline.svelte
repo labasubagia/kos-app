@@ -169,7 +169,7 @@
 
 {#if rows.length === 0}
 	<div class="p-10 text-center text-sm text-muted-foreground">
-		No rooms yet. Add a location, building and room first.
+		{$t("timeline.noRoomsYet")}
 	</div>
 {:else}
 	<!-- Legend above the chart: with many rooms it must not live below the scroll. -->
