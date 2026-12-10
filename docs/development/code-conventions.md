@@ -68,6 +68,14 @@ A list page composes the shared shells. It does not write a shell again.
 A new column must not make its own padding, width or colour. If a shell needs a new option, add the option to the shell.
 Do not copy the shell into a page and change the copy.
 
+## Generated components
+
+The folder `src/lib/components/ui/` is generated code. Generate it again with the shadcn-svelte CLI. Do not edit it by hand.
+
+The table family is the one exception. Those files carry a patched marker at the top of the script block. Regeneration overwrites the marker, and the parity test in `tests/unit/ui-overrides.test.ts` then fails. Reapply the overrides after you regenerate.
+
+To add a new override: add the marker, extend the list in the test, and update this page and the repo-map row in the same PR.
+
 ## i18n
 
 A user-visible string never appears as a literal in `src/routes/**` or `src/lib/components/**`.

@@ -1,4 +1,5 @@
 <script lang="ts">
+	// patched: table-rhythm overrides. tests/unit/ui-overrides.test.ts pins this marker. Regeneration overwrites it; reapply the overrides.
 	import { cn, type WithElementRef } from "$lib/utils.js";
 	import type { HTMLThAttributes } from "svelte/elements";
 
