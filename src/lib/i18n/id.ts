@@ -152,6 +152,7 @@ export const id: Messages = {
 		pickDate: "Pilih tanggal",
 		clearDate: "Kosongkan tanggal",
 		pickRange: "Pilih rentang tanggal",
+		clearRange: "Hapus rentang",
 	},
 	billing: {
 		perMonth: "/bln",

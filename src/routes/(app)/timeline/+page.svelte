@@ -8,31 +8,55 @@
 	import { t } from "svelte-i18n";
 	import { ChevronLeft, ChevronRight } from "@lucide/svelte";
 	import { listTimelineBills, listTimelineRooms } from "$lib/db";
-	import { monthWindow, shiftMonth, timelineRows, type TimelineBill, type TimelineRoom } from "$lib/logic/timeline";
+	import {
+		monthRange,
+		monthWindow,
+		shiftMonth,
+		timelineRows,
+		type TimelineBill,
+		type TimelineRoom,
+	} from "$lib/logic/timeline";
 	import { businessToday } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "$lib/components/ui/select";
 	import OccupancyTimeline from "$lib/components/app/occupancy-timeline.svelte";
+	import DateRangePicker from "$lib/components/date-range-picker.svelte";
 
-	// Window spans the chart offers, in months. The last month is the one after the
-	// anchor, so a stay that continues into next month is drawn whole (#419); a bar
-	// that still runs past that month carries a marker at the cut edge.
-	const SPAN_OPTIONS = [3, 6, 12] as const;
+	// Window spans the chart offers, in months, ending on the anchor month: the
+	// running month is the last column by default, and the Today view puts it on
+	// the right edge (#419). A stay that runs past it carries a chevron at the
+	// cut edge. A picked custom range replaces the span until the user picks a
+	// span or presses Today again.
+	const SPAN_OPTIONS = [3, 6] as const;
 
 	let rooms: TimelineRoom[] = $state([]);
 	let bills: TimelineBill[] = $state([]);
 	let loading = $state(true);
 	let error = $state("");
 	let spanPicker = $state("3");
+	// A complete custom range from the picker takes the window over: its months
+	// become the columns, and prev/next stand down until a span or Today is
+	// picked again.
+	let customFrom = $state("");
+	let customTo = $state("");
+	let pickerOpen = $state(false);
 	// The window is pinned to the business month: prev/next shift it, Today and the
 	// span control bring it back.
 	let anchor = $state(($businessToday ?? "").slice(0, 7));
 
 	const spanMonths = $derived(Number(spanPicker));
-	// The anchor month is the second-to-last of the window, so the window shows one
-	// month ahead of the running one (#419).
-	const range = $derived(monthWindow(anchor, spanMonths - 2, 1));
+	const custom = $derived(customFrom !== "" && customTo !== "");
+	const range = $derived(
+		custom ? monthRange(customFrom.slice(0, 7), customTo.slice(0, 7)) : monthWindow(anchor, spanMonths - 1, 0),
+	);
+
+	// Moving the window ends the custom range: the span and the custom range
+	// cannot hold the window at once.
+	function clearCustom(): void {
+		customFrom = "";
+		customTo = "";
+	}
 	const rows = $derived($businessToday ? timelineRows(rooms, range, $businessToday) : []);
 	const currentPeriod = $derived(($businessToday ?? "").slice(0, 7));
 
@@ -76,21 +100,35 @@
 					{/each}
 				</SelectContent>
 			</Select>
+			<DateRangePicker bind:from={customFrom} bind:to={customTo} bind:open={pickerOpen} />
 			<Button
 				variant="outline"
 				size="sm"
-				onclick={() => (anchor = shiftMonth(anchor, -1))}
+				onclick={() => {
+					clearCustom();
+					anchor = shiftMonth(anchor, -1);
+				}}
 				aria-label={$t("timeline.previousMonth")}
 			>
 				<ChevronLeft class="size-4" />
 			</Button>
-			<Button variant="outline" size="sm" onclick={() => (anchor = ($businessToday ?? "").slice(0, 7))}
-				>{$t("timeline.today")}</Button
-			>
 			<Button
 				variant="outline"
 				size="sm"
-				onclick={() => (anchor = shiftMonth(anchor, 1))}
+				onclick={() => {
+					clearCustom();
+					anchor = ($businessToday ?? "").slice(0, 7);
+				}}
+			>
+				{$t("timeline.today")}
+			</Button>
+			<Button
+				variant="outline"
+				size="sm"
+				onclick={() => {
+					clearCustom();
+					anchor = shiftMonth(anchor, 1);
+				}}
 				aria-label={$t("timeline.nextMonth")}
 			>
 				<ChevronRight class="size-4" />

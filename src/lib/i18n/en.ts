@@ -149,6 +149,7 @@ export const en = {
 		pickDate: "Pick a date",
 		clearDate: "Clear date",
 		pickRange: "Pick a date range",
+		clearRange: "Clear range",
 	},
 	billing: {
 		perMonth: "/mo",

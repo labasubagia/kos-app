@@ -63,6 +63,21 @@ export function monthWindow(anchor: string, monthsBack: number, monthsForward: n
 	return { months, from: `${months[0]}-01`, to: lastDayOfPeriod(months[months.length - 1]) };
 }
 
+/**
+ * Window over the calendar months that hold the picked custom range, first to
+ * last inclusive. The picker can only deliver a sorted range, but a swap costs
+ * nothing and keeps a reversed pick from rendering an empty chart.
+ */
+export function monthRange(fromPeriod: string, toPeriod: string): TimelineWindow {
+	let [start, end] = fromPeriod <= toPeriod ? [fromPeriod, toPeriod] : [toPeriod, fromPeriod];
+	const months: string[] = [];
+	while (start <= end) {
+		months.push(start);
+		start = shiftPeriod(start, 1);
+	}
+	return { months, from: `${months[0]}-01`, to: lastDayOfPeriod(months[months.length - 1]) };
+}
+
 /** "2026-12" → "Des 2026" / "Dec 2026" (column headers). */
 export function monthLabel(period: string, locale: string | null = "id"): string {
 	const [y, m] = period.split("-").map(Number);
@@ -604,7 +619,8 @@ export function barSegments(
 	// Merge adjacent stretches of the same color within ONE bill's cycle (a
 	// cycle clipped by the bar edges), never across bills: every slice keeps
 	// naming its own bill and coverage range on hover. Pieces of different
-	// bills butt together seamlessly (paid carries no divider).
+	// bills butt together in this math; the view draws the gap that
+	// separates one billing from the next (#419).
 	const merged: Raw[] = [];
 	for (const r of raw) {
 		const last = merged.at(-1);
