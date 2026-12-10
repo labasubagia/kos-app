@@ -631,9 +631,9 @@ describe("barSegments", () => {
 			[bill({ period: "2026-12", amount: 500000, balance: 100000, status: "partial", due_date: "2026-12-05" })],
 			"2027-01-10",
 		);
-		// The paid share never reaches the window: all red, plus the one-day
-		// unbilled tail past the cycle's end (the checkout day).
-		expect(segments.map((s) => s.kind)).toEqual(["overdue", "pending"]);
+		// The paid share never reaches the window: all red. The bar ends on the
+		// leaving day, so the cycle keeps that day and opens no empty slot (#411).
+		expect(segments.map((s) => s.kind)).toEqual(["overdue"]);
 		expect(segments[0]).toMatchObject({
 			kind: "overdue",
 			paid_pct: 0,
@@ -642,8 +642,7 @@ describe("barSegments", () => {
 			cycle_end: "2027-01-05",
 			bill: { period: "2026-12", balance: 100000 },
 		});
-		expect(segments[0].width_pct).toBeCloseTo((4 / 5) * 100, 6);
-		expect(segments[1].width_pct).toBeCloseTo((1 / 5) * 100, 6);
+		expect(segments[0].width_pct).toBeCloseTo(100, 6);
 	});
 
 	it("keeps the paid share off the window when only the cycle's tail is visible", () => {
@@ -963,5 +962,57 @@ describe("timelineRows", () => {
 			"2026-12-05",
 		);
 		expect(rows[0].bars).toEqual([]);
+	});
+});
+
+describe("the last cycle of a stay that ended (#411)", () => {
+	// A stay leaves on the day its next cycle would start: the bar draws through
+	// that day, and no bill can fall due on it. The cycle holds the day.
+	it("draws no empty slot between the last bill and the leaving day", () => {
+		const segments = barSegments(
+			{ start: "2026-08-20", end: "2026-11-20", contract_start: "2026-08-20" },
+			[
+				bill({ period: "2026-08", amount: 650000, balance: 0, status: "paid", due_date: "2026-08-20" }),
+				bill({ period: "2026-09", amount: 700000, balance: 0, status: "paid", due_date: "2026-09-20" }),
+				bill({ period: "2026-10", amount: 700000, balance: 0, status: "paid", due_date: "2026-10-20" }),
+			],
+			"2026-12-10",
+		);
+		expect(segments.map((s) => s.kind)).toEqual(["paid", "paid", "paid"]);
+		expect(segments.every((s) => s.bill !== null)).toBe(true);
+		expect(segments.reduce((sum, seg) => sum + seg.width_pct, 0)).toBeCloseTo(100, 6);
+	});
+
+	it("keeps every cycle whole when the paid share is at the end", () => {
+		// One bill for a one-month stay: the cycle keeps the leaving day too.
+		const segments = barSegments(
+			{ start: "2026-11-09", end: "2026-12-09", contract_start: "2026-11-09" },
+			[bill({ period: "2026-11", amount: 750000, balance: 0, status: "paid", due_date: "2026-11-09" })],
+			"2026-12-10",
+		);
+		expect(segments).toHaveLength(1);
+		expect(segments[0]).toMatchObject({ kind: "paid", bill: { period: "2026-11" } });
+		expect(segments[0].width_pct).toBeCloseTo(100, 6);
+	});
+
+	it("keeps the empty slot of a stay with no bill at all", () => {
+		// A month the sweep has not billed yet: the whole bar is one empty slot.
+		const segments = barSegments({ start: "2026-12-01", end: "2026-12-31" }, [], "2026-12-10");
+		expect(segments).toHaveLength(1);
+		expect(segments[0]).toMatchObject({ kind: "pending", bill: null });
+		expect(segments[0].width_pct).toBeCloseTo(100, 6);
+	});
+
+	it("keeps the empty slot of an open stay that runs past its plan", () => {
+		// The bar draws to today, past the last bill: the stretch is a real gap,
+		// because the next bill is missing and not refused by the stay window.
+		const segments = barSegments(
+			{ start: "2026-10-01", end: "2026-12-10", contract_start: "2026-07-12" },
+			[bill({ period: "2026-10", amount: 800000, balance: 800000, status: "unpaid", due_date: "2026-10-12" })],
+			"2026-12-10",
+		);
+		expect(segments.map((s) => s.kind)).toEqual(["overdue", "pending"]);
+		expect(segments[1].bill).toBeNull();
+		expect(segments.reduce((sum, seg) => sum + seg.width_pct, 0)).toBeCloseTo(100, 6);
 	});
 });

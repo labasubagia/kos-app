@@ -531,7 +531,15 @@ export function barSegments(
 		}
 		cursor = to;
 	}
-	pushPending(cursor, endExcl);
+	// The bar draws through the day the stay ends, and a cycle ends there: the
+	// months are half-open, and the leaving day belongs to the cycle that holds
+	// it. A stretch that starts on that last day is therefore that boundary and
+	// not a missing bill — no bill falls due on or after the day a stay ends
+	// (#411). The last cycle keeps the day instead of opening an empty slot.
+	const lastRaw = raw.at(-1);
+	if (cursor < bar.end) pushPending(cursor, endExcl);
+	else if (lastRaw !== undefined) lastRaw.to = endExcl;
+	else pushPending(cursor, endExcl); // a stay with no bill at all
 
 	// Merge adjacent stretches of the same color within ONE bill's cycle (a
 	// cycle clipped by the bar edges), never across bills: every slice keeps
