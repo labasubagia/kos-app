@@ -70,6 +70,8 @@ A room therefore cannot disagree with its contract: closing the stay frees the r
 
 **A closed stay ends where it ended.** The timeline draws its bar to `coalesce(checked_out_on, end_date)`, the same end every other reader applies. The days between the leaving day and the plan belong to no stay, so the bar paints none of them and no bill covers them.
 
+**A bar covers the days the contract states, and no other day.** An open stay ends on its planned end while that plan is ahead, and on today when the plan is today, past, or missing. The future holds no recorded day, so no bar paints it: a stay with no end date ends on today, and the room stays `Occupied`. The timeline window holds the running month and the months before it, and it ends on the running month: today is the rightmost column by default, and a stay that crosses into next month is cut at the window edge. A custom range picked beside the span picker draws the picked days instead of the span, and the picker's clear button, moving the window, or picking Today clears it. A bar the window still cuts carries a chevron on the cut edge, and every month column is as wide as the number of days it holds, so the column border and the bar sit on the same day.
+
 ## Bills & payments
 
 - One bill for each period for each contract. The period is marked `year-month`.

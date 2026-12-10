@@ -63,6 +63,21 @@ export function monthWindow(anchor: string, monthsBack: number, monthsForward: n
 	return { months, from: `${months[0]}-01`, to: lastDayOfPeriod(months[months.length - 1]) };
 }
 
+/**
+ * Window over the calendar months that hold the picked custom range, first to
+ * last inclusive. The picker can only deliver a sorted range, but a swap costs
+ * nothing and keeps a reversed pick from rendering an empty chart.
+ */
+export function monthRange(fromPeriod: string, toPeriod: string): TimelineWindow {
+	let [start, end] = fromPeriod <= toPeriod ? [fromPeriod, toPeriod] : [toPeriod, fromPeriod];
+	const months: string[] = [];
+	while (start <= end) {
+		months.push(start);
+		start = shiftPeriod(start, 1);
+	}
+	return { months, from: `${months[0]}-01`, to: lastDayOfPeriod(months[months.length - 1]) };
+}
+
 /** "2026-12" → "Des 2026" / "Dec 2026" (column headers). */
 export function monthLabel(period: string, locale: string | null = "id"): string {
 	const [y, m] = period.split("-").map(Number);
@@ -75,6 +90,22 @@ export function dateLabel(date: string, locale: string | null = "id"): string {
 	return `${d} ${shortMonths(locale)[m - 1] ?? m} ${y}`;
 }
 
+/**
+ * A date range on one line: the shared year is written once, at the end
+ * ("25 Nov – 5 Des 2026"), and a range across years keeps both ("25 Des 2026 –
+ * 25 Jan 2027"). The hover card lists several labelled ranges side by side,
+ * so a full date on each edge wrapped every row onto two lines and made the
+ * card read as noise (#419).
+ */
+export function dateRangeLabel(from: string, to: string, locale: string | null = "id"): string {
+	const [fy, fm, fd] = from.split("-").map(Number);
+	const [ty, tm, td] = to.split("-").map(Number);
+	const months = shortMonths(locale);
+	const start = `${fd} ${months[fm - 1] ?? fm}`;
+	const end = `${td} ${months[tm - 1] ?? tm}`;
+	return fy === ty ? `${start} – ${end} ${ty}` : `${start} ${fy} – ${end} ${ty}`;
+}
+
 /** Move a YYYY-MM period by whole months, across year boundaries. */
 export function shiftMonth(period: string, months: number): string {
 	return shiftPeriod(period, months);
@@ -83,6 +114,12 @@ export function shiftMonth(period: string, months: number): string {
 /**
  * Horizontal position of today inside the window as a percentage (centered on
  * its own day column), or null when today lies outside the window.
+ *
+ * Day cells, not gaps: the month columns' flex-basis is
+ * `daysInMonth(month) / totalDays * 100%` (#419), so a position measured on a
+ * gap scale (`total - 1`) drifts off the column borders for every unequal
+ * month the window spans (Nov 30 · Des 31 · Jan 31). `- 0.5` centers the
+ * marker on today's own cell.
  */
 export function todayPct(window: TimelineWindow, today: string): number | null {
 	if (today < window.from || today > window.to) return null;
@@ -193,29 +230,42 @@ function daysInclusive(from: string, to: string): number {
 }
 
 /**
- * The stay clamped to the window. An indefinite stay (`end_date` null)
- * continues through the whole window — user decision, round five: the tenant
- * keeps occupying the room until an actual checkout, so the bar never breaks
- * (which used to read as a vacant room when navigating past today). Null when
- * the stay does not overlap the window at all.
+ * The stay clamped to the window. Null when the stay does not overlap the window at all.
  */
 /**
- * The end a bar draws to. An open stay runs to today at least: the renter is still in
- * the room although the agreed end date has passed, so the bar must not stop there and
- * leave the current month blank (#397). An indefinite stay runs through the window.
+ * The day a bar draws to: the last day the contract covers.
+ *
+ * A closed stay ends on `coalesce(checked_out_on, end_date)`. An open stay with a plan
+ * ends on that plan. An open stay whose plan has passed, or that has no plan, still holds
+ * the room, so its bar runs on: through the window for an indefinite contract (#397).
  */
 export function barEndDate(
-	contract: { end_date: string | null; active: boolean; checked_out_on?: string | null },
+	contract: { start_date: string; end_date: string | null; active: boolean; checked_out_on?: string | null },
 	window: TimelineWindow,
 	today: string,
 ): string {
-	// A closed stay ends on the day it really ended (#417): `end_date` is the plan, and
-	// the days after the leaving day belong to no stay, so no bill can cover them. Every
-	// other reader applies the same end (#390).
 	if (!contract.active) return contract.checked_out_on ?? contract.end_date ?? window.to;
 	if (contract.end_date === null) return window.to;
 	if (contract.end_date < today) return today;
 	return contract.end_date;
+}
+
+/**
+ * Whether the bar ends on a cut, not on a recorded end: the contract goes on past the
+ * bar's right edge.
+ */
+export function barContinuesEnd(
+	contract: { start_date: string; end_date: string | null; active: boolean; checked_out_on?: string | null },
+	window: TimelineWindow,
+	today: string,
+): boolean {
+	if (!contract.active) return barEndDate(contract, window, today) > window.to;
+	return contract.end_date === null || contract.end_date > window.to;
+}
+
+/** Days in a YYYY-MM period, so a month column is as wide as the days it holds (#419). */
+export function daysInMonth(period: string): number {
+	return Number(lastDayOfPeriod(period).slice(8));
 }
 
 function clampedSpan(
@@ -244,10 +294,17 @@ export function barGeometry(
 ): { left_pct: number; width_pct: number } | null {
 	const span = clampedSpan(contract, window, today);
 	if (!span) return null;
+	// Day cells, not gaps: the month columns' flex-basis is
+	// `daysInMonth(month) / totalDays * 100%` (#419), so the bar's edges must
+	// sit on that same cell scale — left is the cells before its first day, and
+	// width is the days the stay itself covers. A gap scale (`total - 1`,
+	// `days - 1`) drew every bar one day short of the column borders it covers
+	// whenever the window spans unequal months (Nov 30 · Des 31 · Jan 31):
+	// Yuliana Sari Nov–Des and Putri Ayu Okt–Nov read shorter than their days.
 	const total = daysInclusive(window.from, window.to);
-	const left_pct = (daysInclusive(window.from, span.start) - 1) / total;
-	const width_pct = daysInclusive(span.start, span.end) / total;
-	return { left_pct: left_pct * 100, width_pct: width_pct * 100 };
+	const left_pct = ((daysInclusive(window.from, span.start) - 1) / total) * 100;
+	const width_pct = (daysInclusive(span.start, span.end) / total) * 100;
+	return { left_pct, width_pct };
 }
 
 /**
@@ -282,6 +339,11 @@ export type TimelineBar = {
 	 * the first bill's cycle anchors here, so a partial payment's green share
 	 * stays a fraction of the FULL cycle, not of the visible days. */
 	contract_start: string;
+	/** The stay's own end, before the window clamps it: the day the owner recorded
+	 * for a closed stay, the plan of an open one. Null while an open stay still
+	 * runs (no recorded end, or its plan lies before today) - the hover card then
+	 * says the stay is ongoing instead of naming a day the stay never ends on. */
+	stay_end?: string | null;
 	left_pct: number;
 	width_pct: number;
 	state: TimelineBarState;
@@ -300,12 +362,17 @@ export type TimelineRow = {
 	room_name: string;
 	building_name: string;
 	location_name: string;
+	/**
+	 * A contract holds the room today. It comes from the contracts, so the status holds even
+	 * when the window draws no bar for it; without it the bars decide.
+	 */
+	occupied_now?: boolean;
 	bars: TimelineBar[];
 };
 
-/** A room is vacant now when no rendered bar covers today (none is active). */
+/** A room is vacant now when no contract of the room holds it today. */
 export function isVacantNow(row: TimelineRow): boolean {
-	return !row.bars.some((bar) => bar.state === "active");
+	return !(row.occupied_now ?? row.bars.some((bar) => bar.state === "active"));
 }
 
 export type RoomStatus = "active" | "vacant";
@@ -317,8 +384,7 @@ export type RoomStatus = "active" | "vacant";
  * empty too.
  */
 export function roomStatus(row: TimelineRow): RoomStatus {
-	if (row.bars.some((bar) => bar.state === "active")) return "active";
-	return "vacant";
+	return isVacantNow(row) ? "vacant" : "active";
 }
 
 /**
@@ -499,6 +565,9 @@ export function barSegments(
 		const next = sorted[i + 1];
 		const chained = next !== undefined && next.period === nextPeriodOf(bill.period);
 		const cycleStart = i === 0 ? (bar.contract_start ?? bar.start) : bill.due_date;
+		// A bill that starts on the day the stay ends is not that day's bill: the leaving
+		// day belongs to the cycle that holds it, so the previous cycle keeps it (#411).
+		if (i > 0 && cycleStart >= bar.end && cursor >= bar.end) continue;
 		const cycleEnd = chained ? next.due_date : nextDueDate(bill.due_date);
 		if (cycleEnd <= cursor) continue; // cycle entirely covered or before the bar
 		const from = cycleStart > cursor ? cycleStart : cursor;
@@ -550,7 +619,8 @@ export function barSegments(
 	// Merge adjacent stretches of the same color within ONE bill's cycle (a
 	// cycle clipped by the bar edges), never across bills: every slice keeps
 	// naming its own bill and coverage range on hover. Pieces of different
-	// bills butt together seamlessly (paid carries no divider).
+	// bills butt together in this math; the view draws the gap that
+	// separates one billing from the next (#419).
 	const merged: Raw[] = [];
 	for (const r of raw) {
 		const last = merged.at(-1);
@@ -587,6 +657,9 @@ export function timelineRows(rooms: TimelineRoom[], window: TimelineWindow, toda
 			room_name: room.name,
 			building_name: room.building_name,
 			location_name: room.location_name,
+			// Today, not the window: a window that lies in the future shows no bar, and the
+			// room still stands occupied (#419).
+			occupied_now: room.contracts.some((c) => barState(c, today) === "active"),
 			bars: room.contracts
 				.filter((c) => overlapsBar(c, window, today))
 				.map((c) => {
@@ -600,13 +673,22 @@ export function timelineRows(rooms: TimelineRoom[], window: TimelineWindow, toda
 						start: span.start,
 						end: span.end,
 						contract_start: c.start_date,
+						// The stay's own end, not the window-clipped one: a closed stay names
+						// its leaving day and an open one its plan, while a stay that still
+						// runs stays null - the hover card must not name a day the stay does
+						// not end on (#419).
+						stay_end: !c.active
+							? (c.checked_out_on ?? c.end_date ?? null)
+							: c.end_date !== null && c.end_date >= today
+								? c.end_date
+								: null,
 						left_pct: geometry?.left_pct ?? 0,
 						width_pct: geometry?.width_pct ?? 0,
 						state: barState(c, today),
 						indefinite: c.end_date === null,
 						past_end: isPastEnd(c, today),
 						continues_start: c.start_date < window.from,
-						continues_end: c.end_date === null || c.end_date > window.to,
+						continues_end: barContinuesEnd(c, window, today),
 					};
 				})
 				.filter((bar) => bar !== null)
