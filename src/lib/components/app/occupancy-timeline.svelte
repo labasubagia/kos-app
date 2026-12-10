@@ -345,10 +345,10 @@
 												<span class="pointer-events-none absolute inset-0 {insetOutline.bar}" aria-hidden="true"></span>
 											</Tooltip.Trigger>
 											<Tooltip.Content
-												class="w-72 border bg-card text-left text-foreground shadow-md"
+												class="w-96 border bg-card text-left text-foreground shadow-md"
 												arrowClasses={tooltipArrow}
 											>
-												<div class="space-y-1.5 p-3 text-xs">
+												<div class="space-y-2 p-4 text-xs">
 													<div class="flex items-center justify-between gap-2">
 														<span class="text-sm font-semibold">{bar.renter_name}</span>
 														<span
@@ -375,14 +375,17 @@
 										>
 											{@render edgeMarks(bar)}
 											<!-- One hover zone per billing: a bill's slices share a single card,
-											so hovering any color of that billing tells one story. With the bar's
-											outer outline gone, the boundary a zone draws at its start is the
-											only line between billings. -->
+											so hovering any color of that billing tells one story. Each zone after
+											the first steps 3px right of the billing boundary, so a gap of the band
+											shows between billings: a border sat on the fill and read as part of
+											it, so the billings blurred together (#419). -->
 											{#each zones as zone (zone.left_pct)}
 												<Tooltip.Root>
 													<Tooltip.Trigger
-														class="absolute inset-y-0 {zone.left_pct > 0 ? 'border-l-2 border-foreground/50' : ''}"
-														style={`left:${zone.left_pct}%;width:${zone.width_pct}%`}
+														class="absolute inset-y-0"
+														style={zone.left_pct > 0
+															? `left:calc(${zone.left_pct}% + 3px);width:calc(${zone.width_pct}% - 3px)`
+															: `left:${zone.left_pct}%;width:${zone.width_pct}%`}
 														data-testid="bar-segment"
 														data-kind={zone.kind}
 													>
@@ -413,10 +416,10 @@
 														{/if}
 													</Tooltip.Trigger>
 													<Tooltip.Content
-														class="w-72 border bg-card text-left text-foreground shadow-md"
+														class="w-96 border bg-card text-left text-foreground shadow-md"
 														arrowClasses={tooltipArrow}
 													>
-														<div class="space-y-1.5 p-3 text-xs">
+														<div class="space-y-2 p-4 text-xs">
 															<!-- Who the bar belongs to and what state the stay is in: a closed
 															stay can end inside its cycle, and the card must say so, or the
 															paid slice reads cut off against the cycle it names (#419). -->
@@ -466,7 +469,7 @@
 																</span>
 															</div>
 															{#if zone.bill}
-																<div class="space-y-1 border-t pt-1.5">
+																<div class="space-y-1.5 border-t pt-2">
 																	<div class="flex justify-between gap-2">
 																		<span class="text-muted-foreground">{$t("field.amount")}</span>
 																		<span class="font-medium">{formatIDR(zone.bill.amount)}</span>
