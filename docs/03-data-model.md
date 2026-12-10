@@ -241,8 +241,9 @@ A period that the new window leaves without a bill is not written here, because 
 
 ### Editing the end date
 `set_contract_end_date(p_contract_id uuid, p_new_end date)` (`20260101000049`) writes the day a stay is planned to end, earlier or later. It is `security definer`, sets `search_path = public`, and checks `public.is_member` on the contract's tenant.
-It refuses a date on or before `start_date`, a null date, and a closed contract.
-It returns without a write when the day is already stored.
+It refuses a date on or before `start_date` and a closed contract.
+A null day is the indefinite stay, so the call writes `end_date = null` and the row reads no plan (#409).
+It returns without a write when the value it receives is the one already stored.
 The end date is the planning day, so the stay window decides which bills survive:
 - a bill whose `due_date` is on or after the new end date and that holds no payment is deleted;
 - such a bill that is settled stays with its receipt;
@@ -250,7 +251,8 @@ The end date is the planning day, so the stay window decides which bills survive
 
 `bills.due_date` is never written here, because the due date comes from the check-in day alone.
 A later end date writes no bill: the periods the longer stay now covers wait for `Generate bills`.
-`extend_contract` (`20260101000005`) keeps its forward-only refusal for an older bundle and then calls this function, so one function owns the bill rule. The app no longer calls it.
+`extend_contract` (`20260101000005`) keeps its forward-only refusal for an older bundle and then calls this function, so one function owns the bill rule.
+It refuses a null day, because a clear is not a forward move. The app no longer calls it.
 
 ### Bill generation RPCs
 `generate_bills(p_period, p_contract_id)` (`20260101000016`) keeps its signature for the monthly cron. With no JWT (cron or service role) it iterates every active contract.

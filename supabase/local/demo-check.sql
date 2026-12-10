@@ -429,6 +429,18 @@ begin
 	) then
 		raise exception 'case S38: no shortened stay keeps its bills inside the new end date';
 	end if;
+	-- A stay whose planned end date the owner cleared. The row reads no end date again,
+	-- and every bill it already had stays. Case S39.
+	if not exists (
+		select 1 from public.contracts c join public.renters r on r.id = c.renter_id
+		 where r.name = 'Taufik Hidayat' and r.phone = '0812-1000-0040'
+		   and c.active
+		   and c.end_date is null
+		   and c.due_day = extract(day from c.start_date)::int
+		   and exists (select 1 from public.bills b where b.contract_id = c.id)
+	) then
+		raise exception 'case S39: no stay carries a cleared end date with its bills';
+	end if;
 	-- Every check-out the RPC performed leaves one settlement line. The five stays that
 	-- closed before the log existed leave none, which the dataset documents. Case S35.
 	if (select count(*) from public.money_events where kind = 'checked_out') <> 5 then

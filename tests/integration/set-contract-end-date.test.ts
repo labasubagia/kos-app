@@ -187,7 +187,7 @@ describe.skipIf(!hasOwnTenantCreds())("set_contract_end_date", () => {
 		expect(await endOf(contractId)).toBe("2027-01-02");
 	});
 
-	it("refuses a day on or before the start, a missing day, a closed contract and an unknown one", async () => {
+	it("refuses a day on or before the start, a closed contract and an unknown one", async () => {
 		const contractId = await seedContract("2026-10-02", "2027-04-02");
 
 		const onStart = await c.rpc("set_contract_end_date", { p_contract_id: contractId, p_new_end: "2026-10-02" });
@@ -198,19 +198,46 @@ describe.skipIf(!hasOwnTenantCreds())("set_contract_end_date", () => {
 		expect(before.error?.message).toMatch(/must be after the start date/);
 		expect(await endOf(contractId)).toBe("2027-04-02");
 
-		const missing = await c.rpc("set_contract_end_date", { p_contract_id: contractId, p_new_end: null });
-		expect(missing.error?.message).toMatch(/end date required/);
-
 		const out = await c.rpc("check_out_contract", { p_contract_id: contractId, p_deductions: 0 });
 		expect(out.error).toBeNull();
 		const closed = await c.rpc("set_contract_end_date", { p_contract_id: contractId, p_new_end: "2027-06-02" });
 		expect(closed.error?.message).toMatch(/contract is closed/);
+		const closedClear = await c.rpc("set_contract_end_date", { p_contract_id: contractId, p_new_end: null });
+		expect(closedClear.error?.message).toMatch(/contract is closed/);
 
 		const unknown = await c.rpc("set_contract_end_date", {
 			p_contract_id: "00000000-0000-4000-8000-000000000000",
 			p_new_end: "2027-06-02",
 		});
 		expect(unknown.error?.message).toMatch(/contract not found/);
+	});
+
+	it("clears the end date back to indefinite and keeps every bill", async () => {
+		const contractId = await seedContract("2026-10-02", "2027-02-02");
+		await fillBills(contractId, periods("2026-11", 3));
+		const before = await billsOf(contractId);
+		expect(before).toHaveLength(4);
+
+		const { error } = await c.rpc("set_contract_end_date", { p_contract_id: contractId, p_new_end: null });
+		expect(error).toBeNull();
+		expect(await endOf(contractId)).toBeNull();
+		// The window only grows, so no bill leaves and no due date moves.
+		expect(await billsOf(contractId)).toEqual(before);
+
+		// A clear on a stay that is already indefinite writes nothing.
+		const again = await c.rpc("set_contract_end_date", { p_contract_id: contractId, p_new_end: null });
+		expect(again.error).toBeNull();
+		expect(await endOf(contractId)).toBeNull();
+
+		// A real day still ends the stay after the clear.
+		const later = await c.rpc("set_contract_end_date", { p_contract_id: contractId, p_new_end: "2027-03-02" });
+		expect(later.error).toBeNull();
+		expect(await endOf(contractId)).toBe("2027-03-02");
+
+		// The narrow entry point is not the way back: it moves a date forward only.
+		const viaExtend = await c.rpc("extend_contract", { p_contract_id: contractId, p_new_end_date: null });
+		expect(viaExtend.error?.message).toMatch(/after current end date/);
+		expect(await endOf(contractId)).toBe("2027-03-02");
 	});
 
 	it("keeps the narrow extend entry point working on the same rule", async () => {

@@ -202,7 +202,7 @@ select 'd0000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-00000000
 insert into public.rooms (tenant_id, building_id, name, type, capacity, monthly_rent, status)
 select 'd0000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-000000000004',
        'D-' || (100 + i), 'regular', 1, 650000 + (i - 1) * 25000, 'available'
-  from generate_series(1, 5) i;
+  from generate_series(1, 6) i;
 
 insert into public.rooms (tenant_id, building_id, name, type, capacity, monthly_rent, status)
 select 'd0000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-000000000005',
@@ -261,7 +261,8 @@ insert into public.renters (tenant_id, name, phone, email, nik, notes) values
 	('d0000000-0000-4000-8000-000000000001', 'Bagas Prasetya',   '0812-1000-0036', 'bagas.prasetya@example.com',   '3273010101010036', 'Contract ended months ago, still in the room'),
 	('d0000000-0000-4000-8000-000000000001', 'Siti Aminah',      '0812-1000-0037', 'siti.aminah@example.com',      '3273010101010037', 'Booking ahead, first bill paid'),
 	('d0000000-0000-4000-8000-000000000001', 'Ayu Lestari',      '0812-1000-0038', 'ayu.lestari@example.com',      '3273010101010038', 'A year from a mid-month check-in'),
-	('d0000000-0000-4000-8000-000000000001', 'Dian Puspita',     '0812-1000-0039', 'dian.puspita@example.com',     '3273010101010039', 'The owner moved the check-in day afterwards');
+	('d0000000-0000-4000-8000-000000000001', 'Dian Puspita',     '0812-1000-0039', 'dian.puspita@example.com',     '3273010101010039', 'The owner moved the check-in day afterwards'),
+	('d0000000-0000-4000-8000-000000000001', 'Taufik Hidayat',   '0812-1000-0040', 'taufik.hidayat@example.com',   '3273010101010040', 'The owner cleared the end date afterwards');
 
 -- ------------------------------------------------------------ 7. check-ins ---
 -- A check-in starts a few days before or after today's day of the month, and its
@@ -322,6 +323,10 @@ select pg_temp.check_in('Rizky Pratama',    '0812-1000-0032', 'Gedung F', 'F-107
 -- A stay whose check-in day the owner wrote before the handover was complete. Section 9
 -- moves the day forward afterwards, so its bills follow the new day. Case S37.
 select pg_temp.check_in('Dian Puspita',     '0812-1000-0039', 'Gedung D', 'D-105', pg_temp.day_of(-2, 2));
+-- A stay that was planned to end far ahead, and section 9d clears that plan. The end
+-- date is far from the two alerts of the contracts card, so clearing it moves no case.
+select pg_temp.check_in('Taufik Hidayat',   '0812-1000-0040', 'Gedung D', 'D-106',
+	pg_temp.day_off(-2, 20), public.business_today() + 200);
 
 -- ------------------------------------------------------- 8. payment policy ---
 -- One row for each room in use. `mode` decides what each period gets:
@@ -371,7 +376,8 @@ insert into seed_plan (room, mode, arg_period, delay_days) values
 	('F-106', 'full',   null, 0),
 	('F-107', 'full',   null, 0),
 	-- Nothing is paid, so the corrected check-in day of section 9b passes every guard.
-	('D-105', 'stop',   pg_temp.period(-6), 0);
+	('D-105', 'stop',   pg_temp.period(-6), 0),
+	('D-106', 'full',   null, 0);
 
 -- -------------------------------------------------------------- 9. billing ---
 -- The periods run in order, and each one is generated and then paid. The late fee
@@ -498,6 +504,15 @@ select public.set_contract_end_date(
 	(select c.id from public.contracts c join public.rooms rm on rm.id = c.room_id
 	  where rm.name = 'D-105' and c.active),
 	pg_temp.day_of(0, 10));
+
+-- ------------------------------------------- 9d. a plan the owner cleared ---
+-- A stay that was planned to end keeps running instead, so the owner clears the end
+-- date and the row reads no plan again. No bill changes, because the wider window
+-- keeps every bill the shorter one already allowed. Case S39.
+select public.set_contract_end_date(
+	(select c.id from public.contracts c join public.rooms rm on rm.id = c.room_id
+	  where rm.name = 'D-106' and c.active),
+	null);
 
 -- ------------------------------------------------- 10. departures and rooms ---
 -- direct write: `check_out_contract` stamps today, so a stay that ended last month
