@@ -204,15 +204,23 @@ select 'd0000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-00000000
        'D-' || (100 + i), 'regular', 1, 650000 + (i - 1) * 25000, 'available'
   from generate_series(1, 6) i;
 
+-- Case S32 needs a room of its own: a stay that passed its plan draws its bar to today,
+-- and that bar must not cover the days of a later stay of the same room (#412).
 insert into public.rooms (tenant_id, building_id, name, type, capacity, monthly_rent, status)
 select 'd0000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-000000000005',
        'E-' || (100 + i), 'regular', 1, 700000 + (i - 1) * 25000, 'available'
-  from generate_series(1, 4) i;
+  from generate_series(1, 5) i;
 
 insert into public.rooms (tenant_id, building_id, name, type, capacity, monthly_rent, status)
 select 'd0000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-000000000006',
        'F-' || (100 + i), 'regular', 1, 750000, 'available'
   from generate_series(1, 9) i;
+
+-- Case S31 needs a room that no earlier stay holds: a room holds one stay at a time
+-- (#412), so the case owns F-110.
+insert into public.rooms (tenant_id, building_id, name, type, capacity, monthly_rent, status)
+values ('d0000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-000000000006',
+        'F-110', 'regular', 1, 750000, 'available');
 
 -- A VIP room: a different type, room for two, and the highest rent on the list.
 update public.rooms set type = 'vip', capacity = 2, monthly_rent = 1500000 where name = 'C-105';
@@ -294,7 +302,9 @@ select pg_temp.check_in('Putri Ayu',        '0812-1000-0017', 'Gedung C', 'C-107
 select pg_temp.check_in('Slamet Riyadi',    '0812-1000-0018', 'Gedung C', 'C-108', pg_temp.day_off(-6, -8), public.business_today() + 15);
 -- A stay that lasted one month: the start and the end fall in the same month.
 select pg_temp.check_in('Fajar Ramadhan',   '0812-1000-0020', 'Gedung D', 'D-102', pg_temp.day_off(-1, 6));
-select pg_temp.check_in('Nur Aisyah',       '0812-1000-0019', 'Gedung D', 'D-101', pg_temp.day_of(-3, 5), pg_temp.day_of(-3, 25));
+-- The one-month stay sits before the next stay of the room, because a room holds one
+-- stay at a time (#412).
+select pg_temp.check_in('Nur Aisyah',       '0812-1000-0019', 'Gedung D', 'D-101', pg_temp.day_of(-5, 5), pg_temp.day_of(-5, 25));
 select pg_temp.check_in('Indah Permata',    '0812-1000-0021', 'Gedung E', 'E-102', pg_temp.day_off(-6, -10), pg_temp.day_of(-1, 28));
 select pg_temp.check_in('Teguh Santoso',    '0812-1000-0022', 'Gedung E', 'E-103', pg_temp.day_off(-5, -3), pg_temp.day_of(-2, 28));
 select pg_temp.check_in('Putri Ayu',        '0812-1000-0017', 'Gedung E', 'E-104', pg_temp.day_off(-6, -1), pg_temp.day_of(-2, 20));
@@ -555,8 +565,10 @@ declare
 	v_id uuid;
 	v_leaving date := public.business_today() - 5;
 begin
+	-- The stay starts after the earlier stay of the room ended: a room holds one stay
+	-- at a time (#412).
 	v_id := pg_temp.check_in('Yuliana Sari', '0812-1000-0033', 'Gedung E', 'E-104',
-		pg_temp.day_of(-3, 3), pg_temp.day_of(1, 3));
+		pg_temp.day_of(-1, 25), pg_temp.day_of(1, 3));
 
 	perform public.generate_bills_for_contract(pg_temp.period(off), v_id)
 	  from generate_series(-3, 0) as off;
@@ -603,7 +615,7 @@ declare
 	v_id uuid;
 	v_paid numeric;
 begin
-	v_id := pg_temp.check_in('Firman Nugroho', '0812-1000-0035', 'Gedung F', 'F-102',
+	v_id := pg_temp.check_in('Firman Nugroho', '0812-1000-0035', 'Gedung F', 'F-110',
 		pg_temp.day_of(-5, 12), pg_temp.day_of(-1, 12));
 
 	perform public.generate_bills_for_contract(pg_temp.period(off), v_id)
@@ -627,8 +639,10 @@ declare
 	v_id uuid;
 	v_total numeric;
 begin
-	v_id := pg_temp.check_in('Bagas Prasetya', '0812-1000-0036', 'Gedung E', 'E-103',
-		pg_temp.day_of(-10, 8), pg_temp.day_of(-4, 8));
+	-- The plan ends at the month its bills stop in. The room is its own, because a held
+	-- stay draws to today and must not cover the days of a later stay (#412).
+	v_id := pg_temp.check_in('Bagas Prasetya', '0812-1000-0036', 'Gedung E', 'E-105',
+		pg_temp.day_of(-10, 8), pg_temp.day_of(-5, 5));
 
 	perform public.generate_bills_for_contract(pg_temp.period(off), v_id)
 	  from generate_series(-10, -4) as off;

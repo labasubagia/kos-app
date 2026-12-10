@@ -39,6 +39,17 @@ begin
 	if exists (select 1 from public.contracts where due_day <> extract(day from start_date)::int) then
 		raise exception 'case C1: due_day is not derived from start_date';
 	end if;
+	-- A room holds one stay at a time (#412). The real end of a stay is
+	-- coalesce(checked_out_on, end_date), and a null end is open-ended.
+	if exists (
+		select 1
+		  from public.contracts a
+		  join public.contracts b on b.room_id = a.room_id and b.start_date > a.start_date
+		 where a.start_date < coalesce(b.checked_out_on, b.end_date, 'infinity'::date)
+		   and coalesce(a.checked_out_on, a.end_date, 'infinity'::date) > b.start_date
+	) then
+		raise exception 'case C16: a room holds two stays on the same day';
+	end if;
 	-- The room state is derived from the contract (#396), so this can only fail if the
 	-- view stops reading the contract: a started stay must read `occupied`, a later one
 	-- `upcoming`, and a room with no active stay must not read either.

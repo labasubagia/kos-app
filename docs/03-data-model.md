@@ -147,6 +147,7 @@ erDiagram
 - These references are covered: `contracts.renter_id`/`room_id`, `bills.contract_id`, `payments.bill_id`, `buildings.location_id`, `rooms.building_id`, `expenses.location_id`/`building_id`. A nullable parent keeps `ON DELETE SET NULL` for that column only.
 - The `SECURITY DEFINER` aggregates (`record_payment`, `check_out_contract`, `generate_bills_in_scope`) also filter each related row on the contract's `tenant_id`. A foreign row can therefore never move an outstanding balance, a payment cap or a deposit refund.
 - `check_in_contract` validates that `p_renter_id` and `p_room_id` belong to the same tenant, and it says so in the error.
+- `check_in_contract` refuses a stay that shares a day with any contract of the room, and it names the renter and the days (`supabase/migrations/20260101000051_check_in_no_overlap.sql`). The test reads `coalesce(checked_out_on, end_date)`, so a closed stay keeps its days and a null end reads as open-ended.
 - `check_in_contract_with_renter` inserts the renter and delegates to `check_in_contract` in the same transaction. A first-time renter is therefore created only when the contract is written. Cancel or a failed check-in leaves no renter row.
 - The room `status` stays in sync through application logic when a contract opens or closes.
 - The hierarchy foreign key chain enforces `location` > `building` > `room`, with a unique `(tenant_id,name)` / `(location_id,name)` / `(building_id,name)`. One tenant may hold multiple locations.
