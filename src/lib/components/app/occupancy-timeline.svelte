@@ -345,10 +345,10 @@
 												<span class="pointer-events-none absolute inset-0 {insetOutline.bar}" aria-hidden="true"></span>
 											</Tooltip.Trigger>
 											<Tooltip.Content
-												class="w-96 border bg-card text-left text-foreground shadow-md"
+												class="w-96 max-w-96 border bg-card p-0 text-left text-foreground shadow-md"
 												arrowClasses={tooltipArrow}
 											>
-												<div class="space-y-2 p-4 text-xs">
+												<div class="w-full space-y-2 p-4 text-xs">
 													<div class="flex items-center justify-between gap-2">
 														<span class="text-sm font-semibold">{bar.renter_name}</span>
 														<span
@@ -416,10 +416,10 @@
 														{/if}
 													</Tooltip.Trigger>
 													<Tooltip.Content
-														class="w-96 border bg-card text-left text-foreground shadow-md"
+														class="w-96 max-w-96 border bg-card p-0 text-left text-foreground shadow-md"
 														arrowClasses={tooltipArrow}
 													>
-														<div class="space-y-2 p-4 text-xs">
+														<div class="w-full space-y-2 p-4 text-xs">
 															<!-- Who the bar belongs to and what state the stay is in: a closed
 															stay can end inside its cycle, and the card must say so, or the
 															paid slice reads cut off against the cycle it names (#419). -->
