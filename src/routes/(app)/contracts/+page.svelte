@@ -455,15 +455,13 @@
 	}
 
 	function submitEndDate() {
-		if (!endDateTarget || !endDateValue) {
-			toast.error($t("contracts.errors.newEndRequired"));
-			return;
-		}
+		if (!endDateTarget) return;
 		void (async () => {
 			endDateBusy = true;
 			const { error } = await setContractEndDate({
 				p_contract_id: endDateTarget.id,
-				p_new_end: endDateValue,
+				// An empty day is the indefinite stay (#409), not a missing value.
+				p_new_end: endDateValue || null,
 			});
 			endDateBusy = false;
 			if (error) {
@@ -1039,7 +1037,7 @@
 			</Dialog.Header>
 			<div class="grid gap-2 py-4">
 				<Label for="end-date">{$t("field.endDate")}</Label>
-				<DatePicker id="end-date" bind:value={endDateValue} placeholder={$t("contracts.selectEndDate")} />
+				<DatePicker id="end-date" bind:value={endDateValue} placeholder={$t("contracts.endDateIndefinite")} clearable />
 				<p class="text-muted-foreground text-xs">{$t("contracts.endDateHelp")}</p>
 			</div>
 			<Dialog.Footer>

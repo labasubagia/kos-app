@@ -16,6 +16,7 @@ test("owner moves an end date forward and backward", async ({ page, own }) => {
 	let renter = "";
 	let forward = new Date();
 	let forwardIso = "";
+	let backIso = "";
 
 	await test.step("seed an open-ended stay that started in the previous period", async () => {
 		const { data: today } = await c.rpc("business_today");
@@ -62,7 +63,7 @@ test("owner moves an end date forward and backward", async ({ page, own }) => {
 		// dialog can shorten a stay.
 		const [, , day] = forwardIso.split("-").map(Number);
 		expect(day).toBeGreaterThan(1);
-		const backIso = `${forwardIso.slice(0, 8)}02`;
+		backIso = `${forwardIso.slice(0, 8)}02`;
 		const [year, month] = backIso.split("-").map(Number);
 
 		await gotoApp(page, "/contracts");
@@ -84,5 +85,32 @@ test("owner moves an end date forward and backward", async ({ page, own }) => {
 		await gotoApp(page, "/contracts");
 		await setPageSize(page);
 		await expect(page.locator("tbody tr", { hasText: renter })).toContainText(backIso);
+	});
+
+	await test.step("Clear end date makes the stay indefinite again", async () => {
+		// The clear is the one edit the date picker cannot express: an empty day means
+		// "no plan", not "a missing value" (#409).
+		await gotoApp(page, "/contracts");
+		await setPageSize(page);
+		const row = page.locator("tbody tr", { hasText: renter });
+		await row.getByRole("button", { name: "Edit end date", exact: true }).click();
+		await dialog(page).getByRole("button", { name: "Clear date", exact: true }).click();
+
+		const saved = page.waitForResponse(
+			(r) => r.url().includes("/rpc/set_contract_end_date") && r.request().method() === "POST",
+		);
+		await dialog(page).getByRole("button", { name: "Edit end date", exact: true }).click();
+		expect((await saved).ok()).toBe(true);
+
+		await gotoApp(page, "/contracts");
+		await setPageSize(page);
+		const after = await c
+			.from("contracts")
+			.select("end_date")
+			.eq("renter_id", (await c.from("renters").select("id").eq("name", renter).single()).data!.id)
+			.single();
+		expect(after.data?.end_date, "the stay now runs without a plan").toBeNull();
+		// The row reads its stored day, so a reload that drops it proves the round trip.
+		await expect(page.locator("tbody tr", { hasText: renter })).not.toContainText(backIso);
 	});
 });

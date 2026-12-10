@@ -150,6 +150,7 @@ export const id: Messages = {
 		previousYear: "Tahun sebelumnya",
 		nextYear: "Tahun berikutnya",
 		pickDate: "Pilih tanggal",
+		clearDate: "Kosongkan tanggal",
 		pickRange: "Pilih rentang tanggal",
 	},
 	billing: {
@@ -444,8 +445,9 @@ export const id: Messages = {
 		selectStartDate: "Pilih tanggal mulai",
 		endDateOptional: "Tanggal selesai (opsional)",
 		selectEndDate: "Pilih tanggal selesai",
+		endDateIndefinite: "Tanpa tanggal selesai, sewa berjalan sampai ditutup",
 		endDateHelp:
-			"Tanggal boleh dimajukan atau dimundurkan. Tanggal jatuh tempo tidak berubah: semua tagihan tetap jatuh tempo pada tanggal masuk. Sewa yang lebih pendek menghapus tagihan sesudahnya, kecuali tagihan yang sudah memiliki pembayaran.",
+			"Biarkan kosong untuk membuat sewa tanpa batas. Tanggal jatuh tempo tidak berubah: semua tagihan tetap jatuh tempo pada tanggal masuk. Sewa yang lebih pendek menghapus tagihan sesudahnya, kecuali tagihan yang sudah memiliki pembayaran.",
 		changeRentDeposit: "Ubah sewa/deposit",
 		monthlyRentIdr: "Sewa bulanan (IDR)",
 		depositIdr: "Deposit (IDR)",
@@ -493,7 +495,6 @@ export const id: Messages = {
 			newRenterRequired: "Nama dan telepon penyewa wajib diisi",
 			required: "Penyewa, kamar, tanggal mulai, dan sewa wajib diisi",
 			endAfterStart: "Tanggal selesai harus setelah tanggal mulai",
-			newEndRequired: "Tanggal selesai wajib diisi",
 			newStartRequired: "Tanggal masuk baru wajib diisi",
 			graceDays: "Masa tenggang harus bilangan bulat antara 0 dan {max}",
 			lateFee: "Denda harus nol atau lebih",

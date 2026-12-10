@@ -114,10 +114,10 @@ export const checkInContractWithRenter = (input: {
 	p_renter_nik?: string | null;
 }) => supabase.rpc("check_in_contract_with_renter", input);
 
-/** Move a stay's end date, earlier or later (#405). The due date does not change: every
- * bill still falls due on the check-in day. A shorter stay drops the bills after it
- * unless one already holds a payment. */
-export const setContractEndDate = (input: { p_contract_id: string; p_new_end: string }) =>
+/** Move a stay's end date earlier or later, or pass null to make the stay indefinite
+ * (#405, #409). The due date does not change: every bill still falls due on the check-in
+ * day. A shorter stay drops the bills after it unless one already holds a payment. */
+export const setContractEndDate = (input: { p_contract_id: string; p_new_end: string | null }) =>
 	supabase.rpc("set_contract_end_date", input);
 
 /** Move a stay's check-in day, and its bill periods and due dates with it (#403). The

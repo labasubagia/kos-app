@@ -180,7 +180,9 @@ The stays that hold money pin the direction. A move forward stops at a bill that
 **The owner can move an end date in either direction.** `set_contract_end_date` writes the day the stay is planned to end.
 It refuses a date on or before the start day, with the sentence the check-out uses. It accepts an earlier day and a later day.
 An open-ended stay has no current end, so any date after its start sets one.
+An empty day makes a bounded stay indefinite again, so the plan can be withdrawn.
 A later end date writes no bill. The periods the longer stay covers wait for `Generate bills`.
+A clear writes no bill and removes none, because the stay window only grows.
 
 **A shorter stay keeps every bill it still covers.** A bill is owed while its due date is before the end date.
 The new end date therefore decides which bills stay.

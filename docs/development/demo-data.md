@@ -60,6 +60,7 @@ This list gives the shape, and the reason for the shape:
 - a bill with a late fee
 - a stay whose check-in day the owner moved forward, so its bills read a later month and a different day
 - a stay the owner shortened afterwards, so the bills that fall due after the new end date are gone
+- a stay the owner cleared the end date on afterwards, so it reads no plan and keeps its bills
 - a closed stay with nothing owed and a closed stay with a debt
 - a stay that left with nothing owed and no bill after the leaving month
 - a stay that ended before the check-out day, so the bill that starts on its end date is never charged
@@ -103,6 +104,7 @@ This list gives the shape, and the reason for the shape:
 | Contracts | a booking that already holds a payment: the cancel refuses it and names the period | `S33` |
 | Contracts | a stay whose check-in day moved forward: the row reads the new day, and its bills read the month of that day | `S37` |
 | Contracts | a shortened stay: the row reads the new end date, and the bills stop before it | `S38` |
+| Contracts | a stay whose plan was cleared: the row reads no end date, and its bills stay | `S39` |
 | Finance | the money log: a settlement line with the deposit and the arrears, and the deduction line for a withheld deposit, with `Broken window latch` as the reason | `S29` |
 | Bills | a bill that holds a payment: the delete refuses it and names the amount | `S5`, `S6` |
 | Bills | the month table, then the arrears table above it | `D1`, `D2`, `D3`, `D7` |
