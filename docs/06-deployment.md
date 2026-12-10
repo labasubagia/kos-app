@@ -54,7 +54,10 @@ The Supabase CLI is only used by `migrate.yml`, for production.
 ## Local secrets and headers
 
 - **The app needs no secret at runtime.** It reads only `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`, which are inlined at build time. RLS does the authorization.
-- `SERVICE_ROLE_KEY` sits in the ignored local `.env`. Only `scripts/ci-supabase-setup.mjs` and `tests/support/service.ts` read it.
+- The CI workflow reads the service-role key from the local stack through `scripts/ci-supabase-env.mjs`, and `scripts/ci-supabase-setup.mjs` takes it from the CI environment.
+- The test support reads it through `tests/support/db.ts`, which `tests/support/service.ts` uses. With no `SERVICE_ROLE_KEY` in the environment, `tests/support/db.ts` falls back to `LOCAL_SERVICE_ROLE_KEY` in `tests/support/local-env.ts`.
+- That fallback is the committed local demo key with the `supabase-demo` issuer. The allowlist in `.gitleaks.toml` keys off that issuer, not off a path, so a real key in the same files still fails the scan.
+- The tests read no key from `.env`. `tests/support/db.ts` does not consult `.env` on purpose: a checkout with a hosted `.env` must not silently point the suite at staging.
 - That key bypasses RLS. Never commit it, never paste it into a build variable, and never add it to Netlify or GitHub settings. Rotate it in the dashboard if it was ever shared.
 - `supabase/seed-demo.mjs` signs in with a known demo password and writes into that account's tenant. Run it only against a local stack or the staging project. Never run it against production.
 - **CI checks the schema, not only the code.** `tests/integration/schema-guards.test.ts` runs `public.schema_guard_report()` (migration `20260101000027`) against the local stack in the E2E job. It fails on any drift:
