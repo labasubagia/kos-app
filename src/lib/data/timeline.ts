@@ -14,7 +14,7 @@ export async function listTimelineRooms(): Promise<TimelineRoom[]> {
 			.order("name"),
 		supabase
 			.from("v_contracts_list")
-			.select("id, renter_name, room_id, start_date, end_date, active, monthly_rent")
+			.select("id, renter_name, room_id, start_date, end_date, checked_out_on, active, monthly_rent")
 			.order("start_date"),
 	]);
 	if (roomsResult.error) throw roomsResult.error;
@@ -28,6 +28,7 @@ export async function listTimelineRooms(): Promise<TimelineRoom[]> {
 			renter_name: row.renter_name,
 			start_date: row.start_date,
 			end_date: row.end_date,
+			checked_out_on: row.checked_out_on,
 			active: row.active,
 			monthly_rent: Number(row.monthly_rent),
 		});

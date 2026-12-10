@@ -12,6 +12,8 @@ export type TimelineContract = {
 	renter_name: string;
 	start_date: string;
 	end_date: string | null;
+	/** The day the stay really ended; null while it runs. `end_date` is the plan (#390). */
+	checked_out_on?: string | null;
 	active: boolean;
 	monthly_rent: number;
 };
@@ -203,12 +205,16 @@ function daysInclusive(from: string, to: string): number {
  * leave the current month blank (#397). An indefinite stay runs through the window.
  */
 export function barEndDate(
-	contract: { end_date: string | null; active: boolean },
+	contract: { end_date: string | null; active: boolean; checked_out_on?: string | null },
 	window: TimelineWindow,
 	today: string,
 ): string {
+	// A closed stay ends on the day it really ended (#417): `end_date` is the plan, and
+	// the days after the leaving day belong to no stay, so no bill can cover them. Every
+	// other reader applies the same end (#390).
+	if (!contract.active) return contract.checked_out_on ?? contract.end_date ?? window.to;
 	if (contract.end_date === null) return window.to;
-	if (contract.active && contract.end_date < today) return today;
+	if (contract.end_date < today) return today;
 	return contract.end_date;
 }
 
