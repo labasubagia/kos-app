@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	barEndDate,
 	barGeometry,
 	barSegments,
 	barState,
@@ -141,6 +142,50 @@ describe("barGeometry", () => {
 			barGeometry({ start_date: "2026-01-01", end_date: "2026-11-30", active: false }, DEC, "2026-12-05"),
 		).toBeNull();
 		expect(barGeometry({ start_date: "2027-02-01", end_date: null, active: true }, DEC, "2026-12-05")).toBeNull();
+	});
+});
+
+describe("a closed stay ends on its leaving day (#417)", () => {
+	// `end_date` is the plan and `checked_out_on` is the day the stay really ended. The
+	// days between them belong to no stay, so no bill can cover them and the bar must
+	// not draw them.
+	const PLAN = "2027-01-28";
+
+	it("ends the bar on the leaving day, not on the plan", () => {
+		const left = { start_date: "2026-12-01", end_date: PLAN, checked_out_on: "2026-12-05", active: false };
+		expect(barEndDate(left, DEC, "2026-12-10")).toBe("2026-12-05");
+		const bar = barGeometry(left, DEC, "2026-12-10");
+		expect(bar).toEqual({ left_pct: 0, width_pct: (5 / 31) * 100 });
+	});
+
+	it("follows the plan when the stay ended on it", () => {
+		const onPlan = { start_date: "2026-12-01", end_date: "2026-12-05", checked_out_on: "2026-12-05", active: false };
+		expect(barEndDate(onPlan, DEC, "2026-12-10")).toBe("2026-12-05");
+	});
+
+	it("leaves no empty slot after the leaving day", () => {
+		const stay = { start_date: "2026-11-25", end_date: PLAN, checked_out_on: "2026-12-05", active: false };
+		const bar = timelineRows(
+			[
+				{
+					id: "r1",
+					name: "E-104",
+					building_name: "Gedung E",
+					location_name: "Demo Pusat",
+					contracts: [{ id: "c1", renter_name: "Yuliana Sari", monthly_rent: 750000, ...stay }],
+				},
+			],
+			DEC,
+			"2026-12-10",
+		)[0].bars[0];
+		expect(bar.end).toBe("2026-12-05");
+		const segments = barSegments(
+			bar,
+			[bill({ period: "2026-11", amount: 750000, balance: 0, status: "paid", due_date: "2026-11-25" })],
+			"2026-12-10",
+		);
+		expect(segments.map((s) => s.bill === null)).toEqual([false]);
+		expect(segments.reduce((sum, seg) => sum + seg.width_pct, 0)).toBeCloseTo(100, 6);
 	});
 });
 

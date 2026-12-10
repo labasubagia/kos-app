@@ -68,6 +68,8 @@ A room therefore cannot disagree with its contract: closing the stay frees the r
 - the dashboard lists the row with the note `room locked` and the action `Close stay`;
 - the room reads `Occupied` until somebody closes the stay.
 
+**A closed stay ends where it ended.** The timeline draws its bar to `coalesce(checked_out_on, end_date)`, the same end every other reader applies. The days between the leaving day and the plan belong to no stay, so the bar paints none of them and no bill covers them.
+
 ## Bills & payments
 
 - One bill for each period for each contract. The period is marked `year-month`.
