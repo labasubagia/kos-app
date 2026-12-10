@@ -995,6 +995,14 @@ describe("the last cycle of a stay that ended (#411)", () => {
 		expect(segments[0].width_pct).toBeCloseTo(100, 6);
 	});
 
+	it("keeps the empty slot of a stay with no bill at all", () => {
+		// A month the sweep has not billed yet: the whole bar is one empty slot.
+		const segments = barSegments({ start: "2026-12-01", end: "2026-12-31" }, [], "2026-12-10");
+		expect(segments).toHaveLength(1);
+		expect(segments[0]).toMatchObject({ kind: "pending", bill: null });
+		expect(segments[0].width_pct).toBeCloseTo(100, 6);
+	});
+
 	it("keeps the empty slot of an open stay that runs past its plan", () => {
 		// The bar draws to today, past the last bill: the stretch is a real gap,
 		// because the next bill is missing and not refused by the stay window.
