@@ -57,7 +57,8 @@ occupied    active contract, stay started       a renter lives here
 - `rooms.status` holds the service state: `available` (in service) or `maintenance` (out of service). A check constraint refuses the other two values, so nothing can write occupancy by hand.
 - `v_rooms_list` derives the other three from the active contract, and every page reads that view: the Rooms list and its filter, the check-in room picker, the location and building occupancy counts, the dashboard and the timeline.
 - `upcoming` replaced `reserved`: a booking is not a property of the room, it is a contract whose stay has not started.
-- The check-in refuses a room for two reasons, and it names which: the room is out of service, or a stay already holds it.
+- The check-in refuses a room for three reasons, and it names which: the room is out of service, a running stay holds it, or the new stay shares a day with the stay of a renter who already left.
+- **A room holds one stay at a time.** The test reads the dates of every contract of the room, closed ones too. The end of a stay is `coalesce(checked_out_on, end_date)`, and a null end is open-ended. Two stays touch without a gap when the second one starts on the day the first one ends, because `end_date` is the day the stay ends and the renter does not occupy it.
 
 A room therefore cannot disagree with its contract: closing the stay frees the room, and no write is left to forget.
 

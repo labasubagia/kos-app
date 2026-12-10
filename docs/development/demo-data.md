@@ -65,6 +65,7 @@ This list gives the shape, and the reason for the shape:
 - a stay that left with nothing owed and no bill after the leaving month
 - a stay that ended before the check-out day, so the bill that starts on its end date is never charged
 - a stay that passed its end date and is still open, so the dashboard lists it with the `room locked` note, the close action and the room held
+- a room that holds one stay at a time: each stay of a room ends before the next one starts, and a case that holds a room past its plan owns its room, because that bar draws to today
 - a stay that passed its end date, is still open and owes rent, so its dashboard row carries arrears and a close that refunds nothing
 - a stay whose end date passed before the timeline's default window, so the timeline shows a held room only if a held bar draws to today
 - a stay that is closed before its planned end date, so the row states a plan in the future and the day it really ended
