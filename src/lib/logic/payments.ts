@@ -148,6 +148,15 @@ export function payableBills<T extends PayableBill>(bills: T[]): T[] {
 }
 
 /**
+ * The one bill a period payment may address: the oldest open bill of the contract
+ * (#413). Money fills the oldest month first, so a later month waits while an earlier
+ * bill still holds a balance. Null when nothing is open.
+ */
+export function oldestOpenBill<T extends PayableBill>(bills: T[]): T | null {
+	return payableBills(bills).at(-1) ?? null;
+}
+
+/**
  * Apply a payment to one chosen bill instead of FIFO.
  *
  * The chosen bill is the only one touched: a renter paying this month while an

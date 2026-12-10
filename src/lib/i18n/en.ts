@@ -551,7 +551,7 @@ export const en = {
 	},
 	payments: {
 		title: "Payments",
-		subtitle: "Record payments — oldest bills first, or one period only",
+		subtitle: "Record payments — the oldest open bill first",
 		searchPlaceholder: "Search payments...",
 		searchAria: "Search payments",
 		allPeriods: "All periods",
@@ -584,6 +584,7 @@ export const en = {
 		applyTo: "Apply to",
 		renterHolds: "This renter holds {count, plural, one {# contract} other {# contracts}} — pick the one being paid.",
 		oldestFirst: "Oldest bills first",
+		oldestOpenHint: "oldest open period",
 		oldestFirstInline: "oldest bills first",
 		allocation: "Allocation: {value}",
 		periodOnly: "{period} only",

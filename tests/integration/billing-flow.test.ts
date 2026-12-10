@@ -237,7 +237,7 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 		expect(co.error?.message).toMatch(/has not started yet/);
 	});
 
-	it("a payment for a chosen period lands on that bill only", async () => {
+	it("a period payment lands on the oldest open bill, and a later bill waits", async () => {
 		const { renterId, roomId } = await seedRenterRoom(900000);
 		// The business month, so the periods below match what generate_bills and
 		// bill_stage see (the runner's clock may still be in the previous month).
@@ -274,19 +274,17 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 		const [prevBill, thisBill] = bills!;
 		created.push({ kind: "bills", id: prevBill.id }, { kind: "bills", id: thisBill.id });
 
-		// Paying this month must not be pulled into the older unpaid bill (FIFO).
-		const partial = await c.rpc("record_payment", {
+		// The oldest open bill owns the money (#413): this month waits for it.
+		const skipped = await c.rpc("record_payment", {
 			p_contract_id: contractId,
 			p_amount: 100000,
 			p_method: "cash",
 			p_date: today(),
 			p_bill_id: thisBill.id,
 		});
-		expect(partial.error).toBeNull();
-		expect(await paidOn(c, thisBill.id)).toBe(100000);
-		expect(await paidOn(c, prevBill.id)).toBe(0);
-		expect(await billStatus(c, thisBill.id)).toBe("partial");
-		expect(await billStatus(c, prevBill.id)).toBe("unpaid");
+		expect(skipped.error?.message).toMatch(/settle the oldest period first/);
+		expect(skipped.error?.message).toContain(prevPeriod);
+		expect(await paidOn(c, thisBill.id), "a refused payment writes nothing").toBe(0);
 
 		// A bill of another contract (or an unknown id) is refused, not silently applied.
 		const foreign = await c.rpc("record_payment", {
@@ -298,38 +296,52 @@ describe.skipIf(!hasCreds)("billing flow against live Supabase", () => {
 		});
 		expect(foreign.error?.message).toMatch(/bill not found/);
 
+		// The oldest bill takes a partial amount.
+		const partial = await c.rpc("record_payment", {
+			p_contract_id: contractId,
+			p_amount: 100000,
+			p_method: "cash",
+			p_date: today(),
+			p_bill_id: prevBill.id,
+		});
+		expect(partial.error).toBeNull();
+		expect(await paidOn(c, prevBill.id)).toBe(100000);
+		expect(await billStatus(c, prevBill.id)).toBe("partial");
+		expect(await paidOn(c, thisBill.id)).toBe(0);
+
 		// The single-bill guard rejects an amount above that bill's balance, atomically.
 		const over = await c.rpc("record_payment", {
 			p_contract_id: contractId,
-			p_amount: Number(thisBill.amount) - 100000 + 1,
+			p_amount: Number(prevBill.amount) - 100000 + 1,
 			p_method: "cash",
 			p_date: today(),
-			p_bill_id: thisBill.id,
+			p_bill_id: prevBill.id,
 		});
 		expect(over.error?.message).toMatch(/overpayment/);
-		expect(await paidOn(c, thisBill.id)).toBe(100000);
+		expect(await paidOn(c, prevBill.id)).toBe(100000);
 
-		// The remainder clears the chosen bill and leaves the older one untouched.
+		// The remainder clears the oldest bill and leaves this month open.
 		const rest = await c.rpc("record_payment", {
 			p_contract_id: contractId,
-			p_amount: Number(thisBill.amount) - 100000,
+			p_amount: Number(prevBill.amount) - 100000,
+			p_method: "cash",
+			p_date: today(),
+			p_bill_id: prevBill.id,
+		});
+		expect(rest.error).toBeNull();
+		expect(await billStatus(c, prevBill.id)).toBe("paid");
+		expect(await billStatus(c, thisBill.id)).toBe("unpaid");
+
+		// This month is the oldest open bill now, so it takes the money.
+		const current = await c.rpc("record_payment", {
+			p_contract_id: contractId,
+			p_amount: Number(thisBill.amount),
 			p_method: "cash",
 			p_date: today(),
 			p_bill_id: thisBill.id,
 		});
-		expect(rest.error).toBeNull();
+		expect(current.error).toBeNull();
 		expect(await billStatus(c, thisBill.id)).toBe("paid");
-		expect(await billStatus(c, prevBill.id)).toBe("unpaid");
-
-		// Without p_bill_id the default FIFO behaviour is unchanged.
-		const fifo = await c.rpc("record_payment", {
-			p_contract_id: contractId,
-			p_amount: Number(prevBill.amount),
-			p_method: "cash",
-			p_date: today(),
-		});
-		expect(fifo.error).toBeNull();
-		expect(await billStatus(c, prevBill.id)).toBe("paid");
 	}, 60_000);
 
 	it("a FIFO run that touches two bills returns both ids, oldest bill first", async () => {

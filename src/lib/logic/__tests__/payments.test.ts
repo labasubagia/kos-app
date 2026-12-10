@@ -4,6 +4,7 @@ import {
 	applyPaymentToBill,
 	closedContractIds,
 	contractOutstanding,
+	oldestOpenBill,
 	payableBills,
 	statusFor,
 	type BillBalance,
@@ -119,6 +120,27 @@ describe("payableBills", () => {
 			pay("mar", "2026-03", 50, "incoming"),
 		]);
 		expect(out.map((b) => b.id)).toEqual(["mar"]);
+	});
+});
+
+describe("oldestOpenBill (#413)", () => {
+	it("picks the oldest open bill, never a later one", () => {
+		const bills = [
+			pay("dec", "2026-12", 500_000, "incoming"),
+			pay("oct", "2026-10", 500_000, "arrears"),
+			pay("nov", "2026-11", 500_000, "arrears"),
+		];
+		expect(oldestOpenBill(bills)?.id).toBe("oct");
+	});
+
+	it("skips a paid bill in front of the open ones", () => {
+		const bills = [pay("sep", "2026-09", 0, "paid"), pay("oct", "2026-10", 500_000, "arrears")];
+		expect(oldestOpenBill(bills)?.id).toBe("oct");
+	});
+
+	it("returns null when nothing is open", () => {
+		expect(oldestOpenBill([pay("sep", "2026-09", 0, "paid")])).toBeNull();
+		expect(oldestOpenBill([])).toBeNull();
 	});
 });
 
