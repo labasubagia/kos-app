@@ -152,7 +152,6 @@ export const id: Messages = {
 		pickDate: "Pilih tanggal",
 		clearDate: "Kosongkan tanggal",
 		pickRange: "Pilih rentang tanggal",
-		clearRange: "Hapus rentang",
 	},
 	billing: {
 		perMonth: "/bln",
@@ -773,12 +772,6 @@ export const id: Messages = {
 		billFor: "Tagihan {period}",
 		noBillYet: "Belum ada tagihan",
 		checkIn: "Masuk {date}",
-		continuesBefore: "Berlanjut dari sebelum jendela ini",
-		continuesAfter: "Berlanjut setelah jendela ini",
-		stayRange: "Masa sewa",
-		stayOpen: "masih berjalan",
-		cycleRange: "Siklus tagihan",
-		unbilledRange: "Periode belum ditagih",
 	},
 	members: {
 		title: "Anggota",

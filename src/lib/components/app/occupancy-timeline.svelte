@@ -7,8 +7,6 @@
 		barSegments,
 		billingSummary,
 		dateLabel,
-		dateRangeLabel,
-		daysInMonth,
 		isVacantNow,
 		monthLabel,
 		nameColumnPx,
@@ -31,7 +29,7 @@
 	// as part of the card instead of a floating dark square.
 	const tooltipArrow =
 		"bg-card fill-card border-border data-[side=top]:border-b data-[side=top]:border-r data-[side=bottom]:border-t data-[side=bottom]:border-l";
-	import { Building2, ChevronLeft, ChevronRight, DoorOpen, MapPin } from "@lucide/svelte";
+	import { Building2, DoorOpen, MapPin } from "@lucide/svelte";
 	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 
 	let {
@@ -59,14 +57,6 @@
 	// fills the card instead of leaving a dead strip on the right.
 	const namePx = $derived(nameColumnPx(rows.flatMap((r) => [r.room_name, r.building_name, r.location_name])));
 	const monthPx = 132;
-	// A month column is as wide as the number of days it holds, so the column borders sit
-	// on the same day scale the bars use (#419). The shares are percentages of the lane,
-	// like the bars: a flex-grow on fixed bases would add the same pixels to every month
-	// and break the proportion. A 31-day month keeps the base width at the minimum.
-	const dayPx = monthPx / 31;
-	const windowDays = $derived(range.months.map(daysInMonth));
-	const totalDays = $derived(windowDays.reduce((sum, d) => sum + d, 0));
-	const gridPx = $derived(namePx + Math.round(totalDays * dayPx));
 
 	type RenderItem =
 		| { kind: "location"; label: string; key: string; occupancy: { occupied: number; total: number; pct: number } }
@@ -118,13 +108,10 @@
 	// no outer outline anymore — the only line between billings is the zone
 	// boundary; a stay with no bill yet marks itself with an inset dashed
 	// outline (see insetOutline), so its size stays exactly like every bar's.
-	// A bar is the contract: one solid band over every day it covers, and the bills paint
-	// on top. A day with no bill keeps the band (not white), and the band is opaque so the
-	// vacant hatch of an empty room never shows through a stay (#419).
 	const barClass = {
-		active: "bg-muted",
-		ended: "bg-muted",
-		upcoming: "bg-muted text-foreground",
+		active: "",
+		ended: "opacity-60",
+		upcoming: "bg-background text-foreground",
 	} as const;
 
 	// Inset outlines for the states color alone cannot tell apart: absolutely
@@ -211,49 +198,22 @@
 		</span>
 	</p>
 
-	<!-- A bar the window cuts keeps a chevron on the cut edge, so a short bar reads as
-	     continuing past the window and not as a stay that ends there (#419). -->
-	{#snippet edgeMarks(bar: TimelineBar)}
-		{#if bar.continues_start}
-			<span
-				class="pointer-events-none absolute inset-y-0 left-0 z-10 flex w-3 items-center justify-center bg-background/80"
-				title={$t("timeline.continuesBefore")}
-				data-testid="bar-continues-start"
-			>
-				<ChevronLeft class="size-3 text-foreground" />
-			</span>
-		{/if}
-		{#if bar.continues_end}
-			<span
-				class="pointer-events-none absolute inset-y-0 right-0 z-10 flex w-3 items-center justify-center bg-background/80"
-				title={$t("timeline.continuesAfter")}
-				data-testid="bar-continues-end"
-			>
-				<ChevronRight class="size-3 text-foreground" />
-			</span>
-		{/if}
-	{/snippet}
-
 	<div class="overflow-x-auto rounded-lg border bg-card">
-		<div class="min-w-fit" style={`min-width:${gridPx}px`}>
+		<div class="min-w-fit" style={`min-width:${namePx + range.months.length * monthPx}px`}>
 			<!-- Month header -->
 			<div class="flex border-b bg-muted/40 text-xs font-medium text-muted-foreground">
 				<div class="sticky left-0 z-20 shrink-0 bg-muted px-3 py-2" style={`width:${namePx}px`}>
 					{$t("timeline.room")}
 				</div>
-				<!-- The strip owns the lane's width, so a month's share is a share of the
-				     lane the bars are placed on, not of the whole row. -->
-				<div class="flex flex-1" data-slot="month-strip">
-					{#each range.months as month, index (month)}
-						<div
-							data-slot="month-track"
-							class="min-w-0 shrink-0 border-l px-2 py-2 text-center"
-							style={`flex-basis:${(windowDays[index] / totalDays) * 100}%`}
-						>
-							{monthLabel(month, $locale)}
-						</div>
-					{/each}
-				</div>
+				{#each range.months as month (month)}
+					<div
+						data-slot="month-track"
+						class="min-w-[132px] grow border-l px-2 py-2 text-center"
+						style={`flex-basis:${monthPx}px`}
+					>
+						{monthLabel(month, $locale)}
+					</div>
+				{/each}
 			</div>
 
 			<div class="relative">
@@ -339,16 +299,15 @@
 												data-bar-state={bar.state}
 												data-billing="none"
 											>
-												{@render edgeMarks(bar)}
 												<!-- No bill can exist before check-in: the dashed outline sits as an
 												inset overlay, so this bar stays exactly as tall as the others. -->
 												<span class="pointer-events-none absolute inset-0 {insetOutline.bar}" aria-hidden="true"></span>
 											</Tooltip.Trigger>
 											<Tooltip.Content
-												class="w-96 border bg-card text-left text-foreground shadow-md"
+												class="w-56 border bg-card text-left text-foreground shadow-md"
 												arrowClasses={tooltipArrow}
 											>
-												<div class="space-y-2 p-4 text-xs">
+												<div class="space-y-1.5 p-3 text-xs">
 													<div class="flex items-center justify-between gap-2">
 														<span class="text-sm font-semibold">{bar.renter_name}</span>
 														<span
@@ -373,19 +332,15 @@
 											data-bar-state={bar.state}
 											data-billing={paymentState(summary)}
 										>
-											{@render edgeMarks(bar)}
 											<!-- One hover zone per billing: a bill's slices share a single card,
-											so hovering any color of that billing tells one story. Each zone after
-											the first steps 3px right of the billing boundary, so a gap of the band
-											shows between billings: a border sat on the fill and read as part of
-											it, so the billings blurred together (#419). -->
+											so hovering any color of that billing tells one story. With the bar's
+											outer outline gone, the boundary a zone draws at its start is the
+											only line between billings. -->
 											{#each zones as zone (zone.left_pct)}
 												<Tooltip.Root>
 													<Tooltip.Trigger
-														class="absolute inset-y-0"
-														style={zone.left_pct > 0
-															? `left:calc(${zone.left_pct}% + 3px);width:calc(${zone.width_pct}% - 3px)`
-															: `left:${zone.left_pct}%;width:${zone.width_pct}%`}
+														class="absolute inset-y-0 {zone.left_pct > 0 ? 'border-l-2 border-foreground/50' : ''}"
+														style={`left:${zone.left_pct}%;width:${zone.width_pct}%`}
 														data-testid="bar-segment"
 														data-kind={zone.kind}
 													>
@@ -395,7 +350,7 @@
 																	? 'bg-emerald-600/85'
 																	: piece.kind === 'overdue'
 																		? 'bg-red-500/90'
-																		: 'bg-transparent'}"
+																		: 'bg-background'}"
 																style={`left:${piece.left}%;width:${piece.width}%`}
 																aria-hidden="true"
 															></span>
@@ -416,20 +371,10 @@
 														{/if}
 													</Tooltip.Trigger>
 													<Tooltip.Content
-														class="w-96 border bg-card text-left text-foreground shadow-md"
+														class="w-56 border bg-card text-left text-foreground shadow-md"
 														arrowClasses={tooltipArrow}
 													>
-														<div class="space-y-2 p-4 text-xs">
-															<!-- Who the bar belongs to and what state the stay is in: a closed
-															stay can end inside its cycle, and the card must say so, or the
-															paid slice reads cut off against the cycle it names (#419). -->
-															<div class="flex items-center justify-between gap-2">
-																<span class="text-sm font-semibold">{bar.renter_name}</span>
-																<span
-																	class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-																	>{barLabel(bar)}</span
-																>
-															</div>
+														<div class="space-y-1.5 p-3 text-xs">
 															<div class="flex items-center justify-between gap-2">
 																<span class="text-sm font-semibold">
 																	{zone.bill
@@ -447,29 +392,12 @@
 																	>
 																{/if}
 															</div>
-															<!-- The stay the bar paints, from its real check-in to its own end:
-															a closed stay names its leaving day, an open one its plan, and one
-															that still runs says so instead of a day it never ends on. -->
-															<div class="flex justify-between gap-3 text-muted-foreground">
-																<span class="whitespace-nowrap">{$t("timeline.stayRange")}</span>
-																<span class="whitespace-nowrap">
-																	{bar.stay_end
-																		? dateRangeLabel(bar.contract_start, bar.stay_end, $locale)
-																		: `${dateLabel(bar.contract_start, $locale)} – ${$t("timeline.stayOpen")}`}
-																</span>
-															</div>
-															<!-- The dates the slice covers: its billing cycle, labelled so it
-															never reads as the stay's own range. -->
-															<div class="flex justify-between gap-3 text-muted-foreground">
-																<span class="whitespace-nowrap">
-																	{zone.bill ? $t("timeline.cycleRange") : $t("timeline.unbilledRange")}
-																</span>
-																<span class="whitespace-nowrap">
-																	{dateRangeLabel(zone.cycle_start, zone.cycle_end, $locale)}
-																</span>
+															<!-- The dates the bill covers: its billing cycle, per the review. -->
+															<div class="text-muted-foreground">
+																{dateLabel(zone.cycle_start, $locale)} – {dateLabel(zone.cycle_end, $locale)}
 															</div>
 															{#if zone.bill}
-																<div class="space-y-1.5 border-t pt-2">
+																<div class="space-y-1 border-t pt-1.5">
 																	<div class="flex justify-between gap-2">
 																		<span class="text-muted-foreground">{$t("field.amount")}</span>
 																		<span class="font-medium">{formatIDR(zone.bill.amount)}</span>

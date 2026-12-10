@@ -16,17 +16,11 @@
 -- The bills rule stays where it was: a bill whose period starts on or after the day the
 -- stay ends is not owed. That day is now also written down.
 
--- Idempotent on a dev database that already holds the column from an earlier
--- run of an earlier version of this file: `if not exists` skips it, and the
--- check constraint is dropped first so a stale one cannot fail the add.
-alter table public.contracts add column if not exists checked_out_on date;
-do $$
-begin
-	alter table public.contracts drop constraint if exists contracts_checked_out_check;
-	alter table public.contracts
-		add constraint contracts_checked_out_check
-		check (checked_out_on is null or checked_out_on >= start_date);
-end $$;
+alter table public.contracts add column checked_out_on date;
+
+alter table public.contracts
+	add constraint contracts_checked_out_check
+	check (checked_out_on is null or checked_out_on >= start_date);
 
 comment on column public.contracts.checked_out_on is
 	'The day the stay really ended. Set by the check-out, never by an edit. Null while the stay runs.';
@@ -75,7 +69,7 @@ grant select on public.v_contracts_list to authenticated;
 -- The three-argument form replaces the two-argument one. The two-argument signature is
 -- dropped first, so a caller that sends only the first two names still resolves to one
 -- function and not to a pair.
-drop function if exists public.check_out_contract(uuid, numeric);
+drop function public.check_out_contract(uuid, numeric);
 
 create or replace function public.check_out_contract(
 	p_contract_id uuid,

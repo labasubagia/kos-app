@@ -26,11 +26,10 @@ update public.rooms set status = 'available' where status in ('occupied', 'reser
 
 -- The enum keeps its four labels: Postgres cannot remove a value, and the view below
 -- still reads `maintenance`. The constraint stops a new write of the other two.
-alter table public.rooms drop constraint if exists rooms_service_state_check;
 alter table public.rooms
 	add constraint rooms_service_state_check check (status in ('available', 'maintenance'));
 
-drop view if exists public.v_rooms_list cascade; -- dev-db drift: dependents (v_locations_list, v_buildings_list) are rebuilt by 20260101000044
+drop view if exists public.v_rooms_list;
 
 create view public.v_rooms_list
 with (security_invoker = on) as

@@ -6,13 +6,10 @@
 	import { locale, t } from "svelte-i18n";
 	import { calendarTag, intlTag } from "$lib/i18n";
 	import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
-	import XIcon from "@lucide/svelte/icons/x";
-	import { Button } from "$lib/components/ui/button";
 
 	// Two-ended date range in one calendar: the first click starts the range, the
 	// second ends it. `from`/`to` are YYYY-MM-DD strings and only change once the
-	// range completes, or when the clear button or the calendar empties a
-	// published one, so a filter never fires on a half-finished selection.
+	// range is complete, so a filter never fires on a half-finished selection.
 	let {
 		from = $bindable(""),
 		to = $bindable(""),
@@ -52,26 +49,14 @@
 		picked = { start: isoToCal(from), end: isoToCal(to) };
 	});
 
-	// Publish a complete pick, and publish its clear. The effect reads only the
-	// calendar's pick, never the published props: an outside clear of `from`/`to`
-	// cannot restore the old range from a stale pick (#424). A half-finished pick
-	// holds the published range, so a filter never fires on it.
-	let lastPublished = false;
+	// Publish only a complete range.
 	$effect(() => {
-		if (picked.start && picked.end) {
-			from = calToIso(picked.start);
-			to = calToIso(picked.end);
-			lastPublished = true;
-		} else if (!picked.start && !picked.end && lastPublished) {
-			from = "";
-			to = "";
-			lastPublished = false;
-		}
+		if (!picked.start || !picked.end) return;
+		const nextFrom = calToIso(picked.start);
+		const nextTo = calToIso(picked.end);
+		if (nextFrom !== from) from = nextFrom;
+		if (nextTo !== to) to = nextTo;
 	});
-
-	function clearPick(): void {
-		picked = { start: undefined, end: undefined };
-	}
 
 	const fmt = $derived(new Intl.DateTimeFormat(intlTag($locale), { day: "2-digit", month: "short", year: "numeric" }));
 	// An empty range opens on the business month, not the browser's (#224).
@@ -94,20 +79,6 @@
 		<span class="whitespace-nowrap">{label}</span>
 	</Popover.Trigger>
 	<Popover.Content align="end" class="w-auto max-w-[calc(100vw-2rem)] overflow-x-auto p-0">
-		{#if from || to}
-			<div class="flex items-center justify-end border-b px-2 py-1.5">
-				<Button
-					variant="ghost"
-					size="sm"
-					class="h-7 gap-1.5 px-2 text-muted-foreground"
-					onclick={clearPick}
-					aria-label={$t("picker.clearRange")}
-				>
-					<XIcon class="size-3.5" />
-					{$t("picker.clearRange")}
-				</Button>
-			</div>
-		{/if}
 		<RangeCalendar
 			data-slot="range-calendar"
 			bind:value={picked}
