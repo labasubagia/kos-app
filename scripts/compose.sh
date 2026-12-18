@@ -60,7 +60,7 @@ command=${1:-up}
 
 case $target in
 dev)
-	app_port=${APP_PORT:-5173}
+	app_port=${APP_PORT:-5174}
 	case $command in
 	up)
 		dev_compose up -d

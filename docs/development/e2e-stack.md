@@ -15,8 +15,10 @@ It also hid the bugs that appeared in only one environment (UTC vs WIB dates, te
 
 | Commands                          | Project       | Ports                         | Data                                         |
 | --------------------------------- | ------------- | ----------------------------- | -------------------------------------------- |
-| `dev:up` / `dev:down`             | `kos-app-dev` | app 5173, api 54321, db 54322 | `kos-app-dev_db-data` — `dev:down` keeps it  |
+| `dev:up` / `dev:down`             | `kos-app-dev` | app 5174, api 54321, db 54322 | `kos-app-dev_db-data` — `dev:down` keeps it  |
 | `e2e:test`, `e2e:up` / `e2e:down` | `kos-app-e2e` | app 5175, api 54421, db 54422 | `kos-app-e2e_db-data` — the cycle deletes it |
+
+Port 5173 stays free for a host `npm run dev` on the managed Supabase project. The dev stack app uses 5174, so a UI session and the full local stack can run together.
 
 The e2e app serves the prerendered `build/` (`npm run build` → `vite preview`, `APP_MODE=preview`). That is the artifact that CI and prod serve, with `adapter-static` and the base path. A green suite therefore means the deployed bundle works, not only the dev server.
 It rebuilds on each `up`, for two reasons. First, the adapter deletes its out dir, and a container cannot delete a mount point. Second, `build/` is shared with the host through the bind mount, where a host build inlines `.env`, the hosted project.
@@ -25,7 +27,7 @@ It rebuilds on each `up`, for two reasons. First, the adapter deletes its out di
 ## The commands
 
 ```sh
-npm run dev:up              # dev stack on :5173, keeps its volume across down
+npm run dev:up              # dev stack on :5174, keeps its volume across down
 npm run e2e:test            # up → full suite in Playwright's image → down -v
 npm run e2e:test -- npx playwright test e2e/bills.spec.ts   # one spec, same cycle
 E2E_KEEP=1 npm run e2e:test # leave the stack up; the next run is warm
@@ -38,7 +40,7 @@ There is therefore no `:podman` twin to remember, and dev and e2e cannot drift o
 
 `e2e:test` is the whole cycle in one command. It tears the stack down even when the suite fails (`trap`), so a run cannot leave containers behind.
 `test-results/` and `playwright-report/` are bind-mounted, so they survive the teardown.
-`dev:up` returns when the app answers on `:5173` (`scripts/wait-for-url.mjs`).
+`dev:up` returns when the app answers on `:5174` (`scripts/wait-for-url.mjs`).
 Arguments pass through: `npm run e2e:test -- npx playwright test e2e/bills.spec.ts` replaces the default `playwright test`.
 
 Neither command uses `up --wait`. podman-compose has no `--wait`, and Docker's would trip over the `migrate`/`seed` one-shots that exit 0. Polling gives both engines the same path.
@@ -107,7 +109,7 @@ These are the details that a broken image, a 401 from the gateway or a missing t
 
 - `dev:e2e` (`scripts/dev-e2e.sh`) runs the app in **dev mode**, not the container's preview build, so edits hot-reload while specs run.
 - It points `PUBLIC_SUPABASE_URL` at the e2e stack's gateway (the `API_PORT` from `compose.e2e.env`). It reads the public local demo anon key from `tests/support/local-env.ts` instead of copying it into a third file.
-- Port 5173 is not arbitrary. The kong CORS allowlist (`supabase/local/kong.yml`) covers only 5173 and 5175, so a browser on another origin cannot call the stack.
+- Port 5173 is not arbitrary. The kong CORS allowlist (`supabase/local/kong.yml`) covers only 5173, 5174 and 5175, so a browser on another origin cannot call the stack.
 - `e2e:here` (`scripts/e2e-here.sh`) exports the same URL for the test process's PostgREST fixtures.
 - It refuses to run without a spec argument, because the full suite is `test:e2e`'s job. It fails with a hint when nothing answers on 5173.
 - `dev:e2e` also refuses to start when a dev server already answers on 5173. It names the Supabase URL that server points at.
@@ -121,7 +123,7 @@ These are the details that a broken image, a 401 from the gateway or a missing t
 - GoTrue needs two details. `confirmation_token`/`recovery_token`/`email_change*` must be `''` and not NULL: it scans them into strings, and NULL is a 500.
 - The `auth.identities` row must point at the user for a password login.
 - The gateway omits Kong's key-auth/ACL plugins on purpose. PostgREST still verifies the JWT and RLS is the boundary, and a second consumers list next to `supabase/config.toml` would only drift.
-- Its CORS list carries every origin the browser can be on: 5173 for dev, and 5175 for the e2e app. It also carries the headers that supabase-js sends.
+- Its CORS list carries every origin the browser can be on: 5173 for a host `npm run dev`, 5174 for the dev stack app, and 5175 for the e2e app. It also carries the headers that supabase-js sends.
 - Without `accept-profile`/`content-profile` the preflight fails with `request header field accept-profile is not allowed`. The app then looks broken in the browser while curl works.
 - **These files were verified with `podman compose up -d`** (Podman 5.7, podman-compose 1.5). Four things are easy to get wrong, and the files now state them.
   - **Images are fully qualified.** The supabase images use the same `public.ecr.aws/supabase/*` mirror that the CLI pulls from. podman-compose does not resolve a short name on a machine without `unqualified-search-registries`, and Docker Hub's `supabase/kong:2.8.1` denies access.

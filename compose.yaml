@@ -12,7 +12,10 @@
 #
 # Ports are interpolated so each project publishes its own; unset means these, the
 # dev stack's:
-#   APP_PORT 5173 the app, API_PORT 54321 the gateway (kong), DB_PORT 54322 postgres
+#   APP_PORT 5174 the app, API_PORT 54321 the gateway (kong), DB_PORT 54322 postgres
+#
+# The dev app uses 5174, not 5173. Port 5173 stays free for a host `npm run dev`
+# on the managed Supabase project, so both can run at the same time.
 #
 # Same migrations and tables on both sides, so a test that passes locally behaves
 # the same in CI. Everything runs with `up`, including the migration and the seeded
@@ -84,10 +87,11 @@ services:
       API_EXTERNAL_URL: http://127.0.0.1:${API_PORT:-54321}
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:postgres@db:5432/postgres # ggignore
-      # 5175 is the `app` container's origin, 5173 a host `npm run dev`: both must
-      # be allowed for a confirmation link or a password reset to land.
-      GOTRUE_SITE_URL: http://127.0.0.1:${APP_PORT:-5173}
-      GOTRUE_URI_ALLOW_LIST: http://127.0.0.1:5175,http://localhost:5175,http://127.0.0.1:5173,http://localhost:5173
+      # 5174 is the dev `app` container's origin, 5175 the e2e app, and 5173 a host
+      # `npm run dev`: all must be allowed for a confirmation link or a password
+      # reset to land.
+      GOTRUE_SITE_URL: http://127.0.0.1:${APP_PORT:-5174}
+      GOTRUE_URI_ALLOW_LIST: http://127.0.0.1:5175,http://localhost:5175,http://127.0.0.1:5174,http://localhost:5174,http://127.0.0.1:5173,http://localhost:5173
       GOTRUE_JWT_SECRET: *jwt-secret
       GOTRUE_JWT_EXP: 3600
       GOTRUE_JWT_AUD: authenticated
@@ -238,7 +242,7 @@ services:
       PUBLIC_SUPABASE_URL: http://127.0.0.1:${API_PORT:-54321}
       PUBLIC_SUPABASE_INTERNAL_URL: http://gateway:8000
       # The port `vite dev` listens on; scripts/app-in-container.sh reads it.
-      APP_PORT: ${APP_PORT:-5173}
+      APP_PORT: ${APP_PORT:-5174}
       PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0 # ggignore
       # Readiness probe only (scripts/wait-for-e2e-stack.mjs): created by seed.sql.
       E2E_EMAIL: e2e-local@test.dev
@@ -246,9 +250,10 @@ services:
     ports:
       # Same port in and out, so vite's HMR websocket and the browser agree on the
       # origin. The e2e project publishes 5175 (compose.e2e.env) while this one
-      # keeps 5173; every origin either can use is in supabase/local/kong.yml's
-      # CORS list, so both stacks can be up at once.
-      - "${APP_PORT:-5173}:${APP_PORT:-5173}"
+      # keeps 5174, which leaves 5173 for a host `npm run dev`. Every origin either
+      # can use is in supabase/local/kong.yml's CORS list, so both stacks can be up
+      # at once.
+      - "${APP_PORT:-5174}:${APP_PORT:-5174}"
     volumes:
       # node_modules in a named volume so host binaries (another platform, another
       # libc) never leak into the container, and the repo is bind-mounted fresh.
