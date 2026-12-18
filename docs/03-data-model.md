@@ -120,7 +120,7 @@ All data tables carry **`tenant_id`** (fk→tenants): `locations`, `buildings`, 
 | date | date | Default `business_today()`; not after today |
 | amount | numeric(12,2) | Signed cash effect; never zero |
 | reason | text | Required |
-| actor | uuid | The user that wrote the row |
+| actor | uuid | The last user that wrote the row |
 | created_at | timestamptz | Default now() |
 | updated_at | timestamptz | Default now() |
 
@@ -210,13 +210,13 @@ The bills page cannot sum a capped list, so its arrears header reads an aggregat
 - `bills jsonb` holds every bill of the renter, of every contract, with `amount`, `paid`, `balance`, `status` and `due_stage`. That is one read for each opened renter dialog, not one query per tab, and the stage still comes from `bill_stage()`.
 - It is `stable`, `security invoker` and granted to `authenticated`, so the caller's RLS applies.
 - `monthly_cashflow(p_from date, p_to date)` (`20260101000022_monthly_cashflow.sql`, extended by `20260101000054`) → `(month text, income numeric, expenses numeric, adjustments numeric)` for the Finance page. It groups payments, expenses and balance adjustments by month over an inclusive month range, with one row for each month that has activity.
-- A month without a payment and an expense is omitted on purpose. The page zero-fills it with `fillMonthlyGaps` (`src/lib/logic/finance.ts`), so the chart keeps an even x-axis. A reversed range raises an error.
+- A month without a payment, an expense and an adjustment is omitted on purpose. The page zero-fills it with `fillMonthlyGaps` (`src/lib/logic/finance.ts`), so the chart keeps an even x-axis. A reversed range raises an error.
 - It is `stable`, `security invoker` and granted to `authenticated`, so the caller's RLS applies. The page calls it once over all time (`1900-01-01` → current month) for its lifetime tiles, so the tiles can never disagree with each other.
 - `daily_cashflow(p_from date, p_to date)` (`20260101000031_cashflow_daily_ledger.sql`, extended by `20260101000054`) → `(day date, income numeric, expenses numeric, adjustments numeric)`, the same grouping for each day, for the Finance balance chart.
 - A day without activity is omitted and zero-filled by `fillDailyGaps`. A reversed range raises an error. It is `stable`, `security invoker` and granted to `authenticated`.
 - `cashflow_before_date(p_date date)` → `(income_before numeric, expenses_before numeric, adjustments_before numeric)` holds every payment, expense and balance adjustment that was booked strictly before the day.
 - `income_before − expenses_before + adjustments_before` is the balance that the running-balance chart starts from. It is `stable`, `security invoker` and granted to `authenticated`.
-- The indexes `payments (tenant_id, date)` and `expenses (tenant_id, date)` (`20260101000032_cashflow_date_indexes.sql`) back both RPCs and the ledger's date filter and order. A range change therefore never scans the whole history of a tenant.
+- The indexes `payments (tenant_id, date)`, `expenses (tenant_id, date)` (`20260101000032_cashflow_date_indexes.sql`) and `balance_adjustments (tenant_id, date)` back the aggregates and the ledger filter. A range change therefore never scans the whole history of a tenant.
 
 ## RPCs
 Each RPC is `security definer`, `set search_path = public`, and granted to `authenticated`. It validates membership with `public.is_member(tenant_id)` on every write.
@@ -243,13 +243,13 @@ Three `security definer` functions write `balance_adjustments` and `money_events
 ### The money log
 `money_events` (`20260101000046`, kinds extended by `20260101000054`) is the append-only record of money that moves. One row per event, with seven kinds: `checked_out`, `deduction`, `bill_deleted`, `expense_deleted`, `adjustment_added`, `adjustment_updated` and `adjustment_deleted`.
 
-- `amount` is signed by its effect on the workspace cash. A refund, a deleted charge and a deduction are negative; a deleted expense is positive.
+- `amount` is signed by its effect on the workspace cash. A refund, a deleted charge, a deduction and a removed adjustment are negative; a deleted expense is positive. An added adjustment keeps its sign.
 - `renter_name`, `room_name` and `period` are snapshots, so a line reads after its contract or its bill is gone. `contract_id` and `bill_id` are `on delete set null`, and the guard below is the only thing that may clear them.
 - `at` is the day the money moved, which is the leaving day for a check-out, and `recorded_at` orders two lines of the same day.
 - RLS gives a member a SELECT on its own tenant only. No app role has INSERT, UPDATE or DELETE, so the RPCs below are the only writers.
 - `money_events_guard` refuses every UPDATE and every DELETE, except two cases: the foreign key clearing `contract_id` or `bill_id`, and the cascade of a deleted tenant.
 
-Seven RPCs write it: `check_out_contract` (`checked_out`, and `deduction` when the owner withholds something), `delete_bill`, `delete_expense`, `create_balance_adjustment`, `update_balance_adjustment` and `delete_balance_adjustment`. `delete_bill` refuses a bill that holds a payment and names the amount, so the log holds one line per deleted bill and never a line for money that already moved.
+Seven RPCs write it: `check_out_contract` (`checked_out`, and `deduction` when the owner withholds something), `delete_bill`, `delete_expense`, `create_balance_adjustment`, `update_balance_adjustment` and `delete_balance_adjustment`. No other function writes it. `delete_bill` refuses a bill that holds a payment and names the amount, so the log holds one line per deleted bill and never a line for money that already moved.
 
 ### The check-in bill
 `check_in_contract` writes the bill of the month it starts in, through `generate_bills_in_scope`, so the first month exists the moment the stay does (#382). `(contract_id, period)` makes the call idempotent, so the sweep and *Generate bills* add nothing for that month.
