@@ -19,6 +19,8 @@ if [ "$#" -eq 0 ]; then
 	exit 2
 fi
 
+node scripts/worktree-guard.mjs check kos-app-e2e
+
 if ! curl -sf -o /dev/null --max-time 3 http://localhost:5173/; then
 	echo "e2e-here: nothing answers on localhost:5173 — start the dev server first:" >&2
 	echo "         npm run dev:e2e   (and npm run e2e:up for the stack)" >&2

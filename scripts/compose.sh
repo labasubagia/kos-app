@@ -41,6 +41,10 @@ e2e_compose() {
 		-f compose.yaml -f compose.e2e.yaml "$@"
 }
 
+guard() {
+	node scripts/worktree-guard.mjs "$@"
+}
+
 # Forward the per-run knobs into the runner. They cannot live in the service
 # definition: DEBUG changes per run, and an empty E2E_RETRIES would read as `0` in
 # playwright.config.ts, not as "unset". Set-but-empty is dropped for that reason.
@@ -63,11 +67,14 @@ dev)
 	app_port=${APP_PORT:-5174}
 	case $command in
 	up)
+		guard claim kos-app-dev
 		dev_compose up -d
 		node scripts/wait-for-url.mjs "http://127.0.0.1:${app_port}"
 		;;
 	down)
+		guard check kos-app-dev
 		dev_compose down
+		guard release kos-app-dev
 		echo "compose.sh: dev stack down, the db volume is kept (docker/podman volume rm to delete it)"
 		;;
 	*)
@@ -78,9 +85,17 @@ dev)
 	;;
 e2e)
 	case $command in
-	up) e2e_compose up -d ;;
-	down) e2e_compose down -v ;;
+	up)
+		guard claim kos-app-e2e
+		e2e_compose up -d
+		;;
+	down)
+		guard check kos-app-e2e
+		e2e_compose down -v
+		guard release kos-app-e2e
+		;;
 	run | test)
+		guard claim kos-app-e2e
 		forward_env CI
 		forward_env E2E_RETRIES
 		forward_env E2E_GLOBAL_TIMEOUT_MS
@@ -91,7 +106,7 @@ e2e)
 			e2e_compose --profile e2e run -T --rm $forward playwright "$@"
 		else
 			# `|| true`: a teardown failure must not mask the suite's exit code.
-			trap 'e2e_compose down -v || true' EXIT
+			trap 'e2e_compose down -v && guard release kos-app-e2e || true' EXIT
 			e2e_compose --profile e2e run -T --rm $forward playwright "$@"
 		fi
 		;;
