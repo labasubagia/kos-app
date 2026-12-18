@@ -54,6 +54,20 @@ test("a heading opens its group and closes the open one", async ({ page }) => {
 	await expect(nav(page).getByRole("link", { name: "Payments" })).toHaveCount(0);
 });
 
+test("the group of the current page keeps its mark while another group is open", async ({ page }) => {
+	await gotoApp(page, "/dashboard");
+	const overview = heading(page, "Overview");
+	const property = heading(page, "Property");
+	await expect(overview).toHaveAttribute("data-holds-page", "true");
+
+	await property.click();
+	await expect(property).toHaveAttribute("aria-expanded", "true");
+	// The mark follows the page, not the open group: otherwise the reader loses
+	// track of where they are as soon as they look at another group.
+	await expect(overview).toHaveAttribute("data-holds-page", "true");
+	await expect(property).not.toHaveAttribute("data-holds-page", "true");
+});
+
 // The admin case signs in through the form, so it starts from the signed-out page
 // (`testAsGuest`): the owner's session is injected into localStorage on every
 // navigation, so it would outlive a sign-out.
