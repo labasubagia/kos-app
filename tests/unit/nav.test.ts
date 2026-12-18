@@ -7,7 +7,7 @@
 // have taken them out of the catalog guard entirely, so they are checked here.
 import { describe, expect, it } from "vitest";
 import { en } from "../../src/lib/i18n/en";
-import { navGroups, visibleNavGroups, type NavGroup } from "../../src/lib/nav";
+import { groupOfRoute, navGroups, visibleNavGroups, type NavGroup } from "../../src/lib/nav";
 
 type Dict = { [key: string]: string | Dict };
 
@@ -49,6 +49,36 @@ describe("sidebar groups", () => {
 			group.items.filter((item) => item.ownerOnly).map((item) => item.route),
 		);
 		expect(ownerOnly).toEqual(["members", "settings"]);
+	});
+});
+
+/** A `matches` callback for `groupOfRoute` that is true for one route. */
+const page = (route: string) => (candidate: string) => candidate === route;
+
+describe("groupOfRoute", () => {
+	it("names the group that holds the page", () => {
+		expect(groupOfRoute(navGroups, page("rooms"))).toBe("app.nav.group.property");
+		expect(groupOfRoute(navGroups, page("settings"))).toBe("app.nav.group.workspace");
+	});
+
+	it("opens the first group when two hold the page", () => {
+		// A duplicate route is a defect of the list, but the rule must still answer
+		// one group: two open groups are the height the sidebar cannot afford.
+		const twice: NavGroup[] = [
+			{ labelKey: "a", items: [{ route: "bills", labelKey: "x" }] },
+			{ labelKey: "b", items: [{ route: "bills", labelKey: "y" }] },
+		];
+		expect(groupOfRoute(twice, page("bills"))).toBe("a");
+	});
+
+	it("answers null when no group holds the page", () => {
+		expect(groupOfRoute(navGroups, page("login"))).toBeNull();
+		expect(groupOfRoute([], page("dashboard"))).toBeNull();
+	});
+
+	it("answers null for a group the role filter removed", () => {
+		const admin = visibleNavGroups(navGroups, "admin");
+		expect(groupOfRoute(admin, page("settings"))).toBeNull();
 	});
 });
 

@@ -18,6 +18,7 @@
 		UserCog,
 		EllipsisVertical,
 		LogOut,
+		ChevronDown,
 	} from "@lucide/svelte";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
@@ -28,7 +29,7 @@
 	import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
 	import ThemeSwitcher from "$lib/components/theme-switcher.svelte";
 	import LanguageSwitcher from "$lib/components/language-switcher.svelte";
-	import { navGroups, visibleNavGroups } from "$lib/nav";
+	import { groupOfRoute, navGroups, visibleNavGroups } from "$lib/nav";
 	import { Avatar, AvatarFallback } from "$lib/components/ui/avatar";
 	import * as Separator from "$lib/components/ui/separator";
 	import type { LayoutProps } from "./$types";
@@ -70,6 +71,24 @@
 	};
 
 	const sidebarGroups = $derived(visibleNavGroups(navGroups, $tenant?.role));
+
+	// One group is open at a time (#441), so the menu never grows past the height
+	// of the window. The open group follows the page: on a load, a click on a link
+	// and a back/forward move, the group that holds the current page opens. A
+	// heading toggles it, and a closed menu stays closed until the next navigation.
+	let openGroup = $state<string | null>(null);
+
+	// `isActive` reads the pathname, so this follows the route as well as the role.
+	const currentGroup = $derived(groupOfRoute(sidebarGroups, isActive));
+
+	$effect(() => {
+		// The pathname is read on purpose: a link to another page of the same group
+		// (`Go to Payments`) must open that group again, and the derived value alone
+		// would not change. A click on a heading changes no pathname, so a group the
+		// reader closed stays closed.
+		void page.url.pathname;
+		openGroup = currentGroup;
+	});
 
 	// Tag <html> while the app shell is mounted: app.css then stops the document
 	// from scrolling on desktop, so only the shell's <main> scrolls and a tall
@@ -143,6 +162,10 @@
 		return page.url.pathname === href || page.url.pathname.startsWith(href + "/");
 	}
 
+	function toggleGroup(labelKey: string) {
+		openGroup = openGroup === labelKey ? null : labelKey;
+	}
+
 	function toggleMobileSidebar() {
 		mobileSidebarOpen = !mobileSidebarOpen;
 	}
@@ -206,33 +229,45 @@
 		<Separator.Root />
 		<nav class="soft-scrollbar flex-1 overflow-y-auto p-3">
 			{#each sidebarGroups as group, index (group.labelKey)}
-				<div class="pb-3 last:pb-0">
-					<p
+				{@const isOpen = openGroup === group.labelKey}
+				<div class="pb-1 last:pb-0">
+					<!-- The heading is the control: it opens its own group and closes the
+					     open one, so the list never shows two groups at once. The count is
+					     read from the list, so a screen reader never hears it twice. -->
+					<button
+						type="button"
 						id="nav-group-{index}"
-						class="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+						aria-expanded={isOpen}
+						aria-controls={isOpen ? `nav-group-${index}-list` : undefined}
+						onclick={() => toggleGroup(group.labelKey)}
+						class="flex w-full items-center gap-2 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
 					>
-						{$t(group.labelKey)}
-					</p>
-					<ul class="space-y-1" aria-labelledby="nav-group-{index}">
-						{#each group.items as item (item.route)}
-							{@const Icon = NAV_ICONS[item.route]}
-							<li>
-								<a
-									href={resolve(item.route)}
-									onclick={closeMobileSidebar}
-									aria-current={isActive(item.route) ? "page" : undefined}
-									class="group flex items-center gap-3 px-3 py-2 text-sm font-medium transition-all duration-150 {isActive(
-										item.route,
-									)
-										? 'bg-primary text-primary-foreground'
-										: 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}"
-								>
-									<Icon class="h-4 w-4 shrink-0 {isActive(item.route) ? '' : 'opacity-70 group-hover:opacity-100'}" />
-									{$t(item.labelKey)}
-								</a>
-							</li>
-						{/each}
-					</ul>
+						<ChevronDown class="h-3.5 w-3.5 shrink-0 transition-transform duration-150 {isOpen ? '' : '-rotate-90'}" />
+						<span class="flex-1 text-left">{$t(group.labelKey)}</span>
+						<span class="text-[10px] tabular-nums opacity-70" aria-hidden="true">{group.items.length}</span>
+					</button>
+					{#if isOpen}
+						<ul id="nav-group-{index}-list" class="space-y-1" aria-labelledby="nav-group-{index}">
+							{#each group.items as item (item.route)}
+								{@const Icon = NAV_ICONS[item.route]}
+								<li>
+									<a
+										href={resolve(item.route)}
+										onclick={closeMobileSidebar}
+										aria-current={isActive(item.route) ? "page" : undefined}
+										class="group flex items-center gap-3 px-3 py-2 text-sm font-medium transition-all duration-150 {isActive(
+											item.route,
+										)
+											? 'bg-primary text-primary-foreground'
+											: 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}"
+									>
+										<Icon class="h-4 w-4 shrink-0 {isActive(item.route) ? '' : 'opacity-70 group-hover:opacity-100'}" />
+										{$t(item.labelKey)}
+									</a>
+								</li>
+							{/each}
+						</ul>
+					{/if}
 				</div>
 			{/each}
 		</nav>
