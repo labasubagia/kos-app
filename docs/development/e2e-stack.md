@@ -56,8 +56,9 @@ A command from another worktree stops and prints the owner path. Run the command
 The guard covers `dev:up`, `dev:down`, `e2e:up`, `e2e:test`, `e2e:down`, `demo:seed`, `demo:reset`, `demo:check`, `dev:e2e` and `e2e:here`.
 `dev:down` and `e2e:down` release the owner. `dev:down` keeps the database volume.
 If `E2E_KEEP=1` keeps the stack, `e2e:test` keeps the owner. Otherwise `e2e:test` releases the owner after the teardown.
-Set `KOS_ALLOW_FOREIGN_STACK=1` to take ownership from another worktree on purpose.
-The next command updates the owner to the current worktree.
+Set `KOS_ALLOW_FOREIGN_STACK=1` to override the owner on purpose.
+With the override, `dev:up`, `e2e:up` and `e2e:test` write the current worktree as the owner.
+The other commands only continue.
 
 ## Why two projects
 

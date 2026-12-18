@@ -64,10 +64,14 @@ describe("worktree guard", () => {
 		expect(run(main, ["claim", project]).status).toBe(0);
 		expect(readOwner()).toBe(main);
 
-		const foreign = run(linked, ["claim", project]);
-		expect(foreign.status).toBe(1);
-		expect(foreign.stderr).toContain(main);
-		expect(foreign.stderr).toContain(linked);
+		const foreignCheck = run(linked, ["check", project]);
+		expect(foreignCheck.status).toBe(1);
+		expect(foreignCheck.stderr).toContain(main);
+
+		const foreignClaim = run(linked, ["claim", project]);
+		expect(foreignClaim.status).toBe(1);
+		expect(foreignClaim.stderr).toContain(main);
+		expect(foreignClaim.stderr).toContain(linked);
 		expect(readOwner()).toBe(main);
 	});
 

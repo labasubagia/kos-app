@@ -10,7 +10,7 @@
 //   node scripts/worktree-guard.mjs claim <project>
 //   node scripts/worktree-guard.mjs release <project>
 //
-// Set KOS_ALLOW_FOREIGN_STACK=1 to take ownership from another worktree.
+// Set KOS_ALLOW_FOREIGN_STACK=1 to override the owner from another worktree.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -85,7 +85,7 @@ function failForeign(owner) {
 		`owner:   ${owner.worktree ?? `${owner.file} (cannot read)`}`,
 		`current: ${worktreeRoot}`,
 		"Stop the stack in the owner worktree (dev:down or e2e:down).",
-		"Set KOS_ALLOW_FOREIGN_STACK=1 to take ownership.",
+		"Set KOS_ALLOW_FOREIGN_STACK=1 to override the owner.",
 	]);
 }
 
