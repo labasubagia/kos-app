@@ -168,12 +168,6 @@
 		openGroup = openGroup === labelKey ? null : labelKey;
 	}
 
-	// The group slides open and closed. A reader who asks the device for less motion
-	// gets the final state at once, because the height jump is the motion here.
-	function groupMotion(): number {
-		return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 160;
-	}
-
 	function toggleMobileSidebar() {
 		mobileSidebarOpen = !mobileSidebarOpen;
 	}
@@ -260,19 +254,15 @@
 							<span class="absolute inset-y-0 left-0 w-0.5 bg-primary" aria-hidden="true"></span>
 						{/if}
 						<ChevronDown
-							class="h-3.5 w-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none {isOpen
-								? ''
-								: '-rotate-90'} {holdsPage ? 'text-primary' : ''}"
+							class="h-3.5 w-3.5 shrink-0 transition-transform duration-150 {isOpen ? '' : '-rotate-90'} {holdsPage
+								? 'text-primary'
+								: ''}"
 						/>
 						<span class="flex-1 text-left">{$t(group.labelKey)}</span>
 						<span class="text-[10px] tabular-nums opacity-70" aria-hidden="true">{group.items.length}</span>
 					</button>
 					{#if isOpen}
-						<ul
-							id="nav-group-{index}-list"
-							aria-labelledby="nav-group-{index}"
-							transition:slide={{ duration: groupMotion() }}
-						>
+						<ul id="nav-group-{index}-list" aria-labelledby="nav-group-{index}" transition:slide={{ duration: 180 }}>
 							{#each group.items as item (item.route)}
 								{@const Icon = NAV_ICONS[item.route]}
 								<li class="pb-1 last:pb-0">
