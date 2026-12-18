@@ -6,6 +6,7 @@
 		listContractsForOverview,
 		listOpenBills,
 		listRooms,
+		sumAdjustmentsForPeriod,
 		sumExpensesForPeriod,
 		sumPaymentsForPeriod,
 	} from "$lib/db";
@@ -77,11 +78,13 @@
 	let bills = $state<Bill[]>([]);
 	let monthIncome = $state(0);
 	let monthExpense = $state(0);
+	// Signed manual balance adjustments of the selected period; never income.
+	let monthAdjustment = $state(0);
 	// Cash carried into the selected month, from one aggregate query. Only shown
 	// for a month: `All months` does not have a "before" to carry from.
 	let previous = $state(0);
 	const net = $derived(monthIncome - monthExpense);
-	const balance = $derived(balanceAfter(previous, net));
+	const balance = $derived(balanceAfter(previous, net + monthAdjustment));
 
 	const idr = formatIDR;
 	// The business day comes from the database (auth store), loaded before this page
@@ -114,16 +117,24 @@
 		const seq = ++periodSeq;
 		loading = true;
 		try {
-			const [p, e, b, cb] = await Promise.all([
+			const [p, e, adj, b, cb] = await Promise.all([
 				sumPaymentsForPeriod(month || undefined),
 				sumExpensesForPeriod(month || undefined),
+				sumAdjustmentsForPeriod(month || undefined),
 				listOpenBills(month || undefined),
 				month ? getCashflowBefore(month) : Promise.resolve({ data: null, error: null }),
 			]);
 			if (seq !== periodSeq) return;
 			monthIncome = (p.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
 			monthExpense = (e.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
-			previous = cb.data ? previousBalance(Number(cb.data.income_before), Number(cb.data.expenses_before)) : 0;
+			monthAdjustment = (adj.data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount), 0);
+			previous = cb.data
+				? previousBalance(
+						Number(cb.data.income_before),
+						Number(cb.data.expenses_before),
+						Number(cb.data.adjustments_before ?? 0),
+					)
+				: 0;
 			bills = (b.data ?? []) as unknown as Bill[];
 		} finally {
 			// The newest load owns the flag, so a superseded response cannot clear it.
@@ -468,6 +479,14 @@
 							>
 							<span class="font-semibold">{idr(monthExpense)}</span>
 						</div>
+						{#if monthAdjustment !== 0}
+							<div class="flex items-center justify-between" data-testid="cashflow-adjustment">
+								<span class="text-sm text-muted-foreground">{$t("dashboard.adjustment")}</span>
+								<span class="font-semibold {monthAdjustment < 0 ? 'text-destructive' : 'text-chart-2'}"
+									>{monthAdjustment < 0 ? "−" : "+"}{idr(Math.abs(monthAdjustment))}</span
+								>
+							</div>
+						{/if}
 						<div class="flex items-center justify-between border-t pt-3">
 							<span class="text-sm font-medium">{$t("dashboard.net")}</span>
 							<span

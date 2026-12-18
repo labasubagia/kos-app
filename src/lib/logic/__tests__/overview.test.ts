@@ -243,6 +243,7 @@ describe("previousBalance / balanceAfter", () => {
 	});
 	it("is zero when nothing was booked before the month", () => {
 		expect(previousBalance(0, 0)).toBe(0);
+		expect(previousBalance(100_000, 300_000, 500_000)).toBe(300_000);
 	});
 	it("carries the previous balance plus the month's net forward", () => {
 		expect(balanceAfter(900_000, -200_000)).toBe(700_000);

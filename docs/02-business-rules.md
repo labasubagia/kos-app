@@ -171,7 +171,7 @@ The refund must be ≥ 0. If it is negative, the renter covers the remainder.
 
 **A bill that holds a payment cannot be deleted.** The delete refuses it and names the amount, because `payments.bill_id` cascades: the bill, its payments and the month's income would disappear together. A bill with no payment deletes, and the delete leaves a line with its period and its amount.
 
-**Money that leaves the workspace leaves a line.** The money log holds one row per event: a check-out settlement, a deduction, a deleted bill and a deleted expense. A line cannot be changed or removed by any role, and the four RPCs that write it are the only writers. The log explains the Finance totals; it does not add to them.
+**Money that moves leaves a line.** The money log holds one row per event: a check-out settlement, a deduction, a deleted bill, a deleted expense and each change of a balance adjustment. A line cannot be changed or removed by any role. The RPCs that write it are the only writers. The log explains the Finance totals; it does not change them.
 
 **A stay cannot end on the day it starts.** A zero-night stay is not a stay, so `check_out_contract` refuses it with that sentence. `contracts` keeps `check (end_date > start_date)` as the last line of defence.
 
@@ -222,15 +222,16 @@ It then calls `set_contract_end_date`, so one function owns the bill rule. The a
 
 One page answers "how is the business doing financially?": the lifetime totals, how the balance moves, and the rows behind it.
 
-The page closes with the **money log** of the selected range: the newest lines that explain why a number moved, each with the renter or the place, the room, the period, the reason and the signed amount. The card is shown even when the range has no income, because money can leave a workspace that earned nothing that month.
+The page closes with the **money log** of the selected range: the newest lines that explain why a number moved, each with the renter or the place, the room, the period, the reason and the signed amount. A balance adjustment line shows its reason. The card is shown even when the range has no income, because money can move in a workspace that earned nothing that month.
 
-- **Lifetime tiles** are all-time and never range-filtered. The four tiles are:
+- **Lifetime tiles** are all-time and never range-filtered. The five tiles are:
   - **Total income** (Σ every payment)
   - **Total expenses** (Σ every expense)
   - **Net** (income − expenses, in the destructive colour when negative)
-  - **Months with data** (months with at least one payment or expense)
-- **Balance chart** is the running cash position over a **date range**, with one point for each day: `opening balance + Σ net so far`. The opening balance is every payment minus every expense booked **before** the first day of the range (`cashflow_before_date`).
-- A payment lifts the line, an expense drops it, and a day without money movement keeps the previous balance. It is the only series on the chart; the income and expense rows are read from the history table below it.
+  - **Cash balance** (net + Σ every balance adjustment, in the destructive colour when negative)
+  - **Months with data** (months with at least one payment, expense or adjustment)
+- **Balance chart** is the running cash position over a **date range**, with one point for each day: `opening balance + Σ net so far`. The opening balance is every payment minus every expense plus every adjustment booked **before** the first day of the range (`cashflow_before_date`).
+- A payment lifts the line, an expense drops it, and an adjustment moves it by its signed amount. A day without movement keeps the previous balance. It is the only series on the chart; the history rows below it explain the movement.
   - Ranges: the last **3 / 6 / 12 / 24 months** (default 3) from one compact menu. Any range from the **range calendar** also works, and the menu's `Custom range` entry opens it.
   - A menu pick only moves the two dates, and the calendar shows whatever range is active. A reversed pick is charted in calendar order. A window longer than **24 months** is clamped to its last 24 months, so the chart never builds years of daily points.
   - The line is **coloured by the sign of the balance**: green above zero, grey at exactly zero, red below it. The pure `signPieces` helper splits the series into colour runs. A segment that crosses zero is cut at the crossing, so a flat zero stretch is grey instead of green. The hover marker follows the same rule.
@@ -239,17 +240,30 @@ The page closes with the **money log** of the selected range: the newest lines t
   - The y-axis always contains zero, so a negative balance is visible below the baseline.
   - The chart is inline SVG, with no charting dependency and no canvas. Its draw animation is disabled under `prefers-reduced-motion`.
   - Arrow keys, Home and End step through the days once the chart has focus.
-- **Cash flow history** holds the income and expense rows of the same date range, in one ledger table: date, type badge, description with its bill period or location, and signed amount.
+- **Cash flow history** holds the income, expense and adjustment rows of the same date range, in one ledger table: date, type badge, description and signed amount. A payment shows its bill period, an expense shows its location and an adjustment shows its reason.
 - The ledger is newest first, and it pages in PostgREST with the shared page sizes. A new range starts it again on page 1.
-- **Empty state**: with no payment and no expense yet, the page shows a single note that links to Payments and Expenses instead of an empty chart.
+- **Empty state**: with no payment, no expense and no adjustment, the page shows one note. It links to Payments and Expenses instead of an empty chart.
+
+### Balance adjustments
+
+- **A balance adjustment is a manual cash change.** The owner uses it for the opening balance at the transition from a manual ledger. Later corrections use the same form.
+- **An adjustment is not income and not an expense.** The balance is `Σ adjustments + Σ payments − Σ expenses`. The income, expense and net tiles ignore the adjustment. The **Cash balance** tile adds it to net.
+- **The owner adds, edits and deletes an adjustment on the Finance page.** Only the owner can write. A member can read the rows.
+- **Each change writes the money log.** A create writes one `adjustment_added` line. A delete writes one `adjustment_deleted` line. An edit on the same date writes one `adjustment_updated` line with the signed difference. An edit that moves the date writes two lines: a reversal on the old date and the amount on the new date.
+- **The reason is required and the amount cannot be zero.** The date cannot be after the business day.
+- **The ledger shows the adjustment.** `v_cashflow_entries` returns it with `kind = 'adjustment'`, the reason as the description and the signed amount. The history table offers the edit and delete actions on that row.
+- **A range carries the earlier adjustments into its opening balance.** `cashflow_before_date` and `cashflow_before` sum the adjustments before the range. `daily_cashflow` and `monthly_cashflow` return an `adjustments` column next to income and expenses.
+- **A workspace with only an adjustment is not empty.** The Finance page shows the totals and the chart. The empty state stays for a workspace with no payment, no expense and no adjustment.
+- **Prepaid rent for a period that the app bills is a payment, not an adjustment.** Otherwise the cash counts twice or the bill stays open.
 
 ## Dashboard
 
 - Each widget is evaluated "as of" the selected month. `All months` shows the live state.
 - **Cash flow card** shows the income, the expenses and the net of the selected month:
-  - **previous balance** is every payment minus every expense booked **before** the selected month, which means a date strictly before the first day of the month. Postgres aggregates it with `cashflow_before`
-  - **balance** is the previous balance + the net of the selected month
-  - both are hidden for `All months`, where income, expenses and net already cover the whole period
+  - **previous balance** is every payment minus every expense plus every balance adjustment booked **before** the selected month. That means a date strictly before the first day of the month. Postgres aggregates it with `cashflow_before`
+  - **balance** is the previous balance + the net of the selected month + the balance adjustments of the selected month
+  - the card shows a **Balance adjustment** row when the selected period has an adjustment. The net stays income minus expenses
+  - both are hidden for `All months`, where the income, expense and adjustment rows cover the whole period
   - a negative net or balance is shown in the destructive colour, and zero renders as `Rp 0`, never blank
 - **Arrears card** lists unpaid bills, both underpaid and not paid at all:
   - a past-due bill (`arrears`) and a bill inside the tenant's incoming window (`incoming`, labelled with an `incoming` badge) are visually distinct

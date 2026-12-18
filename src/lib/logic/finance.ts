@@ -10,9 +10,13 @@ export interface CashflowRow {
 	month: string;
 	income: number;
 	expenses: number;
+	/** Signed manual balance changes; not income and not an expense. */
+	adjustments?: number;
 }
 
 export interface CashflowPoint extends CashflowRow {
+	adjustments: number;
+	/** Operating net only: income minus expenses. */
 	net: number;
 }
 
@@ -124,18 +128,20 @@ export function trailingRange(count: number, today: Date): { from: string; to: s
  * rows for one month are summed.
  */
 export function fillMonthlyGaps(rows: readonly CashflowRow[], from: string, to: string): CashflowPoint[] {
-	const byMonth = new Map<string, { income: number; expenses: number }>();
+	const byMonth = new Map<string, { income: number; expenses: number; adjustments: number }>();
 	for (const row of rows) {
-		const entry = byMonth.get(row.month) ?? { income: 0, expenses: 0 };
+		const entry = byMonth.get(row.month) ?? { income: 0, expenses: 0, adjustments: 0 };
 		entry.income += Number(row.income) || 0;
 		entry.expenses += Number(row.expenses) || 0;
+		entry.adjustments += Number(row.adjustments) || 0;
 		byMonth.set(row.month, entry);
 	}
 	return monthRange(from, to).map((month) => {
 		const entry = byMonth.get(month);
 		const income = entry?.income ?? 0;
 		const expenses = entry?.expenses ?? 0;
-		return { month, income, expenses, net: income - expenses };
+		const adjustments = entry?.adjustments ?? 0;
+		return { month, income, expenses, adjustments, net: income - expenses };
 	});
 }
 
@@ -143,19 +149,26 @@ export interface FinanceTotals {
 	income: number;
 	expenses: number;
 	net: number;
-	/** Months with at least one payment or expense — the span the data covers. */
+	/** Sum of the signed manual balance adjustments. */
+	adjustments: number;
+	/** Cash balance: net plus adjustments. */
+	balance: number;
+	/** Months with at least one payment, expense or adjustment — the span the data covers. */
 	months: number;
 }
 
-/** One row of `daily_cashflow`: a day that had a payment or an expense. */
+/** One row of `daily_cashflow`: a day that had a payment, expense or adjustment. */
 export interface DailyCashflowRow {
 	/** YYYY-MM-DD */
 	day: string;
 	income: number;
 	expenses: number;
+	adjustments?: number;
 }
 
 export interface DailyCashflowPoint extends DailyCashflowRow {
+	adjustments: number;
+	/** Operating net only: income minus expenses. */
 	net: number;
 }
 
@@ -168,19 +181,21 @@ export interface DailyCashflowPoint extends DailyCashflowRow {
  * summed.
  */
 export function fillDailyGaps(rows: readonly DailyCashflowRow[], from: string, to: string): DailyCashflowPoint[] {
-	const byDay = new Map<string, { income: number; expenses: number }>();
+	const byDay = new Map<string, { income: number; expenses: number; adjustments: number }>();
 	for (const row of rows) {
 		const key = String(row.day).slice(0, 10);
-		const entry = byDay.get(key) ?? { income: 0, expenses: 0 };
+		const entry = byDay.get(key) ?? { income: 0, expenses: 0, adjustments: 0 };
 		entry.income += Number(row.income) || 0;
 		entry.expenses += Number(row.expenses) || 0;
+		entry.adjustments += Number(row.adjustments) || 0;
 		byDay.set(key, entry);
 	}
 	return dayRange(from, to).map((day) => {
 		const entry = byDay.get(day);
 		const income = entry?.income ?? 0;
 		const expenses = entry?.expenses ?? 0;
-		return { day, income, expenses, net: income - expenses };
+		const adjustments = entry?.adjustments ?? 0;
+		return { day, income, expenses, adjustments, net: income - expenses };
 	});
 }
 
@@ -191,12 +206,13 @@ export interface BalancePoint extends DailyCashflowPoint {
 
 /**
  * Running balance over a zero-filled day series. `opening` is the balance
- * carried into the first day (every payment minus every expense before it).
+ * carried into the first day (payments minus expenses plus balance adjustments
+ * before it). Each day adds its operating net and its adjustments.
  */
 export function runningBalance(points: readonly DailyCashflowPoint[], opening: number): BalancePoint[] {
 	let balance = Number(opening) || 0;
 	return points.map((point) => {
-		balance += point.net;
+		balance += point.net + (Number(point.adjustments) || 0);
 		return { ...point, balance };
 	});
 }
@@ -288,18 +304,22 @@ export function signRuns(values: readonly number[]): SignRun[] {
 export function financeTotals(rows: readonly CashflowRow[]): FinanceTotals {
 	let income = 0;
 	let expenses = 0;
+	let adjustments = 0;
 	let months = 0;
 	for (const row of rows) {
 		const rowIncome = Number(row.income) || 0;
 		const rowExpenses = Number(row.expenses) || 0;
+		const rowAdjustments = Number(row.adjustments) || 0;
 		income += rowIncome;
 		expenses += rowExpenses;
-		if (rowIncome !== 0 || rowExpenses !== 0) months += 1;
+		adjustments += rowAdjustments;
+		if (rowIncome !== 0 || rowExpenses !== 0 || rowAdjustments !== 0) months += 1;
 	}
-	return { income, expenses, net: income - expenses, months };
+	const net = income - expenses;
+	return { income, expenses, net, adjustments, balance: net + adjustments, months };
 }
 
-/** True when there is nothing to report yet (no payment and no expense). */
+/** True when there is nothing to report yet (no payment, no expense and no adjustment). */
 export function isEmptyCashflow(rows: readonly CashflowRow[]): boolean {
 	return financeTotals(rows).months === 0;
 }

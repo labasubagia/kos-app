@@ -216,3 +216,70 @@ test("finance page shows the empty state when there is no cash flow yet", async 
 	await expect(page.getByRole("link", { name: "Go to Payments" })).toHaveAttribute("href", /\/payments$/);
 	await expect(page.getByRole("link", { name: "Go to Expenses" })).toHaveAttribute("href", /\/expenses$/);
 });
+
+// A manual balance is the opening cash of a workspace that moved from a manual
+// ledger. The owner adds, edits and deletes it on the Finance page, and every
+// change leaves a line in the money log (#439).
+test("owner adds, edits and removes a balance adjustment", async ({ page }) => {
+	const answer = page.waitForResponse(
+		(r) => r.url().includes("/rpc/monthly_cashflow") && r.request().method() === "POST",
+		{ timeout: 30_000 },
+	);
+	await gotoApp(page, "/finance");
+	expect((await answer).ok(), "the empty state is the server's answer").toBe(true);
+
+	const dialog = page.getByRole("dialog");
+
+	await test.step("create an opening balance", async () => {
+		const created = page.waitForResponse(
+			(r) => r.url().includes("/rpc/create_balance_adjustment") && r.request().method() === "POST",
+			{ timeout: 30_000 },
+		);
+		await page.getByRole("button", { name: "Add balance" }).click();
+		await expect(dialog).toBeVisible();
+		await dialog.getByLabel("Amount").fill("750000");
+		await dialog.getByLabel("Reason").fill("Opening balance");
+		await dialog.getByRole("button", { name: "Add balance" }).click();
+		expect((await created).ok(), "create_balance_adjustment succeeds").toBe(true);
+		await expect(dialog).toHaveCount(0);
+
+		// The balance enters the cash balance tile, the ledger and the money log.
+		await expect(page.getByTestId("finance-balance")).toContainText("750.000");
+		await expect(page.getByTestId("finance-income")).toContainText("Rp 0");
+		await expect(page.getByTestId("finance-history")).toContainText("Adjustment");
+		await expect(page.getByTestId("finance-history")).toContainText("Opening balance");
+		await expect(page.getByTestId("finance-money-log")).toContainText("Balance added");
+	});
+
+	await test.step("edit the amount and record the change", async () => {
+		const updated = page.waitForResponse(
+			(r) => r.url().includes("/rpc/update_balance_adjustment") && r.request().method() === "POST",
+			{ timeout: 30_000 },
+		);
+		const row = page.getByTestId("finance-history").locator("tbody tr", { hasText: "Opening balance" });
+		await row.getByRole("button", { name: "Edit" }).click();
+		await expect(dialog).toBeVisible();
+		await dialog.getByLabel("Amount").fill("800000");
+		await dialog.getByLabel("Reason").fill("Opening balance corrected");
+		await dialog.getByRole("button", { name: "Save changes" }).click();
+		expect((await updated).ok(), "update_balance_adjustment succeeds").toBe(true);
+		await expect(dialog).toHaveCount(0);
+
+		await expect(page.getByTestId("finance-balance")).toContainText("800.000");
+		await expect(page.getByTestId("finance-history")).toContainText("Opening balance corrected");
+		await expect(page.getByTestId("finance-money-log")).toContainText("Balance changed");
+	});
+
+	await test.step("remove the adjustment and keep the log line", async () => {
+		const removed = page.waitForResponse(
+			(r) => r.url().includes("/rpc/delete_balance_adjustment") && r.request().method() === "POST",
+			{ timeout: 30_000 },
+		);
+		const row = page.getByTestId("finance-history").locator("tbody tr", { hasText: "Opening balance corrected" });
+		await row.getByRole("button", { name: "Delete" }).click();
+		expect((await removed).ok(), "delete_balance_adjustment succeeds").toBe(true);
+
+		await expect(page.getByText("No cash flow yet")).toBeVisible();
+		await expect(page.getByTestId("finance-money-log")).toContainText("Balance removed");
+	});
+});

@@ -6,8 +6,8 @@ import type { MoneyEventRow } from "$lib/data/schema";
 export const MONEY_LOG_LIMIT = 50;
 
 /**
- * The money log of a range, newest first. Read only: the check-out and the two
- * delete RPCs are the only writers (#393).
+ * The money log of a range, newest first. Read only: the check-out RPC, the two
+ * delete RPCs and the balance adjustment RPCs are the only writers (#393, #439).
  */
 export const listMoneyEvents = (args: { from: string; to: string; limit?: number }) =>
 	supabase

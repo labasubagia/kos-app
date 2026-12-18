@@ -25,6 +25,7 @@ export const TENANT_TABLES = [
 	"buildings",
 	"locations",
 	"expenses",
+	"balance_adjustments",
 	"renters",
 ] as const;
 

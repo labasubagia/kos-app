@@ -33,7 +33,7 @@ RLS enforces the isolation.
 - The UI also hides self-removal, but the database is the boundary. RLS only authorizes *who* may write, and never decides what the write leaves behind. Promote or invite another owner first. Deleting the tenant itself (cascade) is still allowed.
 
 ## Business tables
-All data tables carry **`tenant_id`** (fk→tenants): `locations`, `buildings`, `rooms`, `renters`, `contracts`, `bills`, `payments`.
+All data tables carry **`tenant_id`** (fk→tenants): `locations`, `buildings`, `rooms`, `renters`, `contracts`, `bills`, `payments`, `expenses` and `balance_adjustments`.
 
 ### `locations`
 | Column | Type | Notes |
@@ -112,6 +112,23 @@ All data tables carry **`tenant_id`** (fk→tenants): `locations`, `buildings`, 
 | method | enum | `cash` \| `transfer` |
 | notes | text | nullable |
 
+### `balance_adjustments`
+| Column | Type | Notes |
+|---|---|---|
+| id | pk | |
+| tenant_id | uuid | fk→tenants |
+| date | date | Default `business_today()`; not after today |
+| amount | numeric(12,2) | Signed cash effect; never zero |
+| reason | text | Required |
+| actor | uuid | The last user that wrote the row |
+| created_at | timestamptz | Default now() |
+| updated_at | timestamptz | Default now() |
+
+- An adjustment is a manual cash change, for example the opening balance at the transition from a manual ledger.
+- The amount is never income and never an expense. The balance is `Σ adjustments + Σ payments − Σ expenses`.
+- RLS gives a member a SELECT on its own tenant only. No app role has INSERT, UPDATE or DELETE. The three RPCs below are the only writers.
+- The index `balance_adjustments (tenant_id, date)` backs the aggregates.
+
 ## Relations
 ```mermaid
 erDiagram
@@ -146,6 +163,7 @@ erDiagram
 - **Every cross-table reference is tenant-bound** (`supabase/migrations/20260101000025_tenant_scoped_foreign_keys.sql`). Each parent carries a unique `(id, tenant_id)` key, and each child references that pair. A row of tenant A therefore cannot point at a row of tenant B, even when the foreign id is known.
 - These references are covered: `contracts.renter_id`/`room_id`, `bills.contract_id`, `payments.bill_id`, `buildings.location_id`, `rooms.building_id`, `expenses.location_id`/`building_id`. A nullable parent keeps `ON DELETE SET NULL` for that column only.
 - The `SECURITY DEFINER` aggregates (`record_payment`, `check_out_contract`, `generate_bills_in_scope`) also filter each related row on the contract's `tenant_id`. A foreign row can therefore never move an outstanding balance, a payment cap or a deposit refund.
+- `balance_adjustments` has one SELECT policy and no write grant for an app role. Each write goes through an RPC and adds its money log line in the same transaction.
 - `check_in_contract` validates that `p_renter_id` and `p_room_id` belong to the same tenant, and it says so in the error.
 - `check_in_contract` refuses a stay that shares a day with any contract of the room, and it names the renter and the days (`supabase/migrations/20260101000051_check_in_no_overlap.sql`). The test reads `coalesce(checked_out_on, end_date)`, so a closed stay keeps its days and a null end reads as open-ended.
 - `check_in_contract_with_renter` inserts the renter and delegates to `check_in_contract` in the same transaction. A first-time renter is therefore created only when the contract is written. Cancel or a failed check-in leaves no renter row.
@@ -176,10 +194,10 @@ The list pages filter, sort and page in PostgREST. They therefore read flat read
   - `last_payment_date` — the latest payment date across all their bills
   - `arrears_status` — `'arrears'` / `'clear'`, the list's arrears filter
 - The aggregates cover every contract of the renter, so a former renter keeps the bills they left behind. There is one row per renter: the active contract is joined through a `lateral … limit 1`.
-- `v_cashflow_entries` (`20260101000031_cashflow_daily_ledger.sql`) is the Finance page's ledger: one row for each payment (`kind = 'income'`) and one for each expense (`kind = 'expense'`).
+- `v_cashflow_entries` (`20260101000031_cashflow_daily_ledger.sql`, extended by `20260101000054`) is the Finance page's ledger: one row for each payment (`kind = 'income'`), one for each expense (`kind = 'expense'`) and one for each balance adjustment (`kind = 'adjustment'`).
 - A ledger row carries `date`, `amount`, `description` and `detail`.
-- `description` is the renter name for a payment. For an expense it is the note, the category or `Expense`.
-- `detail` is the bill period for a payment, and the location name for an expense.
+- `description` is the renter name for a payment. For an expense it is the note, the category or `Expense`. For an adjustment it is the reason.
+- `detail` is the bill period for a payment, the location name for an expense and null for an adjustment.
 - The ledger is flat, so it filters by date range and pages in PostgREST like every other list.
 - All of these views are `security_invoker = on`, so the RLS of the underlying tables still applies. Each is granted to `authenticated`.
 - Enums are cast to text to keep alphabetical sorting. Writes still go to the base tables.
@@ -191,14 +209,14 @@ The bills page cannot sum a capped list, so its arrears header reads an aggregat
 - `renter_detail(p_renter_id uuid)` (`20260101000020_renters_list_view.sql`) → one row: the `v_renters_list` columns above, plus `current_period` (the server's `business_today()` month) and `bills jsonb`.
 - `bills jsonb` holds every bill of the renter, of every contract, with `amount`, `paid`, `balance`, `status` and `due_stage`. That is one read for each opened renter dialog, not one query per tab, and the stage still comes from `bill_stage()`.
 - It is `stable`, `security invoker` and granted to `authenticated`, so the caller's RLS applies.
-- `monthly_cashflow(p_from date, p_to date)` (`20260101000022_monthly_cashflow.sql`) → `(month text, income numeric, expenses numeric)` for the Finance page. It groups payments and expenses by month over an inclusive month range, with one row for each month that has activity.
-- A month without a payment and an expense is omitted on purpose. The page zero-fills it with `fillMonthlyGaps` (`src/lib/logic/finance.ts`), so the chart keeps an even x-axis. A reversed range raises an error.
+- `monthly_cashflow(p_from date, p_to date)` (`20260101000022_monthly_cashflow.sql`, extended by `20260101000054`) → `(month text, income numeric, expenses numeric, adjustments numeric)` for the Finance page. It groups payments, expenses and balance adjustments by month over an inclusive month range, with one row for each month that has activity.
+- A month without a payment, an expense and an adjustment is omitted on purpose. The page zero-fills it with `fillMonthlyGaps` (`src/lib/logic/finance.ts`), so the chart keeps an even x-axis. A reversed range raises an error.
 - It is `stable`, `security invoker` and granted to `authenticated`, so the caller's RLS applies. The page calls it once over all time (`1900-01-01` → current month) for its lifetime tiles, so the tiles can never disagree with each other.
-- `daily_cashflow(p_from date, p_to date)` (`20260101000031_cashflow_daily_ledger.sql`) → `(day date, income numeric, expenses numeric)`, the same grouping for each day, for the Finance balance chart.
+- `daily_cashflow(p_from date, p_to date)` (`20260101000031_cashflow_daily_ledger.sql`, extended by `20260101000054`) → `(day date, income numeric, expenses numeric, adjustments numeric)`, the same grouping for each day, for the Finance balance chart.
 - A day without activity is omitted and zero-filled by `fillDailyGaps`. A reversed range raises an error. It is `stable`, `security invoker` and granted to `authenticated`.
-- `cashflow_before_date(p_date date)` → `(income_before numeric, expenses_before numeric)` holds every payment and expense that was booked strictly before the day.
-- The difference between those two numbers is the balance that the running-balance chart starts from. It is `stable`, `security invoker` and granted to `authenticated`.
-- The indexes `payments (tenant_id, date)` and `expenses (tenant_id, date)` (`20260101000032_cashflow_date_indexes.sql`) back both RPCs and the ledger's date filter and order. A range change therefore never scans the whole history of a tenant.
+- `cashflow_before_date(p_date date)` → `(income_before numeric, expenses_before numeric, adjustments_before numeric)` holds every payment, expense and balance adjustment that was booked strictly before the day.
+- `income_before − expenses_before + adjustments_before` is the balance that the running-balance chart starts from. It is `stable`, `security invoker` and granted to `authenticated`.
+- The indexes `payments (tenant_id, date)`, `expenses (tenant_id, date)` (`20260101000032_cashflow_date_indexes.sql`) and `balance_adjustments (tenant_id, date)` back the aggregates and the ledger filter. A range change therefore never scans the whole history of a tenant.
 
 ## RPCs
 Each RPC is `security definer`, `set search_path = public`, and granted to `authenticated`. It validates membership with `public.is_member(tenant_id)` on every write.
@@ -214,16 +232,24 @@ Each RPC is `security definer`, `set search_path = public`, and granted to `auth
 - All guard checks run before the first insert, so a rejected payment has no side effect.
 - **The five-argument signature is dropped.** A sixth parameter would otherwise make a named-argument call ambiguous.
 
-### The money log
-`money_events` (`20260101000046`) is the append-only record of money that leaves the workspace. One row per event, with four kinds: `checked_out`, `deduction`, `bill_deleted` and `expense_deleted`.
+### Balance adjustment RPCs
 
-- `amount` is signed by its effect on the workspace cash. A refund, a deleted charge and a deduction are negative; a deleted expense is positive.
+Three `security definer` functions write `balance_adjustments` and `money_events` together. Each sets `search_path = public`, checks `is_member` and allows only the owner with `is_owner`.
+
+- `create_balance_adjustment(p_date date, p_amount numeric, p_reason text)` → `uuid`. It refuses a zero amount, an empty reason and a date after `business_today()`. It writes one `adjustment_added` line with the signed amount.
+- `update_balance_adjustment(p_id uuid, p_date date, p_amount numeric, p_reason text)` → `void`. It writes nothing when no field changes. A change on the same date writes one `adjustment_updated` line with the signed difference. A change that moves the date writes two `adjustment_updated` lines: a reversal on the old date and the new amount on the new date.
+- `delete_balance_adjustment(p_id uuid)` → `void`. It writes one `adjustment_deleted` line with the reversed signed amount.
+
+### The money log
+`money_events` (`20260101000046`, kinds extended by `20260101000054`) is the append-only record of money that moves. One row per event, with seven kinds: `checked_out`, `deduction`, `bill_deleted`, `expense_deleted`, `adjustment_added`, `adjustment_updated` and `adjustment_deleted`.
+
+- `amount` is signed by its effect on the workspace cash. A refund, a deleted charge, a deduction and a removed adjustment are negative; a deleted expense is positive. An added adjustment keeps its sign.
 - `renter_name`, `room_name` and `period` are snapshots, so a line reads after its contract or its bill is gone. `contract_id` and `bill_id` are `on delete set null`, and the guard below is the only thing that may clear them.
 - `at` is the day the money moved, which is the leaving day for a check-out, and `recorded_at` orders two lines of the same day.
 - RLS gives a member a SELECT on its own tenant only. No app role has INSERT, UPDATE or DELETE, so the RPCs below are the only writers.
 - `money_events_guard` refuses every UPDATE and every DELETE, except two cases: the foreign key clearing `contract_id` or `bill_id`, and the cascade of a deleted tenant.
 
-Four RPCs write it: `check_out_contract` (`checked_out`, and `deduction` when the owner withholds something), `delete_bill`, `delete_expense`, and nothing else. `delete_bill` refuses a bill that holds a payment and names the amount, so the log holds one line per deleted bill and never a line for money that already moved.
+Seven RPCs write it: `check_out_contract` (`checked_out`, and `deduction` when the owner withholds something), `delete_bill`, `delete_expense`, `create_balance_adjustment`, `update_balance_adjustment` and `delete_balance_adjustment`. No other function writes it. `delete_bill` refuses a bill that holds a payment and names the amount, so the log holds one line per deleted bill and never a line for money that already moved.
 
 ### The check-in bill
 `check_in_contract` writes the bill of the month it starts in, through `generate_bills_in_scope`, so the first month exists the moment the stay does (#382). `(contract_id, period)` makes the call idempotent, so the sweep and *Generate bills* add nothing for that month.

@@ -2,12 +2,15 @@
 	import { onMount } from "svelte";
 	import { resolve } from "$app/paths";
 	import {
+		createBalanceAdjustment,
+		deleteBalanceAdjustment,
 		getCashflowBeforeDate,
 		getDailyCashflow,
 		getMonthlyCashflow,
 		listCashflowEntriesPage,
 		listMoneyEvents,
 		MONEY_LOG_LIMIT,
+		updateBalanceAdjustment,
 		type CashflowEntry,
 		type MoneyEventKind,
 		type MoneyEventRow,
@@ -17,10 +20,15 @@
 	import * as Card from "$lib/components/ui/card";
 	import { Badge } from "$lib/components/ui/badge";
 	import { Button } from "$lib/components/ui/button";
+	import { Input } from "$lib/components/ui/input";
+	import { Label } from "$lib/components/ui/label";
 	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "$lib/components/ui/select/index.js";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table/index.js";
-	import { CalendarRange, Scale, TrendingDown, TrendingUp, Wallet } from "@lucide/svelte";
+	import { CalendarRange, Pencil, Plus, Scale, Trash2, TrendingDown, TrendingUp, Wallet } from "@lucide/svelte";
+	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
+	import RowActions, { actionsColumnClass } from "$lib/components/app/row-actions.svelte";
+	import DatePicker from "$lib/components/date-picker.svelte";
 	import { toast } from "svelte-sonner";
 	import { t, locale } from "svelte-i18n";
 	import { intlTag } from "$lib/i18n";
@@ -33,7 +41,7 @@
 		runningBalance,
 		shiftMonth,
 	} from "$lib/logic/finance";
-	import { businessToday } from "$lib/stores/auth.svelte";
+	import { businessToday, tenant } from "$lib/stores/auth.svelte";
 	import LineChart, { type ChartSeries } from "$lib/components/line-chart.svelte";
 	import DateRangePicker from "$lib/components/date-range-picker.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
@@ -95,6 +103,8 @@
 	const empty = $derived(isEmptyCashflow(rows));
 	const idr = formatIDR;
 	const netClass = $derived(totals.net < 0 ? "text-destructive" : "text-foreground");
+	const balanceClass = $derived(totals.balance < 0 ? "text-destructive" : "text-foreground");
+	const isOwner = $derived($tenant?.role === "owner");
 
 	// ---- balance chart ----
 	let dailyRows = $state<DailyCashflowRow[]>([]);
@@ -117,10 +127,14 @@
 			}
 			if (before.error) {
 				// The day rows are still worth showing; only the starting point is unknown.
-				toast.error("Failed to load the opening balance", { description: before.error.message });
+				toast.error($t("finance.errors.loadBalance"), { description: before.error.message });
 			}
 			dailyRows = (daily.data ?? []) as DailyCashflowRow[];
-			opening = before.data ? Number(before.data.income_before) - Number(before.data.expenses_before) : 0;
+			opening = before.data
+				? Number(before.data.income_before) -
+					Number(before.data.expenses_before) +
+					Number(before.data.adjustments_before ?? 0)
+				: 0;
 		} finally {
 			if (seq === chartSeq) chartLoading = false;
 		}
@@ -213,6 +227,9 @@
 		deduction: "moneyKind.deduction",
 		bill_deleted: "moneyKind.billDeleted",
 		expense_deleted: "moneyKind.expenseDeleted",
+		adjustment_added: "moneyKind.adjustmentAdded",
+		adjustment_updated: "moneyKind.adjustmentUpdated",
+		adjustment_deleted: "moneyKind.adjustmentDeleted",
 	};
 
 	async function loadMoneyLog(nextFrom: string, nextTo: string) {
@@ -249,19 +266,115 @@
 		ledger.resetPage();
 	});
 
-	const kindTone = { income: "var(--chart-2)", expense: "var(--chart-4)" } as const;
-	const signed = (entry: CashflowEntry) => `${entry.kind === "income" ? "+" : "−"}${idr(entry.amount)}`;
+	const kindTone = {
+		income: "var(--chart-2)",
+		expense: "var(--chart-4)",
+		adjustment: "var(--chart-3)",
+	} as const;
+	const signed = (entry: CashflowEntry) =>
+		entry.kind === "income"
+			? `+${idr(entry.amount)}`
+			: entry.kind === "expense"
+				? `−${idr(entry.amount)}`
+				: `${entry.amount < 0 ? "−" : "+"}${idr(Math.abs(entry.amount))}`;
+	const kindLabel = (kind: CashflowEntry["kind"]) =>
+		kind === "income" ? "finance.income" : kind === "expense" ? "finance.expense" : "finance.adjustment";
+
+	// ---- balance adjustment dialog ----
+	const emptyForm = () => ({ id: "", date: todayIso, amount: "", reason: "" });
+	let adjForm = $state(emptyForm());
+	let adjDialogOpen = $state(false);
+	let adjSubmitting = $state(false);
+	let adjError = $state("");
+	let deletingAdjustmentId = $state<string | null>(null);
+
+	function openCreateAdjustment() {
+		adjForm = emptyForm();
+		adjError = "";
+		adjDialogOpen = true;
+	}
+
+	function openEditAdjustment(entry: CashflowEntry) {
+		adjForm = {
+			id: entry.id,
+			date: entry.date,
+			amount: String(entry.amount),
+			reason: entry.description,
+		};
+		adjError = "";
+		adjDialogOpen = true;
+	}
+
+	async function loadMonthly() {
+		const { data, error } = await getMonthlyCashflow("1900-01-01", `${currentMonth}-01`);
+		if (error) {
+			toast.error($t("finance.errors.loadCashflow"), { description: error.message });
+			return;
+		}
+		rows = (data ?? []) as MonthlyCashflowRow[];
+	}
+
+	async function refreshMoney() {
+		await Promise.all([
+			loadMonthly(),
+			loadChart(window.from, window.to),
+			loadMoneyLog(window.from, window.to),
+			ledger.load(loadEntries),
+		]);
+	}
+
+	async function saveAdjustment() {
+		adjError = "";
+		const amount = Number(adjForm.amount);
+		if (!adjForm.amount || !Number.isFinite(amount) || amount === 0) {
+			adjError = $t("finance.errors.amountRequired");
+			return;
+		}
+		const reason = adjForm.reason.trim();
+		if (!reason) {
+			adjError = $t("finance.errors.reasonRequired");
+			return;
+		}
+		if (!adjForm.date) {
+			adjError = $t("finance.errors.dateRequired");
+			return;
+		}
+		adjSubmitting = true;
+		try {
+			const payload = { date: adjForm.date, amount, reason };
+			const { error } = adjForm.id
+				? await updateBalanceAdjustment(adjForm.id, payload)
+				: await createBalanceAdjustment(payload);
+			if (error) {
+				adjError = error.message;
+				toast.error($t("finance.errors.save"), { description: error.message });
+				return;
+			}
+			toast.success($t(adjForm.id ? "finance.balanceUpdated" : "finance.balanceCreated"));
+			adjDialogOpen = false;
+			await refreshMoney();
+		} finally {
+			adjSubmitting = false;
+		}
+	}
+
+	async function removeAdjustment(entry: CashflowEntry) {
+		deletingAdjustmentId = entry.id;
+		const { error } = await deleteBalanceAdjustment(entry.id);
+		deletingAdjustmentId = null;
+		if (error) {
+			toast.error($t("finance.errors.remove"), { description: error.message });
+			return;
+		}
+		toast.success($t("finance.balanceRemoved"));
+		await refreshMoney();
+	}
 
 	onMount(async () => {
 		try {
-			// One function call covers every month that has a payment or an
-			// expense; empty months are not needed for the lifetime totals.
-			const { data, error } = await getMonthlyCashflow("1900-01-01", `${currentMonth}-01`);
-			if (error) {
-				toast.error($t("finance.errors.loadCashflow"), { description: error.message });
-				return;
-			}
-			rows = (data ?? []) as MonthlyCashflowRow[];
+			// One function call covers every month that has a payment, an expense or
+			// an adjustment; empty months are not needed for the lifetime totals.
+			await loadMonthly();
 		} finally {
 			loading = false;
 		}
@@ -277,8 +390,8 @@
 	</div>
 
 	{#if loading}
-		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-			{#each [1, 2, 3, 4] as _}
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+			{#each [1, 2, 3, 4, 5] as _, i (i)}
 				<Card.Root size="sm">
 					<Card.Content class="space-y-2">
 						<Skeleton class="h-4 w-24" />
@@ -302,6 +415,12 @@
 				<p class="text-base font-medium">{$t("finance.emptyTitle")}</p>
 				<p class="max-w-md text-sm text-muted-foreground">{$t("finance.emptyBody")}</p>
 				<div class="mt-2 flex flex-wrap justify-center gap-2">
+					{#if isOwner}
+						<Button size="sm" onclick={openCreateAdjustment}>
+							<Plus class="h-4 w-4" />
+							{$t("finance.addBalance")}
+						</Button>
+					{/if}
 					<Button href={resolve("payments")} size="sm">{$t("finance.goPayments")}</Button>
 					<Button href={resolve("expenses")} variant="outline" size="sm">{$t("finance.goExpenses")}</Button>
 				</div>
@@ -309,7 +428,7 @@
 		</Card.Root>
 	{:else}
 		<!-- Lifetime tiles -->
-		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
 			<Card.Root size="sm">
 				<Card.Content class="space-y-2">
 					<div class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
@@ -346,6 +465,19 @@
 			<Card.Root size="sm">
 				<Card.Content class="space-y-2">
 					<div class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+						<Wallet class="h-4 w-4 text-chart-3" />
+						{$t("finance.balanceTile")}
+					</div>
+					<p class="truncate text-2xl font-bold tabular-nums {balanceClass}" data-testid="finance-balance">
+						{idr(totals.balance)}
+					</p>
+					<p class="text-xs text-muted-foreground">{$t("finance.balanceTileDesc")}</p>
+				</Card.Content>
+			</Card.Root>
+
+			<Card.Root size="sm">
+				<Card.Content class="space-y-2">
+					<div class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
 						<CalendarRange class="h-4 w-4 text-chart-3" />
 						{$t("finance.monthsWithData")}
 					</div>
@@ -375,6 +507,12 @@
 							</SelectContent>
 						</Select>
 						<DateRangePicker bind:from bind:to bind:open={datePickerOpen} />
+						{#if isOwner}
+							<Button size="sm" class="h-8" onclick={openCreateAdjustment}>
+								<Plus class="h-4 w-4" />
+								{$t("finance.addBalance")}
+							</Button>
+						{/if}
 					</div>
 				</div>
 			</Card.Header>
@@ -409,12 +547,13 @@
 				{#if entriesLoading}
 					<Table>
 						<TableBody>
-							{#each [1, 2, 3] as _}
+							{#each [1, 2, 3] as _, i (i)}
 								<TableRow>
 									<TableCell><Skeleton class="h-4 w-24" /></TableCell>
 									<TableCell><Skeleton class="h-4 w-20" /></TableCell>
 									<TableCell><Skeleton class="h-4 w-40" /></TableCell>
 									<TableCell class="text-right"><Skeleton class="ml-auto h-4 w-24" /></TableCell>
+									<TableCell><Skeleton class="ml-auto h-4 w-8" /></TableCell>
 								</TableRow>
 							{/each}
 						</TableBody>
@@ -431,6 +570,7 @@
 								<TableHead class="w-28">{$t("finance.type")}</TableHead>
 								<TableHead>{$t("finance.description")}</TableHead>
 								<TableHead class="text-right">{$t("field.amount")}</TableHead>
+								<TableHead class={actionsColumnClass(2)}>{$t("field.actions")}</TableHead>
 							</TableRow>
 						</TableHeader>
 						<TableBody>
@@ -444,7 +584,7 @@
 												style="background: {kindTone[entry.kind]}"
 												aria-hidden="true"
 											></span>
-											{$t(entry.kind === "income" ? "finance.income" : "finance.expense")}
+											{$t(kindLabel(entry.kind))}
 										</Badge>
 									</TableCell>
 									<TableCell>
@@ -456,9 +596,27 @@
 									<TableCell
 										class="text-right font-medium whitespace-nowrap tabular-nums {entry.kind === 'expense'
 											? 'text-muted-foreground'
-											: ''}"
+											: entry.kind === 'adjustment' && entry.amount < 0
+												? 'text-destructive'
+												: ''}"
 									>
 										{signed(entry)}
+									</TableCell>
+									<TableCell>
+										{#if entry.kind === "adjustment" && isOwner}
+											<RowActions
+												actions={[
+													{ label: $t("action.edit"), icon: Pencil, onclick: () => openEditAdjustment(entry) },
+													{
+														label: $t("action.delete"),
+														icon: Trash2,
+														tone: "destructive",
+														disabled: deletingAdjustmentId === entry.id,
+														onclick: () => removeAdjustment(entry),
+													},
+												]}
+											/>
+										{/if}
 									</TableCell>
 								</TableRow>
 							{/each}
@@ -482,7 +640,7 @@
 			{#if moneyLoading}
 				<Table>
 					<TableBody>
-						{#each [1, 2] as _}
+						{#each [1, 2] as _, i (i)}
 							<TableRow>
 								<TableCell><Skeleton class="h-4 w-24" /></TableCell>
 								<TableCell><Skeleton class="h-4 w-24" /></TableCell>
@@ -544,4 +702,33 @@
 			{/if}
 		</Card.Content>
 	</Card.Root>
+
+	<EntityDialog
+		bind:open={adjDialogOpen}
+		title={adjForm.id ? $t("finance.editBalance") : $t("finance.addBalance")}
+		description={adjForm.id ? $t("finance.editBalanceDescription") : $t("finance.addBalanceDescription")}
+		error={adjError}
+		submitting={adjSubmitting}
+		isEdit={!!adjForm.id}
+		size="md"
+		layout="form"
+		saveLabel={$t("common.saveChanges")}
+		createLabel={$t("finance.addBalance")}
+		onsubmit={saveAdjustment}
+	>
+		{#snippet fields()}
+			<div class="grid gap-2">
+				<Label for="adj-date">{$t("field.date")}</Label>
+				<DatePicker id="adj-date" bind:value={adjForm.date} />
+			</div>
+			<div class="grid gap-2">
+				<Label for="adj-amount">{$t("field.amount")}</Label>
+				<Input id="adj-amount" type="number" step="0.01" bind:value={adjForm.amount} placeholder="0" />
+			</div>
+			<div class="grid gap-2">
+				<Label for="adj-reason">{$t("finance.reason")}</Label>
+				<Input id="adj-reason" bind:value={adjForm.reason} placeholder={$t("finance.reasonPlaceholder")} />
+			</div>
+		{/snippet}
+	</EntityDialog>
 </div>
