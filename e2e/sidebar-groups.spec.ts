@@ -17,6 +17,8 @@ test("the heading of the open group names its list", async ({ page }) => {
 	await gotoApp(page, "/dashboard");
 	const overview = heading(page, "Overview");
 	await expect(overview).toHaveAttribute("aria-expanded", "true");
+	// The count is decoration: a screen reader hears the group name only.
+	await expect(overview).toHaveAccessibleName("Overview");
 
 	const headingId = await overview.getAttribute("id");
 	expect(headingId).toBeTruthy();
