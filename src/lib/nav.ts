@@ -3,10 +3,16 @@
 // workspace itself. Each group holds at most four items, so no heading costs more
 // than one line of scanning.
 //
-// The data and the role filter live here, away from the layout, because they are
-// rules rather than rendering: which page sits in which group, and what an admin
-// may see. `tests/unit/nav.test.ts` proves both without a browser; the icons stay
-// in the layout, so this module has no component imports and stays cheap to load.
+// The sidebar shows one group at a time (#441). A list of 13 links is taller than
+// the window on a laptop screen, so the reader had to scroll to reach the last
+// group. One open group keeps the list short at every window height: five
+// headings plus at most four links.
+//
+// The data, the role filter and the open-group rule live here, away from the
+// layout, because they are rules rather than rendering: which page sits in which
+// group, what an admin may see, and which group a page opens.
+// `tests/unit/nav.test.ts` proves all three without a browser; the icons stay in
+// the layout, so this module has no component imports and stays cheap to load.
 import type { Path } from "$app/types";
 
 export interface NavItem {
@@ -79,4 +85,23 @@ export function visibleNavGroups(groups: NavGroup[], role: string | null | undef
 			items: group.items.filter((item) => !item.ownerOnly || role === "owner"),
 		}))
 		.filter((group) => group.items.length > 0);
+}
+
+/**
+ * The group that holds the page the reader is on.
+ *
+ * The sidebar opens this group and closes the others, so the menu shows the links
+ * around the current page. A null answer means no group holds the page — a route
+ * outside the sidebar, or a group that the role filter removed — and the sidebar
+ * then starts with every group closed.
+ *
+ * `matches` is passed in rather than the URL: the layout compares the route
+ * against the base-prefixed pathname, and a rule that took a string would have to
+ * repeat that comparison in the test.
+ */
+export function groupOfRoute(groups: NavGroup[], matches: (route: Path) => boolean): string | null {
+	for (const group of groups) {
+		if (group.items.some((item) => matches(item.route))) return group.labelKey;
+	}
+	return null;
 }
