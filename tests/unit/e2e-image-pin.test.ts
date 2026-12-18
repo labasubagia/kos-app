@@ -58,7 +58,9 @@ describe("dev and e2e stacks are separate", () => {
 		for (const name of ["APP_PORT", "API_PORT"]) {
 			expect(e2e).toContain(`\${${name}:-${envValue(name)}}`);
 		}
-		expect(e2eEnv).toMatch(/^APP_PORT=(?!5173$)/m); // not the dev stack's numbers
+		expect(base).toContain("${APP_PORT:-5174}"); // dev app port, not the host dev port 5173
+		expect(e2eEnv).toMatch(/^APP_PORT=(?!5173$)/m); // not the host dev port
+		expect(e2eEnv).toMatch(/^APP_PORT=(?!5174$)/m); // not the dev stack's port
 		expect(e2eEnv).toMatch(/^API_PORT=(?!54321$)/m);
 	});
 });

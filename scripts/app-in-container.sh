@@ -31,10 +31,11 @@ if [ "${APP_MODE:-dev}" = "preview" ]; then
 	# ~10-20 s on the one `up` that starts this container, and E2E_KEEP makes it once.
 	echo "== APP_MODE=preview: building the prerendered bundle =="
 	npm run build
-	exec npm run preview -- --host 0.0.0.0 --port "${APP_PORT:-5173}"
+	exec npm run preview -- --host 0.0.0.0 --port "${APP_PORT:-5174}"
 fi
 
 # Same port in as out, so vite's HMR websocket points at the origin the browser is
-# actually on. `APP_PORT` comes from the compose project (dev: 5173, e2e: 5175 via
-# compose.e2e.env), which is what lets both stacks be up at once.
-exec npm run dev -- --host 0.0.0.0 --port "${APP_PORT:-5173}"
+# actually on. `APP_PORT` comes from the compose project (dev: 5174, e2e: 5175 via
+# compose.e2e.env), which is what lets both stacks be up at once and leaves 5173
+# for a host `npm run dev`.
+exec npm run dev -- --host 0.0.0.0 --port "${APP_PORT:-5174}"
