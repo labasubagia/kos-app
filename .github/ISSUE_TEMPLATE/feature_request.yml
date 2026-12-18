@@ -35,10 +35,10 @@ body:
     id: how_to_test
     attributes:
       label: How to Test
-      description: Steps to verify the change by hand
+      description: Steps to verify the change on the local dev stack with the demo dataset
       placeholder: |
-        1. Open the Bills page
-        2. Select period Jan 2026
-        3. Check the total
+        1. Start the dev stack with npm run dev:up
+        2. Log in as the demo owner
+        3. Open the Bills page and select the period
     validations:
       required: true

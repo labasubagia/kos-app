@@ -89,6 +89,12 @@ Then check the issue against the GitHub template. Do these steps before you writ
 Each issue must have a `How to Test` section. Write the steps that prove the change.
 A reader must use these steps to check the change by hand.
 
+The steps use the local dev stack and its demo dataset. Do not write a step that needs production data.
+Start the stack with `npm run dev:up`. Read `docs/development/e2e-stack.md` for the stack rules.
+The accounts, the seed command and the dataset are in `docs/development/demo-data.md`.
+A step names the account, the page and the action. Example: log in as the demo owner, open Bills,
+then select the period.
+
 `How to Test` is a required field of each template. The workflow `.github/workflows/issue-validation.yml`
 reads the issue body and checks the section names of the template for the label.
 When a section is missing, it adds a comment with the missing section names.
