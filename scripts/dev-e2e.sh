@@ -31,6 +31,7 @@ fi
 app_port=5173
 app_url="http://127.0.0.1:${app_port}"
 
+node scripts/worktree-guard.mjs check kos-app-e2e
 node scripts/check-dev-server.mjs "$app_url" "$port"
 
 export PUBLIC_SUPABASE_URL="http://127.0.0.1:${port}"

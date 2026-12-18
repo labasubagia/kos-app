@@ -32,6 +32,8 @@ compose() {
 	"$engine" compose -p kos-app-dev -f "$root/compose.yaml" "$@"
 }
 
+node "$root/scripts/worktree-guard.mjs" check kos-app-dev
+
 if ! compose exec -T db true >/dev/null 2>&1; then
 	echo "demo-data: the dev stack is not up. Run: npm run dev:up" >&2
 	exit 1

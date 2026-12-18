@@ -49,6 +49,17 @@ Neither command uses `up --wait`. podman-compose has no `--wait`, and Docker's w
 An all-in run pays the podman-compose start before the suite, not the tests.
 A kept stack skips that start. The loop is therefore `E2E_KEEP=1`, and the all-in-one command is the gate.
 
+## One owner worktree for each stack
+
+Each stack has one owner worktree. The scripts record the worktree root in a file in the common git directory.
+A command from another worktree stops and prints the owner path. Run the command in the owner worktree, or stop the stack there.
+The guard covers `dev:up`, `dev:down`, `e2e:up`, `e2e:test`, `e2e:down`, `demo:seed`, `demo:reset`, `demo:check`, `dev:e2e` and `e2e:here`.
+`dev:down` and `e2e:down` release the owner. `dev:down` keeps the database volume.
+If `E2E_KEEP=1` keeps the stack, `e2e:test` keeps the owner. Otherwise `e2e:test` releases the owner after the teardown.
+Set `KOS_ALLOW_FOREIGN_STACK=1` to override the owner on purpose.
+With the override, `dev:up`, `e2e:up` and `e2e:test` write the current worktree as the owner.
+The other commands only continue.
+
 ## Why two projects
 
 The suite needs `down -v` to throw its stack away. While dev and e2e were one project, that `-v` also deleted the dev database: "my data is gone after a test run".
