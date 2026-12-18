@@ -163,6 +163,9 @@ The list pages filter, sort and page in PostgREST. They therefore read flat read
 - Occupancy is the live room status (`rooms.status = 'occupied'`), the same rule that the dashboard uses for `All months`. The reason: these lists have no month filter to anchor a period on.
 - `occupancy_rate` is the occupied/total ratio that the pages display. It is a stored column, because PostgREST cannot order by an expression.
 - `v_contracts_list`, `v_bills_list`, `v_payments_list`, `v_expenses_list` hold flat renter, room, building and location names.
+- `v_rooms_list` also carries the active contract of the room: `contract_id`, `renter_id` and `renter_name`.
+  It carries two billing flags (`20260101000053_room_billing_state.sql`): `has_current_bill` is true when the active contract holds a bill for the business month, and `has_open_bill` is true when any contract of the room holds a bill whose status is not `paid`.
+  The Rooms page shows its bill and payment row actions from these flags.
 - `v_contracts_list` also carries `renter_id` (since `20260101000016_due_date_billing.sql`), so the payment picker can tell two same-name renters apart. It reads the disambiguating phone from `renters` (`listRenters`), rather than adding a view column that a deployed bundle could race.
 - `v_bills_list` also carries `paid`, `balance` and `status_weight` (unpaid < partial < paid weight). It carries `due_stage` (`upcoming` / `incoming` / `arrears` / `paid`) and `due_stage_weight` for ordering, both computed from `public.bill_stage()` and `business_today()`.
 - `v_renters_list` (`supabase/migrations/20260101000020_renters_list_view.sql`) holds the renter's own fields and its active contract: `contract_id`, `room_name`, `building_name`, `location_name`, `monthly_rent`, `deposit`, `start_date`, `end_date` and `due_day`. Those columns are NULL when there is no active contract.

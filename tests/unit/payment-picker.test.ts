@@ -82,3 +82,94 @@ describe("buildRenterChoices", () => {
 		expect(buildRenterChoices([], idr)).toEqual([]);
 	});
 });
+
+// `buildPayableContracts` is the shared gate for the payment dialog on both the
+// Payments page and the Rooms page (#433). A room action must not open the dialog
+// for a contract with no open balance, and a both-room contract list must keep the
+// phone hint and the split outstanding total.
+import { buildPayableContracts, type PayableContractSource } from "$lib/logic/payments";
+
+const contractRow = (over: Partial<PayableContractSource>): PayableContractSource => ({
+	id: "c1",
+	room_id: "room1",
+	renter_id: "r1",
+	renter_name: "Andi",
+	room_name: "A-101",
+	building_name: "Gedung A",
+	location_name: "Kos",
+	monthly_rent: 500_000,
+	start_date: "2026-01-01",
+	end_date: null,
+	bills: [{ id: "b1", period: "2026-08", due_date: "2026-08-01", balance: 500_000, due_stage: "arrears" }],
+	...over,
+});
+
+describe("buildPayableContracts", () => {
+	it("keeps only contracts with an open balance and splits the balance by stage", () => {
+		const rows = [
+			contractRow({}),
+			contractRow({
+				id: "c2",
+				renter_name: "Budi",
+				bills: [{ id: "b2", period: "2026-08", due_date: "2026-08-01", balance: 0, due_stage: "paid" }],
+			}),
+		];
+		const result = buildPayableContracts(rows, "2026-08");
+		expect(result.map((c) => c.id)).toEqual(["c1"]);
+		expect(result[0].outstanding.arrears).toBe(500_000);
+		expect(result[0].outstanding.payable).toBe(500_000);
+	});
+
+	it("sorts the contracts of one room by renter name, then id", () => {
+		const result = buildPayableContracts(
+			[
+				contractRow({ id: "c3", renter_name: "Citra" }),
+				contractRow({ id: "c2", renter_name: "Budi" }),
+				contractRow({ id: "c1", renter_name: "Budi" }),
+			],
+			"2026-08",
+		);
+		expect(result.map((c) => c.id)).toEqual(["c1", "c2", "c3"]);
+	});
+
+	it("reads the phone hint from the map and never prints a missing phone", () => {
+		const result = buildPayableContracts(
+			[contractRow({ renter_id: "r1" }), contractRow({ id: "c2", renter_id: "r2", renter_name: "Budi" })],
+			"2026-08",
+			new Map([
+				["r1", "081200000001"],
+				["r2", null],
+			]),
+		);
+		expect(result.map((c) => c.renter_phone)).toEqual(["081200000001", null]);
+	});
+
+	it("drops the paid bills of a contract from the dialog list but keeps the contract", () => {
+		const result = buildPayableContracts(
+			[
+				contractRow({
+					bills: [
+						{ id: "b1", period: "2026-08", due_date: "2026-08-01", balance: 250_000, due_stage: "arrears" },
+						{ id: "b2", period: "2026-07", due_date: "2026-07-01", balance: 0, due_stage: "paid" },
+					],
+				}),
+			],
+			"2026-08",
+		);
+		expect(result[0].bills.map((b) => b.id)).toEqual(["b1"]);
+		expect(result[0].outstanding.total).toBe(250_000);
+	});
+
+	it("is empty when no contract owes money", () => {
+		expect(
+			buildPayableContracts(
+				[
+					contractRow({
+						bills: [{ id: "b1", period: "2026-08", due_date: "2026-08-01", balance: 0, due_stage: "paid" }],
+					}),
+				],
+				"2026-08",
+			),
+		).toEqual([]);
+	});
+});

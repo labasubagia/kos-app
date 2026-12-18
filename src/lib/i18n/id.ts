@@ -387,6 +387,10 @@ export const id: Messages = {
 		detailsAria: "Detail kamar",
 		editAria: "Ubah kamar",
 		deleteAria: "Hapus kamar",
+		recordPayment: "Catat pembayaran",
+		recordPaymentAria: "Catat pembayaran untuk kamar {name}",
+		issueBill: "Terbitkan tagihan",
+		issueBillAria: "Terbitkan tagihan bulan ini untuk kamar {name}",
 		conflictReason: "nama tersebut sudah ada",
 		errors: {
 			buildingRequired: "Gedung wajib dipilih.",
@@ -404,6 +408,8 @@ export const id: Messages = {
 			deleteBlocked: "Kamar tidak bisa dihapus",
 			deleteBlockedText: 'Kamar "{name}" masih dipakai data lain (mis. kontrak atau tagihan) dan tidak bisa dihapus.',
 			delete: "Gagal menghapus kamar",
+			loadRoomPayment: "Gagal memuat tagihan terbuka kamar ini",
+			loadRoomBill: "Gagal memuat kontrak kamar ini",
 		},
 		created: "Kamar dibuat",
 		updated: "Kamar diperbarui",
@@ -540,6 +546,8 @@ export const id: Messages = {
 		deleteBody:
 			"Hapus tagihan {period}? Tagihan yang sudah menerima pembayaran tidak bisa dihapus; yang belum ada uangnya meninggalkan catatan di log uang.",
 		deleteAria: "Hapus tagihan {period}",
+		blockedOutsideStay: "{renter} tidak menginap pada {period}.",
+		blockedAlreadyBilled: "Tagihan untuk {period} sudah ada untuk kontrak ini.",
 		errors: {
 			load: "Gagal memuat tagihan",
 			loadArrears: "Gagal memuat tunggakan",
@@ -575,6 +583,7 @@ export const id: Messages = {
 		recordFirst: "Catat pembayaran agar muncul di sini.",
 		receipt: "Kwitansi",
 		receiptTitle: "Kwitansi pembayaran",
+		receiptFallback: "Kos App",
 		receiptNumber: "No. kwitansi",
 		print: "Cetak",
 		detailDescription: "Detail pembayaran",

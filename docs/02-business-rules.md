@@ -84,6 +84,14 @@ A room therefore cannot disagree with its contract: closing the stay frees the r
 - **A contract keeps the dates it was entered with.** The window follows `end_date` as recorded, so a stay whose end date was entered as the last day of the stay bills one month more than a stay entered with the leaving day. The two readings differ by a month, and the rule above is the one the app applies.
 - **The final partial month is charged in full.** The workspace has no proration rule, and a bill covers one full month of rent whatever day the stay ends.
 - Bills can be deleted from the bills list for a correction. A bill that holds a payment cannot be deleted: the delete refuses it and names the amount.
+- **The Rooms page issues the current bill.** An occupied room without a bill for the current business month shows an *Issue bill* action.
+  The action opens the Add bill dialog with the active contract of the room and the current period.
+  The room row keeps the action until a bill for that period exists.
+- **The Rooms page records a payment by room number.** A room with an open bill on any contract of that room shows a *Record payment* action.
+  The dialog fixes the renter to the contract of the room and does not show the renter picker.
+  A room with more than one payable contract offers only the contracts of that room.
+  A closed contract with an open balance stays payable from its room (see the closed-contract rule above).
+  The dialog keeps the FIFO default, the partial payment rule, the overpayment guard and the receipt.
 - Payments **can be partial**. The bill status is `Unpaid` / `Partial` / `Paid`.
 - The Record-payment picker is keyed by `renter_id`, never by name: two renters can share a name. The option's hint therefore leads with the phone, the column that the Renters list shows. The contract picker stays the second step, not the only disambiguator.
 - **A closed contract stays payable while it owes money.** The check-out keeps every bill that was due before the leaving day, so the picker lists a closed contract that still has an open bill. A closed contract with nothing owed stays out of the picker.

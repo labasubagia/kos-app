@@ -384,6 +384,10 @@ export const en = {
 		detailsAria: "Room details",
 		editAria: "Edit room",
 		deleteAria: "Delete room",
+		recordPayment: "Record payment",
+		recordPaymentAria: "Record payment for room {name}",
+		issueBill: "Issue bill",
+		issueBillAria: "Issue this month's bill for room {name}",
 		conflictReason: "that name already exists",
 		errors: {
 			buildingRequired: "Building is required.",
@@ -401,6 +405,8 @@ export const en = {
 			deleteBlocked: "Cannot delete room",
 			deleteBlockedText: 'Room "{name}" is referenced by other data (e.g. contracts or bills) and cannot be removed.',
 			delete: "Failed to delete room",
+			loadRoomPayment: "Failed to load the open bills of this room",
+			loadRoomBill: "Failed to load the contract of this room",
 		},
 		created: "Room created",
 		updated: "Room updated",
@@ -536,6 +542,8 @@ export const en = {
 		deleteBody:
 			"Delete bill for {period}? A bill that already holds a payment cannot be deleted; one without money leaves a line in the money log.",
 		deleteAria: "Delete bill {period}",
+		blockedOutsideStay: "{renter} is not staying in {period}.",
+		blockedAlreadyBilled: "A bill for {period} already exists for this contract.",
 		errors: {
 			load: "Failed to load bills",
 			loadArrears: "Failed to load arrears",
@@ -571,6 +579,7 @@ export const en = {
 		recordFirst: "Record a payment to see it here.",
 		receipt: "Receipt",
 		receiptTitle: "Payment receipt",
+		receiptFallback: "Kos App",
 		receiptNumber: "Receipt #",
 		print: "Print",
 		detailDescription: "Payment details",

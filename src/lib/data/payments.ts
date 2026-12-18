@@ -95,6 +95,15 @@ export async function listContractsWithOpenBills() {
 	return { data, error: null };
 }
 
+// The payable contracts of one room, for the Rooms page payment dialog (#433).
+// A room can hold the active contract and a closed contract that still owes
+// money, so the result is a list and not one row.
+export async function listRoomPayableContracts(roomId: string) {
+	const { data, error } = await listContractsWithOpenBills();
+	if (error) return { data: null, error };
+	return { data: (data ?? []).filter((row) => row.room_id === roomId), error: null };
+}
+
 export const recordPayment = (input: {
 	p_contract_id: string;
 	p_amount: number;
