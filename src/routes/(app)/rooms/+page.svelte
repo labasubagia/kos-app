@@ -3,34 +3,51 @@
 	import { page as currentPage } from "$app/state";
 	import {
 		createRoom,
+		generateBills,
+		listBilledContractIds,
 		listBuildingsWithLocations,
+		listContractDetailsByIds,
+		listPaymentsByIds,
 		listRoomNamesInBuilding,
+		listRoomPayableContracts,
 		listRoomsPage,
+		recordPayment,
 		removeRoom,
 		updateRoom,
 	} from "$lib/db";
 	import { existingRoomRunNames, ROOM_RUN_MAX, ROOM_RUN_MIN, roomRunNames } from "$lib/logic/room-run";
 	import { toast } from "svelte-sonner";
 	import { t } from "svelte-i18n";
-	import { tenant } from "$lib/stores/auth.svelte";
+	import { tenant, businessToday } from "$lib/stores/auth.svelte";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Input } from "$lib/components/ui/input/index.js";
 	import { Label } from "$lib/components/ui/label/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table/index.js";
-	import RowActions, { actionsColumnClass } from "$lib/components/app/row-actions.svelte";
+	import RowActions, { actionsColumnClass, type RowAction } from "$lib/components/app/row-actions.svelte";
 	import RowActionsSkeleton from "$lib/components/app/row-actions-skeleton.svelte";
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import EntityDialog from "$lib/components/app/entity-dialog.svelte";
 	import ListCard from "$lib/components/app/list-card.svelte";
 	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "$lib/components/ui/select/index.js";
 
-	import { Pencil, Trash2, Plus, Filter, X, Info } from "@lucide/svelte";
+	import { Pencil, Trash2, Plus, Filter, X, Info, Banknote, FilePlus2 } from "@lucide/svelte";
 	import { FilterCombobox, FieldCombobox } from "$lib/components/ui/combobox/index.js";
 	import { type SortState } from "$lib/sorting";
 	import FilterBar from "$lib/components/app/filter-bar.svelte";
 	import RecordDetail from "$lib/components/app/record-detail.svelte";
 	import TablePagination from "$lib/components/app/table-pagination.svelte";
+	import AddBillDialog from "$lib/components/add-bill-dialog.svelte";
+	import RecordPaymentDialog from "$lib/components/record-payment-dialog.svelte";
+	import PaymentResultBar from "$lib/components/payment-result-bar.svelte";
+	import PaymentReceiptDialog from "$lib/components/payment-receipt-dialog.svelte";
+	import type { BillableContract } from "$lib/logic/bills";
+	import {
+		buildPayableContracts,
+		type PayableContract,
+		type PayableContractSource,
+		type PaymentRow,
+	} from "$lib/logic/payments";
 	import { createListPage, type PageRequest } from "$lib/list-page.svelte";
 	import { debouncedValue } from "$lib/debounced.svelte";
 
@@ -44,6 +61,11 @@
 		status: "available" | "upcoming" | "occupied" | "maintenance";
 		building_name: string;
 		location_name: string;
+		/** The active contract of the room, from `v_rooms_list` (#433). */
+		contract_id: string | null;
+		renter_name: string | null;
+		has_current_bill: boolean;
+		has_open_bill: boolean;
 	};
 
 	type Building = {
@@ -341,6 +363,130 @@
 		await list.load(loadPage);
 	}
 
+	// ---- billing and payment from the room row (#433) ----
+	// The payer names the room, not the renter. The row action opens the same
+	// dialogs as the Bills and Payments pages, preset to the room's contracts.
+	const currentPeriod = $derived(($businessToday ?? "").slice(0, 7));
+	let payOpen = $state(false);
+	let payContracts = $state<PayableContract[]>([]);
+	let payPreset = $state<string | null>(null);
+	let payResult = $state<{ renter: string; amount: number; payments: PaymentRow[] } | null>(null);
+	let receiptPayment = $state<PaymentRow | null>(null);
+	let billOpen = $state(false);
+	let billContracts = $state<BillableContract[]>([]);
+	let billPreset = $state<string | null>(null);
+
+	async function openRoomPayment(room: Room) {
+		const { data, error } = await listRoomPayableContracts(room.id);
+		if (error) {
+			toast.error($t("rooms.errors.loadRoomPayment"), { description: error.message });
+			return;
+		}
+		// A room can hold the active contract and a closed contract that still owes
+		// money. Preselect the active contract, and keep the others selectable.
+		const options = buildPayableContracts((data ?? []) as unknown as PayableContractSource[], currentPeriod);
+		if (options.length === 0) return;
+		payContracts = options;
+		payPreset = options.find((c) => c.id === room.contract_id)?.id ?? options[0].id;
+		payOpen = true;
+	}
+
+	async function openRoomBill(room: Room) {
+		if (!room.contract_id) return;
+		const { data, error } = await listContractDetailsByIds([room.contract_id]);
+		if (error) {
+			toast.error($t("rooms.errors.loadRoomBill"), { description: error.message });
+			return;
+		}
+		const row = (data ?? [])[0] as unknown as BillableContract | undefined;
+		if (!row) return;
+		billContracts = [row];
+		billPreset = row.id;
+		billOpen = true;
+	}
+
+	async function submitRoomRecord(input: {
+		p_contract_id: string;
+		p_amount: number;
+		p_method: "cash" | "transfer";
+		p_date?: string;
+		p_notes: string | null;
+		p_bill_id: string | null;
+	}) {
+		const { data: idsRaw, error } = await recordPayment(input);
+		if (error) return { error: error.message, payments: [] as PaymentRow[] };
+		const ids = Array.isArray(idsRaw) ? idsRaw : [];
+		const { data: rows } = ids.length ? await listPaymentsByIds(ids) : { data: [] };
+		const byId = new Map(((rows ?? []) as unknown as PaymentRow[]).map((p) => [p.id, p]));
+		const booked = ids.map((id) => byId.get(id)).filter((p): p is PaymentRow => !!p);
+		return { error: null, payments: booked };
+	}
+
+	async function onRoomBooked(result: { renter: string; amount: number; payments: PaymentRow[] }) {
+		payResult = result;
+		await list.load(loadPage);
+	}
+
+	async function checkRoomBilled(period: string) {
+		const { data, error } = await listBilledContractIds(period);
+		return error ? { ids: [], error: error.message } : { ids: data ?? [] };
+	}
+
+	async function addRoomBill(period: string, contractId: string) {
+		const { error } = await generateBills({ p_period: period, p_contract_id: contractId });
+		return { error: error?.message ?? null };
+	}
+
+	async function onRoomBillAdded() {
+		await list.load(loadPage);
+	}
+
+	function openReceipt(p: PaymentRow) {
+		receiptPayment = p;
+	}
+
+	function roomActions(room: Room): RowAction[] {
+		const actions: RowAction[] = [
+			{
+				label: $t("action.details"),
+				ariaLabel: $t("rooms.detailsAria"),
+				icon: Info,
+				onclick: () => (detail = room),
+			},
+			{
+				label: $t("action.edit"),
+				ariaLabel: $t("rooms.editAria"),
+				icon: Pencil,
+				onclick: () => openEdit(room),
+			},
+		];
+		if (room.has_open_bill) {
+			actions.push({
+				label: $t("rooms.recordPayment"),
+				ariaLabel: $t("rooms.recordPaymentAria", { values: { name: room.name } }),
+				icon: Banknote,
+				onclick: () => void openRoomPayment(room),
+			});
+		}
+		if (room.status === "occupied" && !room.has_current_bill) {
+			actions.push({
+				label: $t("rooms.issueBill"),
+				ariaLabel: $t("rooms.issueBillAria", { values: { name: room.name } }),
+				icon: FilePlus2,
+				onclick: () => void openRoomBill(room),
+			});
+		}
+		actions.push({
+			label: $t("action.delete"),
+			ariaLabel: $t("rooms.deleteAria"),
+			icon: Trash2,
+			tone: "destructive",
+			disabled: deletingId === room.id,
+			onclick: () => deleteRoom(room),
+		});
+		return actions;
+	}
+
 	function formatIDR(n: number) {
 		return n.toLocaleString("id-ID");
 	}
@@ -451,6 +597,10 @@
 		</div>
 	</div>
 
+	{#if payResult}
+		<PaymentResultBar result={payResult} onDismiss={() => (payResult = null)} onPrint={openReceipt} />
+	{/if}
+
 	<FilterBar
 		activeFilters={hasActiveFilters()}
 		activeCount={(searchQuery() ? 1 : 0) + (filterLocation ? 1 : 0) + (filterBuilding ? 1 : 0)}
@@ -534,7 +684,7 @@
 						{#if visible.capacity !== false}<TableHead>{$t("field.capacity")}</TableHead>{/if}
 						{#if visible.rent !== false}<TableHead>{$t("field.monthlyRent")}</TableHead>{/if}
 						{#if visible.status !== false}<TableHead>{$t("field.status")}</TableHead>{/if}
-						<TableHead class={actionsColumnClass(3)}>{$t("field.actions")}</TableHead>
+						<TableHead class={actionsColumnClass(5)}>{$t("field.actions")}</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -556,30 +706,7 @@
 								</TableCell>
 							{/if}
 							<TableCell>
-								<RowActions
-									actions={[
-										{
-											label: $t("action.details"),
-											ariaLabel: $t("rooms.detailsAria"),
-											icon: Info,
-											onclick: () => (detail = room),
-										},
-										{
-											label: $t("action.edit"),
-											ariaLabel: $t("rooms.editAria"),
-											icon: Pencil,
-											onclick: () => openEdit(room),
-										},
-										{
-											label: $t("action.delete"),
-											ariaLabel: $t("rooms.deleteAria"),
-											icon: Trash2,
-											tone: "destructive",
-											disabled: deletingId === room.id,
-											onclick: () => deleteRoom(room),
-										},
-									]}
-								/>
+								<RowActions actions={roomActions(room)} />
 							</TableCell>
 						</TableRow>
 					{/each}
@@ -597,6 +724,27 @@
 	title={detail?.name ?? $t("field.room")}
 	description={$t("rooms.detailDescription")}
 	fields={detail ? detailFields(detail) : []}
+/>
+
+<RecordPaymentDialog
+	bind:open={payOpen}
+	contracts={payContracts}
+	mode="room"
+	presetContractId={payPreset}
+	defaultDate={$businessToday ?? ""}
+	onRecord={submitRoomRecord}
+	onBooked={onRoomBooked}
+/>
+<PaymentReceiptDialog payment={receiptPayment} onClose={() => (receiptPayment = null)} />
+
+<AddBillDialog
+	bind:open={billOpen}
+	contracts={billContracts}
+	presetContractId={billPreset}
+	initialPeriod={currentPeriod}
+	onCheckBilled={checkRoomBilled}
+	onAddBill={addRoomBill}
+	onAdded={onRoomBillAdded}
 />
 
 <EntityDialog

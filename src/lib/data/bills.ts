@@ -3,7 +3,8 @@
 import { supabase } from "$lib/supabase";
 import { blankToNull, optionalFilter, paged, type ListSortColumn, type PageArgs } from "$lib/data/list";
 import { searchFilter } from "$lib/list-query";
-import type { ContractBill } from "$lib/logic/payments";
+import type { ContractBillRow } from "$lib/logic/payments";
+export type { ContractBillRow };
 
 const BILL_SORTS: Record<string, ListSortColumn> = {
 	period: { column: "period" },
@@ -130,12 +131,6 @@ export const listBilledContractIds = async (period: string) => {
 // A bill that holds a payment is not deleted: the RPC refuses it and names the money,
 // because `payments.bill_id` cascades and the income would drop with no line (#393).
 export const deleteBill = (id: string) => supabase.rpc("delete_bill", { p_bill_id: id });
-
-/** An open bill row as the payment picker needs it: addressable and dated. */
-export interface ContractBillRow extends ContractBill {
-	id: string;
-	due_date: string;
-}
 
 // Open bill balances of every active contract, straight from the list view so
 // the balance comes from Postgres (amount − payments) and never overstates a

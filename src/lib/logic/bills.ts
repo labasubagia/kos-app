@@ -1,5 +1,17 @@
 // Bill amount computation per docs/02-business-rules.md.
 
+/** One active contract as the Add bill dialog reads it. */
+export interface BillableContract {
+	id: string;
+	renter_name: string;
+	room_name: string;
+	building_name: string;
+	location_name: string;
+	monthly_rent: number;
+	start_date: string;
+	end_date: string | null;
+}
+
 export interface BillInput {
 	monthlyRent: number;
 	lateFee: number; // per period

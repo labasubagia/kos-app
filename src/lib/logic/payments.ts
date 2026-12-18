@@ -277,3 +277,70 @@ export function buildRenterChoices(
 		.toSorted((a, b) => a.name.localeCompare(b.name) || a.value.localeCompare(b.value))
 		.map(({ value, label, hint }) => ({ value, label, hint }));
 }
+
+/**
+ * One open bill row as the payment dialog needs it: addressable and dated.
+ * It comes from `v_bills_list`, so the balance comes from Postgres.
+ */
+export interface ContractBillRow extends ContractBill {
+	id: string;
+	due_date: string;
+}
+
+/** One contract row as the payment and bill dialogs read it. */
+export interface PayableContractSource {
+	id: string;
+	room_id: string;
+	renter_id: string;
+	renter_name: string;
+	room_name: string;
+	building_name: string;
+	location_name: string;
+	monthly_rent: number;
+	start_date: string;
+	end_date: string | null;
+	bills: ContractBillRow[];
+}
+
+/** A payable contract with its open bills, split balance and phone hint. */
+export interface PayableContract extends PayableContractSource {
+	renter_phone: string | null;
+	outstanding: ContractOutstanding;
+}
+
+/**
+ * Keep the contracts that still owe money, in renter-name order.
+ *
+ * Both the Payments page and the Rooms page read the payment dialog through this
+ * helper, so the "billed ahead only" contract stays selectable on both pages and
+ * a zero balance never reaches the picker.
+ */
+export function buildPayableContracts(
+	rows: readonly PayableContractSource[],
+	currentPeriod: string,
+	phoneByRenter: ReadonlyMap<string, string | null> = new Map(),
+): PayableContract[] {
+	return rows
+		.map((contract) => ({
+			...contract,
+			renter_phone: phoneByRenter.get(contract.renter_id) ?? null,
+			bills: payableBills(contract.bills ?? []),
+			outstanding: contractOutstanding(contract.bills ?? [], currentPeriod),
+		}))
+		.filter((contract) => contract.outstanding.total > 0)
+		.toSorted((a, b) => a.renter_name.localeCompare(b.renter_name) || a.id.localeCompare(b.id));
+}
+
+/** One payment row as the result bar and the receipt print it. */
+export interface PaymentRow {
+	id: string;
+	date: string;
+	amount: number;
+	method: "cash" | "transfer";
+	notes: string | null;
+	bill_period: string;
+	renter_name: string;
+	room_name: string;
+	building_name: string;
+	location_name: string;
+}

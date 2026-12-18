@@ -56,7 +56,7 @@ export const listActiveContractDetails = () =>
 	supabase
 		.from("v_contracts_list")
 		.select(
-			"id, renter_id, renter_name, room_name, building_name, location_name, monthly_rent, deposit, due_day, start_date, end_date",
+			"id, room_id, renter_id, renter_name, room_name, building_name, location_name, monthly_rent, deposit, due_day, start_date, end_date",
 		)
 		.eq("active", true)
 		.order("renter_name");
@@ -68,7 +68,7 @@ export const listContractDetailsByIds = async (ids: string[]) => {
 	return supabase
 		.from("v_contracts_list")
 		.select(
-			"id, renter_id, renter_name, room_name, building_name, location_name, monthly_rent, deposit, due_day, start_date, end_date",
+			"id, room_id, renter_id, renter_name, room_name, building_name, location_name, monthly_rent, deposit, due_day, start_date, end_date",
 		)
 		.in("id", ids)
 		.order("renter_name");

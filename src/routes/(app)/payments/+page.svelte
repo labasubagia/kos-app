@@ -8,33 +8,28 @@
 		listPlacementOptions,
 		listRenters,
 		recordPayment,
-		type ContractBillRow,
-		type PaymentMethod,
 	} from "$lib/db";
-	import { Printer, Receipt, Filter, X, Info } from "@lucide/svelte";
-	import { tenant, businessToday } from "$lib/stores/auth.svelte.ts";
-	import { Separator } from "$lib/components/ui/separator";
-	import DatePicker from "$lib/components/date-picker.svelte";
+	import { Receipt, Filter, X, Info } from "@lucide/svelte";
+	import { businessToday } from "$lib/stores/auth.svelte.ts";
 	import * as Table from "$lib/components/ui/table";
 	import { Skeleton } from "$lib/components/ui/skeleton";
-	import * as Dialog from "$lib/components/ui/dialog";
 	import * as Input from "$lib/components/ui/input";
 	import { Label } from "$lib/components/ui/label/index.js";
-	import { FieldCombobox, FilterCombobox } from "$lib/components/ui/combobox/index.js";
-	import ContractInfoCard from "$lib/components/contract-info-card.svelte";
+	import { FilterCombobox } from "$lib/components/ui/combobox/index.js";
 	import MonthFilter from "$lib/components/month-filter.svelte";
-	import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "$lib/components/ui/select/index.js";
 	import { Button } from "$lib/components/ui/button/index.js";
+	import RecordPaymentDialog from "$lib/components/record-payment-dialog.svelte";
+	import PaymentResultBar from "$lib/components/payment-result-bar.svelte";
+	import PaymentReceiptDialog from "$lib/components/payment-receipt-dialog.svelte";
 
 	import { toast } from "svelte-sonner";
 	import { t } from "svelte-i18n";
 	import { formatIDR, periodLabel } from "$lib/logic/bills";
 	import {
-		buildRenterChoices,
-		contractOutstanding,
-		oldestOpenBill,
-		payableBills,
-		type ContractOutstanding,
+		buildPayableContracts,
+		type PayableContract,
+		type PayableContractSource,
+		type PaymentRow,
 	} from "$lib/logic/payments";
 	import { type SortState } from "$lib/sorting";
 	import { debouncedValue } from "$lib/debounced.svelte";
@@ -45,19 +40,6 @@
 	import RowActions, { actionsColumnClass } from "$lib/components/app/row-actions.svelte";
 	import RowActionsSkeleton from "$lib/components/app/row-actions-skeleton.svelte";
 
-	type Payment = {
-		id: string;
-		date: string;
-		amount: number;
-		method: "cash" | "transfer";
-		notes: string | null;
-		bill_period: string;
-		renter_name: string;
-		room_name: string;
-		building_name: string;
-		location_name: string;
-	};
-
 	type Placement = {
 		id: string;
 		name: string;
@@ -66,31 +48,13 @@
 		location_name: string;
 	};
 
-	// Contracts come from the list view (flat names) plus their open bill balances,
-	// newest period first so the payment picker can address one period.
-	type ContractOption = {
-		id: string;
-		/** The picker's value: a name can belong to more than one renter (#229). */
-		renter_id: string;
-		renter_name: string;
-		renter_phone: string | null;
-		room_name: string;
-		building_name: string;
-		location_name: string;
-		monthly_rent: number;
-		start_date: string;
-		end_date: string | null;
-		bills: ContractBillRow[];
-		outstanding: ContractOutstanding;
-	};
-
 	// The billing period a bill belongs to is a calendar month in the owner's
 	// timezone, so one value serves the whole page.
 	const currentPeriod = $derived(($businessToday ?? "").slice(0, 7));
 
 	// The race guard and page clamping live in createListPage; these are the
 	// plain names the markup and query read.
-	const list = createListPage<Payment>({
+	const list = createListPage<PaymentRow>({
 		onError: (message) => toast.error($t("payments.errors.load"), { description: message }),
 	});
 	const payments = $derived(list.rows);
@@ -98,7 +62,7 @@
 	const page = $derived(list.page);
 	const pageSize = $derived(list.pageSize);
 	const loading = $derived(list.loading);
-	let contracts = $state<ContractOption[]>([]);
+	let contracts = $state<PayableContract[]>([]);
 	// Defaults to the current month; "" means show all months.
 	let month = $state(($businessToday ?? "").slice(0, 7));
 
@@ -174,8 +138,8 @@
 		method: true,
 		amount: true,
 	});
-	let detail = $state<Payment | null>(null);
-	const detailFields = (p: Payment) => [
+	let detail = $state<PaymentRow | null>(null);
+	const detailFields = (p: PaymentRow) => [
 		{ label: $t("field.date"), value: p.date },
 		{ label: $t("field.renter"), value: p.renter_name },
 		{ label: $t("field.location"), value: p.location_name },
@@ -251,42 +215,14 @@
 			listRenters(),
 			listBillPeriodOptions(),
 		]);
-		const rows = (c.data ?? []) as unknown as {
-			id: string;
-			renter_id: string;
-			renter_name: string;
-			room_name: string;
-			building_name: string;
-			location_name: string;
-			monthly_rent: number;
-			start_date: string;
-			end_date: string | null;
-			bills: ContractBillRow[];
-		}[];
+		const rows = (c.data ?? []) as unknown as PayableContractSource[];
 		// The phone comes from the renters list, not the contract view: the column is
 		// already on `renters`, so the picker gets a disambiguator without a view
 		// migration the deploying bundle would otherwise depend on.
 		const phoneByRenter = new Map(
 			((rn.data ?? []) as { id: string; phone: string | null }[]).map((r) => [r.id, r.phone]),
 		);
-		const opts = rows
-			.map((co) => ({
-				id: co.id,
-				renter_id: co.renter_id,
-				renter_name: co.renter_name,
-				renter_phone: phoneByRenter.get(co.renter_id) ?? null,
-				room_name: co.room_name,
-				building_name: co.building_name,
-				location_name: co.location_name,
-				monthly_rent: Number(co.monthly_rent),
-				start_date: co.start_date,
-				end_date: co.end_date,
-				bills: payableBills(co.bills ?? []),
-				outstanding: contractOutstanding(co.bills ?? [], currentPeriod),
-			}))
-			.filter((o) => o.outstanding.total > 0)
-			.toSorted((a, b) => a.renter_name.localeCompare(b.renter_name));
-		contracts = opts;
+		contracts = buildPayableContracts(rows, currentPeriod, phoneByRenter);
 		placements = (p.data ?? []) as unknown as Placement[];
 		renterOptions = (rn.data ?? []) as { id: string; name: string; phone: string | null }[];
 		periodOptions = [...new Set(((pr.data ?? []) as { period: string }[]).map((row) => row.period))];
@@ -321,196 +257,42 @@
 	onMount(loadOptions);
 
 	// ---- record payment dialog ----
-	// FIFO is a value of its own: an empty string reads as "nothing selected" to
-	// the select, which would leave the trigger blank instead of showing the
-	// default option.
-	const FIFO = "fifo";
 	let openPay = $state(false);
-	// Renter first: the owner knows the person, not the contract row (#180).
-	let payRenter = $state("");
-	let payContract = $state("");
-	// Oldest-first is the default; a bill id pays that period only and is only
-	// reachable behind the allocation disclosure.
-	let payBillId = $state<string>(FIFO);
-	let payAmount = $state<number | null>(null);
-	let payMethod = $state<PaymentMethod>("cash");
-	let payDate = $state("");
-	let payNotes = $state("");
-	let payBusy = $state(false);
-	// The per-period choice is behind a disclosure; oldest-first needs no opening.
-	let allocationOpen = $state(false);
 	// What the last run booked, so the outcome (and, when it can name them, every
 	// receipt) outlives the dialog. `record_payment` returns the rows it wrote, oldest
 	// bill first: one for a pinned period, several for FIFO (#191).
-	let payResult = $state<{ renter: string; amount: number; payments: Payment[] } | null>(null);
-
-	// Renters that have something to pay, each showing what they actually owe — the
-	// payable split (arrears + incoming + current), i.e. the figure the amount is
-	// prefilled with and the card's Total prints. The contract count is appended
-	// only when it changes what happens next: a second step.
-	// Keyed by `renter_id`, not name: two renters can share a name, and the id is
-	// the only thing that can tell them apart when the contract picker is closed.
-	// `idr` formats the payable figure; the helper decides when the hint leads with
-	// the phone because the name is not unique (see `$lib/logic/payments`).
-	const renterChoices = $derived(buildRenterChoices(contracts, idr));
-	const renterContracts = $derived(contracts.filter((c) => c.renter_id === payRenter));
-	const paySelected = $derived(
-		renterContracts.find((c) => c.id === payContract) ?? (renterContracts.length === 1 ? renterContracts[0] : null),
-	);
-	const contractItems = $derived(
-		renterContracts.map((c) => ({
-			value: c.id,
-			label: `${c.room_name} · ${c.start_date} → ${c.end_date ?? $t("payments.contractOpen")}`,
-			hint: idr(c.outstanding.payable),
-		})),
-	);
-	const payBills = $derived(paySelected?.bills ?? []);
-	const payBill = $derived(payBillId === FIFO ? null : (payBills.find((b) => b.id === payBillId) ?? null));
-	// What one click should be able to settle: the payable split, never `total`,
-	// because a bill that is not owed yet is not part of what the owner is paying.
-	const payFull = $derived(paySelected?.outstanding.payable ?? 0);
-	// The oldest open bill is the only period a payment may address (#413): money fills
-	// the oldest month first, so a later month waits while an earlier bill is open. The
-	// option names the rule, or the owner looks for a month the list does not hold.
-	const payOldest = $derived(oldestOpenBill(payBills));
-	const payPeriodItems = $derived(
-		payOldest === null
-			? []
-			: [
-					{
-						value: payOldest.id,
-						label: [
-							payOldest.period,
-							payOldest.due_date ? $t("billing.dueOn", { values: { date: payOldest.due_date } }) : "",
-							idr(payOldest.balance),
-							$t("payments.oldestOpenHint"),
-						]
-							.filter(Boolean)
-							.join(" · "),
-					},
-				],
-	);
-	const payAllocationItems = $derived([{ value: FIFO, label: $t("payments.oldestFirst") }, ...payPeriodItems]);
-
-	// A payment above the chosen period's balance is explained before the RPC is
-	// called. Only the chosen period is blocked here: the FIFO default keeps the
-	// RPC's own cumulative guard (and its message) as the single source of truth.
-	const payBlockedReason = $derived.by(() => {
-		if (!payBill) return "";
-		const amount = Number(payAmount ?? 0);
-		if (!(amount > 0)) return "";
-		return amount > payBill.balance
-			? $t("payments.amountExceeds", { values: { amount: idr(payBill.balance), period: payBill.period } })
-			: "";
-	});
-
-	// A typed amount belongs to the debt it was typed for. It survives a period
-	// change, but a different renter is a different debt: the prefill has to take
-	// over again, or one renter's figure lands on another renter's bill.
-	let payAmountDirty = $state(false);
-	let lastPayRenter = "";
-	let lastPayContract = "";
-	$effect(() => {
-		const renterChanged = payRenter !== lastPayRenter;
-		const contractChanged = (paySelected?.id ?? "") !== lastPayContract;
-		if (!renterChanged && !contractChanged) return;
-		lastPayRenter = payRenter;
-		lastPayContract = paySelected?.id ?? "";
-		payBillId = FIFO;
-		allocationOpen = false;
-		// A new renter always re-prefills; a new contract only while untouched.
-		if (renterChanged) payAmountDirty = false;
-		if (!payAmountDirty) payAmount = payFull > 0 ? payFull : null;
-	});
+	let payResult = $state<{ renter: string; amount: number; payments: PaymentRow[] } | null>(null);
+	let receiptPayment = $state<PaymentRow | null>(null);
 
 	function openRecord() {
-		payRenter = "";
-		payContract = "";
-		payBillId = FIFO;
-		payAmount = null;
-		payMethod = "cash";
-		// The RPC already defaults p_date to current_date, so an empty field books
-		// today while looking like a required field left blank. Show the day the
-		// payment will actually land on.
-		payDate = $businessToday ?? "";
-		payNotes = "";
 		payResult = null;
-		allocationOpen = false;
-		payAmountDirty = false;
 		openPay = true;
 	}
 
-	async function submitPayment() {
-		// Name the one thing that is actually missing. "Renter and amount are required"
-		// blamed the renter when the renter was already chosen and only the contract
-		// untouched - which is the multi-contract case this dialog exists for.
-		if (!payRenter) {
-			toast.error($t("payments.errors.selectRenter"));
-			return;
-		}
-		if (!paySelected) {
-			toast.error($t("payments.errors.selectContract"));
-			return;
-		}
-		if (!payAmount) {
-			toast.error($t("payments.errors.enterAmount"));
-			return;
-		}
-		if (!(Number(payAmount) > 0)) {
-			toast.error($t("payments.errors.amountPositive"));
-			return;
-		}
-		if (payBlockedReason) {
-			toast.error(payBlockedReason);
-			return;
-		}
-		const rentedBy = renterChoices.find((o) => o.value === payRenter)?.label ?? "";
-		const paid = Number(payAmount);
-		payBusy = true;
-		const { data: idsRaw, error } = await recordPayment({
-			p_contract_id: paySelected.id,
-			p_amount: paid,
-			p_method: payMethod,
-			p_date: payDate || undefined,
-			p_notes: payNotes || null,
-			p_bill_id: payBill?.id ?? null,
-		});
-		if (error) {
-			payBusy = false;
-			toast.error(error.message);
-			return;
-		}
-		// The RPC returns the rows it wrote, oldest bill first. Read them in that order
-		// so a FIFO run can offer one receipt per row instead of guessing which row it
-		// created (#191). `Array.isArray` also narrows the untyped RPC's error shape.
+	// The dialog makes no data call: this handler runs the RPC and reads the rows it
+	// wrote, in allocation order (#191). `Array.isArray` also narrows the untyped
+	// RPC's error shape.
+	async function submitRecord(input: {
+		p_contract_id: string;
+		p_amount: number;
+		p_method: "cash" | "transfer";
+		p_date?: string;
+		p_notes: string | null;
+		p_bill_id: string | null;
+	}) {
+		const { data: idsRaw, error } = await recordPayment(input);
+		if (error) return { error: error.message, payments: [] as PaymentRow[] };
 		const ids = Array.isArray(idsRaw) ? idsRaw : [];
 		const { data: rows } = ids.length ? await listPaymentsByIds(ids) : { data: [] };
-		const byId = new Map(((rows ?? []) as unknown as Payment[]).map((p) => [p.id, p]));
-		const booked = ids.map((id) => byId.get(id)).filter((p): p is Payment => !!p);
-		payBusy = false;
-		// The result line is the single surface for the outcome: a toast with the same
-		// sentence would state it twice and make `getByText("Payment recorded")`
-		// ambiguous for the e2e suite.
-		payResult = { renter: rentedBy, amount: paid, payments: booked };
-		openPay = false;
+		const byId = new Map(((rows ?? []) as unknown as PaymentRow[]).map((p) => [p.id, p]));
+		const booked = ids.map((id) => byId.get(id)).filter((p): p is PaymentRow => !!p);
+		return { error: null, payments: booked };
+	}
+
+	async function onBooked(result: { renter: string; amount: number; payments: PaymentRow[] }) {
+		payResult = result;
 		await Promise.all([list.load(loadPage), loadOptions()]);
 	}
-	let receiptPayment = $state<Payment | null>(null);
-
-	// The result line is one sentence assembled from the catalog, so the language
-	// switch and the plural form both stay in one place.
-	const resultMessage = $derived.by(() => {
-		if (!payResult) return "";
-		let text = $t("payments.recordedFor", {
-			values: { renter: payResult.renter, amount: idr(payResult.amount) },
-		});
-		if (payResult.payments.length > 1) {
-			text += $t("payments.recordedAcross", { values: { count: payResult.payments.length } });
-		}
-		text += ".";
-		if (payResult.payments.length === 0) text += $t("payments.recordedNoReceipts");
-		return text;
-	});
 
 	// A run that returned no ids cannot name a receipt, so the outcome offers the
 	// filtered list instead of guessing which row to print.
@@ -520,7 +302,7 @@
 		payResult = null;
 	}
 
-	function openReceipt(p: Payment) {
+	function openReceipt(p: PaymentRow) {
 		receiptPayment = p;
 	}
 </script>
@@ -636,33 +418,12 @@
 	</FilterBar>
 
 	{#if payResult}
-		<div
-			class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-muted/40 px-4 py-2 text-sm"
-			data-testid="payment-result"
-		>
-			<span role="status">
-				{resultMessage}
-			</span>
-			<div class="flex flex-wrap items-center gap-2">
-				{#if payResult.payments.length > 0}
-					{#each payResult.payments as p (p.id)}
-						<Button size="sm" variant="outline" onclick={() => openReceipt(p)}
-							>{$t("payments.printReceipt")}
-							{#if payResult.payments.length > 1}· {p.bill_period}{/if}</Button
-						>
-					{/each}
-				{:else}
-					<Button size="sm" variant="outline" onclick={showResultRenter}>{$t("payments.viewPayments")}</Button>
-				{/if}
-				<button
-					type="button"
-					class="text-muted-foreground text-xs underline underline-offset-2 hover:text-foreground"
-					onclick={() => (payResult = null)}
-				>
-					{$t("payments.dismiss")}
-				</button>
-			</div>
-		</div>
+		<PaymentResultBar
+			result={payResult}
+			onDismiss={() => (payResult = null)}
+			onPrint={openReceipt}
+			onViewPayments={showResultRenter}
+		/>
 	{/if}
 
 	<div class="rounded-2xl border bg-card">
@@ -764,210 +525,12 @@
 		fields={detail ? detailFields(detail) : []}
 	/>
 
-	<Dialog.Root bind:open={openPay}>
-		<Dialog.Content>
-			<Dialog.Header>
-				<Dialog.Title>{$t("payments.record")}</Dialog.Title>
-				<Dialog.Description>{$t("payments.recordDescription")}</Dialog.Description>
-			</Dialog.Header>
-			<div class="grid gap-4 py-4">
-				<div class="grid gap-2">
-					<Label for="pay-renter">{$t("field.renter")}</Label>
-					<FieldCombobox
-						id="pay-renter"
-						bind:value={payRenter}
-						items={renterChoices}
-						placeholder={$t("payments.selectRenter")}
-						searchPlaceholder={$t("contracts.searchRenters")}
-						emptyText={$t("payments.noRenterOutstanding")}
-						onchange={() => (payContract = "")}
-					/>
-				</div>
-				{#if renterContracts.length > 1}
-					<div class="grid gap-2">
-						<Label for="pay-contract">{$t("payments.contract")}</Label>
-						<FieldCombobox
-							id="pay-contract"
-							bind:value={payContract}
-							items={contractItems}
-							placeholder={$t("payments.selectContract")}
-							searchPlaceholder={$t("contracts.searchRooms")}
-							emptyText={$t("payments.noContractOutstanding")}
-						/>
-						<p class="text-muted-foreground text-xs">
-							{$t("payments.renterHolds", { values: { count: renterContracts.length } })}
-						</p>
-					</div>
-				{/if}
-				{#if paySelected}
-					<ContractInfoCard
-						contract={paySelected}
-						outstanding={paySelected.outstanding}
-						selected={payBill
-							? {
-									period: payBill.period,
-									balance: payBill.balance,
-									due_date: payBill.due_date,
-									due_stage: payBill.due_stage,
-								}
-							: null}
-					/>
-				{/if}
-				<details class="rounded-none border" bind:open={allocationOpen}>
-					<summary class="cursor-pointer px-3 py-2 text-sm font-medium" data-testid="allocation-toggle">
-						{$t("payments.allocation", {
-							values: {
-								value: payBill
-									? $t("payments.periodOnly", { values: { period: payBill.period } })
-									: $t("payments.oldestFirstInline"),
-							},
-						})}
-					</summary>
-					<div class="grid gap-2 border-t p-3">
-						<Label for="pay-allocation">{$t("payments.applyTo")}</Label>
-						<Select type="single" bind:value={payBillId} items={payAllocationItems} disabled={!paySelected}>
-							<SelectTrigger class="w-full" id="pay-allocation"><SelectValue /></SelectTrigger>
-							<SelectContent>
-								<SelectItem value={FIFO} label={$t("payments.oldestFirst")}>{$t("payments.oldestFirst")}</SelectItem>
-								{#each payPeriodItems as item (item.value)}
-									<SelectItem value={item.value} label={item.label}>{item.label}</SelectItem>
-								{/each}
-							</SelectContent>
-						</Select>
-						<p class="text-muted-foreground text-xs">
-							{#if payBill}
-								{#if payBill.due_date}
-									{$t("payments.paysPeriodOnlyDue", {
-										values: { period: payBill.period, amount: idr(payBill.balance), date: payBill.due_date },
-									})}
-								{:else}
-									{$t("payments.paysPeriodOnly", {
-										values: { period: payBill.period, amount: idr(payBill.balance) },
-									})}
-								{/if}
-							{:else}
-								{$t("payments.appliedOldestFirst")}
-							{/if}
-						</p>
-					</div>
-				</details>
-				<div class="grid grid-cols-2 gap-4">
-					<div class="grid content-start gap-2">
-						<Label for="pay-amount">{$t("payments.amountIdr")}</Label>
-						<Input.Root
-							id="pay-amount"
-							type="number"
-							min="0"
-							bind:value={payAmount}
-							oninput={() => (payAmountDirty = true)}
-							placeholder="0"
-						/>
-						{#if payFull > 0 && Number(payAmount ?? 0) !== payFull}
-							<button
-								type="button"
-								class="justify-self-start text-muted-foreground text-xs underline underline-offset-2 hover:text-foreground"
-								data-testid="pay-full"
-								onclick={() => {
-									payAmount = payFull;
-									payAmountDirty = false;
-								}}
-							>
-								{$t("payments.useFull", { values: { amount: idr(payFull) } })}
-							</button>
-						{/if}
-					</div>
-					<div class="grid content-start gap-2">
-						<Label for="pay-method">{$t("payments.method")}</Label>
-						<Select
-							type="single"
-							bind:value={payMethod}
-							items={[
-								{ value: "cash", label: $t("status.method.cash") },
-								{ value: "transfer", label: $t("status.method.transfer") },
-							]}
-						>
-							<SelectTrigger id="pay-method" class="w-full"><SelectValue /></SelectTrigger>
-							<SelectContent>
-								<SelectItem value="cash" label={$t("status.method.cash")}>{$t("status.method.cash")}</SelectItem>
-								<SelectItem value="transfer" label={$t("status.method.transfer")}
-									>{$t("status.method.transfer")}</SelectItem
-								>
-							</SelectContent>
-						</Select>
-					</div>
-				</div>
-				<div class="grid grid-cols-2 gap-4">
-					<div class="grid content-start gap-2">
-						<Label for="pay-date">{$t("field.date")}</Label>
-						<DatePicker id="pay-date" bind:value={payDate} placeholder={$t("payments.selectPaymentDate")} />
-					</div>
-					<div class="grid content-start gap-2">
-						<Label for="pay-notes">{$t("payments.notesOptional")}</Label>
-						<Input.Root id="pay-notes" type="text" bind:value={payNotes} />
-					</div>
-				</div>
-				{#if payBlockedReason}
-					<p class="text-destructive text-sm" data-slot="payment-blocked">{payBlockedReason}</p>
-				{/if}
-			</div>
-			<Dialog.Footer>
-				<Button variant="outline" onclick={() => (openPay = false)}>{$t("common.cancel")}</Button>
-				<Button onclick={submitPayment} disabled={payBusy || !!payBlockedReason}>
-					{payBusy ? $t("common.saving") : $t("payments.record")}
-				</Button>
-			</Dialog.Footer>
-		</Dialog.Content>
-	</Dialog.Root>
-	<Dialog.Root
-		open={receiptPayment !== null}
-		onOpenChange={(o) => {
-			if (!o) receiptPayment = null;
-		}}
-	>
-		<Dialog.Content class="sm:max-w-sm">
-			<Dialog.Header>
-				<Dialog.Title>{$t("payments.receiptTitle")}</Dialog.Title>
-			</Dialog.Header>
-			{#if receiptPayment}
-				<div class="space-y-3 py-2 text-sm">
-					<div class="text-center">
-						<div class="text-lg font-bold">{$tenant?.tenantName ?? "Kos App"}</div>
-						<div class="text-muted-foreground">{$t("payments.receiptTitle")}</div>
-					</div>
-					<Separator />
-					<div class="flex justify-between">
-						<span class="text-muted-foreground">{$t("payments.receiptNumber")}</span><span class="font-mono"
-							>{receiptPayment.id.slice(-6).toUpperCase()}</span
-						>
-					</div>
-					<div class="flex justify-between">
-						<span class="text-muted-foreground">{$t("field.renter")}</span><span>{receiptPayment.renter_name}</span>
-					</div>
-					<div class="flex justify-between">
-						<span class="text-muted-foreground">{$t("field.room")}</span><span>{receiptPayment.room_name}</span>
-					</div>
-					<div class="flex justify-between">
-						<span class="text-muted-foreground">{$t("field.period")}</span><span class="font-mono"
-							>{receiptPayment.bill_period}</span
-						>
-					</div>
-					<div class="flex justify-between">
-						<span class="text-muted-foreground">{$t("field.date")}</span><span>{receiptPayment.date}</span>
-					</div>
-					<div class="flex justify-between">
-						<span class="text-muted-foreground">{$t("payments.method")}</span><span
-							>{$t(`status.method.${receiptPayment.method}`)}</span
-						>
-					</div>
-					<div class="flex justify-between border-t pt-2 text-base font-semibold">
-						<span>{$t("field.amount")}</span><span>{idr(receiptPayment.amount)}</span>
-					</div>
-				</div>
-			{/if}
-			<Dialog.Footer>
-				<Button variant="outline" onclick={() => (receiptPayment = null)}>{$t("common.close")}</Button>
-				<Button onclick={() => window.print()}><Printer class="h-4 w-4" /> {$t("payments.print")}</Button>
-			</Dialog.Footer>
-		</Dialog.Content>
-	</Dialog.Root>
+	<RecordPaymentDialog
+		bind:open={openPay}
+		{contracts}
+		defaultDate={$businessToday ?? ""}
+		onRecord={submitRecord}
+		{onBooked}
+	/>
+	<PaymentReceiptDialog payment={receiptPayment} onClose={() => (receiptPayment = null)} />
 </div>

@@ -15,7 +15,7 @@
 	import { Skeleton } from "$lib/components/ui/skeleton";
 	import { Label } from "$lib/components/ui/label/index.js";
 	import { FieldCombobox, FilterCombobox } from "$lib/components/ui/combobox/index.js";
-	import ContractInfoCard from "$lib/components/contract-info-card.svelte";
+	import AddBillDialog from "$lib/components/add-bill-dialog.svelte";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Badge } from "$lib/components/ui/badge/index.js";
 	import * as Dialog from "$lib/components/ui/dialog";
@@ -419,83 +419,24 @@
 
 	// ---- add single bill dialog ----
 	let addBillOpen = $state(false);
-	let addContract = $state("");
-	let addPeriod = $state("");
-	let billedContractIds = $state<string[]>([]);
-	let addBusy = $state(false);
-
-	const addContractItems = $derived(
-		contractOptions.map((c) => ({
-			value: c.id,
-			label: c.renter_name,
-			hint: c.room_name,
-		})),
-	);
-	const addSelected = $derived(contractOptions.find((c) => c.id === addContract) ?? null);
-
-	// Why the chosen contract cannot be billed for the chosen period, if it can't.
-	const addBlockedReason = $derived.by(() => {
-		if (!addSelected) return "";
-		if (!isWithinStayWindow(addPeriod, addSelected.start_date, addSelected.end_date)) {
-			return `${addSelected.renter_name} is not staying in ${addPeriod}.`;
-		}
-		if (billedContractIds.includes(addSelected.id)) {
-			return `A bill for ${addPeriod} already exists for this contract.`;
-		}
-		return "";
-	});
-
-	// Only the newest period's response may set the list, so flipping the month
-	// quickly cannot leave a stale "already billed" warning behind.
-	let billedSeq = 0;
-	async function loadBilledContracts(period: string) {
-		const seq = ++billedSeq;
-		if (!period) {
-			billedContractIds = [];
-			return;
-		}
-		const { data, error } = await listBilledContractIds(period);
-		if (seq !== billedSeq) return;
-		if (error) {
-			// The RPC still refuses duplicates; the card just cannot warn first.
-			toast.error($t("bills.errors.checkExisting"), { description: error.message });
-			billedContractIds = [];
-			return;
-		}
-		billedContractIds = data ?? [];
-	}
+	// Default to the month the list is showing; the dialog can change it.
+	const addInitialPeriod = $derived(selectedMonth || businessMonth);
 
 	function openAddBill() {
-		addContract = "";
-		// Default to the month the list is showing; the dialog can change it.
-		addPeriod = selectedMonth || businessMonth;
-		void loadBilledContracts(addPeriod);
 		addBillOpen = true;
 	}
 
-	function changeAddPeriod(period: string) {
-		addPeriod = period;
-		void loadBilledContracts(period);
+	async function checkBilled(period: string) {
+		const { data, error } = await listBilledContractIds(period);
+		return error ? { ids: [], error: error.message } : { ids: data ?? [] };
 	}
 
-	async function submitAddBill() {
-		if (!addContract) {
-			toast.error($t("bills.errors.selectContract"));
-			return;
-		}
-		if (addBlockedReason) {
-			toast.error(addBlockedReason);
-			return;
-		}
-		addBusy = true;
-		const { error } = await generateBills({ p_period: addPeriod, p_contract_id: addContract });
-		addBusy = false;
-		if (error) {
-			toast.error(error.message);
-			return;
-		}
-		toast.success($t("bills.addedFor", { values: { period: addPeriod } }));
-		addBillOpen = false;
+	async function addBillFor(period: string, contractId: string) {
+		const { error } = await generateBills({ p_period: period, p_contract_id: contractId });
+		return { error: error?.message ?? null };
+	}
+
+	async function refreshAfterAdd() {
 		await Promise.all([list.load(loadPage), refreshArrears()]);
 	}
 </script>
@@ -867,40 +808,14 @@
 		</Dialog.Content>
 	</Dialog.Root>
 
-	<Dialog.Root bind:open={addBillOpen}>
-		<Dialog.Content class="sm:max-w-md">
-			<Dialog.Header>
-				<Dialog.Title>{$t("bills.addBill")}</Dialog.Title>
-				<Dialog.Description>{$t("bills.addBillDescription")}</Dialog.Description>
-			</Dialog.Header>
-			<div class="grid gap-4">
-				<div class="grid gap-2">
-					<Label for="bill-period">{$t("field.period")}</Label>
-					<MonthFilter id="bill-period" value={addPeriod} allowAll={false} onchange={changeAddPeriod} class="w-full" />
-				</div>
-				<div class="grid gap-2">
-					<Label for="bill-contract">{$t("bills.contract")}</Label>
-					<FieldCombobox
-						id="bill-contract"
-						bind:value={addContract}
-						items={addContractItems}
-						placeholder={$t("contracts.selectRenter")}
-						searchPlaceholder={$t("contracts.searchRenters")}
-						emptyText={$t("bills.noActiveContract")}
-					/>
-				</div>
-				{#if addSelected}
-					<ContractInfoCard contract={addSelected} notice={addBlockedReason} tone="warning" />
-				{/if}
-			</div>
-			<Dialog.Footer>
-				<Button variant="outline" onclick={() => (addBillOpen = false)}>{$t("common.cancel")}</Button>
-				<Button onclick={submitAddBill} disabled={addBusy || !addContract || !!addBlockedReason}>
-					{addBusy ? $t("bills.adding") : $t("bills.addBill")}
-				</Button>
-			</Dialog.Footer>
-		</Dialog.Content>
-	</Dialog.Root>
+	<AddBillDialog
+		bind:open={addBillOpen}
+		contracts={contractOptions}
+		initialPeriod={addInitialPeriod}
+		onCheckBilled={checkBilled}
+		onAddBill={addBillFor}
+		onAdded={refreshAfterAdd}
+	/>
 
 	<Dialog.Root
 		open={constBill !== null}
