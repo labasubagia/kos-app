@@ -17,9 +17,9 @@ jobs:
             const body = context.payload.issue.body || "";
 
             const expectations = {
-              bug:     ["Description", "Steps to Reproduce", "Expected Behavior", "Actual Behavior"],
-              feature:  ["Goal", "Acceptance Criteria", "Scope & Non-Goals"],
-              chore:   ["Context", "Task Breakdown"],
+              bug:     ["Description", "Steps to Reproduce", "Expected Behavior", "Actual Behavior", "How to Test"],
+              feature:  ["Goal", "Acceptance Criteria", "Scope & Non-Goals", "How to Test"],
+              chore:   ["Context", "Task Breakdown", "How to Test"],
             };
 
             const has = (h) => body.includes(`### ${h}`);

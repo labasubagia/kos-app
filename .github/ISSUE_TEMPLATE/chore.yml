@@ -22,3 +22,14 @@ body:
       placeholder: |
         - [ ] Replace helper X
         - [ ] Update tests
+  - type: textarea
+    id: how_to_test
+    attributes:
+      label: How to Test
+      description: Steps to verify the change by hand
+      placeholder: |
+        1. Open the Bills page
+        2. Select period Jan 2026
+        3. Check the total
+    validations:
+      required: true
