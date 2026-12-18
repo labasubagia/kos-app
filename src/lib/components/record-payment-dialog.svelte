@@ -230,7 +230,7 @@
 						bind:value={payContract}
 						items={contractItems}
 						placeholder={$t("payments.selectContract")}
-						searchPlaceholder={$t("contracts.searchRooms")}
+						searchPlaceholder={mode === "room" ? $t("contracts.searchRenters") : $t("contracts.searchRooms")}
 						emptyText={$t("payments.noContractOutstanding")}
 					/>
 					{#if mode === "free"}
