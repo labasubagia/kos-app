@@ -11,6 +11,7 @@ Read `docs/06-deployment.md` for those items.
 ```text
 # 1. the issue: the label selects the template
 issue = open_issue(label, template)
+assert check_issue_template(issue) == pass   # state the result in the session
 
 # 2. the branch
 branch = create_branch(from="main", type, name)
@@ -71,11 +72,31 @@ The label selects the template. Fill every section of that template.
 
 | Label | Sections |
 | --- | --- |
-| `bug` | Description, Steps to Reproduce, Expected Behavior, Actual Behavior |
-| `enhancement` | Goal, Acceptance Criteria, Scope & Non-Goals |
-| `chore` | Context, Task Breakdown |
+| `bug` | Description, Steps to Reproduce, Expected Behavior, Actual Behavior, How to Test |
+| `enhancement` | Goal, Acceptance Criteria, Scope & Non-Goals, How to Test |
+| `chore` | Context, Task Breakdown, How to Test |
 
-The workflow `.github/workflows/issue-validation.yml` reads the issue body.
+Use the GitHub issue form in `.github/ISSUE_TEMPLATE/` to open the issue.
+Do not write the body by hand from memory.
+
+Then check the issue against the GitHub template. Do these steps before you write code:
+
+1. Open the issue on GitHub.
+2. Compare each section heading with the template for the label.
+3. Write the result in the session: `Issue #<id> matches the <label> template`.
+4. If a section is missing or has the wrong heading, edit the issue and check again.
+
+Each issue must have a `How to Test` section. Write the steps that prove the change.
+A reader must use these steps to check the change by hand.
+
+The steps use the local dev stack and its demo dataset. Do not write a step that needs production data.
+Start the stack with `npm run dev:up`. Read `docs/development/e2e-stack.md` for the stack rules.
+The accounts, the seed command and the dataset are in `docs/development/demo-data.md`.
+A step names the account, the page and the action. Example: log in as the demo owner, open Bills,
+then select the period.
+
+`How to Test` is a required field of each template. The workflow `.github/workflows/issue-validation.yml`
+reads the issue body and checks the section names of the template for the label.
 When a section is missing, it adds a comment with the missing section names.
 A comment is not a pass. Complete the sections before you write code.
 

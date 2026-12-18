@@ -46,3 +46,14 @@ body:
       label: Environment
       description: Browser/OS, account (owner/admin), env (staging/prod)
       placeholder: Chrome 120, Windows, staging, owner1
+  - type: textarea
+    id: how_to_test
+    attributes:
+      label: How to Test
+      description: Steps to verify the change on the local dev stack with the demo dataset
+      placeholder: |
+        1. Start the dev stack with npm run dev:up
+        2. Log in as the demo owner
+        3. Open the Bills page and select the period
+    validations:
+      required: true
