@@ -69,7 +69,7 @@ describe("fillMonthlyGaps", () => {
 
 	it("renders months without rows as zeros instead of skipping them", () => {
 		const points = fillMonthlyGaps(rows, "2026-01", "2026-03");
-		expect(points[1]).toEqual({ month: "2026-02", income: 0, expenses: 0, net: 0 });
+		expect(points[1]).toEqual({ month: "2026-02", income: 0, expenses: 0, adjustments: 0, net: 0 });
 	});
 
 	it("computes net per month", () => {
@@ -97,7 +97,23 @@ describe("fillMonthlyGaps", () => {
 			"2026-01",
 			"2026-01",
 		);
-		expect(points[0]).toEqual({ month: "2026-01", income: 150_000, expenses: 15_000, net: 135_000 });
+		expect(points[0]).toEqual({
+			month: "2026-01",
+			income: 150_000,
+			expenses: 15_000,
+			adjustments: 0,
+			net: 135_000,
+		});
+	});
+
+	it("keeps adjustments out of the operating net", () => {
+		const points = fillMonthlyGaps(
+			[{ month: "2026-01", income: 100_000, expenses: 40_000, adjustments: 500_000 }],
+			"2026-01",
+			"2026-01",
+		);
+		expect(points[0].adjustments).toBe(500_000);
+		expect(points[0].net).toBe(60_000);
 	});
 
 	it("returns nothing for a reversed range", () => {
@@ -112,13 +128,41 @@ describe("financeTotals", () => {
 			{ month: "2026-02", income: 0, expenses: 0 },
 			{ month: "2026-03", income: 500_000, expenses: 700_000 },
 		]);
-		expect(totals).toEqual({ income: 1_500_000, expenses: 950_000, net: 550_000, months: 2 });
+		expect(totals).toEqual({
+			income: 1_500_000,
+			expenses: 950_000,
+			net: 550_000,
+			adjustments: 0,
+			balance: 550_000,
+			months: 2,
+		});
+	});
+
+	it("adds adjustments to the cash balance only", () => {
+		const totals = financeTotals([
+			{ month: "2026-01", income: 1_000_000, expenses: 250_000, adjustments: 300_000 },
+			{ month: "2026-02", income: 0, expenses: 0, adjustments: -100_000 },
+		]);
+		expect(totals.income).toBe(1_000_000);
+		expect(totals.expenses).toBe(250_000);
+		expect(totals.net).toBe(750_000);
+		expect(totals.adjustments).toBe(200_000);
+		expect(totals.balance).toBe(950_000);
+		expect(totals.months).toBe(2);
 	});
 
 	it("is empty for no rows", () => {
-		expect(financeTotals([])).toEqual({ income: 0, expenses: 0, net: 0, months: 0 });
+		expect(financeTotals([])).toEqual({
+			income: 0,
+			expenses: 0,
+			net: 0,
+			adjustments: 0,
+			balance: 0,
+			months: 0,
+		});
 		expect(isEmptyCashflow([])).toBe(true);
 		expect(isEmptyCashflow([{ month: "2026-01", income: 10, expenses: 0 }])).toBe(false);
+		expect(isEmptyCashflow([{ month: "2026-01", income: 0, expenses: 0, adjustments: 500_000 }])).toBe(false);
 	});
 });
 
@@ -207,7 +251,7 @@ describe("fillDailyGaps", () => {
 
 	it("fills a day without a row with zeros", () => {
 		const points = fillDailyGaps(rows, "2026-01-01", "2026-01-03");
-		expect(points[1]).toEqual({ day: "2026-01-02", income: 0, expenses: 0, net: 0 });
+		expect(points[1]).toEqual({ day: "2026-01-02", income: 0, expenses: 0, adjustments: 0, net: 0 });
 	});
 
 	it("computes net per day and ignores rows outside the window", () => {
@@ -230,7 +274,23 @@ describe("fillDailyGaps", () => {
 			"2026-01-01",
 			"2026-01-01",
 		);
-		expect(points[0]).toEqual({ day: "2026-01-01", income: 150_000, expenses: 15_000, net: 135_000 });
+		expect(points[0]).toEqual({
+			day: "2026-01-01",
+			income: 150_000,
+			expenses: 15_000,
+			adjustments: 0,
+			net: 135_000,
+		});
+	});
+
+	it("keeps a day adjustment in its own field", () => {
+		const points = fillDailyGaps(
+			[{ day: "2026-01-01", income: 100_000, expenses: 10_000, adjustments: 500_000 }],
+			"2026-01-01",
+			"2026-01-01",
+		);
+		expect(points[0].adjustments).toBe(500_000);
+		expect(points[0].net).toBe(90_000);
 	});
 });
 
@@ -257,6 +317,19 @@ describe("runningBalance", () => {
 	it("goes negative when the opening balance cannot cover the expenses", () => {
 		const series = runningBalance(points, -2_000_000);
 		expect(series[0].balance).toBe(-1_250_000);
+	});
+
+	it("adds a day's balance adjustment to the running balance", () => {
+		const withAdjustment = fillDailyGaps(
+			[
+				{ day: "2026-01-01", income: 0, expenses: 0, adjustments: 500_000 },
+				{ day: "2026-01-02", income: 0, expenses: 0, adjustments: -200_000 },
+			],
+			"2026-01-01",
+			"2026-01-02",
+		);
+		const series = runningBalance(withAdjustment, 100_000);
+		expect(series.map((p) => p.balance)).toEqual([600_000, 400_000]);
 	});
 });
 

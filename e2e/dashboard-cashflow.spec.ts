@@ -76,3 +76,28 @@ test("cash flow carries the previous balance into the selected month", async ({ 
 	await expect(cashflow.getByText("Cash Flow · All months")).toBeVisible();
 	await expect(balances).toHaveCount(0);
 });
+
+// A manual balance adjustment is cash, not income. The cash-flow card carries it
+// into the month through `cashflow_before` and shows it as its own row (#439).
+test("cash flow includes a balance adjustment in the carried-in balance", async ({ page, own }) => {
+	const c = own.client;
+	const adjustmentDate = monthDate(-2, 10);
+	const created = await c.rpc("create_balance_adjustment", {
+		p_date: isoDate(adjustmentDate),
+		p_amount: 500_000,
+		p_reason: "Opening balance",
+	});
+	expect(created.error).toBeNull();
+
+	const month = monthDate(-1);
+	await gotoApp(page, "/dashboard");
+	await expect(page.locator("[data-slot=skeleton]")).toHaveCount(0);
+	await pickPeriod(page, month.getFullYear(), month.getMonth() + 1);
+
+	const cashflow = page.locator("[data-slot=card]", { hasText: "Cash Flow" });
+	await expect(cashflow).toBeVisible();
+	await expect(page.getByTestId("cashflow-previous")).toHaveText("Rp 500.000");
+
+	// The same month holds no adjustment, so its own row stays hidden.
+	await expect(page.getByTestId("cashflow-adjustment")).toHaveCount(0);
+});

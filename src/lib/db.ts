@@ -7,6 +7,7 @@
 // is allowed to do, nothing in this layer does.
 //
 export * from "$lib/data/auth";
+export * from "$lib/data/balance";
 export * from "$lib/data/bills";
 export * from "$lib/data/contracts";
 export * from "$lib/data/expenses";

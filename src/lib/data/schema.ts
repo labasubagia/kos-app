@@ -225,14 +225,36 @@ export interface ExpenseInsert {
 }
 export type ExpenseUpdate = Partial<Omit<ExpenseInsert, "id" | "tenant_id">>;
 
+// ---- balance_adjustments ------------------------------------------------------
+/** A manual cash balance change, for example the opening balance of a workspace. */
+export interface BalanceAdjustmentRow {
+	id: string;
+	tenant_id: string;
+	date: string;
+	/** Signed effect on the workspace cash; never zero. */
+	amount: number;
+	reason: string;
+	actor: string;
+	created_at: string;
+	updated_at: string;
+}
+
 // ---- money_events -------------------------------------------------------------
-/** The four ways money leaves the workspace and leaves a line (#393). */
-export type MoneyEventKind = "checked_out" | "deduction" | "bill_deleted" | "expense_deleted";
+/** The ways money moves and leaves a line (#393, #439). */
+export type MoneyEventKind =
+	| "checked_out"
+	| "deduction"
+	| "bill_deleted"
+	| "expense_deleted"
+	| "adjustment_added"
+	| "adjustment_updated"
+	| "adjustment_deleted";
 
 /**
  * The append-only money log. No app role inserts, updates or deletes a row: the
- * check-out and the two delete RPCs write it. `renter_name`, `room_name` and
- * `period` are snapshots, so a line still reads after its contract or bill is gone.
+ * check-out, the two delete RPCs and the balance adjustment RPCs write it.
+ * `renter_name`, `room_name` and `period` are snapshots, so a line still reads
+ * after its contract or bill is gone.
  */
 export interface MoneyEventRow {
 	id: string;
@@ -243,8 +265,8 @@ export interface MoneyEventRow {
 	renter_name: string | null;
 	room_name: string | null;
 	period: string | null;
-	/** Signed effect on the workspace cash: a refund and a deleted charge negative,
-	 * a deleted expense positive. */
+	/** Signed effect on the workspace cash: a refund, a deleted charge and a removed
+	 * balance adjustment negative; a deleted expense and an added balance positive. */
 	amount: number;
 	note: string | null;
 	actor: string | null;

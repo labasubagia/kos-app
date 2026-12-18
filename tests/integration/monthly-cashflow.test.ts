@@ -19,6 +19,7 @@ interface CashflowRow {
 	month: string;
 	income: number;
 	expenses: number;
+	adjustments: number;
 }
 
 /** Sum a `{ date, amount }` list by the YYYY-MM prefix of its date. */
@@ -149,8 +150,12 @@ describe.skipIf(SKIP)("monthly_cashflow", () => {
 	it("includes both endpoint months", async () => {
 		// One month at a time: the range is inclusive, so January alone must still
 		// return January's 750.000 rather than an empty window.
-		expect(await cashflow("2020-01-01", "2020-01-01")).toEqual([{ month: "2020-01", income: 750000, expenses: 0 }]);
-		expect(await cashflow("2020-04-01", "2020-04-01")).toEqual([{ month: "2020-04", income: 700000, expenses: 80000 }]);
+		expect(await cashflow("2020-01-01", "2020-01-01")).toEqual([
+			{ month: "2020-01", income: 750000, expenses: 0, adjustments: 0 },
+		]);
+		expect(await cashflow("2020-04-01", "2020-04-01")).toEqual([
+			{ month: "2020-04", income: 700000, expenses: 80000, adjustments: 0 },
+		]);
 	});
 
 	it("omits months without activity instead of returning a zero row", async () => {
