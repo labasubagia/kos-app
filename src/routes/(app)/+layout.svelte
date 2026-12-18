@@ -76,6 +76,8 @@
 	// of the window. The open group follows the page: on a load, a click on a link
 	// and a back/forward move, the group that holds the current page opens. A
 	// heading toggles it, and a closed menu stays closed until the next navigation.
+	// Null means every group is closed, which the effect below never leaves for
+	// long: it writes the page's group before the browser paints the shell.
 	let openGroup = $state<string | null>(null);
 
 	// `isActive` reads the pathname, so this follows the route as well as the role.
