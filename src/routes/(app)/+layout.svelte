@@ -242,7 +242,7 @@
 						aria-expanded={isOpen}
 						aria-controls={isOpen ? `nav-group-${index}-list` : undefined}
 						onclick={() => toggleGroup(group.labelKey)}
-						class="flex w-full items-center gap-2 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+						class="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
 					>
 						<ChevronDown class="h-3.5 w-3.5 shrink-0 transition-transform duration-150 {isOpen ? '' : '-rotate-90'}" />
 						<span class="flex-1 text-left">{$t(group.labelKey)}</span>
