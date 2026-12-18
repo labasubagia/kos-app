@@ -121,6 +121,33 @@
 			: "";
 	});
 
+	// Reset the form each time the dialog opens: a closed payment dialog must not
+	// carry the previous contract or amount into the next one. This effect comes
+	// before the prefill effect, so a preset room contract gets its amount in the
+	// same flush.
+	let wasOpen = false;
+	$effect(() => {
+		if (open === wasOpen) return;
+		wasOpen = open;
+		if (!open) return;
+		const preset = presetContractId ? contracts.find((c) => c.id === presetContractId) : null;
+		const selected = preset ?? (mode === "room" && contracts.length === 1 ? contracts[0] : null);
+		payRenter = "";
+		payContract = selected?.id ?? "";
+		payBillId = FIFO;
+		// Set the prefill here, not only in the effect below: a reopened room dialog
+		// keeps the same preset contract, so no dependency value changes.
+		payAmount = selected && selected.outstanding.payable > 0 ? selected.outstanding.payable : null;
+		payMethod = "cash";
+		payDate = defaultDate;
+		payNotes = "";
+		payBusy = false;
+		allocationOpen = false;
+		payAmountDirty = false;
+		lastPayRenter = mode === "room" ? (selected?.id ?? "") : "";
+		lastPayContract = selected?.id ?? "";
+	});
+
 	$effect(() => {
 		const renterKey = mode === "room" ? (paySelected?.id ?? "") : payRenter;
 		const contractId = paySelected?.id ?? "";
@@ -135,28 +162,6 @@
 		// inside the same renter keeps a typed amount.
 		if (renterChanged) payAmountDirty = false;
 		if (!payAmountDirty) payAmount = payFull > 0 ? payFull : null;
-	});
-
-	// Reset the form each time the dialog opens: a closed payment dialog must not
-	// carry the previous contract or amount into the next one.
-	let wasOpen = false;
-	$effect(() => {
-		if (open === wasOpen) return;
-		wasOpen = open;
-		if (!open) return;
-		const preset = presetContractId ? contracts.find((c) => c.id === presetContractId) : null;
-		payRenter = "";
-		payContract = preset ? preset.id : mode === "room" && contracts.length === 1 ? contracts[0].id : "";
-		payBillId = FIFO;
-		payAmount = null;
-		payMethod = "cash";
-		payDate = defaultDate;
-		payNotes = "";
-		payBusy = false;
-		allocationOpen = false;
-		payAmountDirty = false;
-		lastPayRenter = "";
-		lastPayContract = "";
 	});
 
 	async function submitPayment() {
